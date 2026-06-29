@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Django
+*.log
+local_settings.py
+/media/
+/staticfiles/
+
+# Data files (SQLite databases & dumps — never commit)
+*.sqlite3
+*.sqlite3-journal
+*.sqlite
+*.db
+*.db-journal
+*.sql
+*.dump
+/data/
+
+# Environment variables
+.env
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
