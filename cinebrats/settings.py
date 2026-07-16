@@ -77,6 +77,17 @@ CSRF_TRUSTED_ORIGINS += [
     o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()
 ]
 
+# Force HTTPS in production. Behind Heroku's TLS-terminating router (which sets
+# X-Forwarded-Proto, honored above), Django redirects any http:// request to
+# https://. Defaults on when DEBUG is off, so prod is secure by default and
+# local dev (no TLS) is unaffected; override with the SECURE_SSL_REDIRECT env
+# var. Cookies are marked Secure under the same condition.
+SECURE_SSL_REDIRECT = os.environ.get(
+    'SECURE_SSL_REDIRECT', str(not DEBUG)
+).lower() in ('1', 'true', 'yes', 'on')
+SESSION_COOKIE_SECURE = SECURE_SSL_REDIRECT
+CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT
+
 
 # Application definition
 
