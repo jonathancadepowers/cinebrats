@@ -1,0 +1,21 @@
+{% comment %}Renders one CollectionFilm membership `m` as a discrete box.{% endcomment %}
+<article>
+  <div style="display: flex; gap: 1rem; align-items: flex-start;">
+    {% if m.film.poster_url %}
+      <img src="{{ m.film.poster_url }}" alt="{{ m.film.title }} poster" width="110">
+    {% endif %}
+    <div>
+      <strong>{{ m.film.title }}</strong> <small>({{ m.film.release_date.year }})</small>
+      {% if m.film.alternate_title %}<br><em>{{ m.film.alternate_title }}</em>{% endif %}
+      {% if m.film.director %}<br><small>Dir. {{ m.film.director }}</small>{% endif %}
+      {% if m.film.country %}<br><small>{{ m.film.country }}</small>{% endif %}
+      <br><small>TMDB {{ m.film.tmdb_id }} · {{ m.film.release_date }}</small>
+      <br><a href="{{ m.film.tmdb_url }}" target="_blank" rel="noopener">Credits</a>
+      · <a href="{{ m.film.trailer_search_url }}" target="_blank" rel="noopener">Trailer</a>
+      · <a href="{{ m.film.analysis_search_url }}" target="_blank" rel="noopener">Analysis</a>
+      · <a href="{{ m.film.reviews_url }}" target="_blank" rel="noopener">Reviews</a>
+      · <a href="{{ m.film.watch_url }}" target="_blank" rel="noopener">Watch</a>
+      {% if m.justification %}<p>{{ m.justification }}</p>{% endif %}
+    </div>
+  </div>
+</article>

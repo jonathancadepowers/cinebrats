@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 160" role="img" aria-label="CineBrats">
+  <circle cx="80" cy="80" r="64" fill="none" stroke="#b98d33" stroke-width="4"/>
+  <text x="81" y="103" text-anchor="middle" font-family="'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif" font-size="60" font-weight="700" letter-spacing="-3">
+    <tspan fill="currentColor">C</tspan><tspan fill="#b98d33">B</tspan>
+  </text>
+  <text x="176" y="72" font-family="'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif" font-size="40" font-weight="600" letter-spacing="6"><tspan fill="currentColor">CINE</tspan><tspan fill="#b98d33">BRATS</tspan></text>
+  <text x="178" y="104" font-family="'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif" font-size="12.5" font-weight="500" letter-spacing="6.5" fill="currentColor" opacity=".62">A CURATED MAP OF FILM HISTORY</text>
+</svg>

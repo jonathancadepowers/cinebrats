@@ -38,6 +38,10 @@ score = Σ √(membership_count)   over every film the user has SEEN
 ```
 `membership_count` = a film's row count in `collection_films`. `completion_bonus` = a function of Collection size, granted when the user has seen all of a Collection's films. The whole score is derivable from `user_films` + `collection_films` + `collections` — nothing is inherently stored.
 
+**Display:** a Cinephilia Score is ALWAYS shown to two decimal places, even when the fractional part is `.00` (e.g. `140.31`, `96.00`). Computation keeps full precision; the two-decimal format is presentation-only. (The score is a sum of square roots, so it's almost never a whole number.)
+
+**Honorable mentions are excluded from ALL scoring.** A `collection_films` row with `is_honorable_mention=True` is a film the Collection references but is deliberately not part of. Every scoring query MUST filter it out: it does not count toward a film's `membership_count`/centrality, it does not count toward Collection size or completion/Badges, and seeing an honorable-mention film earns the user nothing for that membership. (It's still a real Film; if that same film is a *real* member of some other Collection, that other membership counts normally.)
+
 **What's computed vs cached:**
 - **Individual profile page → computed on demand** (no storage). Cheap for one user even at large user counts (touches only that user's `user_films` + the bounded canon). Always real-time.
 - **Leaderboard / median / percentile → needs a cache**, because ranking needs every user's score at once; recomputing all users per page load doesn't scale.
@@ -51,7 +55,59 @@ score = Σ √(membership_count)   over every film the user has SEEN
 
 **Deferred:** the event-sourced ledger (`score_events` / `score_event_items`) for the 0→current score *timeline* is NOT built yet — it's the only thing un-computable from current state, but it's heavy and the formula constants (completion-bonus size, ~75/25 film/bonus split) are still unresolved, so materializing history under numbers that will change is premature. Build it when the timeline UI is built and the formula is tuned. `canon_stats` (global max for "% of canon") likewise deferred.
 
-**Status:** `scoring.UserScore` table built (`user` PK 1:1; `total_score`, `film_points`, `bonus_points`, `collections_completed`, `updated_at`). The recompute logic, `UserFilm`/`CollectionFilm` signals, background job, and recompute-everyone management command are NOT built yet — that's application code, pending.
+**Status:** `scoring.UserScore` table built (`user` PK 1:1; `total_score`, `film_points`, `bonus_points`, `films_count`, `collections_completed`, `updated_at`). `films_count` = raw total of ALL films seen (collection-agnostic, includes honorable mentions) — a tally, NOT a score component. The recompute logic, `UserFilm`/`CollectionFilm` signals, background job, and recompute-everyone management command are NOT built yet — that's application code, pending.
+
+## Public URL design (for browse views — NOT built yet)
+
+- **Locked structure:** `/lens/<lens_slug>/` for a Lens page, `/lens/<lens_slug>/<collection_slug>/` for a Collection page. E.g. `/lens/movements/`, `/lens/movements/french-new-wave/`, `/lens/genres/giallo/`.
+- The `/lens/` prefix namespaces these so lens slugs never collide with top-level routes (`/admin/`, `/settings/`, etc.).
+- **Both segments are required** because collection slugs are unique only *within* a Lens, not globally — the lens slug is the disambiguator (a Genre `noir` and a List `noir` can coexist). Do NOT use a single-segment `/lens/<collection_slug>/` form; it's ambiguous.
+- Lens slug is globally unique; collection slug is unique per Lens (see Authentication/data-model notes). Not yet routed — the `/settings/` CRUD currently uses integer PKs, not slugs.
+
+## Editorial voice
+
+All user-facing editorial copy (Lens/Collection descriptions, film notes, badges, onboarding, UI microcopy) uses the **CineBrats voice**.
+
+**Essence:** the brilliant, generous friend who's seen everything and can't wait to bring you in — not the professor lecturing down, not the gatekeeper checking your credentials.
+
+**Five principles:**
+1. **Authority from knowledge, not posture.** State things plainly and definitively; let specificity carry the weight. No "obviously," no "as any real cinephile knows."
+2. **Confident and declarative.** Make real claims, take positions — curation *is* opinion. "Mumblecore is X," not "could perhaps be seen as maybe X."
+3. **Accessible, never dumbed down.** Short, clear sentences; plain words over jargon, and when a term is worth teaching, make it land for a newcomer in the same breath.
+4. **Warm, never snobbish.** Enthusiasm over gatekeeping. Never make a reader feel dumb for not having seen something — the point is to bring them to it.
+5. **Concrete and economical.** Specific names, years, telling details; say it tight (curation-through-constraint applies to prose too).
+
+**Touchstone:** a great repertory-cinema program note or the best Criterion liner notes — confident, warm, precise, a little in love with the films. NOT a Wikipedia stub, NOT an academic abstract, NOT a snarky listicle.
+
+**Calibration:**
+- ✅ "Mumblecore is what happened when a few broke twentysomethings pointed cheap cameras at their own lives."
+- ❌ Too academic: "Mumblecore represents a paradigmatic shift in the ontology of low-budget American independent cinema."
+- ❌ Hubris/gatekeeping: "Any serious cinephile knows mumblecore began with…"
+- ❌ Over-hedged: "Some might argue mumblecore is perhaps a loose tendency that some films sort of share."
+
+## Collection descriptions (four-section convention)
+
+The Collection `description` stays a **single freeform field** (no schema change). By **convention** — not enforced — editorial copy follows four sections, written in the Editorial voice above. Convention, so deviate when a Collection warrants it.
+
+1. **Definition** — *what it is.* The crisp, confident claim about what binds these films.
+2. **Context** — *where it came from.* Who, when, where, how it emerged.
+3. **Significance** — *why it matters.* Legacy, influence, what mastering it means.
+4. **Links** — curated external references (each a URL + display text), 0..n. Optional.
+
+Generalizes across all five Lenses (Genre/Movement/Period/Auteur/List). Rendering of the sections/links within the field is a presentation concern, TBD.
+
+## Curation guidelines
+
+- **Collection size: aim for ~10 films, but vary per Collection when warranted.** This is an editorial target, NOT a schema constraint — `collection_films` imposes no min/max. Do not add a film-count constraint to the DB.
+- First two Movements to build: **Mumblecore** (loose/contested recent canon — bold brand signal) and **French New Wave** (canonical anchor). Chosen as a deliberate high/low-centrality, settled/contested contrast to stress-test curation + scoring.
+
+## Background jobs & scheduled tasks
+
+- **Jobs are Django management commands.** The same command runs identically in dev (manual / local cron) and prod — logic lives in the app; the scheduler is just a dumb trigger.
+- **Prod trigger: Heroku Scheduler** (add-on) runs commands on a schedule (daily / hourly / every-10-min, in **UTC**), each on a one-off dyno. Heroku has no free tier (post-2022), so runs consume dyno hours.
+- **Jobs must be idempotent** — Heroku Scheduler is at-most-once-ish with no retries, so re-running (or a skipped run) must be safe.
+- **Celery is deferred.** It needs a broker (Redis add-on) + always-on worker dyno(s) — real cost/complexity. Adopt only for genuine *triggered async* work (run-now-off-the-request, retries, fan-out), never for periodic batch jobs. Before Celery, prefer lighter queues (Django-Q2 can use the Postgres DB as its broker — no Redis; or RQ).
+- **Current/planned jobs:** TMDB cache refresh (planned), score recompute on editorial change (starts as a command; graduates to a queue only if it must ripple immediately). (A YouTube-liveness job existed but was removed — collection videos will use a parameterized YouTube search link at UI time, like films.)
 
 ## Conventions established so far
 

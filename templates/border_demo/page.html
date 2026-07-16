@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Border · {{ style_name }}{% endblock %}
+
+{# Throwaway comparison page: override the single --frame token so the video
+   panel, the vertical divider, and the account line all show this style. #}
+{% block head %}<style>:root{ {{ frame_css|safe }} }</style>{% endblock %}
+
+{% block content %}
+  <p class="kicker">Border demo · option {{ idx }} of 3</p>
+  <h1 class="display">{{ style_name }}</h1>
+  <hr class="rule">
+  <p class="lead">{{ blurb }}</p>
+  <p style="font-family:var(--mono);font-size:.78rem;color:var(--ink-2);margin-top:.8rem">
+    <code>{{ frame_css }}</code>
+  </p>
+
+  <p style="font-family:var(--mono);font-size:.8rem;letter-spacing:.06em;margin-top:2rem">
+    FLIP →
+    <a href="/border/warm/">warm gray</a> ·
+    <a href="/border/gold/">gold</a> ·
+    <a href="/border/double/">double</a>
+  </p>
+
+  <hr class="rule" style="margin-top:2.5rem">
+  <p class="lead" style="color:var(--ink-2)">Look at three things: the line under the film sliver, the
+    vertical rule running the full height between the gutter and this column, and the line above your
+    email / Log&nbsp;out. They're the same token — so whichever style you pick lands everywhere at once.</p>
+  <div class="dotgrid" style="margin-top:2rem;max-width:22rem">
+    {% for i in "0123456789012345678901234567" %}<i></i>{% endfor %}
+  </div>
+{% endblock %}

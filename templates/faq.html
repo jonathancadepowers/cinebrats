@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% load cb_markdown %}
+{% block title %}FAQ · CineBrats{% endblock %}
+
+{% block head %}
+<style>
+  /* ---- FAQ page — CineBrats visual vocabulary, inside base.html's .wrap ---- */
+  .faq-head{margin-bottom:clamp(2rem,4vw,3.2rem)}
+  .faq-head .tag{display:inline-block;background:var(--accent);color:var(--canvas);
+    font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.16em;
+    text-transform:uppercase;padding:calc(.32rem - 2px) calc(.52rem - 2px);
+    border-radius:3px;margin:0 0 .9rem}
+  .faq-title{font-size:clamp(2.2rem,6vw,3.4rem);font-weight:800;line-height:1.03;
+    letter-spacing:-.02em;margin:0;color:var(--ink)}
+
+  /* accordion cards — same card language as /canon Collections + profile boxes */
+  .faq-list{display:flex;flex-direction:column;gap:.7rem}
+  .faq{border:1px solid var(--faint);border-radius:8px;background:var(--panel);
+    overflow:hidden;transition:border-color .18s,box-shadow .18s}
+  .faq[open]{box-shadow:0 12px 30px -18px rgba(26,23,18,.4)}
+  .faq__q{list-style:none;cursor:pointer;user-select:none;display:flex;align-items:center;
+    gap:1.2rem;padding:clamp(1rem,2.3vw,1.3rem) clamp(1.1rem,2.6vw,1.6rem);
+    font-size:clamp(1rem,1.8vw,1.1rem);font-weight:600;letter-spacing:-.01em;
+    line-height:1.35;color:var(--ink)}
+  .faq__q::-webkit-details-marker{display:none}
+  .faq:not([open]) .faq__q:hover{color:var(--accent)}
+  .faq__chev{margin-left:auto;flex:0 0 auto;width:15px;height:15px;stroke:var(--ink-2);
+    stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+  .faq[open] .faq__chev{transform:rotate(180deg)}
+
+  /* answer body — editorial prose in the CineBrats palette */
+  .faq__a{padding:0 clamp(1.1rem,2.6vw,1.6rem) clamp(1.3rem,2.6vw,1.7rem);
+    padding-top:1.3rem;border-top:1px solid var(--faint);
+    font-size:.98rem;line-height:1.62;color:var(--ink)}
+  .faq__a > :first-child{margin-top:0}
+  .faq__a > :last-child{margin-bottom:0}
+  .faq__a p{margin:0 0 1rem}
+  .faq__a strong{font-weight:600}
+  .faq__a em{font-style:italic}
+  .faq__a h2,.faq__a h3,.faq__a h4{font-size:1rem;font-weight:700;letter-spacing:-.01em;
+    color:var(--ink);margin:1.6rem 0 .6rem;line-height:1.3}
+  .faq__a ul,.faq__a ol{list-style:none;margin:0 0 1.1rem;padding:0}
+  .faq__a li{position:relative;padding-left:1.15rem;margin:.5rem 0}
+  .faq__a li::before{content:"";position:absolute;left:0;top:.6em;width:5px;height:5px;
+    background:var(--accent);border-radius:50%}
+  .faq__a a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--accent);
+    padding-bottom:1px;transition:background .15s}
+  .faq__a a:hover{background:rgba(158,27,27,.12)}
+  .faq__a code{font-family:var(--mono);font-size:.85em;background:var(--canvas);
+    border:1px solid var(--faint);padding:.08em .34em;border-radius:3px}
+  /* code / prompt / diagram blocks — dark "terminal" panels */
+  .faq__a pre{overflow-x:auto;background:var(--ink);border-radius:8px;
+    padding:1.05rem 1.15rem;margin:1.3rem 0}
+  .faq__a pre code{background:none;border:0;padding:0;font-size:.8rem;line-height:1.55;
+    white-space:pre;color:rgba(244,239,230,.92)}
+
+  /* scoring formula callout */
+  .faq__a .formula{margin:1.4rem 0;padding:1.4rem 1rem;text-align:center;overflow-x:auto;
+    border:1px solid var(--faint);border-radius:8px;background:var(--canvas)}
+  .faq__a .formula__eq{font-family:var(--serif);font-size:clamp(1.05rem,3.6vw,1.45rem);
+    line-height:1.5;letter-spacing:.01em;white-space:nowrap;color:var(--ink)}
+  .faq__a .formula__eq .lhs{font-variant:small-caps;letter-spacing:.04em}
+  .faq__a .formula__eq .sig{font-size:1.55em;vertical-align:-.28em;margin:0 .06em;color:var(--accent)}
+  .faq__a .formula__eq i{font-style:italic}
+  .faq__a .formula__note{margin-top:.85rem;font-family:var(--mono);font-size:.72rem;
+    letter-spacing:.02em;color:var(--ink-2);white-space:normal}
+
+  /* how a Cinephilia Score is displayed — score chip + "of max" chip */
+  .faq__a .scoreformat{margin:1.4rem 0;display:flex;justify-content:center;align-items:center;
+    gap:.5rem;flex-wrap:wrap;line-height:1}
+  .faq__a .scoreformat .val{background:var(--ink);color:var(--canvas);font-size:1.4rem;
+    font-weight:700;letter-spacing:-.01em;padding:.42rem .74rem;border-radius:6px}
+  .faq__a .scoreformat .pct{color:#8a6a1f;background:rgba(185,141,51,.1);
+    border:1.5px solid rgba(185,141,51,.5);font-size:1rem;font-weight:600;
+    letter-spacing:.01em;padding:.42rem .64rem;border-radius:6px}
+
+  /* copy-to-clipboard button on prompt blocks */
+  .faq__a .pre-wrap{position:relative}
+  .faq__a .pre-wrap .copy-btn{position:absolute;top:.55rem;right:.55rem;z-index:2;
+    font-family:var(--mono);font-size:.58rem;font-weight:500;text-transform:uppercase;
+    letter-spacing:.12em;line-height:1;padding:.4rem .6rem;border-radius:5px;cursor:pointer;
+    border:1px solid rgba(244,239,230,.22);background:rgba(244,239,230,.08);
+    color:rgba(244,239,230,.62);opacity:0;transition:opacity .15s,color .15s,border-color .15s}
+  .faq__a .pre-wrap:hover .copy-btn,.faq__a .pre-wrap .copy-btn:focus-visible{opacity:1}
+  .faq__a .copy-btn:hover{color:var(--canvas);border-color:rgba(244,239,230,.5)}
+  .faq__a .copy-btn.copied{opacity:1;color:#7fc79b;border-color:#7fc79b}
+</style>
+{% endblock %}
+
+{% block content %}
+  <header class="faq-head">
+    <span class="tag">FAQ</span>
+    <h1 class="faq-title">Frequently Asked Questions</h1>
+  </header>
+
+  <div class="faq-list">
+    {% for faq in faqs %}
+      <details class="faq">
+        <summary class="faq__q">
+          {{ faq.question }}
+          <svg class="faq__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </summary>
+        <div class="faq__a">{{ faq.answer|markdown }}</div>
+      </details>
+    {% empty %}
+      <p>No questions yet.</p>
+    {% endfor %}
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // Add a subtle "Copy" button to each prompt block (identified by the {{...}}
+  // placeholders — the landscape diagram has none, so it's skipped).
+  document.querySelectorAll(".faq__a pre").forEach(function (pre) {
+    var code = pre.querySelector("code");
+    if (!code || code.textContent.indexOf("{{") === -1) return;
+
+    var wrap = document.createElement("div");
+    wrap.className = "pre-wrap";
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+
+    function flash() {
+      btn.textContent = "Copied";
+      btn.classList.add("copied");
+      setTimeout(function () { btn.textContent = "Copy"; btn.classList.remove("copied"); }, 1500);
+    }
+    function fallbackCopy(text) {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.top = "-1000px";
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      try { document.execCommand("copy"); flash(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    btn.addEventListener("click", function () {
+      var text = code.textContent;
+      // navigator.clipboard needs a secure origin; over plain-http Tailscale it's
+      // unavailable, so fall back to execCommand.
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(flash, function () { fallbackCopy(text); });
+      } else {
+        fallbackCopy(text);
+      }
+    });
+    wrap.appendChild(btn);
+  });
+})();
+</script>
+{% endblock %}

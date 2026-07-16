@@ -1,3 +1,5 @@
+from urllib.parse import quote_plus
+
 from django.db import models
 
 
@@ -37,6 +39,27 @@ class Collection(models.Model):
     name = models.TextField()
     slug = models.SlugField()
     description = models.TextField()
+    # A crisp 1-2 sentence summary for cards/lists (the full ``description`` is
+    # the long-form editorial copy).
+    short_description = models.TextField(blank=True, default="")
+
+    # Curated external source references — a list of ``{"name": ..., "url": ...}``
+    # (e.g. the polls/publications a List aggregates). Rendered as the "Sources"
+    # block; kept out of ``description`` so it stays structured and editable.
+    sources = models.JSONField(default=list, blank=True)
+
+    # Abstract color-grid mosaic art (a complete standalone SVG), minted once at
+    # creation from the slug (see ``save`` and ``catalog.mosaic``) and stored
+    # here — never regenerated on read.
+    icon_svg = models.TextField(blank=True, default="")
+
+    def save(self, *args, **kwargs):
+        # Mint the mosaic once, when a collection first gets a slug and has no
+        # art yet. Idempotent: once stored, never regenerated.
+        if self.slug and not self.icon_svg:
+            from .mosaic import generate
+            self.icon_svg = generate(self.slug)
+        super().save(*args, **kwargs)
 
     class Meta:
         constraints = [
@@ -64,9 +87,60 @@ class Film(models.Model):
 
     tmdb_id = models.IntegerField(unique=True)
     title = models.TextField()
+    # TMDB original-language title (e.g. the French title for a French film).
+    alternate_title = models.TextField(blank=True, null=True)
+    # TMDB director name(s) from credits, comma-separated.
+    director = models.TextField(blank=True, null=True)
+    # TMDB production country/countries (country of origin), comma-separated.
+    country = models.TextField(blank=True, null=True)
     release_date = models.DateField()
     poster_path = models.TextField(null=True, blank=True)
     tmdb_synced_at = models.DateTimeField()
+    # External refs: Wikidata QID, and Rotten Tomatoes slug (e.g. 'm/<slug>').
+    wikidata_id = models.TextField(blank=True, null=True)
+    rt_slug = models.TextField(blank=True, null=True)
+
+    @property
+    def reviews_url(self):
+        """Rotten Tomatoes top-critics reviews if we have a slug, else RT search."""
+        if self.rt_slug:
+            return f"https://www.rottentomatoes.com/{self.rt_slug}/reviews/top-critics"
+        query = f"{self.title} {self.release_date.year}"
+        return f"https://www.rottentomatoes.com/search?search={quote_plus(query)}"
+
+    @property
+    def poster_url(self):
+        """TMDB-hotlinked poster URL (w185), or '' if none."""
+        if not self.poster_path:
+            return ""
+        return f"https://image.tmdb.org/t/p/w185{self.poster_path}"
+
+    @property
+    def tmdb_url(self):
+        """The film's page on TMDB (credits, details)."""
+        return f"https://www.themoviedb.org/movie/{self.tmdb_id}"
+
+    def _youtube_search_url(self, keyword):
+        parts = [self.title]
+        if self.director:
+            parts.append(self.director)
+        parts += [str(self.release_date.year), keyword]
+        return f"https://www.youtube.com/results?search_query={quote_plus(' '.join(parts))}"
+
+    @property
+    def trailer_search_url(self):
+        """A YouTube search for the film's trailer (title + director + year)."""
+        return self._youtube_search_url("trailer")
+
+    @property
+    def analysis_search_url(self):
+        """A YouTube search for analysis of the film (title + director + year)."""
+        return self._youtube_search_url("analysis")
+
+    @property
+    def watch_url(self):
+        """TMDB's watch page for the film (JustWatch-powered providers)."""
+        return f"https://www.themoviedb.org/movie/{self.tmdb_id}/watch"
 
     def __str__(self):
         return f"{self.title} ({self.release_date.year})"
@@ -76,8 +150,13 @@ class CollectionFilm(models.Model):
     """One membership: a film belongs to a collection.
 
     This join table is the source of truth for centrality — a film's
-    membership count is simply how many rows it has here. ``description`` is an
-    optional, membership-level note (why this film matters to THIS collection).
+    membership count is simply how many rows it has here. ``justification`` is
+    an optional 2-4 sentence note on why this film belongs in (or, for an
+    honorable mention, was left out of) THIS collection.
+
+    ``is_honorable_mention`` marks a film that the Collection references but is
+    deliberately NOT part of it. Honorable mentions MUST be excluded from
+    centrality (membership_count) and from completion/Badge computations.
     """
 
     collection = models.ForeignKey(
@@ -90,7 +169,8 @@ class CollectionFilm(models.Model):
         on_delete=models.CASCADE,
         related_name="memberships",
     )
-    description = models.TextField(null=True, blank=True)
+    justification = models.TextField(null=True, blank=True)
+    is_honorable_mention = models.BooleanField(default=False)
 
     class Meta:
         constraints = [

@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+{% load cb_markdown %}
+{% block title %}{{ collection.name }} · CineBrats{% endblock %}
+
+{% block head %}
+<style>
+  /* ---- masthead ---- */
+  .mast__title{font-weight:600;letter-spacing:-.01em;line-height:1.04;text-transform:uppercase;
+    color:var(--ink);font-size:clamp(1.9rem,4.5vw,3.2rem);margin:0 0 .2rem}
+  /* small horizontal tag chip sitting just above the page header */
+  .mast__kind{display:inline-block;background:var(--accent);color:var(--canvas);
+    font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
+    padding:calc(.32rem - 2px) calc(.52rem - 2px);border-radius:3px;margin:-10px 0 .3rem}
+
+  /* stats live in the same boxed container as the disclosures, but static */
+  .statbox{border:1px solid var(--faint);border-radius:7px;padding:1.5rem 1.3rem;margin-top:1.6rem}
+  .facts{display:flex;flex-wrap:wrap;gap:1.6rem 2.4rem}
+  .fact dt{font-family:var(--mono);font-size:.64rem;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--ink-2);margin-bottom:.4rem}
+  .fact dd{font-weight:200;font-size:2rem;line-height:1;font-variant-numeric:tabular-nums}
+  .facts__div{align-self:stretch;width:1px;background:var(--faint);margin:0 .3rem}
+  .fact--you dt{color:var(--accent)}
+  .fact--you dd{color:var(--accent)}
+
+  /* editorial prose (rendered markdown) — full container width */
+  .prose{font-size:1.02rem;line-height:1.62}
+  .prose p{margin:0 0 1rem}
+  .prose em{font-style:italic}
+  .prose strong{font-weight:600}
+  .prose ul{list-style:none;margin:0 0 1.1rem;padding:0}
+  .prose li{position:relative;padding-left:1.1rem;margin:.5rem 0;font-size:1.02rem}
+  .prose li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:5px;
+    background:var(--accent);border-radius:50%}
+  .prose a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--accent);padding-bottom:1px}
+  .prose a:hover{background:rgba(158,27,27,.12)}
+
+  /* boxed Sources section */
+  .sources{margin-top:2rem;background:var(--panel);border:1px solid var(--faint);
+    border-radius:7px;padding:clamp(1.3rem,3vw,2rem)}
+  .sources__cap{font-family:var(--mono);font-size:.7rem;font-weight:600;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--ink-2);margin-bottom:1.1rem}
+  .sources ul{list-style:none;margin:0;padding:0;
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:.55rem 2rem}
+  .sources li{position:relative;padding-left:1rem;font-size:.92rem;line-height:1.4}
+  .sources li::before{content:"";position:absolute;left:0;top:.6em;width:4px;height:4px;
+    background:var(--accent);border-radius:50%}
+  .sources a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--faint);padding-bottom:1px}
+  .sources a:hover{border-bottom-color:var(--accent)}
+  .sources__blurb{font-size:.92rem;line-height:1.55;color:var(--ink-2);margin-bottom:1.3rem;max-width:46rem}
+  .sources__note{margin-top:1.3rem;padding-top:1.1rem;border-top:1px solid var(--faint)}
+  .sources__note p{font-size:.88rem;line-height:1.55;color:var(--ink-2)}
+  .sources__note strong{color:var(--ink);font-weight:600}
+
+  /* collapsible disclosures (Criteria & Sources, Films) */
+  .disclose{margin-top:1.9rem;border:1px solid var(--faint);border-radius:7px;overflow:hidden}
+  .disclose__head{display:flex;align-items:center;gap:.6rem;cursor:pointer;list-style:none;
+    font-family:var(--mono);font-size:.72rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--ink);padding:0 1.2rem;min-height:3.4rem;user-select:none;transition:background .15s}
+  .disclose__head::-webkit-details-marker{display:none}
+  .disclose__head:hover{background:var(--panel)}
+  .disclose__head .chev{width:12px;height:12px;stroke:var(--ink-2);stroke-width:1.7;fill:none;
+    stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;transition:transform .2s}
+  .disclose[open] .disclose__head{border-bottom:1px solid var(--faint)}
+  .disclose[open] .disclose__head .chev{transform:rotate(90deg)}
+  .disclose__body{padding:1.5rem 1.3rem}
+  .disclose__body .sources{margin-top:1.8rem}
+  .disclose--films .disclose__head:hover{background:none}
+  .disclose--films .chev,.disclose--films .disclose__label{cursor:pointer}
+
+  /* films controls, living in the disclosure header row */
+  .disclose__label{flex:0 0 auto}
+  .disclose__tools{display:flex;flex-wrap:nowrap;align-items:center;gap:.7rem 1.9rem;
+    flex:0 0 auto;margin-left:auto;cursor:default}
+  .disclose--films:not([open]) .disclose__tools{display:none}
+  .f-field select:focus{outline:2px solid rgba(158,27,27,.4);outline-offset:0}
+  .f-field{display:inline-flex;align-items:center;gap:.65rem;flex:0 0 auto;font-family:var(--mono);
+    font-size:.6rem;letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+  .f-field select{font-family:var(--mono);font-size:.58rem;letter-spacing:0;text-transform:none;
+    color:var(--ink);background:var(--canvas);border:1px solid var(--faint);border-radius:5px;
+    padding:.48rem 1.7rem .48rem .6rem;cursor:pointer;max-width:15rem;
+    -webkit-appearance:none;appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%236b665c' stroke-width='1.5' stroke-linecap='round'><path d='M2.5 4.5L6 8l3.5-3.5'/></svg>");
+    background-repeat:no-repeat;background-position:right .55rem center;background-size:11px}
+  .f-seg{display:inline-flex;flex:0 0 auto;border:1px solid var(--faint);border-radius:20px;
+    overflow:hidden;background:var(--canvas)}
+  .f-seg__btn{font-family:var(--mono);font-size:.58rem;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--ink-2);background:none;border:0;padding:.28rem .62rem;cursor:pointer;white-space:nowrap;
+    transition:background .15s,color .15s}
+  .f-seg__btn + .f-seg__btn{border-left:1px solid var(--faint)}
+  .f-seg__btn.is-on{background:var(--ink);color:var(--canvas)}
+  .f-count{font-family:var(--mono);font-size:.64rem;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--ink-2);padding-left:.3rem;flex:0 0 auto;white-space:nowrap}
+  .f-count b{color:var(--ink);font-weight:600}
+  .film.is-hidden{display:none}
+  .films-empty{display:none;font-family:var(--mono);font-size:.82rem;color:var(--ink-2);
+    padding:2.5rem 0;text-align:center}
+
+  /* film rows */
+  .film{display:grid;grid-template-columns:118px 1fr;gap:1.6rem;
+    padding:1.9rem 0;border-top:1px solid var(--hair);align-items:stretch}
+  .film:first-of-type{border-top:0}
+  .film__poster{display:block;height:100%;border-radius:4px;overflow:hidden;
+    box-shadow:0 2px 8px rgba(0,0,0,.16);background:var(--panel)}
+  .film__poster img{width:100%;height:100%;object-fit:cover;display:block}
+  .film__poster .ph{width:100%;height:100%;min-height:150px;background:var(--panel)}
+  .film__body{min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+  .film__title{font-weight:600;font-size:1.25rem;letter-spacing:-.01em;line-height:1.2}
+  .film__title .alt{font-family:var(--serif);font-style:italic;font-weight:400;font-size:.92rem;
+    color:var(--ink-2);margin-left:.4rem}
+  .film__meta{font-family:var(--mono);font-size:.72rem;letter-spacing:.02em;color:var(--ink-2);
+    margin:.45rem 0 .8rem;display:flex;flex-wrap:wrap;gap:.35rem .7rem;align-items:center}
+  .film__meta .sep{opacity:.4}
+  .cent{color:var(--accent);border:1px solid rgba(158,27,27,.5);border-radius:20px;
+    padding:.05rem .45rem;font-size:.66rem;letter-spacing:.05em}
+  .film__just{font-size:.98rem;line-height:1.55;color:var(--ink)}
+
+  /* action chips */
+  .actions{margin-top:auto;padding-top:1rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+  .act{display:inline-flex;align-items:center;gap:.4rem;font-family:var(--mono);font-size:.66rem;
+    font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);
+    background:var(--panel);border:1px solid var(--faint);border-radius:20px;
+    padding:.36rem .72rem;text-decoration:none;cursor:pointer;line-height:1;
+    transition:color .15s,border-color .15s,background .15s}
+  .act:hover{color:var(--ink);border-color:var(--ink-2);background:#fff}
+  .act svg{width:13px;height:13px;flex:0 0 auto;stroke:currentColor;stroke-width:1.6;
+    fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .act--log{color:var(--canvas);border-color:var(--accent);background:var(--accent);font-weight:600}
+  .act--log:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  @media (max-width:560px){
+    .film{grid-template-columns:88px 1fr;gap:1rem}
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+    <!-- MASTHEAD -->
+    <section class="mast">
+      <span class="mast__kind">{{ lens_singular }}</span>
+      <h1 class="mast__title">{{ collection.name }}</h1>
+
+      <div class="statbox">
+        <dl class="facts">
+          <div class="fact"><dt>Films</dt><dd>{{ film_count }}</dd></div>
+          <div class="fact"><dt>Span</dt><dd>{{ year_min }}–{{ year_max }}</dd></div>
+          <div class="fact"><dt>Directors</dt><dd>{{ director_count }}</dd></div>
+          <div class="fact"><dt>Countries</dt><dd>{{ country_count }}</dd></div>
+          {% if show_progress %}
+            <div class="facts__div" aria-hidden="true"></div>
+            <div class="fact fact--you"><dt>You've seen</dt><dd>{{ seen_count }}</dd></div>
+            <div class="fact fact--you"><dt>Not yet seen</dt><dd>{{ unseen_count }}</dd></div>
+            <div class="fact fact--you" title="Cinephilia Score you'd gain by seeing every film here (film points; completion bonus not included yet)"><dt>Points to earn</dt><dd>{{ points_to_gain }}</dd></div>
+          {% endif %}
+        </dl>
+      </div>
+
+      <details class="disclose">
+        <summary class="disclose__head">
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          Criteria &amp; Sources
+        </summary>
+        <div class="disclose__body">
+          <div class="prose">{{ desc_body|markdown }}</div>
+
+          {% if source_links %}
+          <div class="sources">
+            <div class="sources__cap">Sources for this List</div>
+            <p class="sources__blurb">The published rankings this List is drawn from — the inputs our analysis weighs against one another.</p>
+            <ul>
+              {% for s in source_links %}<li><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.name }}</a></li>{% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+        </div>
+      </details>
+    </section>
+
+    <!-- THE FILMS -->
+    <section>
+      <details class="disclose disclose--films" open>
+        <summary class="disclose__head">
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          <span class="disclose__label">Films</span>
+          <div class="disclose__tools">
+            <label class="f-field">Sort
+              <select id="f-sort">
+                <option value="year-asc">Oldest first</option>
+                <option value="year-desc">Newest first</option>
+                <option value="title-asc">Title A–Z</option>
+                <option value="title-desc">Title Z–A</option>
+              </select>
+            </label>
+            <label class="f-field">Decade
+              <select id="f-decade"><option value="">All</option>{% for d in filter_decades %}<option value="{{ d.value }}">{{ d.label }}</option>{% endfor %}</select>
+            </label>
+            {% if show_progress %}
+            <div class="f-seg" role="group" aria-label="Filter by seen">
+              <button type="button" class="f-seg__btn is-on" data-seen="all">All</button>
+              <button type="button" class="f-seg__btn" data-seen="1">Seen</button>
+              <button type="button" class="f-seg__btn" data-seen="0">Not seen</button>
+            </div>
+            {% endif %}
+            <span class="f-count"><b id="f-shown">{{ film_count }}</b>&nbsp;/&nbsp;{{ film_count }} shown</span>
+          </div>
+        </summary>
+        <div class="disclose__body">
+
+      <div class="film-list" id="film-list">
+      {% for f in films %}
+        <article class="film"
+          data-title="{{ f.film.title|lower }}{% if f.film.alternate_title %} {{ f.film.alternate_title|lower }}{% endif %}"
+          data-director="{{ f.film.director|default:''|lower }}"
+          data-country="{{ f.film.country|default:''|lower }}"
+          data-decade="{{ f.decade }}"
+          data-year="{{ f.film.release_date.year }}"
+          data-seen="{% if f.seen %}1{% else %}0{% endif %}">
+          <a class="film__poster" href="{{ f.film.tmdb_url }}" target="_blank" rel="noopener">
+            {% if f.film.poster_url %}<img src="{{ f.film.poster_url }}" alt="{{ f.film.title }} poster" loading="lazy">{% else %}<span class="ph"></span>{% endif %}
+          </a>
+          <div class="film__body">
+            <h3 class="film__title">{{ f.film.title }}{% if f.film.alternate_title and f.film.alternate_title != f.film.title %}<span class="alt">{{ f.film.alternate_title }}</span>{% endif %}</h3>
+            <div class="film__meta">
+              {% if f.film.director %}<span>{{ f.film.director }}</span><span class="sep">·</span>{% endif %}
+              {% if f.film.country %}<span>{{ f.film.country }}</span><span class="sep">·</span>{% endif %}
+              <span>{{ f.film.release_date.year }}</span>
+              {% if f.centrality > 1 %}<span class="cent" title="Appears in {{ f.centrality }} Collections">◆ in {{ f.centrality }} Collections</span>{% endif %}
+            </div>
+            {% if f.just %}<p class="film__just">{{ f.just }}</p>{% endif %}
+            <div class="actions">
+              <button class="act act--log" type="button" title="Log this film as seen">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
+              <a class="act" href="{{ f.film.reviews_url }}" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6 1 5.2-4.7-2.6-4.7 2.6 1-5.2L4.5 9.6l5.2-.7z"/></svg>Reviews</a>
+              <a class="act" href="{{ f.film.tmdb_url }}" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M8 5v14M16 5v14M3.5 9.5h4.5M16 9.5h4.5M3.5 14.5h4.5M16 14.5h4.5"/></svg>Credits</a>
+              <a class="act" href="{{ f.film.trailer_search_url }}" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>Trailer</a>
+              <a class="act" href="{{ f.film.analysis_search_url }}" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M20 20l-5.2-5.2"/></svg>Analysis</a>
+              <a class="act" href="{{ f.film.watch_url }}" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>Watch</a>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+      </div>
+      <p id="films-empty" class="films-empty">No films match these filters.</p>
+
+        </div>
+      </details>
+    </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  var films = Array.prototype.slice.call(document.querySelectorAll('.film'));
+  var de = document.getElementById('f-decade'),
+      shown = document.getElementById('f-shown'),
+      empty = document.getElementById('films-empty');
+  var seen = 'all';
+  function apply(){
+    var d = de.value || '', n = 0;
+    films.forEach(function(f){
+      var ok = true, ds = f.dataset;
+      if (d && ds.decade !== d) ok = false;
+      if (ok && seen !== 'all' && ds.seen !== seen) ok = false;
+      f.classList.toggle('is-hidden', !ok);
+      if (ok) n++;
+    });
+    if (shown) shown.textContent = n;
+    if (empty) empty.style.display = n ? 'none' : 'block';
+  }
+  if (de) de.addEventListener('change', apply);
+
+  // Sorting: reorder the film-list children by year or title, either direction.
+  var list = document.getElementById('film-list'),
+      sortSel = document.getElementById('f-sort');
+  function sortFilms(){
+    var mode = sortSel.value;
+    Array.prototype.slice.call(list.children).sort(function(a, b){
+      if (mode.indexOf('year') === 0){
+        var d = (+a.dataset.year) - (+b.dataset.year);
+        return mode === 'year-asc' ? d : -d;
+      }
+      var c = a.dataset.title < b.dataset.title ? -1 : a.dataset.title > b.dataset.title ? 1 : 0;
+      return mode === 'title-asc' ? c : -c;
+    }).forEach(function(el){ list.appendChild(el); });
+  }
+  if (sortSel) sortSel.addEventListener('change', sortFilms);
+
+  // Controls live inside the FILMS <summary>; stop their clicks from toggling it.
+  var tools = document.querySelector('.disclose--films .disclose__tools');
+  if (tools){
+    ['click','keydown','pointerdown','mousedown'].forEach(function(ev){
+      tools.addEventListener(ev, function(e){ e.stopPropagation(); });
+    });
+  }
+
+  var seg = document.querySelectorAll('.f-seg__btn');
+  seg.forEach(function(b){
+    b.addEventListener('click', function(){
+      seg.forEach(function(x){ x.classList.remove('is-on'); });
+      b.classList.add('is-on');
+      seen = b.dataset.seen;
+      apply();
+    });
+  });
+})();
+</script>
+{% endblock %}

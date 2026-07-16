@@ -1,0 +1,264 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nav mockup · {{ pattern }} · CineBrats</title>
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@100;200;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --canvas:#ecebe8;--panel:#f4f3f1;--ink:#1a1712;--ink-2:#6b665c;
+      --faint:rgba(26,23,18,.14);--gold:#b98d33;
+      --sans:"Archivo",-apple-system,sans-serif;--mono:"IBM Plex Mono",monospace;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--canvas);color:var(--ink);font-family:var(--sans);font-size:16px;
+      -webkit-font-smoothing:antialiased;
+      background-image:radial-gradient(var(--faint) .5px,transparent .5px);
+      background-size:22px 22px;background-position:-11px -11px;min-height:200vh}
+    a{color:inherit}
+    .wrap{max-width:1120px;margin:0 auto;padding:clamp(1.5rem,3vw,2.2rem) clamp(1.5rem,4vw,3.5rem)}
+
+    /* ---- shared top bar ---- */
+    .topbar{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;align-items:center;
+      justify-content:space-between;gap:1rem;padding:clamp(1.6rem,3.4vw,2.5rem) clamp(1.1rem,3vw,2rem);
+      pointer-events:none}
+    .topbar > *{pointer-events:auto}
+    .topbar__left{display:flex;align-items:center;gap:1rem}
+    .chip{display:inline-block;background:var(--ink);color:var(--canvas);text-decoration:none;
+      text-transform:uppercase;font-weight:600;font-size:.72rem;letter-spacing:.24em;line-height:1;
+      padding:.5rem .65rem .5rem .82rem;border-radius:3px}
+    .chip i{font-style:normal;color:var(--gold)}
+    .topbar__right{display:flex;align-items:center;gap:1.1rem}
+    .scoreband{display:inline-flex;align-items:center;gap:.4rem}
+    .scoreband .val,.scoreband .pct{display:inline-flex;align-items:center;justify-content:center;
+      min-width:4.6rem;height:2.1rem;padding:0 .5rem;border-radius:5px;font-family:var(--mono);font-weight:600}
+    .scoreband .val{background:var(--ink);color:var(--canvas);font-size:.82rem}
+    .scoreband .pct{color:var(--gold);background:rgba(185,141,51,.08);border:1.5px solid rgba(185,141,51,.5);font-size:.72rem}
+    .avatar{width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--canvas);
+      display:flex;align-items:center;justify-content:center}
+    .avatar svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+    /* generic control button used by drawer + palette triggers */
+    .navbtn{display:inline-flex;align-items:center;gap:.5rem;cursor:pointer;font-family:var(--mono);
+      font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);background:none;
+      border:1px solid var(--faint);border-radius:20px;padding:.5rem .8rem;transition:color .15s,border-color .15s}
+    .navbtn:hover{color:var(--ink);border-color:var(--ink-2)}
+    .navbtn svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+    kbd{font-family:var(--mono);font-size:.6rem;border:1px solid var(--faint);border-radius:3px;
+      padding:.1rem .3rem;color:var(--ink-2)}
+
+    /* ---- content ---- */
+    .kick{font-family:var(--mono);font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2)}
+    .display{font-weight:700;letter-spacing:-.01em;text-transform:uppercase;line-height:1.02;
+      font-size:clamp(2rem,5vw,3.4rem);margin:.6rem 0}
+    .flip{margin-top:1.6rem;font-family:var(--mono);font-size:.72rem;letter-spacing:.08em}
+    .flip a{border-bottom:1px solid var(--faint);text-decoration:none;padding-bottom:1px}
+    .flip a.on{color:var(--gold);border-bottom-color:var(--gold)}
+    .filler{margin-top:3rem;max-width:44rem;color:var(--ink-2);line-height:1.6}
+
+    /* ===== PATTERN 1: BROWSE DRAWER ===== */
+    .scrim{position:fixed;inset:0;background:rgba(26,23,18,.34);opacity:0;visibility:hidden;
+      transition:opacity .2s,visibility .2s;z-index:50}
+    .scrim.is-open{opacity:1;visibility:visible}
+    .drawer{position:fixed;top:0;left:0;bottom:0;width:min(340px,86vw);z-index:60;background:var(--canvas);
+      border-right:1px solid var(--faint);box-shadow:8px 0 40px rgba(0,0,0,.14);
+      transform:translateX(-100%);transition:transform .24s ease;overflow-y:auto;padding:1.4rem 1.3rem}
+    .drawer.is-open{transform:translateX(0)}
+    .drawer__top{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.4rem}
+    .drawer__top .chip{pointer-events:none}
+    .drawer__close{background:none;border:0;cursor:pointer;color:var(--ink-2);font-size:1.4rem;line-height:1;padding:.2rem}
+    .lens{border-top:1px solid var(--faint)}
+    .lens > summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;
+      font-family:var(--mono);font-size:.74rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+      padding:.9rem .2rem;color:var(--ink)}
+    .lens > summary::-webkit-details-marker{display:none}
+    .lens > summary .m{color:var(--ink-2);transition:transform .2s}
+    .lens[open] > summary .m{transform:rotate(90deg)}
+    .lens__items{padding:0 .2rem .6rem 1rem;display:flex;flex-direction:column;gap:.1rem}
+    .lens__items a{font-family:var(--sans);font-size:.92rem;color:var(--ink-2);text-decoration:none;
+      padding:.4rem .3rem;border-radius:4px}
+    .lens__items a:hover{background:var(--panel);color:var(--ink)}
+    .drawer__quick{margin-top:1.4rem;border-top:1px solid var(--faint);padding-top:1rem;display:flex;flex-direction:column;gap:.2rem}
+    .drawer__quick a{font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;
+      color:var(--ink-2);text-decoration:none;padding:.4rem .3rem}
+    .drawer__quick a:hover{color:var(--ink)}
+
+    /* ===== PATTERN 2: TOP LENS BAR ===== */
+    .lensbar{display:flex;align-items:center;gap:.3rem}
+    .lensmenu{position:relative}
+    .lensmenu > summary{list-style:none;cursor:pointer;font-family:var(--mono);font-size:.66rem;
+      letter-spacing:.11em;text-transform:uppercase;color:var(--ink-2);padding:.5rem .7rem;border-radius:20px;
+      transition:color .15s,background .15s;white-space:nowrap}
+    .lensmenu > summary::-webkit-details-marker{display:none}
+    .lensmenu > summary:hover,.lensmenu[open] > summary{color:var(--ink);background:var(--panel)}
+    .lensmenu__panel{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + .4rem);
+      min-width:180px;background:var(--canvas);border:1px solid var(--faint);border-radius:8px;padding:.4rem;
+      box-shadow:0 10px 28px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:.05rem}
+    .lensmenu__panel a{font-family:var(--sans);font-size:.86rem;color:var(--ink-2);text-decoration:none;
+      padding:.45rem .55rem;border-radius:5px;white-space:nowrap}
+    .lensmenu__panel a:hover{background:var(--panel);color:var(--ink)}
+
+    /* ===== PATTERN 3: COMMAND PALETTE ===== */
+    .palette{position:fixed;inset:0;z-index:60;display:none;align-items:flex-start;justify-content:center;
+      padding-top:14vh;background:rgba(26,23,18,.34)}
+    .palette.is-open{display:flex}
+    .palette__box{width:min(560px,92vw);background:var(--canvas);border:1px solid var(--faint);border-radius:12px;
+      box-shadow:0 24px 60px rgba(0,0,0,.22);overflow:hidden}
+    .palette__input{width:100%;border:0;border-bottom:1px solid var(--faint);background:none;
+      font-family:var(--mono);font-size:1rem;color:var(--ink);padding:1.1rem 1.2rem;outline:none}
+    .palette__list{max-height:52vh;overflow-y:auto;padding:.5rem}
+    .palette__row{display:flex;align-items:center;justify-content:space-between;gap:1rem;text-decoration:none;
+      padding:.6rem .7rem;border-radius:6px;color:var(--ink)}
+    .palette__row:hover{background:var(--panel)}
+    .palette__row .nm{font-size:.95rem}
+    .palette__row .kind{font-family:var(--mono);font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+    .palette__row.hide{display:none}
+    .palette__empty{padding:1.2rem;text-align:center;font-family:var(--mono);font-size:.8rem;color:var(--ink-2);display:none}
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="chip" href="/lab/">CINE<i>·</i>BRATS</a>
+
+      {% if pattern == 'drawer' %}
+      <button class="navbtn" id="drawer-open">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Browse
+      </button>
+      {% elif pattern == 'palette' %}
+      <button class="navbtn" id="palette-open">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-5-5"/></svg>
+        Search <kbd>⌘K</kbd>
+      </button>
+      {% endif %}
+    </div>
+
+    {% if pattern == 'lensbar' %}
+    <nav class="lensbar">
+      {% for L in lenses %}
+      <details class="lensmenu">
+        <summary>{{ L.name }}</summary>
+        <div class="lensmenu__panel">
+          {% for c in L.collections %}<a href="{{ c.url }}">{{ c.name }}</a>{% empty %}<a href="#">— none yet —</a>{% endfor %}
+        </div>
+      </details>
+      {% endfor %}
+    </nav>
+    {% endif %}
+
+    <div class="topbar__right">
+      <span class="scoreband"><span class="val">0.00</span><span class="pct">0%</span></span>
+      <span class="avatar"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.6" r="3.4"/><path d="M5.5 19.2c.7-3.4 3.3-5.4 6.5-5.4s5.8 2 6.5 5.4"/></svg></span>
+    </div>
+  </header>
+
+  {% if pattern == 'drawer' %}
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer">
+    <div class="drawer__top">
+      <span class="chip">CINE<i>·</i>BRATS</span>
+      <button class="drawer__close" id="drawer-close" aria-label="Close">×</button>
+    </div>
+    {% for L in lenses %}
+    <details class="lens"{% if forloop.first %} open{% endif %}>
+      <summary>{{ L.name }} <span class="m">›</span></summary>
+      <div class="lens__items">
+        {% for c in L.collections %}<a href="{{ c.url }}">{{ c.name }}</a>{% empty %}<a href="#">— none yet —</a>{% endfor %}
+      </div>
+    </details>
+    {% endfor %}
+    <div class="drawer__quick">
+      <a href="/home/">Home</a>
+      <a href="/faq/">FAQ</a>
+      <a href="#">Goals</a>
+      <a href="#">Leaderboard</a>
+    </div>
+  </aside>
+  {% endif %}
+
+  {% if pattern == 'palette' %}
+  <div class="palette" id="palette">
+    <div class="palette__box">
+      <input class="palette__input" id="palette-input" placeholder="Search Lenses, Collections…" autocomplete="off">
+      <div class="palette__list" id="palette-list">
+        {% for L in lenses %}
+          <a class="palette__row" href="#" data-name="{{ L.name|lower }}"><span class="nm">{{ L.name }}</span><span class="kind">Lens</span></a>
+          {% for c in L.collections %}
+          <a class="palette__row" href="{{ c.url }}" data-name="{{ c.name|lower }} {{ L.name|lower }}"><span class="nm">{{ c.name }}</span><span class="kind">{{ L.name }}</span></a>
+          {% endfor %}
+        {% endfor %}
+        <div class="palette__empty" id="palette-empty">Nothing matches.</div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="wrap">
+    <p class="kick">Nav mockup · {{ pattern }}</p>
+    <h1 class="display">
+      {% if pattern == 'drawer' %}Browse drawer{% elif pattern == 'lensbar' %}Top Lens bar{% else %}Command palette{% endif %}
+    </h1>
+    <p class="flip">
+      COMPARE →
+      <a href="/nav/drawer/" {% if pattern == 'drawer' %}class="on"{% endif %}>drawer</a> ·
+      <a href="/nav/lensbar/" {% if pattern == 'lensbar' %}class="on"{% endif %}>lens bar</a> ·
+      <a href="/nav/palette/" {% if pattern == 'palette' %}class="on"{% endif %}>palette</a>
+    </p>
+    <p class="filler">
+      {% if pattern == 'drawer' %}Click <b>Browse</b> (top-left) to slide out the Lens → Collection tree. Each Lens expands in place; the panel scrolls and closes on the ×, the scrim, or Esc.
+      {% elif pattern == 'lensbar' %}The five Lenses sit in the bar — hover or click one to drop its Collections. Always visible, no extra click to see the top level.
+      {% else %}Press <kbd>⌘K</kbd> (or click <b>Search</b>) and type to jump to any Lens or Collection. Esc closes it.{% endif %}
+      The bar is fixed, so nav stays put as this page scrolls. Only <em>Greatest Films of All Time</em> links to a real page (/lab/); the rest are stubs.
+    </p>
+    <p class="filler">Scroll down — the top bar and its nav stay frozen in the corners.</p>
+  </div>
+
+  <script>
+  (function(){
+    var pat = "{{ pattern }}";
+
+    if (pat === 'drawer'){
+      var d = document.getElementById('drawer'), s = document.getElementById('scrim');
+      function open(){ d.classList.add('is-open'); s.classList.add('is-open'); }
+      function close(){ d.classList.remove('is-open'); s.classList.remove('is-open'); }
+      document.getElementById('drawer-open').addEventListener('click', open);
+      document.getElementById('drawer-close').addEventListener('click', close);
+      s.addEventListener('click', close);
+      document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
+    }
+
+    if (pat === 'lensbar'){
+      var menus = Array.prototype.slice.call(document.querySelectorAll('.lensmenu'));
+      document.addEventListener('click', function(e){
+        menus.forEach(function(m){ if (!m.contains(e.target)) m.removeAttribute('open'); });
+      });
+    }
+
+    if (pat === 'palette'){
+      var p = document.getElementById('palette'), inp = document.getElementById('palette-input'),
+          rows = Array.prototype.slice.call(document.querySelectorAll('.palette__row')),
+          empty = document.getElementById('palette-empty');
+      function open(){ p.classList.add('is-open'); inp.value=''; filter(); setTimeout(function(){inp.focus();},30); }
+      function close(){ p.classList.remove('is-open'); }
+      function filter(){
+        var q = inp.value.trim().toLowerCase(), n = 0;
+        rows.forEach(function(r){ var ok = !q || r.dataset.name.indexOf(q) >= 0; r.classList.toggle('hide', !ok); if (ok) n++; });
+        empty.style.display = n ? 'none' : 'block';
+      }
+      document.getElementById('palette-open').addEventListener('click', open);
+      inp.addEventListener('input', filter);
+      document.addEventListener('keydown', function(e){
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); p.classList.contains('is-open') ? close() : open(); }
+        if (e.key === 'Escape') close();
+      });
+      p.addEventListener('click', function(e){ if (e.target === p) close(); });
+    }
+  })();
+  </script>
+</body>
+</html>

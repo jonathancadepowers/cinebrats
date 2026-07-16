@@ -10,8 +10,9 @@ class UserScoreAdmin(admin.ModelAdmin):
         "total_score",
         "film_points",
         "bonus_points",
+        "films_count",
         "collections_completed",
         "updated_at",
     )
-    search_fields = ("user__username",)
+    search_fields = ("user__email",)
     readonly_fields = ("updated_at",)

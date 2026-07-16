@@ -1,0 +1,53 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}{% if obj %}Edit collection{% else %}New collection{% endif %} · CineBrats Admin{% endblock %}
+{% block heading %}{% if obj %}Edit collection{% else %}New collection{% endif %}{% endblock %}
+{% block nav_collections %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:collections_list' %}" class="text-decoration-none">Collections</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% if obj %}{{ obj.name }}{% else %}New{% endif %}</li>
+    </ol>
+  </nav>
+
+  <div class="row">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+          <form method="post" action="{% if obj %}{% url 'siteadmin:collection_edit' obj.pk %}{% else %}{% url 'siteadmin:collection_create' %}{% endif %}">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.lens.id_for_label }}">Lens</label>
+              {{ form.lens }}
+              {% for e in form.lens.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.name.id_for_label }}">Name</label>
+              {{ form.name }}
+              {% for e in form.name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.slug.id_for_label }}">Slug</label>
+              {{ form.slug }}
+              {% for e in form.slug.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.short_description.id_for_label }}">Short description</label>
+              {{ form.short_description }}
+              {% for e in form.short_description.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-4">
+              <label class="form-label" for="{{ form.description.id_for_label }}">Description</label>
+              {{ form.description }}
+              {% for e in form.description.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <button type="submit" class="btn btn-primary">{% if obj %}Save changes{% else %}Create collection{% endif %}</button>
+            <a href="{% url 'siteadmin:collections_list' %}" class="btn btn-link text-secondary">Cancel</a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

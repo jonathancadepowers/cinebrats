@@ -17,6 +17,10 @@ class UserScore(models.Model):
 
     total_score = film_points + bonus_points (stored separately for the
     breakdown UI and for tuning the ~75/25 split).
+
+    films_count is a raw count of ALL films the user has seen — collection-
+    agnostic and including honorable mentions. It is NOT a score component
+    (film_points is); it's just the "how many films seen" tally.
     """
 
     user = models.OneToOneField(
@@ -28,6 +32,7 @@ class UserScore(models.Model):
     total_score = models.DecimalField(max_digits=12, decimal_places=4, default=0)
     film_points = models.DecimalField(max_digits=12, decimal_places=4, default=0)
     bonus_points = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    films_count = models.IntegerField(default=0)  # raw total films seen (all films)
     collections_completed = models.IntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
 

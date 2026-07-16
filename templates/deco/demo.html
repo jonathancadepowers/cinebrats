@@ -1,0 +1,156 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deco mockup · {{ deco }} · CineBrats</title>
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@200;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --canvas:#ecebe8;--ink:#1a1712;--ink-2:#6b665c;--faint:rgba(26,23,18,.14);
+      --accent:#9e1b1b;--cream:#f4efe6;
+      --sans:"Archivo",sans-serif;--mono:"IBM Plex Mono",monospace;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--canvas);color:var(--ink);font-family:var(--sans);min-height:180vh;
+      background-image:radial-gradient(var(--faint) .5px,transparent .5px);background-size:22px 22px;background-position:-11px -11px}
+    a{color:inherit}
+    .wrap{max-width:1120px;margin:0 auto;padding:7rem clamp(1.5rem,4vw,3.5rem)}
+
+    /* ---- the top bar (mirrors /lab) ---- */
+    .topbar{position:fixed;top:0;left:0;right:0;z-index:40;background:#000;display:flex;align-items:center;
+      justify-content:space-between;gap:1rem;padding:1rem clamp(1.1rem,3vw,2rem)}
+    .topbar__left{display:flex;align-items:center;gap:1.6rem;min-width:0}
+    .chip{display:inline-flex;align-items:center;background:var(--canvas);color:#000;text-decoration:none;
+      font-family:"Plus Jakarta Sans",sans-serif;text-transform:uppercase;font-weight:600;font-size:.82rem;
+      letter-spacing:.26em;line-height:1;padding:.62rem .78rem .62rem 1rem;border-radius:3px}
+    .chip i{font-style:normal;color:#000}.chip b{font-weight:inherit;color:var(--accent)}
+    .topnav{display:flex;align-items:center;gap:1.9rem}
+    .topnav a{font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;
+      color:rgba(244,239,230,.72);text-decoration:none}
+    .topbar__right{display:flex;align-items:center;gap:1.1rem;flex:0 0 auto}
+    .scoremeta{display:flex;align-items:center;gap:.7rem}
+    .scorelabel{font-family:var(--mono);font-size:.56rem;line-height:1.25;letter-spacing:.14em;text-transform:uppercase;
+      color:rgba(244,239,230,.55);text-align:right}
+    .scoreband{display:inline-flex;align-items:center;gap:.4rem}
+    .scoreband span{display:inline-flex;align-items:center;justify-content:center;min-width:4.2rem;height:1.65rem;
+      border-radius:5px;font-family:var(--mono);font-weight:600;font-size:.8rem}
+    .scoreband .val{background:var(--canvas);color:var(--ink)}
+    .scoreband .pct{background:var(--accent);color:var(--canvas)}
+    .avatar{width:30px;height:30px;border-radius:50%;background:rgba(244,239,230,.08);border:1.5px solid rgba(244,239,230,.28);
+      display:flex;align-items:center;justify-content:center}
+    .avatar svg{width:17px;height:17px;stroke:var(--cream);stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+    /* ---- shared deco slot in the bar's middle ---- */
+    .deco{flex:1 1 auto;min-width:0;height:34px;margin:0 1.6rem;display:flex;align-items:center;justify-content:center;
+      position:relative;overflow:hidden}
+    .deco--edgefade{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+      mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+
+    /* 1 — countdown leader dial */
+    .leader{position:relative;width:32px;height:32px;border:1px solid rgba(244,239,230,.45);border-radius:50%;
+      overflow:hidden;display:flex;align-items:center;justify-content:center}
+    .leader::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(244,239,230,.22);transform:translateX(-50%)}
+    .leader::after{content:"";position:absolute;top:50%;left:0;right:0;height:1px;background:rgba(244,239,230,.22);transform:translateY(-50%)}
+    .leader__sweep{position:absolute;inset:0;background:conic-gradient(rgba(244,239,230,.30),rgba(244,239,230,0) 120deg,rgba(244,239,230,0));animation:sweep 3s linear infinite}
+    .leader__num{position:relative;font-family:var(--mono);font-size:.74rem;color:var(--cream);opacity:.85}
+    @keyframes sweep{to{transform:rotate(360deg)}}
+
+    /* 2 — timecode */
+    .tc{font-family:var(--mono);font-size:1rem;font-weight:500;letter-spacing:.16em;color:rgba(244,239,230,.6)}
+
+    /* 3 — soundtrack waveform (scrolling) */
+    .wavetrack{display:flex;align-items:center;gap:2px;height:26px;width:max-content;animation:wave 7s linear infinite}
+    .wavetrack span{flex:0 0 auto;width:2px;background:rgba(244,239,230,.32);border-radius:1px}
+    @keyframes wave{to{transform:translateX(-50%)}}
+
+    /* 4 — aspect-ratio viewfinder */
+    .vf{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:1px solid rgba(244,239,230,.32)}
+    .vf--239{width:62px;height:26px}.vf--185{width:48px;height:26px}.vf--133{width:35px;height:26px}
+    .vf__c::before,.vf__c::after{content:"";position:absolute;top:50%;left:50%;background:rgba(244,239,230,.5)}
+    .vf__c::before{width:7px;height:1px;transform:translate(-50%,-50%)}
+    .vf__c::after{width:1px;height:7px;transform:translate(-50%,-50%)}
+    .vf__lab{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:96px;height:34px}
+    .vf__lab span{position:absolute;top:-2px;font-family:var(--mono);font-size:.42rem;letter-spacing:.06em;color:rgba(244,239,230,.4)}
+
+    /* 5 — movie barcode */
+    .bc{display:flex;align-items:stretch;width:100%;height:26px}
+    .bc span{flex:1 1 auto;background:var(--cream)}
+
+    /* ---- content ---- */
+    .kick{font-family:var(--mono);font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2)}
+    .display{font-weight:700;letter-spacing:-.01em;text-transform:uppercase;line-height:1.02;font-size:clamp(2rem,5vw,3.4rem);margin:.5rem 0}
+    .flip{margin-top:1.5rem;font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;line-height:2}
+    .flip a{border-bottom:1px solid var(--faint);text-decoration:none;padding-bottom:1px;margin-right:.4rem}
+    .flip a.on{color:var(--accent);border-bottom-color:var(--accent)}
+    .note{margin-top:2rem;max-width:42rem;color:var(--ink-2);line-height:1.6}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="chip" href="/lab/">CINE<i>·</i><b>BRATS</b></a>
+      <nav class="topnav"><a href="#">Lenses</a><a href="#">Leaderboard</a><a href="#">FAQ</a></nav>
+    </div>
+
+    {% if deco == 'leader' %}
+      <div class="deco"><div class="leader"><div class="leader__sweep"></div><span class="leader__num">3</span></div></div>
+    {% elif deco == 'timecode' %}
+      <div class="deco"><span id="tc" class="tc">00:00:00:00</span></div>
+    {% elif deco == 'waveform' %}
+      <div class="deco deco--edgefade"><div class="wavetrack">{% for h in bars %}<span style="height:{{ h }}%"></span>{% endfor %}{% for h in bars %}<span style="height:{{ h }}%"></span>{% endfor %}</div></div>
+    {% elif deco == 'viewfinder' %}
+      <div class="deco"><span class="vf vf--239"></span><span class="vf vf--185"></span><span class="vf vf--133"></span><span class="vf__c"></span></div>
+    {% elif deco == 'barcode' %}
+      <div class="deco deco--edgefade"><div class="bc">{% for o in stripes %}<span style="opacity:{{ o }}"></span>{% endfor %}</div></div>
+    {% endif %}
+
+    <div class="topbar__right">
+      <div class="scoremeta">
+        <span class="scorelabel">My Cinephilia<br>Score:</span>
+        <span class="scoreband"><span class="val">0.00</span><span class="pct">0%</span></span>
+      </div>
+      <span class="avatar"><svg viewBox="0 0 24 24"><path d="M5 20V11a7 7 0 0 1 14 0v9l-2.3-1.6-2.3 1.6-2.4-1.6-2.4 1.6-2.3-1.6z"/><circle cx="9.7" cy="11.2" r=".9" fill="currentColor" stroke="none"/><circle cx="14.3" cy="11.2" r=".9" fill="currentColor" stroke="none"/></svg></span>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <p class="kick">Decoration mockup · {{ deco }}</p>
+    <h1 class="display">
+      {% if deco == 'leader' %}Countdown leader{% elif deco == 'timecode' %}Timecode{% elif deco == 'waveform' %}Soundtrack waveform{% elif deco == 'viewfinder' %}Aspect-ratio viewfinder{% else %}Movie barcode{% endif %}
+    </h1>
+    <p class="flip">
+      COMPARE →
+      <a href="/deco/leader/" {% if deco == 'leader' %}class="on"{% endif %}>leader</a>
+      <a href="/deco/timecode/" {% if deco == 'timecode' %}class="on"{% endif %}>timecode</a>
+      <a href="/deco/waveform/" {% if deco == 'waveform' %}class="on"{% endif %}>waveform</a>
+      <a href="/deco/viewfinder/" {% if deco == 'viewfinder' %}class="on"{% endif %}>viewfinder</a>
+      <a href="/deco/barcode/" {% if deco == 'barcode' %}class="on"{% endif %}>barcode</a>
+      &nbsp;·&nbsp; <a href="/lab/">back to /lab (perforations)</a>
+    </p>
+    <p class="note">
+      {% if deco == 'leader' %}An Academy countdown leader — circle, crosshairs, and a rotating radar sweep. The most overtly "a film is about to start" of the set.
+      {% elif deco == 'timecode' %}A live SMPTE timecode ticking at 24fps (HH:MM:SS:FF) — the language of the edit bay. Pure mono, pure technical.
+      {% elif deco == 'waveform' %}An optical-soundtrack waveform, the audio that runs down the edge of the film, scrolling slowly past.
+      {% elif deco == 'viewfinder' %}Nested framing rectangles for the classic aspect ratios (2.39 · 1.85 · 1.33) with a center crosshair — a director's viewfinder chart.
+      {% else %}A "movie barcode" — a whole film's frames compressed into thin stripes, here in monochrome.{% endif %}
+      The bar is fixed, so it stays put as this page scrolls.
+    </p>
+  </div>
+
+  <script>
+  (function(){
+    if ("{{ deco }}" === "timecode"){
+      var el = document.getElementById('tc'), f=0,s=0,m=0,h=0, p=function(n){return String(n).padStart(2,'0');};
+      setInterval(function(){
+        f++; if(f>=24){f=0;s++;} if(s>=60){s=0;m++;} if(m>=60){m=0;h++;}
+        el.textContent = p(h)+':'+p(m)+':'+p(s)+':'+p(f);
+      }, 1000/24);
+    }
+  })();
+  </script>
+</body>
+</html>

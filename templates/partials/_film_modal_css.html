@@ -1,0 +1,139 @@
+<style>
+  .modal[hidden]{display:none}
+  .modal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:1.5rem}
+  .modal__backdrop{position:absolute;inset:0;background:rgba(26,23,18,.5)}
+  .modal__panel{position:relative;background:var(--panel);border:1px solid var(--faint);border-radius:10px;
+    width:min(1120px,100%);max-height:calc(100vh - 3rem);overflow:auto;
+    box-shadow:0 24px 64px rgba(0,0,0,.28)}
+  .modal__close{position:absolute;top:.55rem;right:.7rem;width:2rem;height:2rem;display:flex;align-items:center;
+    justify-content:center;font-size:1.4rem;line-height:1;color:var(--ink-2);background:transparent;border:0;
+    border-radius:6px;cursor:pointer;transition:background .15s,color .15s}
+  .modal__close:hover{background:rgba(26,23,18,.06);color:var(--ink)}
+  .modal__inner{padding:clamp(1.6rem,3.2vw,2.8rem)}
+  /* film modal (mirrors the /lab film row) */
+  .modal__panel--film{width:min(820px,100%)}
+  .film{display:grid;grid-template-columns:138px 1fr;gap:1.7rem;align-items:start}
+  /* left column: poster + the collections list beneath it */
+  .film__side{display:flex;flex-direction:column;gap:1rem;min-width:0}
+  /* poster shown at its natural aspect ratio — never stretched */
+  .film__poster{display:block;border-radius:5px;overflow:hidden;box-shadow:0 3px 12px rgba(0,0,0,.18)}
+  .film__poster img{width:100%;height:auto;display:block}
+  .film__body{min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+  .film__title{font-weight:600;font-size:1.35rem;letter-spacing:-.01em;line-height:1.22;color:var(--ink);
+    overflow-wrap:break-word;overflow:visible}
+  .film__alt{font-family:var(--serif);font-style:italic;font-weight:400;font-size:1.02rem;line-height:1.3;
+    color:var(--ink-2);margin-top:.3rem;overflow-wrap:break-word}
+  .film__alt:empty{display:none}
+  .film__meta{font-family:var(--mono);font-size:.74rem;letter-spacing:.02em;color:var(--ink-2);
+    margin:.5rem 0 .9rem;display:flex;flex-wrap:wrap;gap:.35rem .7rem;align-items:center}
+  .film__meta .sep{opacity:.4}
+  .cent{color:var(--accent);border:1px solid rgba(158,27,27,.5);border-radius:20px;
+    padding:.05rem .45rem;font-size:.66rem;letter-spacing:.05em}
+  .film__just{font-size:1rem;line-height:1.58;color:var(--ink);margin:0}
+  .film__just:empty{display:none}
+  /* "Collections:" — every collection this film belongs to, as a plain
+     comma-separated line right under the director · country · year meta. */
+  /* negative top nets against .film__meta's .9rem bottom margin so this tucks
+     right under the meta row; small bottom margin keeps the description close.
+     (+3px nudges the row down slightly.) Font size matches the meta row (.74rem). */
+  .fm-also{margin:calc(-.55rem + 3px) 0 .35rem;font-family:var(--mono);font-size:.74rem;
+    letter-spacing:.02em;line-height:1.5}
+  .fm-also[hidden]{display:none}
+  /* label + names render identically to the meta row above: mono, .74rem,
+     weight 400, muted ink-2 — no weight/colour/family difference */
+  .fm-also__label{color:var(--ink-2)}
+  .fm-also__names{color:var(--ink-2)}
+  /* action buttons — kept on one row (scrolls if truly cramped), never wrapping */
+  .actions{margin-top:auto;padding-top:1.4rem;display:flex;flex-wrap:nowrap;overflow-x:auto;
+    gap:.4rem;align-items:center}
+  .act{display:inline-flex;flex:0 0 auto;align-items:center;gap:.38rem;font-family:var(--mono);
+    font-size:.66rem;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);
+    background:var(--canvas);border:1px solid var(--faint);border-radius:20px;padding:.38rem .64rem;
+    text-decoration:none;cursor:pointer;line-height:1;white-space:nowrap;
+    transition:color .15s,border-color .15s,background .15s}
+  .act:hover{color:var(--ink);border-color:var(--ink-2);background:#fff}
+  .act svg{width:13px;height:13px;flex:0 0 auto;stroke:currentColor;stroke-width:1.6;
+    fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .act--log{color:var(--canvas);border-color:var(--accent);background:var(--accent);font-weight:600}
+  .act--log:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+  /* already-logged state — green "Seen ✓" */
+  .act--log.is-seen{background:var(--goal);border-color:var(--goal)}
+  .act--log.is-seen:hover{background:var(--goal-dark);border-color:var(--goal-dark);color:#fff}
+  .act--log.is-open{filter:brightness(.9)}
+  @media (max-width:520px){ .film{grid-template-columns:104px 1fr;gap:1.1rem} }
+
+  /* ---- "Log it" barn-door fold: a rating panel that unfolds below the row ---- */
+  .logfold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .48s cubic-bezier(.4,0,.2,1)}
+  .logfold.is-open{grid-template-rows:1fr}
+  .logfold__inner{overflow:hidden;min-height:0}
+  .logfold__pad{margin-top:1.8rem;padding-top:1.7rem;border-top:1px solid var(--faint);
+    transform-origin:top center;opacity:0;transform:perspective(900px) rotateX(-16deg) translateY(-6px);
+    transition:opacity .4s ease .06s,transform .45s cubic-bezier(.34,1.2,.5,1) .06s}
+  .logfold.is-open .logfold__pad{opacity:1;transform:none}
+  .logfold__help{font-family:var(--mono);font-size:.66rem;letter-spacing:.13em;text-transform:uppercase;
+    color:var(--ink-2);margin:0 0 .6rem}
+
+  /* custom continuous 0–1 slider. Side padding gives the edge dots/thumb/numbers
+     room so they aren't clipped; top room holds the live value badge. */
+  .rateslider{position:relative;padding:2.4rem 1.2rem 2.2rem}
+  .rateslider__scale{display:flex;align-items:center}
+  .rateslider__track{position:relative;flex:1 1 auto;height:3px;border-radius:3px;background:var(--faint)}
+  /* live value readout, floating above the thumb */
+  .rateslider__value{position:absolute;top:-2rem;transform:translateX(-50%);font-family:var(--mono);
+    font-size:.7rem;font-weight:600;letter-spacing:.02em;color:var(--canvas);background:var(--goal);
+    padding:.16rem .42rem;border-radius:4px;white-space:nowrap;pointer-events:none;z-index:4;
+    transition:left .18s ease}
+  .rateslider.is-drag .rateslider__value{transition:none}
+  .rateslider__fill{position:absolute;left:0;top:0;bottom:0;width:50%;border-radius:3px;background:var(--goal);
+    transition:width .18s ease}
+  /* the user's average rating — a red reference tick + short label */
+  /* a red line rising from the track up to the label, kept clear of the thumb
+     and value badge so the "My avg rating" label never overlaps the circle */
+  .rateslider__avg{position:absolute;top:calc(50% + 4px);transform:translate(-50%,-100%);z-index:2;
+    width:2px;height:2.6rem;background:var(--accent);border-radius:2px;pointer-events:none}
+  .rateslider__avg[hidden]{display:none}
+  .rateslider__avg-label{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);
+    font-family:var(--mono);font-size:.52rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--accent);white-space:nowrap}
+  .rateslider__stop{position:absolute;top:50%;width:12px;height:12px;padding:0;border-radius:50%;cursor:pointer;
+    transform:translate(-50%,-50%);background:var(--panel);border:2px solid var(--faint);
+    transition:border-color .15s,background .15s;z-index:2}
+  .rateslider__stop:hover{border-color:var(--goal)}
+  .rateslider__stop.is-reached{border-color:var(--goal);background:var(--goal)}
+  .rateslider__thumb{position:absolute;top:50%;left:50%;width:22px;height:22px;border-radius:50%;
+    transform:translate(-50%,-50%);background:var(--goal);border:3px solid var(--panel);cursor:grab;
+    box-shadow:0 2px 8px rgba(0,0,0,.28);z-index:3;transition:left .18s ease,box-shadow .15s}
+  .rateslider__thumb:hover{box-shadow:0 3px 12px rgba(0,0,0,.34)}
+  .rateslider__thumb:focus-visible{outline:none;box-shadow:0 0 0 4px rgba(28,110,98,.3),0 2px 8px rgba(0,0,0,.28)}
+  .rateslider.is-drag .rateslider__thumb{cursor:grabbing;transition:box-shadow .15s}
+  .rateslider.is-drag .rateslider__fill{transition:none}
+  .rateslider__num{position:absolute;top:1.05rem;transform:translateX(-50%);font-family:var(--mono);
+    font-size:.62rem;letter-spacing:.04em;color:var(--ink-2);white-space:nowrap}
+
+  /* legend that replaces the tooltips — explains 0.00 / 0.50 / 1.00 in a tinted
+     box, with the Save button below it running the box's full width */
+  .logfold__body{margin-top:1.2rem}
+  .ratekey{margin:0;display:flex;flex-direction:column;gap:.85rem;
+    background:var(--canvas);border:1px solid var(--faint);border-radius:8px;padding:1.15rem 1.3rem}
+  .ratekey__row{display:grid;grid-template-columns:2.9rem 1fr;gap:.85rem;align-items:baseline}
+  .ratekey__k{margin:0;font-family:var(--mono);font-size:.74rem;font-weight:600;color:var(--goal);
+    font-variant-numeric:tabular-nums}
+  .ratekey__v{margin:0;font-size:.8rem;line-height:1.5;color:var(--ink-2)}
+  .ratekey__name{color:var(--ink)}
+  .logfold__actions{margin-top:1.2rem}
+  .logfold__save{width:100%;display:inline-flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:.68rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--canvas);background:var(--goal);border:1px solid var(--goal);border-radius:8px;
+    padding:.78rem;cursor:pointer;transition:background .15s,border-color .15s}
+  .logfold__save:hover{background:var(--goal-dark);border-color:var(--goal-dark)}
+  .logfold__save[disabled]{opacity:.55;cursor:default}
+  /* subtle "Unlog this film" link (only shown for already-logged films) */
+  .logfold__unlog{display:block;margin:.85rem auto 0;background:none;border:0;padding:.2rem .4rem;cursor:pointer;
+    font-family:var(--mono);font-size:.58rem;font-weight:500;letter-spacing:.11em;text-transform:uppercase;
+    color:var(--ink-2);transition:color .12s}
+  .logfold__unlog:hover{color:var(--accent);text-decoration:underline}
+  .logfold__unlog[disabled]{opacity:.5;cursor:default}
+  /* display:block above beats the UA [hidden] rule — restore it so the unlog
+     link stays hidden until a film is actually logged */
+  .logfold__unlog[hidden]{display:none}
+</style>

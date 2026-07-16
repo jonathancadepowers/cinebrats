@@ -1,0 +1,228 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Films · CineBrats Admin{% endblock %}
+{% block heading %}Films{% endblock %}
+{% block nav_films %}active{% endblock %}
+
+{% block content %}
+  {% csrf_token %}
+  <div class="d-flex align-items-center mb-3">
+    <p class="text-secondary mb-0">{{ films|length }} film{{ films|length|pluralize }}</p>
+    <a href="{% url 'siteadmin:film_add' %}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> Add film</a>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="width:46px"></th>
+            <th>Title</th>
+            <th class="pe-5">In collections</th>
+            <th class="pe-5">TMDB synced</th>
+            <th class="ps-4">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in films %}
+          <tr>
+            <td>
+              {% if f.poster_url %}
+                <img src="{{ f.poster_url }}" alt="" width="36" class="rounded" style="display:block">
+              {% else %}
+                <span class="text-secondary"><i class="bi bi-film"></i></span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{{ f.tmdb_url }}" target="_blank" rel="noopener" class="text-decoration-none fw-semibold">{{ f.title }}</a>
+              <span class="text-secondary">({{ f.release_date.year }})</span>
+            </td>
+            <td class="pe-5">
+              <button type="button" class="btn btn-link p-0 fw-semibold text-decoration-none" data-film-cols
+                      data-url="{% url 'siteadmin:film_collections' f.pk %}"
+                      data-add-url="{% url 'siteadmin:film_collection_add' f.pk %}"
+                      data-remove-url="{% url 'siteadmin:film_collection_remove' f.pk %}">{{ f.nmemb }}</button>
+            </td>
+            <td class="small pe-5">
+              {{ f.tmdb_synced_at|date:"M j, Y" }}
+              {% if f.is_stale %}<span class="badge text-bg-warning ms-1" title="Older than 6 months">stale</span>{% endif %}
+            </td>
+            <td class="ps-4">
+              <div class="d-inline-flex gap-1">
+                <form method="post" action="{% url 'siteadmin:film_refresh' f.pk %}" class="m-0">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-light border text-secondary px-2" title="Refresh from TMDB"><i class="bi bi-arrow-clockwise"></i></button>
+                </form>
+                <button type="button" class="btn btn-sm btn-light border text-danger px-2" title="Delete film" data-del-film
+                        data-name="{{ f.title }}" data-memb="{{ f.nmemb }}" data-seen="{{ f.nseen }}"
+                        data-url="{% url 'siteadmin:film_delete' f.pk %}"><i class="bi bi-trash"></i></button>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-center text-secondary py-4">No films yet. <a href="{% url 'siteadmin:film_add' %}">Add one from TMDB.</a></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# ---- membership modal ---- #}
+  <div class="modal fade" id="filmColsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Collections — <span id="fcTitle" class="fw-normal fst-italic"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <ul class="list-group list-group-flush mb-3" id="fcList"></ul>
+          <p class="text-secondary small d-none" id="fcEmpty">Not in any collection yet.</p>
+          <form class="d-flex gap-2" id="fcAddForm">
+            <select class="form-select form-select-sm" id="fcAddSelect"></select>
+            <button type="submit" class="btn btn-sm btn-primary text-nowrap" id="fcAddBtn">Add</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ---- delete modal ---- #}
+  <div class="modal fade" id="delFilmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Delete film</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          Permanently delete <strong id="delFilmName"></strong>? This cannot be undone.
+          <div id="delFilmWarn" class="alert alert-warning small mt-3 mb-0 d-none"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <form method="post" id="delFilmForm">{% csrf_token %}<button type="submit" class="btn btn-danger">Delete film</button></form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function(){
+    var csrf = document.querySelector('input[name=csrfmiddlewaretoken]').value;
+
+    // ---- delete modal ----
+    var delModal = new bootstrap.Modal(document.getElementById('delFilmModal'));
+    var delForm = document.getElementById('delFilmForm');
+    var delName = document.getElementById('delFilmName');
+    var delWarn = document.getElementById('delFilmWarn');
+    document.querySelectorAll('[data-del-film]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        delForm.action = btn.getAttribute('data-url');
+        delName.textContent = btn.getAttribute('data-name');
+        var memb = parseInt(btn.getAttribute('data-memb'), 10) || 0;
+        var seen = parseInt(btn.getAttribute('data-seen'), 10) || 0;
+        if (memb > 0 || seen > 0) {
+          var parts = [];
+          if (memb > 0) parts.push('remove it from ' + memb + ' collection' + (memb === 1 ? '' : 's'));
+          if (seen > 0) parts.push('erase ' + seen + ' user log' + (seen === 1 ? '' : 's') + ' of it');
+          delWarn.textContent = 'This will also ' + parts.join(' and ') + '.';
+          delWarn.classList.remove('d-none');
+        } else {
+          delWarn.classList.add('d-none');
+        }
+        delModal.show();
+      });
+    });
+
+    // ---- membership modal ----
+    var colsModal = new bootstrap.Modal(document.getElementById('filmColsModal'));
+    var fcTitle = document.getElementById('fcTitle');
+    var fcList = document.getElementById('fcList');
+    var fcEmpty = document.getElementById('fcEmpty');
+    var fcSelect = document.getElementById('fcAddSelect');
+    var fcAddForm = document.getElementById('fcAddForm');
+    var current = null;  // {url, addUrl, removeUrl, btn}
+
+    function post(url, collectionId){
+      var body = new URLSearchParams();
+      body.append('collection', collectionId);
+      return fetch(url, {
+        method: 'POST',
+        headers: {'X-CSRFToken': csrf, 'Content-Type': 'application/x-www-form-urlencoded'},
+        body: body.toString(),
+      });
+    }
+
+    function render(data){
+      fcTitle.textContent = data.film_title;
+      fcList.innerHTML = '';
+      if (data.memberships.length === 0){
+        fcEmpty.classList.remove('d-none');
+      } else {
+        fcEmpty.classList.add('d-none');
+        data.memberships.forEach(function(m){
+          var li = document.createElement('li');
+          li.className = 'list-group-item d-flex align-items-center gap-2 px-0';
+          var lbl = document.createElement('div');
+          lbl.className = 'flex-grow-1';
+          lbl.innerHTML = '<span class="badge text-bg-light border me-2">' + m.lens + '</span>' + m.name +
+            (m.honorable ? ' <span class="badge text-bg-secondary ms-1">honorable</span>' : '');
+          var rm = document.createElement('button');
+          rm.className = 'btn btn-sm btn-light border text-danger px-2';
+          rm.title = 'Remove from collection';
+          rm.innerHTML = '<i class="bi bi-x-lg"></i>';
+          rm.addEventListener('click', function(){
+            rm.disabled = true;
+            post(current.removeUrl, m.id).then(function(){ refresh(); });
+          });
+          li.appendChild(lbl);
+          li.appendChild(rm);
+          fcList.appendChild(li);
+        });
+      }
+      fcSelect.innerHTML = '';
+      if (data.available.length === 0){
+        var opt = document.createElement('option');
+        opt.textContent = 'In every collection';
+        fcSelect.appendChild(opt);
+        fcSelect.disabled = true;
+        document.getElementById('fcAddBtn').disabled = true;
+      } else {
+        fcSelect.disabled = false;
+        document.getElementById('fcAddBtn').disabled = false;
+        data.available.forEach(function(c){
+          var opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.lens + ' — ' + c.name;
+          fcSelect.appendChild(opt);
+        });
+      }
+      if (current.btn) current.btn.textContent = data.memberships.length;
+    }
+
+    function refresh(){
+      return fetch(current.url).then(function(r){ return r.json(); }).then(render);
+    }
+
+    document.querySelectorAll('[data-film-cols]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        current = {
+          url: btn.getAttribute('data-url'),
+          addUrl: btn.getAttribute('data-add-url'),
+          removeUrl: btn.getAttribute('data-remove-url'),
+          btn: btn,
+        };
+        refresh().then(function(){ colsModal.show(); });
+      });
+    });
+
+    fcAddForm.addEventListener('submit', function(e){
+      e.preventDefault();
+      if (!current || fcSelect.disabled) return;
+      var id = fcSelect.value;
+      document.getElementById('fcAddBtn').disabled = true;
+      post(current.addUrl, id).then(function(){ refresh(); });
+    });
+  })();
+</script>
+{% endblock %}

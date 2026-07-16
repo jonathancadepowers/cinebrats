@@ -1,0 +1,36 @@
+{% comment %}
+PLACEHOLDER UI — barebones and disposable. Styled only by Pico.css (classless),
+loaded from CDN. Keep markup as plain semantic HTML (no framework classes) so
+this whole layer can be replaced cleanly at the real design stage.
+{% endcomment %}
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CineBrats (dev){% endblock %}</title>
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+</head>
+<body>
+  <nav class="container">
+    <ul>
+      <li><strong><a href="/">CineBrats</a></strong></li>
+    </ul>
+    <ul>
+      <li><a href="{% url 'faq' %}">FAQ</a></li>
+      <li><a href="{% url 'settings_overview' %}">Settings</a></li>
+      <li><a href="/admin/">Admin</a></li>
+    </ul>
+  </nav>
+  <main class="container">
+    {% if messages %}
+      {% for message in messages %}
+        <p><mark>{{ message }}</mark></p>
+      {% endfor %}
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

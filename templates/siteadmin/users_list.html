@@ -1,0 +1,105 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Users · CineBrats Admin{% endblock %}
+{% block heading %}Users{% endblock %}
+{% block nav_users %}active{% endblock %}
+
+{% block content %}
+  <p class="text-secondary mb-3">{{ users|length }} user{{ users|length|pluralize }}</p>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Email</th>
+            <th>Name</th>
+            <th>Logins</th>
+            <th>Roles</th>
+            <th>Status</th>
+            <th>Last login</th>
+            <th>Joined</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr{% if not u.is_active %} class="table-secondary text-muted"{% endif %}>
+            <td class="fw-semibold">{{ u.email }}</td>
+            <td>{{ u.get_full_name|default:"—" }}</td>
+            <td>
+              {% for p in u.logins %}<span class="badge text-bg-light border text-dark me-1"><i class="bi bi-{{ p }}"></i> {{ p|capfirst }}</span>{% empty %}<span class="text-secondary small">—</span>{% endfor %}
+            </td>
+            <td>
+              {% if u.is_superuser %}<span class="badge text-bg-danger">Super</span>{% endif %}
+              {% if u.is_staff %}<span class="badge text-bg-primary">Staff</span>{% endif %}
+              {% if not u.is_staff and not u.is_superuser %}<span class="text-secondary small">member</span>{% endif %}
+            </td>
+            <td>
+              {% if u.is_active %}<span class="badge text-bg-success-subtle text-success border border-success-subtle">Active</span>
+              {% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}
+            </td>
+            <td class="small">{{ u.last_login|date:"M j, Y · g:i A"|default:"never" }}</td>
+            <td class="small">{{ u.date_joined|date:"M j, Y" }}</td>
+            <td class="text-end">
+              {% if u.pk == request.user.pk %}
+                <span class="text-secondary small">This is you</span>
+              {% else %}
+              <div class="d-inline-flex gap-2">
+                <form method="post" action="{% url 'siteadmin:user_toggle_active' u.pk %}" class="m-0">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-secondary">{% if u.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+                </form>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-del-user data-email="{{ u.email }}" data-url="{% url 'siteadmin:user_delete' u.pk %}">Delete</button>
+              </div>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" class="text-center text-secondary py-4">No users.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# shared delete-confirm modal #}
+  <div class="modal fade" id="delUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Delete user</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          Permanently delete <strong id="delUserEmail"></strong> and all their logged films,
+          ratings, and goals? This cannot be undone.
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <form method="post" id="delUserForm">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger">Delete user</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function(){
+    var modalEl = document.getElementById('delUserModal');
+    var modal = new bootstrap.Modal(modalEl);
+    var form = document.getElementById('delUserForm');
+    var emailEl = document.getElementById('delUserEmail');
+    document.querySelectorAll('[data-del-user]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        form.action = btn.getAttribute('data-url');
+        emailEl.textContent = btn.getAttribute('data-email');
+        modal.show();
+      });
+    });
+  })();
+</script>
+{% endblock %}

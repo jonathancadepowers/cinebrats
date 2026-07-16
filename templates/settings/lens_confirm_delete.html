@@ -1,0 +1,13 @@
+{% extends "base_pico.html" %}
+{% block title %}Delete Lens — CineBrats{% endblock %}
+
+{% block content %}
+  <h1>Delete Lens</h1>
+  <p>Delete “{{ object }}”? It has {{ object.collections.count }} collection(s).</p>
+  <p><em>Lenses with collections can’t be deleted until those are removed.</em></p>
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit">Delete</button>
+    <a href="{% url 'settings_overview' %}">Cancel</a>
+  </form>
+{% endblock %}

@@ -1,0 +1,316 @@
+<script>
+// CBToast(prefix, boldName, suffix, kind) — kind 'remove' uses the muted dot.
+window.CBToast = (function(){
+  var elx = document.querySelector('[data-toast]'), timer;
+  return function(prefix, name, suffix, kind){
+    if (!elx) return;
+    elx.className = 'toast' + (kind === 'remove' ? ' toast--remove' : '');
+    elx.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>';
+    var m = elx.lastChild;
+    m.appendChild(document.createTextNode(prefix || ''));
+    if (name){ var b = document.createElement('b'); b.textContent = name; m.appendChild(b); }
+    if (suffix) m.appendChild(document.createTextNode(suffix));
+    void elx.offsetWidth; elx.classList.add('is-on');
+    clearTimeout(timer); timer = setTimeout(function(){ elx.classList.remove('is-on'); }, 5600);
+  };
+})();
+
+// Film modal: open by clicking a film tile; fill from the tile's data-* fields.
+(function(){
+  var fm = document.getElementById('film-modal');
+  if (!fm) return;
+  function esc(s){ return (s || '').replace(/[&<>"]/g, function(ch){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]; }); }
+  function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
+  var el = {
+    poster: document.getElementById('fm-poster'), plink: document.getElementById('fm-poster-link'),
+    title: document.getElementById('fm-title'), alt: document.getElementById('fm-alt'),
+    meta: document.getElementById('fm-meta'), just: document.getElementById('fm-just'),
+    reviews: document.getElementById('fm-reviews'), credits: document.getElementById('fm-credits'),
+    trailer: document.getElementById('fm-trailer'), analysis: document.getElementById('fm-analysis'),
+    watch: document.getElementById('fm-watch'), panel: fm.querySelector('.modal__panel'),
+    also: document.getElementById('fm-also'), alsoChips: document.getElementById('fm-also-chips')
+  };
+  var curFilmId = null, curTitle = '', curSeen = false, curRating = NaN;
+  function close(){ fm.hidden = true; closeFold(); }
+  function open(t){
+    var d = t.dataset;
+    if (d.poster){ el.poster.src = d.poster; el.poster.alt = (d.title || '') + ' poster'; el.poster.style.display = ''; }
+    else { el.poster.removeAttribute('src'); el.poster.style.display = 'none'; }
+    el.plink.href = d.tmdb || '#';
+    el.title.textContent = d.title || '';
+    el.alt.textContent = (d.alt && d.alt !== d.title) ? d.alt : '';
+    var bits = [];
+    if (d.dir) bits.push('<span>' + esc(d.dir) + '</span>');
+    if (d.country) bits.push('<span>' + esc(d.country) + '</span>');
+    if (d.year) bits.push('<span>' + esc(d.year) + '</span>');
+    el.meta.innerHTML = bits.join('<span class="sep">·</span>');
+    el.just.textContent = d.just || '';
+    // "Appears in" — every collection this film belongs to (hidden if none).
+    var others = [];
+    try { others = JSON.parse(d.collections || '[]'); } catch (e) {}
+    if (others.length) {
+      el.alsoChips.textContent = others.join(', ');
+      el.also.hidden = false;
+    } else {
+      el.alsoChips.textContent = '';
+      el.also.hidden = true;
+    }
+    el.reviews.href = d.reviews || '#';
+    el.credits.href = d.tmdb || '#';
+    el.trailer.href = d.trailer || '#';
+    el.analysis.href = d.analysis || '#';
+    el.watch.href = d.watch || '#';
+    curFilmId = d.filmId || null;
+    curTitle = d.title || '';
+    curSeen = !!d.seen;
+    curRating = parseFloat(d.rating);
+    setLogButton(curSeen);       // "Log it" vs green "Seen ✓"
+    resetFold();                 // every film opens with the panel folded shut
+    fm.hidden = false;
+    if (el.panel) el.panel.scrollTop = 0;
+  }
+  document.querySelectorAll('[data-film]').forEach(function(t){
+    t.addEventListener('click', function(){ open(t); });
+    t.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); open(t); } });
+  });
+  // My Goals: the poster + title open the same film modal, reading data from
+  // the parent .goalfilm. Delegated so re-rendered columns keep working.
+  document.addEventListener('click', function(e){
+    var t = e.target.closest('.goalfilm__open'); if (!t) return;
+    e.preventDefault(); var g = t.closest('.goalfilm'); if (g) open(g);
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var t = e.target.closest && e.target.closest('.goalfilm__open'); if (!t) return;
+    e.preventDefault(); var g = t.closest('.goalfilm'); if (g) open(g);
+  });
+  // ---- "Log it" fold + continuous 0–1 resonance slider ----
+  var TICKS = [0, 0.25, 0.5, 0.75, 1.0];   // reference dots that fill as passed
+  var logBtn = fm.querySelector('.act--log'),
+      fold = fm.querySelector('[data-logfold]'),
+      foldInner = fold && fold.querySelector('.logfold__inner'),
+      slider = fm.querySelector('[data-rateslider]'),
+      track = slider && slider.querySelector('[data-track]'),
+      thumb = slider && slider.querySelector('[data-thumb]'),
+      fill = slider && slider.querySelector('[data-fill]'),
+      badge = slider && slider.querySelector('[data-value-badge]'),
+      marker = slider && slider.querySelector('[data-avg-marker]'),
+      saveBtn = fm.querySelector('[data-log-save]'),
+      unlogBtn = fm.querySelector('[data-log-unlog]'),
+      stops = slider ? Array.prototype.slice.call(slider.querySelectorAll('.rateslider__stop')) : [];
+  var val = 0.5;
+  var avgVal = slider ? parseFloat(slider.dataset.avg) : NaN;
+  var avgN = slider ? (parseInt(slider.dataset.avgN, 10) || 0) : 0;
+  // Show the user's average as a reference tick — only once it's meaningful (>= 10 rated).
+  function renderAvg(){
+    if (!marker) return;
+    if (avgN >= 10 && !isNaN(avgVal)){ marker.style.left = (avgVal * 100) + '%'; marker.hidden = false; }
+    else { marker.hidden = true; }
+  }
+  function setValue(v){
+    v = Math.max(0, Math.min(1, v));
+    val = Math.round(v * 100) / 100;   // two decimals
+    var pct = val * 100;
+    if (thumb) thumb.style.left = pct + '%';
+    if (fill) fill.style.width = pct + '%';
+    if (badge){ badge.style.left = pct + '%'; badge.textContent = val.toFixed(2); }
+    stops.forEach(function(s, j){ s.classList.toggle('is-reached', val >= TICKS[j] - 0.0001); });
+    if (thumb){
+      thumb.setAttribute('aria-valuenow', val);
+      thumb.setAttribute('aria-valuetext', val.toFixed(2));
+    }
+  }
+  function valFromX(x){
+    var r = track.getBoundingClientRect();
+    return r.width ? (x - r.left) / r.width : 0;
+  }
+  function openFold(){
+    if (!fold) return;
+    fold.classList.add('is-open');
+    if (logBtn) logBtn.classList.add('is-open');
+    setValue(val);
+    // once the reveal finishes, let tooltips/badge escape the fold's clip
+    setTimeout(function(){ if (foldInner && fold.classList.contains('is-open')) foldInner.style.overflow = 'visible'; }, 520);
+  }
+  function closeFold(){
+    if (!fold) return;
+    if (foldInner) foldInner.style.overflow = '';   // re-clip before collapsing
+    fold.classList.remove('is-open');
+    if (logBtn) logBtn.classList.remove('is-open');
+  }
+  var SAVE_LABEL = 'Log Film and Recalculate My Cinephilia Score';
+  var UPDATE_LABEL = 'Update My Rating for this Film';
+  function saveLabel(){ return curSeen ? UPDATE_LABEL : SAVE_LABEL; }
+  var CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></svg>',
+      PLUS_SVG = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>';
+  // Swap the "Log it" action to a green "Seen ✓" once the film is logged.
+  function setLogButton(seen){
+    if (!logBtn) return;
+    logBtn.classList.toggle('is-seen', !!seen);
+    logBtn.innerHTML = (seen ? CHECK_SVG + 'Seen' : PLUS_SVG + 'Log it');
+    logBtn.title = seen ? 'Seen — click to change your rating' : 'Log this film as seen';
+  }
+  function resetFold(){
+    closeFold();
+    if (saveBtn){ saveBtn.disabled = false; saveBtn.textContent = saveLabel(); }
+    if (unlogBtn){ unlogBtn.disabled = false; unlogBtn.hidden = !curSeen; }   // only for logged films
+    // preset the slider to the existing rating when the film is already logged
+    setValue((curSeen && !isNaN(curRating)) ? curRating : 0.5);
+  }
+  // Update the top-bar Cinephilia Score in place, and flash it ONLY if the
+  // value actually changed (a rating update leaves the score untouched).
+  function bumpScore(score){
+    var v = document.querySelector('.scoreband .val'), band = document.querySelector('.scoreband');
+    if (!v || score == null) return;
+    var label = score + ' points';
+    var changed = v.textContent !== label;
+    v.textContent = label;
+    if (changed && band){ band.classList.remove('is-bump'); void band.offsetWidth; band.classList.add('is-bump');
+      setTimeout(function(){ band.classList.remove('is-bump'); }, 1900); }
+  }
+  // A Collection is "complete" once every film is seen: swap its seen/unseen
+  // pair for the single green "I've Completed this Collection" pill (and back).
+  function syncComplete(card){
+    var stats = card.querySelector('.coll__stats');
+    if (!stats) return;
+    var sb = stats.querySelector('.coll__stat--seen b'), ub = stats.querySelector('.coll__stat--unseen b');
+    var seen = parseInt(sb && sb.textContent, 10) || 0;
+    var unseen = parseInt(ub && ub.textContent, 10) || 0;
+    stats.classList.toggle('is-complete', unseen === 0 && seen > 0);
+  }
+  // Push every underlying-page figure the log affects (no reload): the "My
+  // Numbers" statbox, and — if the film is newly seen — the film tiles (seen
+  // colour) and each containing Collection card's seen / not-seen counts.
+  function applyLogUpdates(j){
+    ['seen_count', 'not_seen', 'points_left', 'goal_progress'].forEach(function(k){
+      if (j[k] == null) return;
+      var elx = document.querySelector('[data-num="' + k + '"]');
+      if (elx) elx.textContent = j[k];
+    });
+    if (j.created && curFilmId != null){
+      document.querySelectorAll('.coll__tile[data-film-id="' + curFilmId + '"]').forEach(function(tile){
+        if (tile.classList.contains('coll__tile--seen')) return;
+        tile.classList.add('coll__tile--seen');
+        var card = tile.closest('.coll');
+        if (!card) return;
+        var sb = card.querySelector('.coll__stat--seen b'), ub = card.querySelector('.coll__stat--unseen b');
+        if (sb) sb.textContent = (parseInt(sb.textContent, 10) || 0) + 1;
+        if (ub) ub.textContent = Math.max(0, (parseInt(ub.textContent, 10) || 0) - 1);
+        syncComplete(card);
+      });
+    }
+  }
+  // The inverse — the film is no longer seen: statbox figures from the server,
+  // tiles lose the seen colour, and each Collection card's counts step back.
+  function applyUnlogUpdates(j){
+    ['seen_count', 'not_seen', 'points_left', 'goal_progress'].forEach(function(k){
+      if (j[k] == null) return;
+      var elx = document.querySelector('[data-num="' + k + '"]');
+      if (elx) elx.textContent = j[k];
+    });
+    if (curFilmId != null){
+      document.querySelectorAll('.coll__tile[data-film-id="' + curFilmId + '"]').forEach(function(tile){
+        if (!tile.classList.contains('coll__tile--seen')) return;
+        tile.classList.remove('coll__tile--seen');
+        var card = tile.closest('.coll');
+        if (!card) return;
+        var sb = card.querySelector('.coll__stat--seen b'), ub = card.querySelector('.coll__stat--unseen b');
+        if (sb) sb.textContent = Math.max(0, (parseInt(sb.textContent, 10) || 0) - 1);
+        if (ub) ub.textContent = (parseInt(ub.textContent, 10) || 0) + 1;
+        syncComplete(card);
+      });
+    }
+  }
+
+  if (unlogBtn){
+    unlogBtn.addEventListener('click', function(){
+      if (!curFilmId || unlogBtn.disabled) return;
+      unlogBtn.disabled = true;
+      fetch('/films/' + curFilmId + '/unlog/', { method: 'POST', headers: { 'X-CSRFToken': csrf() } })
+        .then(function(r){ return r.json().catch(function(){ return {}; }); })
+        .then(function(j){
+          if (j && j.ok){
+            document.querySelectorAll('[data-film-id="' + curFilmId + '"]').forEach(function(el){
+              el.setAttribute('data-seen', ''); el.setAttribute('data-rating', '');
+            });
+            applyUnlogUpdates(j);
+            if (window.CBrefreshGoals) window.CBrefreshGoals();   // film may return as a rec
+            bumpScore(j.score);
+            window.CBToast('Unlogged ', curTitle, ' — removed from your seen films.', 'remove');
+            close();
+          } else { unlogBtn.disabled = false; }
+        })
+        .catch(function(){ unlogBtn.disabled = false; });
+    });
+  }
+
+  if (logBtn){
+    logBtn.addEventListener('click', function(e){
+      e.preventDefault();
+      if (fold.classList.contains('is-open')) closeFold(); else openFold();
+    });
+  }
+  if (track){
+    var dragging = false;
+    function move(e){ if (dragging){ setValue(valFromX(e.clientX)); } }
+    track.addEventListener('pointerdown', function(e){
+      e.preventDefault(); dragging = true; slider.classList.add('is-drag');
+      setValue(valFromX(e.clientX));
+      if (thumb) thumb.focus();
+      try { track.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    track.addEventListener('pointermove', move);
+    track.addEventListener('pointerup', function(){ dragging = false; slider.classList.remove('is-drag'); });
+    track.addEventListener('pointercancel', function(){ dragging = false; slider.classList.remove('is-drag'); });
+  }
+  if (thumb){
+    thumb.addEventListener('keydown', function(e){
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowDown'){ e.preventDefault(); setValue(val - 0.01); }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowUp'){ e.preventDefault(); setValue(val + 0.01); }
+      else if (e.key === 'PageDown'){ e.preventDefault(); setValue(val - 0.1); }
+      else if (e.key === 'PageUp'){ e.preventDefault(); setValue(val + 0.1); }
+      else if (e.key === 'Home'){ e.preventDefault(); setValue(0); }
+      else if (e.key === 'End'){ e.preventDefault(); setValue(1); }
+    });
+  }
+  if (saveBtn){
+    saveBtn.addEventListener('click', function(){
+      if (!curFilmId || saveBtn.disabled) return;
+      var rating = val;
+      saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+      var body = 'rating=' + encodeURIComponent(rating.toFixed(2));
+      fetch('/films/' + curFilmId + '/log/', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body
+      })
+        .then(function(r){ return r.json().catch(function(){ return {}; }); })
+        .then(function(j){
+          if (j && j.ok){
+            if (j.created) window.CBToast('Logged ', curTitle, ' — rated ' + rating.toFixed(2) + '.', 'add');
+            else window.CBToast('Rating updated for ', curTitle, ' — now ' + rating.toFixed(2) + '.', 'add');
+            // refresh the average marker from the server's new count/avg
+            if (typeof j.log_count === 'number'){ avgN = j.log_count; avgVal = (j.log_avg == null ? NaN : j.log_avg); renderAvg(); }
+            // mark every element for this film as seen at the saved rating, so
+            // reopening its modal shows the green "Seen" state + preset slider
+            document.querySelectorAll('[data-film-id="' + curFilmId + '"]').forEach(function(el){
+              el.setAttribute('data-seen', '1'); el.setAttribute('data-rating', rating.toFixed(2));
+            });
+            applyLogUpdates(j);          // seen tiles + counts + statbox numbers
+            if (window.CBrefreshGoals) window.CBrefreshGoals();   // re-evaluate goal recs
+            bumpScore(j.score, j.pct);   // live-update + flash the top-bar score
+            saveBtn.disabled = false; saveBtn.textContent = SAVE_LABEL;
+            close();   // dismiss the whole film modal back to the page
+          } else {
+            saveBtn.disabled = false; saveBtn.textContent = SAVE_LABEL;
+          }
+        })
+        .catch(function(){ saveBtn.disabled = false; saveBtn.textContent = SAVE_LABEL; });
+    });
+  }
+  renderAvg();
+
+  fm.querySelectorAll('[data-close]').forEach(function(el2){ el2.addEventListener('click', close); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !fm.hidden) close(); });
+})();
+</script>

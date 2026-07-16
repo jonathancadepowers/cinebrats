@@ -1,0 +1,81 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Add film · CineBrats Admin{% endblock %}
+{% block heading %}Add film{% endblock %}
+{% block nav_films %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:films_list' %}" class="text-decoration-none">Films</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Add</li>
+    </ol>
+  </nav>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <h6 class="card-title mb-3">Search TMDB</h6>
+          <form method="get" action="{% url 'siteadmin:film_add' %}" class="d-flex gap-2 mb-3">
+            <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Film title…" autofocus>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Search</button>
+          </form>
+
+          {% if error %}<div class="alert alert-danger small">{{ error }}</div>{% endif %}
+
+          {% if q %}
+            {% if results %}
+              <ul class="list-group list-group-flush">
+                {% for r in results %}
+                <li class="list-group-item d-flex align-items-center gap-3 px-0">
+                  {% if r.poster_url %}
+                    <img src="{{ r.poster_url }}" alt="" width="40" class="rounded">
+                  {% else %}
+                    <span class="text-secondary" style="width:40px;text-align:center"><i class="bi bi-film"></i></span>
+                  {% endif %}
+                  <div class="flex-grow-1">
+                    <div class="fw-semibold">{{ r.title }} <span class="text-secondary fw-normal">({{ r.year|default:"—" }})</span></div>
+                    <div class="small text-secondary"><code>tmdb:{{ r.tmdb_id }}</code></div>
+                  </div>
+                  {% if r.in_db %}
+                    <span class="badge text-bg-light border">Already added</span>
+                  {% endif %}
+                  <form method="post" action="{% url 'siteadmin:film_sync' %}" class="m-0">
+                    {% csrf_token %}
+                    <input type="hidden" name="tmdb_id" value="{{ r.tmdb_id }}">
+                    <button type="submit" class="btn btn-sm {% if r.in_db %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}">
+                      {% if r.in_db %}Re-sync{% else %}Add{% endif %}
+                    </button>
+                  </form>
+                </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="text-secondary mb-0">No results for “{{ q }}.”</p>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <h6 class="card-title mb-3">Add by TMDB ID</h6>
+          <p class="small text-secondary">If you already know the film's TMDB id, ingest it directly.</p>
+          <form method="post" action="{% url 'siteadmin:film_sync' %}">
+            {% csrf_token %}
+            <div class="input-group">
+              <span class="input-group-text">tmdb:</span>
+              <input type="number" name="tmdb_id" class="form-control" placeholder="e.g. 550" required>
+            </div>
+            <button type="submit" class="btn btn-primary mt-3 w-100">Ingest</button>
+          </form>
+          <p class="small text-secondary mt-3 mb-0">
+            Ingestion pulls title, director, country, release date and poster from TMDB. A film with no TMDB release date is refused.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

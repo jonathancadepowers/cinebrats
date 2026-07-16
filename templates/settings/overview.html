@@ -1,0 +1,37 @@
+{% extends "base_pico.html" %}
+{% block title %}Settings — CineBrats{% endblock %}
+
+{% block content %}
+  <h1>Settings</h1>
+
+  <h2>Lenses &amp; Collections</h2>
+  <p><a href="{% url 'lens_add' %}">+ Add Lens</a></p>
+
+  {% for lens in lenses %}
+    <article>
+      <header>
+        <strong>{{ lens.name }}</strong> <small>/{{ lens.slug }}/</small>
+        — <a href="{% url 'lens_edit' lens.pk %}">edit</a>
+        · <a href="{% url 'lens_delete' lens.pk %}">delete</a>
+      </header>
+
+      {% if lens.collections.all %}
+        <ul>
+          {% for c in lens.collections.all %}
+            <li>
+              {{ c.name }} <small>/{{ c.slug }}/</small>
+              — <a href="{% url 'collection_edit' c.pk %}">edit</a>
+              · <a href="{% url 'collection_delete' c.pk %}">delete</a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p><em>No collections yet.</em></p>
+      {% endif %}
+
+      <a href="{% url 'collection_add' %}?lens={{ lens.pk }}">+ Add Collection to {{ lens.name }}</a>
+    </article>
+  {% empty %}
+    <p>No lenses.</p>
+  {% endfor %}
+{% endblock %}

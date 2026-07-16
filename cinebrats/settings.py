@@ -37,13 +37,45 @@ warnings.filterwarnings(
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-!-z(1)knqf(o%%sc1g3c6j6!!b&_)-v&eeafsq$d-inemx)+0z'
+# Prod supplies SECRET_KEY via env (Heroku config var); the insecure literal is
+# a dev-only fallback so local work needs no setup.
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY',
+    'django-insecure-!-z(1)knqf(o%%sc1g3c6j6!!b&_)-v&eeafsq$d-inemx)+0z',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Defaults to True for local dev; Heroku sets DEBUG=False.
+DEBUG = os.environ.get('DEBUG', 'True').lower() not in ('0', 'false', 'no', 'off')
 
-# Dev only: localhost plus this machine's Tailscale IP for remote access.
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '100.70.112.121']
+# Dev: localhost, this machine's Tailscale IP, and its Tailscale HTTPS (MagicDNS)
+# name — the latter is what `tailscale serve` exposes over TLS, and the only
+# remote host OAuth providers will accept (https + real domain). Prod hosts
+# (e.g. the herokuapp.com domain) are appended from the ALLOWED_HOSTS env var,
+# comma-separated.
+ALLOWED_HOSTS = [
+    'localhost',
+    '127.0.0.1',
+    '100.70.112.121',
+    'tallys-mac-mini.tail23933b.ts.net',
+]
+ALLOWED_HOSTS += [
+    h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()
+]
+
+# `tailscale serve` terminates TLS and proxies plain HTTP to Django, setting
+# X-Forwarded-Proto: https. Honor it so request.is_secure() is True and allauth
+# builds https:// callback URLs. (Only meaningful behind the trusted proxy; on
+# direct localhost access the header is absent.)
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Required for POST/callbacks (logout, Apple form_post) over the HTTPS origin.
+# Prod origins (e.g. https://cinebrats.herokuapp.com) are appended from the
+# CSRF_TRUSTED_ORIGINS env var, comma-separated.
+CSRF_TRUSTED_ORIGINS = ['https://tallys-mac-mini.tail23933b.ts.net']
+CSRF_TRUSTED_ORIGINS += [
+    o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()
+]
 
 
 # Application definition
@@ -55,9 +87,17 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.sites',
+    # Third-party auth (Google / Apple) via django-allauth
+    'allauth',
+    'allauth.account',
+    'allauth.socialaccount',
+    'allauth.socialaccount.providers.google',
+    'allauth.socialaccount.providers.apple',
     # Local apps
     'accounts',
     'catalog',
+    'ops',
     'scoring',
 ]
 
@@ -66,12 +106,17 @@ AUTH_USER_MODEL = 'accounts.User'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # WhiteNoise serves collected static files in prod; must sit right after
+    # SecurityMiddleware and before everything else.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # allauth: manages the social-login session state
+    'allauth.account.middleware.AccountMiddleware',
 ]
 
 ROOT_URLCONF = 'cinebrats.urls'
@@ -79,7 +124,7 @@ ROOT_URLCONF = 'cinebrats.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -87,6 +132,8 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'catalog.context_processors.rail_media',
+                'catalog.context_processors.top_bar',
             ],
         },
     },
@@ -98,6 +145,9 @@ WSGI_APPLICATION = 'cinebrats.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
+# Local dev uses discrete DATABASE_* vars (Postgres on this machine). In prod,
+# Heroku provides a single DATABASE_URL, which — when present — overrides the
+# above via dj-database-url (persistent connections + required SSL).
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -106,6 +156,30 @@ DATABASES = {
         'PASSWORD': os.environ.get('DATABASE_PASSWORD', ''),
         'HOST': os.environ.get('DATABASE_HOST', '127.0.0.1'),
         'PORT': os.environ.get('DATABASE_PORT', '5432'),
+    }
+}
+
+_database_url = os.environ.get('DATABASE_URL')
+if _database_url:
+    import dj_database_url
+
+    DATABASES['default'] = dj_database_url.parse(
+        _database_url, conn_max_age=600, ssl_require=True
+    )
+
+# TMDB API v3 key (used for film ingestion / metadata cache).
+TMDB_API_KEY = os.environ.get('TMDB_API_KEY', '')
+
+# Server-side cache. Database-backed (no Redis — consistent with deferring a
+# broker): shared across processes/dynos, survives restarts. Used to hydrate
+# profile "favorite films" from TMDB by id without hitting the API on every
+# page load. Default TTL 7 days — fast + a good API citizen, and far under
+# TMDB's 6-month retention cap. Table created by migration (createcachetable).
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'cinebrats_cache',
+        'TIMEOUT': 60 * 60 * 24 * 7,
     }
 }
 
@@ -145,6 +219,80 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATICFILES_DIRS = [BASE_DIR / 'static']
+# collectstatic gathers assets here for WhiteNoise to serve in prod (Heroku has
+# no static file server). Non-manifest compressed storage: a stray {% static %}
+# reference degrades to a 404 rather than hard-failing the whole page.
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+    },
+}
+
+
+# --- Authentication: third-party only (Google / Apple) via django-allauth ---
+# Auth is social-only and passwordless: sign-in creates a member account on the
+# first Google/Apple login, with no local password and no signup form. The
+# standard AbstractUser admin fields (is_staff/is_superuser) stay for /admin,
+# but new social users are ordinary members (is_staff=False) — enforced in
+# accounts.adapters. Provider credentials live in .env, never in the repo.
+
+SITE_ID = 1
+
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend',            # /admin, superusers
+    'allauth.account.auth_backends.AuthenticationBackend',  # social login
+]
+
+LOGIN_REDIRECT_URL = '/canon/'
+ACCOUNT_LOGOUT_REDIRECT_URL = '/'
+
+# Email-as-identity, frictionless, no local password.
+ACCOUNT_LOGIN_METHODS = {'email'}
+ACCOUNT_SIGNUP_FIELDS = ['email*']
+ACCOUNT_EMAIL_VERIFICATION = 'none'
+ACCOUNT_UNIQUE_EMAIL = True
+# The User model has no username field — email is the identity. Tell allauth so
+# it doesn't try to derive/populate one on signup.
+ACCOUNT_USER_MODEL_USERNAME_FIELD = None
+
+# One-click social sign-in: create the account on first login, skip the
+# intermediate confirmation page, go straight to the provider from the button.
+SOCIALACCOUNT_AUTO_SIGNUP = True
+SOCIALACCOUNT_EMAIL_VERIFICATION = 'none'
+SOCIALACCOUNT_LOGIN_ON_GET = True
+SOCIALACCOUNT_ADAPTER = 'accounts.adapters.SocialAccountAdapter'
+
+SOCIALACCOUNT_PROVIDERS = {
+    'google': {
+        'APPS': [
+            {
+                'client_id': os.environ.get('GOOGLE_CLIENT_ID', ''),
+                'secret': os.environ.get('GOOGLE_CLIENT_SECRET', ''),
+                'key': '',
+            }
+        ],
+        'SCOPE': ['profile', 'email'],
+        'AUTH_PARAMS': {'access_type': 'online'},
+    },
+    'apple': {
+        'APPS': [
+            {
+                'client_id': os.environ.get('APPLE_CLIENT_ID', ''),   # Services ID
+                'secret': os.environ.get('APPLE_KEY_ID', ''),         # Key ID
+                'key': os.environ.get('APPLE_TEAM_ID', ''),           # Team ID
+                'settings': {
+                    # Contents of the AuthKey_XXXXXX.p8 private key (PEM text).
+                    'certificate_key': os.environ.get('APPLE_PRIVATE_KEY', ''),
+                },
+            }
+        ],
+    },
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field

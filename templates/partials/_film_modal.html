@@ -1,0 +1,87 @@
+  <div class="modal" id="film-modal" role="dialog" aria-modal="true" aria-label="Film" hidden>
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel modal__panel--film">
+      <button type="button" class="modal__close" data-close aria-label="Close">&times;</button>
+      <div class="modal__inner">
+        <article class="film">
+          <div class="film__side">
+            <a class="film__poster" id="fm-poster-link" href="#" target="_blank" rel="noopener">
+              <img id="fm-poster" src="" alt="" loading="lazy">
+            </a>
+          </div>
+          <div class="film__body">
+            <h3 class="film__title" id="fm-title"></h3>
+            <div class="film__alt" id="fm-alt"></div>
+            <div class="film__meta" id="fm-meta"></div>
+            <p class="fm-also" id="fm-also" hidden><span class="fm-also__label">Collections:</span> <span class="fm-also__names" id="fm-also-chips"></span></p>
+            <p class="film__just" id="fm-just"></p>
+            <div class="actions">
+              <button class="act act--log" type="button" title="Log this film as seen">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
+              <a class="act" id="fm-reviews" href="#" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6 1 5.2-4.7-2.6-4.7 2.6 1-5.2L4.5 9.6l5.2-.7z"/></svg>Reviews</a>
+              <a class="act" id="fm-credits" href="#" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M8 5v14M16 5v14M3.5 9.5h4.5M16 9.5h4.5M3.5 14.5h4.5M16 14.5h4.5"/></svg>Credits</a>
+              <a class="act" id="fm-trailer" href="#" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>Trailer</a>
+              <a class="act" id="fm-analysis" href="#" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M20 20l-5.2-5.2"/></svg>Analysis</a>
+              <a class="act" id="fm-watch" href="#" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>Watch</a>
+            </div>
+          </div>
+        </article>
+
+        {# Barn-door log/rating panel — folds down when "Log it" is clicked. #}
+        <div class="logfold" data-logfold>
+          <div class="logfold__inner">
+            <div class="logfold__pad">
+              <p class="logfold__help">How did you react to this film?</p>
+              <div class="rateslider" data-rateslider aria-label="Your resonance rating"
+                   data-avg="{{ rating_avg|default_if_none:'' }}" data-avg-n="{{ rating_count }}">
+                <div class="rateslider__scale">
+                  <div class="rateslider__track" data-track>
+                    <div class="rateslider__fill" data-fill></div>
+                    <div class="rateslider__avg" data-avg-marker hidden><span class="rateslider__avg-label">My avg rating</span></div>
+                    <button type="button" class="rateslider__stop" data-i="0" style="left:0%"></button>
+                    <button type="button" class="rateslider__stop" data-i="1" style="left:25%"></button>
+                    <button type="button" class="rateslider__stop" data-i="2" style="left:50%"></button>
+                    <button type="button" class="rateslider__stop" data-i="3" style="left:75%"></button>
+                    <button type="button" class="rateslider__stop" data-i="4" style="left:100%"></button>
+                    <span class="rateslider__num" style="left:0%">0.00</span>
+                    <span class="rateslider__num" style="left:25%">0.25</span>
+                    <span class="rateslider__num" style="left:50%">0.50</span>
+                    <span class="rateslider__num" style="left:75%">0.75</span>
+                    <span class="rateslider__num" style="left:100%">1.00</span>
+                    <span class="rateslider__value" data-value-badge style="left:50%">0.50</span>
+                    <div class="rateslider__thumb" data-thumb tabindex="0" role="slider"
+                         aria-valuemin="0" aria-valuemax="1" aria-valuenow="0.5" aria-valuetext="0.50"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="logfold__body">
+                <dl class="ratekey">
+                  <div class="ratekey__row">
+                    <dt class="ratekey__k">0.00</dt>
+                    <dd class="ratekey__v"><span class="ratekey__name">Lacking Resonance &amp; Respect.</span> It didn't land for me — little personal connection, and I don't really share the sense that it's essential. A respectful disagreement with the consensus.</dd>
+                  </div>
+                  <div class="ratekey__row">
+                    <dt class="ratekey__k">0.50</dt>
+                    <dd class="ratekey__v"><span class="ratekey__name">Resonated &amp; Respected.</span> I'm in step with it. The film connected, and I respect why it's canonized — solidly on board without being bowled over.</dd>
+                  </div>
+                  <div class="ratekey__row">
+                    <dt class="ratekey__k">1.00</dt>
+                    <dd class="ratekey__v"><span class="ratekey__name">Deep Resonance &amp; Respect.</span> It floored me — deep personal connection and full conviction that it earns its stature. If anything, the consensus undersells it.</dd>
+                  </div>
+                </dl>
+                <div class="logfold__actions">
+                  <button type="button" class="logfold__save" data-log-save>Log Film and Recalculate My Cinephilia Score</button>
+                </div>
+                <button type="button" class="logfold__unlog" data-log-unlog hidden>Unlog this film</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>

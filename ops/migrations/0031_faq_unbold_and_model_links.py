@@ -1,0 +1,17 @@
+from django.db import migrations
+
+from ops.faq_content import FAQS
+
+
+def seed_faqs(apps, schema_editor):
+    Faq = apps.get_model("ops", "Faq")
+    for row in FAQS:
+        Faq.objects.update_or_create(
+            question=row["question"],
+            defaults={"answer": row["answer"], "order": row["order"]},
+        )
+
+
+class Migration(migrations.Migration):
+    dependencies = [("ops", "0030_faq_film_selection_intro")]
+    operations = [migrations.RunPython(seed_faqs, migrations.RunPython.noop)]

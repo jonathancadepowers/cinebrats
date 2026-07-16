@@ -1,0 +1,223 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CineBrats{% endblock %}</title>
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@100;200;300;400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,400;1,9..144,500&family=Plus+Jakarta+Sans:wght@600&display=swap" rel="stylesheet">
+  <style>
+    /* ============================================================
+       CineBrats — site base. Swiss data-viz on a cool neutral canvas:
+       Archivo display, IBM Plex Mono data labels, Fraunces italic accents,
+       a fixed black top bar, and a centered content container. Every page
+       (except the marketing homepage) extends this.
+       ============================================================ */
+    :root{
+      --canvas:#ecebe8; --panel:#f4f3f1; --ink:#1a1712; --ink-2:#6b665c;
+      --faint:rgba(26,23,18,.14); --hair:rgba(26,23,18,.10);
+      --rule:3px double rgba(26,23,18,.34);
+      --accent:#9e1b1b;          /* blood red anchor */
+      --goal:#1c6e62; --goal-dark:#14554b;   /* teal — used by the shared film modal */
+      --sans:"Archivo",-apple-system,BlinkMacSystemFont,sans-serif;
+      --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+      --serif:"Fraunces",Georgia,serif;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html{-webkit-text-size-adjust:100%}
+    body{background:var(--canvas);color:var(--ink);font-family:var(--sans);
+      font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;
+      background-image:radial-gradient(var(--faint) .5px,transparent .5px);
+      background-size:22px 22px;background-position:-11px -11px}
+    a{color:inherit}
+    .wrap{max-width:1120px;margin:0 auto;
+      padding:7rem clamp(1.5rem,4vw,3.5rem) clamp(1.5rem,4vw,3.5rem)}
+
+    /* reusable bits */
+    .kick{font-family:var(--mono);font-size:.7rem;font-weight:500;text-transform:uppercase;
+      letter-spacing:.2em;color:var(--ink-2)}
+    hr.rule{height:0;border:0;border-top:var(--rule);margin:2.6rem 0}
+
+    /* ---- top bar: one solid black connector across the whole top, frozen ---- */
+    .topbar{position:fixed;top:0;left:0;right:0;z-index:40;background:#000;
+      display:flex;align-items:center;justify-content:space-between;gap:1rem;
+      padding:1rem clamp(1.1rem,3vw,2rem)}
+    .chip{display:inline-flex;align-items:center;background:var(--canvas);color:#000;text-decoration:none;
+      white-space:nowrap;flex:0 0 auto;font-family:"Plus Jakarta Sans",-apple-system,sans-serif;
+      text-transform:uppercase;font-weight:600;font-size:.82rem;letter-spacing:.26em;line-height:1;
+      padding:.62rem .78rem .62rem 1rem;border-radius:3px}
+    .chip i{font-style:normal;color:#000}
+    .chip b{font-weight:inherit;color:var(--accent)}
+    .topbar__left{display:flex;align-items:center;gap:1.6rem;min-width:0}
+    .topnav{display:flex;align-items:center;gap:1.9rem}
+    .topnav a{font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;
+      color:rgba(244,239,230,.72);text-decoration:none;padding:.2rem 0;
+      border-bottom:1.5px solid transparent;transition:color .15s,border-color .15s}
+    .topnav a:hover{color:var(--canvas);border-bottom-color:var(--accent)}
+    /* decorative "movie barcode" filling the bar's open middle space */
+    .bar__bc{flex:1 1 auto;min-width:0;height:34.5px;margin:0 1.5rem;display:flex;align-items:stretch;
+      /* gently soften all four edges into the black bar (narrow fade bands) */
+      -webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent),linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent);
+      -webkit-mask-composite:source-in;
+      mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent),linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent);
+      mask-composite:intersect}
+    .bar__bc span{flex:1 1 auto;background:var(--canvas);transition:opacity .9s ease,filter .9s ease}
+
+    .topbar__right{display:flex;align-items:center;gap:1.1rem;flex:0 0 auto}
+    .scoremeta{display:flex;align-items:center;gap:.7rem}
+    /* matches the .topnav links (Canon / FAQ): mono, .7rem, same tint */
+    .scorelabel{font-family:var(--mono);font-size:.7rem;line-height:1.25;letter-spacing:.14em;
+      text-transform:uppercase;color:rgba(244,239,230,.72);text-align:right;white-space:nowrap}
+    /* score + max as ONE continuous pill; the "of X" section is a darker red */
+    .scoreband{position:relative;display:inline-flex;align-items:stretch;line-height:1;outline:none;border-radius:5px;
+      font-family:var(--mono);font-variant-numeric:tabular-nums;transition:box-shadow .2s ease}
+    .scoreband .val,.scoreband .scoremax{display:inline-flex;align-items:center;height:1.65rem;
+      padding:0 .58rem;font-weight:500;font-size:.78rem;letter-spacing:.01em;
+      color:var(--canvas);white-space:nowrap}
+    .scoreband .val{justify-content:center;min-width:3.7rem;border-radius:5px 0 0 5px;background:var(--accent)}
+    .scoreband .scoremax{border-radius:0 5px 5px 0;background:var(--canvas);color:var(--ink)}
+    /* temporary glow when the score updates (e.g. after logging a film) */
+    .scoreband.is-bump{animation:scoreGlow 1.9s ease}
+    @keyframes scoreGlow{
+      0%{box-shadow:0 0 0 0 rgba(232,196,102,0);transform:scale(1)}
+      12%{box-shadow:0 0 0 3px rgba(232,196,102,.7),0 0 16px 3px rgba(232,196,102,.75);transform:scale(1.11)}
+      55%{box-shadow:0 0 0 2px rgba(232,196,102,.35),0 0 10px 2px rgba(232,196,102,.35);transform:scale(1)}
+      100%{box-shadow:0 0 0 0 rgba(232,196,102,0);transform:scale(1)}
+    }
+    /* hover tooltip explaining the score */
+    .scoretip{position:absolute;top:calc(100% + .55rem);right:0;z-index:50;width:270px;max-width:70vw;
+      background:var(--ink);color:var(--canvas);font-family:var(--sans);font-size:.76rem;font-weight:400;
+      line-height:1.45;letter-spacing:.01em;text-transform:none;padding:.65rem .8rem;border-radius:8px;
+      box-shadow:0 12px 30px rgba(0,0,0,.4);opacity:0;visibility:hidden;transform:translateY(4px);
+      pointer-events:none;transition:opacity .15s ease,transform .15s ease}
+    .scoreband:hover .scoretip,.scoreband:focus-visible .scoretip,.scoreband:focus .scoretip{
+      opacity:1;visibility:visible;transform:translateY(0)}
+
+    /* clickable avatar (opens the nav dropdown) */
+    .menu{position:relative}
+    .avatar{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;list-style:none;user-select:none}
+    .avatar::-webkit-details-marker{display:none}
+    .avatar__badge{width:30px;height:30px;border-radius:50%;background:rgba(244,239,230,.08);color:var(--canvas);
+      display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(244,239,230,.28);
+      transition:box-shadow .15s,border-color .15s}
+    .avatar__icon{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none;
+      stroke-linecap:round;stroke-linejoin:round}
+    .avatar .chev{width:11px;height:11px;stroke:rgba(244,239,230,.6);stroke-width:1.7;fill:none;
+      stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+    .avatar:hover .avatar__badge,.menu[open] .avatar__badge{border-color:var(--accent);
+      box-shadow:0 0 0 3px rgba(158,27,27,.25)}
+    .menu[open] .avatar .chev{transform:rotate(180deg)}
+    .menu__panel{position:absolute;right:0;top:calc(100% + .55rem);z-index:30;min-width:250px;
+      background:var(--canvas);border:1px solid var(--faint);border-radius:8px;padding:.4rem;
+      box-shadow:0 10px 28px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:.1rem}
+    .menu__panel a,.menu__panel button{display:block;text-align:left;width:100%;font-family:var(--mono);
+      font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);text-decoration:none;
+      background:none;border:0;padding:.55rem .6rem;border-radius:5px;cursor:pointer}
+    .menu__panel a:hover,.menu__panel button:hover{background:var(--panel);color:var(--ink)}
+    .menu__panel form{margin:0}
+    /* signed-in email header at the top of the dropdown */
+    .menu__email{padding:.5rem .6rem .6rem;font-family:var(--mono);font-size:.7rem;
+      letter-spacing:.01em;color:var(--ink);overflow-wrap:break-word;
+      border-bottom:1px solid var(--faint);margin-bottom:.15rem}
+    .banner__signin{font-family:var(--mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;
+      color:rgba(244,239,230,.75);text-decoration:none;border-bottom:1px solid rgba(244,239,230,.3);padding-bottom:2px}
+    .banner__signin:hover{color:var(--canvas);border-bottom-color:var(--accent)}
+
+    /* ---- Toast: the site-wide default. Subtle pill, fixed bottom-left, fades
+       in/out. Markup: <div class="toast"><span class="toast__dot"></span>
+       <span>message</span></div>; add class "is-on" to show, "toast--remove"
+       for the muted (grey-dot) variant. Reuse this everywhere. ---- */
+    .toast{position:fixed;left:1.4rem;bottom:1.4rem;z-index:90;max-width:min(360px,80vw);
+      display:flex;align-items:center;gap:.6rem;background:var(--ink);color:var(--canvas);
+      font-family:var(--sans);font-size:.86rem;line-height:1.35;padding:.7rem .95rem;border-radius:7px;
+      box-shadow:0 8px 26px rgba(0,0,0,.28);opacity:0;transform:translateY(8px);pointer-events:none;
+      transition:opacity .22s ease,transform .22s ease}
+    .toast.is-on{opacity:1;transform:translateY(0)}
+    .toast__dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+    .toast--remove .toast__dot{background:var(--ink-2)}
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="chip" href="/canon/">CINE<i>·</i><b>BRATS</b></a>
+      <nav class="topnav">
+        {% block topnav %}
+          <a href="/canon/">Canon</a>
+          <a href="/faq/">FAQ</a>
+        {% endblock %}
+      </nav>
+    </div>
+    <div class="bar__bc" aria-hidden="true">{% for o in barcode_stripes %}<span style="opacity:{{ o }}"></span>{% endfor %}</div>
+    {% if show_progress %}
+    <div class="topbar__right">
+      <div class="scoremeta">
+        <span class="scorelabel">My Cinephilia<br>Score:</span>
+        <span class="scoreband" tabindex="0">
+          <span class="val">{{ user_score }} points</span><span class="scoremax">({{ user_max }} max)</span>
+          <span class="scoretip" role="tooltip">Your current Cinephilia Score based on the films you've watched and collections you've completed. See FAQ for more info.</span>
+        </span>
+      </div>
+      <details class="menu">
+        <summary class="avatar" title="{{ user.get_full_name|default:user.email }}">
+          <span class="avatar__badge">
+            <svg class="avatar__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11a7 7 0 0 1 14 0v9l-2.3-1.6-2.3 1.6-2.4-1.6-2.4 1.6-2.3-1.6z"/><circle cx="9.7" cy="11.2" r=".9" fill="currentColor" stroke="none"/><circle cx="14.3" cy="11.2" r=".9" fill="currentColor" stroke="none"/></svg>
+          </span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </summary>
+        <div class="menu__panel">
+          <div class="menu__email">{{ user.email }}</div>
+          <a href="{% url 'my_profile' %}">Profile</a>
+          <a href="/settings/">Settings</a>
+          <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
+        </div>
+      </details>
+    </div>
+    {% else %}
+    <a class="banner__signin" href="/">Sign in</a>
+    {% endif %}
+  </header>
+
+  <div class="wrap">
+    {% block content %}{% endblock %}
+  </div>
+
+  <script>
+  // Close the top-bar nav dropdown when clicking outside it.
+  (function(){
+    var menu = document.querySelector('.menu');
+    if (menu){
+      document.addEventListener('click', function(e){
+        if (menu.hasAttribute('open') && !menu.contains(e.target)) menu.removeAttribute('open');
+      });
+    }
+  })();
+
+  // Random flicker / focus-shift across the barcode stripes.
+  (function(){
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var strips = Array.prototype.slice.call(document.querySelectorAll('.bar__bc span'));
+    if (!strips.length) return;
+    var base = strips.map(function(s){ return parseFloat(s.style.opacity) || 0.15; });
+    function burst(){
+      var n = 1 + Math.floor(Math.random() * 2);   // 1–2 stripes at once
+      for (var i = 0; i < n; i++){
+        (function(idx){
+          var s = strips[idx], b = base[idx];
+          var up = Math.random() < 0.5;
+          s.style.opacity = up ? Math.min(0.5, b + 0.14) : Math.max(0.02, b * 0.45);
+          s.style.filter = 'blur(' + (0.4 + Math.random() * 0.7).toFixed(2) + 'px)';
+          setTimeout(function(){ s.style.opacity = b; s.style.filter = 'none'; }, 700 + Math.random() * 900);
+        })(Math.floor(Math.random() * strips.length));
+      }
+      setTimeout(burst, 650 + Math.random() * 900);
+    }
+    burst();
+  })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

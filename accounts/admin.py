@@ -6,14 +6,33 @@ from .models import Goal, User, UserFilm
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
-    pass
+    # Email-keyed user (no username): rework the default UserAdmin accordingly.
+    list_display = ("email", "first_name", "last_name", "is_staff")
+    list_filter = ("is_staff", "is_superuser", "is_active", "groups")
+    search_fields = ("email", "first_name", "last_name")
+    ordering = ("email",)
+    fieldsets = (
+        (None, {"fields": ("email", "password")}),
+        ("Personal info", {"fields": ("first_name", "last_name")}),
+        ("Profile", {"fields": (
+            "profile_slug", "profile_header", "goals_enabled",
+            "fav_films", "cinematic_aesthetic",
+        )}),
+        ("Permissions", {"fields": (
+            "is_active", "is_staff", "is_superuser", "groups", "user_permissions",
+        )}),
+        ("Important dates", {"fields": ("last_login", "date_joined")}),
+    )
+    add_fieldsets = (
+        (None, {"classes": ("wide",), "fields": ("email", "password1", "password2")}),
+    )
 
 
 @admin.register(UserFilm)
 class UserFilmAdmin(admin.ModelAdmin):
-    list_display = ("user", "film", "quality_rating", "rewatchability_rating")
-    list_filter = ("quality_rating", "rewatchability_rating")
-    search_fields = ("user__username", "film__title")
+    list_display = ("user", "film", "rating")
+    list_filter = ("rating",)
+    search_fields = ("user__email", "film__title")
     autocomplete_fields = ("user", "film")
 
 
@@ -21,5 +40,5 @@ class UserFilmAdmin(admin.ModelAdmin):
 class GoalAdmin(admin.ModelAdmin):
     list_display = ("user", "collection")
     list_filter = ("collection__lens",)
-    search_fields = ("user__username", "collection__name")
+    search_fields = ("user__email", "collection__name")
     autocomplete_fields = ("user", "collection")

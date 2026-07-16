@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Admin · CineBrats{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    body{overflow-x:hidden}
+    .adm-shell{display:flex;min-height:100vh}
+    /* left sidebar */
+    .adm-sidebar{flex:0 0 240px;width:240px;background:#1e2126;color:#c8ccd2;
+      display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+    .adm-brand{padding:1.1rem 1.25rem;font-weight:700;font-size:1.05rem;letter-spacing:.01em;
+      color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.08);
+      display:flex;align-items:center;gap:.55rem}
+    .adm-brand .badge{font-size:.6rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+    .adm-nav{padding:.75rem .6rem;overflow-y:auto;flex:1 1 auto}
+    .adm-nav .nav-section{padding:.6rem .65rem .35rem;font-size:.66rem;font-weight:600;
+      letter-spacing:.12em;text-transform:uppercase;color:#7a828c}
+    .adm-nav a{display:flex;align-items:center;gap:.7rem;padding:.55rem .65rem;margin:.1rem 0;
+      border-radius:6px;color:#c8ccd2;text-decoration:none;font-size:.92rem;transition:background .12s,color .12s}
+    .adm-nav a .bi{font-size:1.05rem;width:1.2rem;text-align:center;opacity:.85}
+    .adm-nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+    .adm-nav a.active{background:#0d6efd;color:#fff}
+    .adm-nav a.active .bi{opacity:1}
+    /* main column */
+    .adm-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;background:#f4f5f7}
+    .adm-topbar{display:flex;align-items:center;gap:1rem;padding:.7rem 1.4rem;background:#fff;
+      border-bottom:1px solid #e3e6ea;position:sticky;top:0;z-index:5}
+    .adm-topbar__title{font-weight:600;font-size:1.02rem;margin:0}
+    .adm-topbar__right{margin-left:auto;display:flex;align-items:center;gap:1rem;font-size:.85rem}
+    .adm-topbar__user{color:#6c757d}
+    .adm-content{padding:1.6rem 1.4rem}
+    @media (max-width:768px){
+      .adm-sidebar{position:fixed;left:0;top:0;z-index:1030;transform:translateX(-100%);transition:transform .2s}
+      .adm-shell.nav-open .adm-sidebar{transform:none}
+    }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <div class="adm-shell" id="adm-shell">
+    <aside class="adm-sidebar">
+      <a class="adm-brand" href="{% url 'siteadmin:dashboard' %}">
+        CineBrats <span class="badge text-bg-primary">Admin</span>
+      </a>
+      <nav class="adm-nav">
+        <div class="nav-section">Manage</div>
+        <a href="{% url 'siteadmin:users_list' %}" class="{% block nav_users %}{% endblock %}"><i class="bi bi-people"></i> Users</a>
+        <a href="{% url 'siteadmin:lenses_list' %}" class="{% block nav_lenses %}{% endblock %}"><i class="bi bi-eye"></i> Lenses</a>
+        <a href="{% url 'siteadmin:collections_list' %}" class="{% block nav_collections %}{% endblock %}"><i class="bi bi-collection"></i> Collections</a>
+        <a href="{% url 'siteadmin:films_list' %}" class="{% block nav_films %}{% endblock %}"><i class="bi bi-film"></i> Films</a>
+      </nav>
+    </aside>
+
+    <div class="adm-main">
+      <header class="adm-topbar">
+        <button class="btn btn-sm btn-outline-secondary d-md-none" type="button"
+                onclick="document.getElementById('adm-shell').classList.toggle('nav-open')">
+          <i class="bi bi-list"></i>
+        </button>
+        <h1 class="adm-topbar__title">{% block heading %}Dashboard{% endblock %}</h1>
+        <div class="adm-topbar__right">
+          <span class="adm-topbar__user"><i class="bi bi-person-circle"></i> {{ request.user.email }}</span>
+          <a href="/" class="link-secondary text-decoration-none"><i class="bi bi-box-arrow-up-right"></i> View site</a>
+          <form method="post" action="{% url 'account_logout' %}" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Log out</button>
+          </form>
+        </div>
+      </header>
+
+      <main class="adm-content">
+        {% if messages %}
+          {% for m in messages %}
+          <div class="alert {% if m.tags == 'error' %}alert-danger{% else %}alert-success{% endif %} alert-dismissible fade show" role="alert">
+            {{ m }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+          {% endfor %}
+        {% endif %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
