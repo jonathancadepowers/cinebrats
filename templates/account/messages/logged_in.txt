@@ -1,0 +1,7 @@
+{% comment %}
+Intentionally renders empty. Overrides django-allauth's default post-login
+flash ("Successfully signed in as ..."). allauth's adapter.add_message strips
+the rendered template and only adds a message when it's non-empty, so an empty
+render suppresses the green banner site-wide. Admin action messages
+(Saved/Deleted/etc.) are unaffected — they use different message text.
+{% endcomment %}

@@ -1,0 +1,68 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}New collection · CineBrats Admin{% endblock %}
+{% block heading %}New collection{% endblock %}
+{% block nav_collections %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:collections_list' %}" class="text-decoration-none">Collections</a></li>
+      <li class="breadcrumb-item active" aria-current="page">New</li>
+    </ol>
+  </nav>
+
+  <div class="row">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+          <form method="post" action="{% url 'siteadmin:collection_create' %}">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.lens.id_for_label }}">Lens</label>
+              {{ form.lens }}
+              {% for e in form.lens.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+
+            {% for g in field_groups %}
+            <div data-lens-group="{{ g.slug }}" hidden>
+              {% for item in g.fields %}
+              <div class="mb-3">
+                <label class="form-label" for="{{ item.bf.id_for_label }}">{{ item.bf.label }}{% if item.required %} <span class="text-danger">*</span>{% endif %}</label>
+                {{ item.bf }}
+                {% for e in item.bf.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+              </div>
+              {% endfor %}
+            </div>
+            {% endfor %}
+
+            <button type="submit" class="btn btn-primary" data-build-submit hidden>Create Collection</button>
+            <a href="{% url 'siteadmin:collections_list' %}" class="btn btn-link text-secondary">Cancel</a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const lens = document.getElementById("id_lens");
+  const groups = document.querySelectorAll("[data-lens-group]");
+  const submit = document.querySelector("[data-build-submit]");
+
+  function sync() {
+    const v = lens.value;
+    groups.forEach(function (g) {
+      g.hidden = g.getAttribute("data-lens-group") !== v;
+    });
+    // Only offer submit once a (buildable) lens is chosen.
+    submit.hidden = !v;
+  }
+
+  lens.addEventListener("change", sync);
+  sync();  // on load, and after a validation re-render (keeps the chosen lens's fields visible)
+})();
+</script>
+{% endblock %}

@@ -20,11 +20,5 @@
       <p>No films yet.</p>
     {% endfor %}
 
-    {% if honorable_mentions %}
-      <h2>Honorable mentions ({{ honorable_mentions|length }})</h2>
-      {% for m in honorable_mentions %}
-        {% include "settings/_film_box.html" %}
-      {% endfor %}
-    {% endif %}
   {% endif %}
 {% endblock %}

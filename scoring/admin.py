@@ -1,6 +1,11 @@
 from django.contrib import admin
 
-from .models import UserScore
+from .models import ScoringWeights, UserScore
+
+
+@admin.register(ScoringWeights)
+class ScoringWeightsAdmin(admin.ModelAdmin):
+    readonly_fields = ("updated_at",)
 
 
 @admin.register(UserScore)

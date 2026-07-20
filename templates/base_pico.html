@@ -12,6 +12,18 @@ this whole layer can be replaced cleanly at the real design stage.
   <title>{% block title %}CineBrats (dev){% endblock %}</title>
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <style>
+    /* Standard toast (dark pill, bottom-left, status dot) — matches the main site. */
+    .toast{position:fixed;left:1.4rem;bottom:1.4rem;z-index:1090;width:270px;max-width:calc(100vw - 2.8rem);
+      display:flex;align-items:center;gap:.6rem;background:#1a1712;color:#ecebe8;
+      font-size:.86rem;line-height:1.35;padding:.7rem .95rem;border-radius:7px;
+      box-shadow:0 8px 26px rgba(0,0,0,.28);opacity:0;transform:translateY(8px);pointer-events:none;
+      transition:opacity .22s ease,transform .22s ease}
+    .toast.is-on{opacity:1;transform:translateY(0)}
+    .toast__dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:#9e1b1b}
+    .toast--ok .toast__dot{background:#1c6e62}
+    .toast--error .toast__dot{background:#9e1b1b}
+  </style>
 </head>
 <body>
   <nav class="container">
@@ -25,12 +37,8 @@ this whole layer can be replaced cleanly at the real design stage.
     </ul>
   </nav>
   <main class="container">
-    {% if messages %}
-      {% for message in messages %}
-        <p><mark>{{ message }}</mark></p>
-      {% endfor %}
-    {% endif %}
     {% block content %}{% endblock %}
   </main>
+  {% include 'partials/_message_toasts.html' %}
 </body>
 </html>

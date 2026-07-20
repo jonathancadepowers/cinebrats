@@ -19,11 +19,13 @@ from django.urls import include, path
 from django.views.generic import TemplateView
 
 from accounts.views import (
-    MemberHomeView, ProfileView, account_settings, my_profile,
+    MemberHomeView, ProfileView, account_settings, aesthetic_generate,
+    favorites_clear, favorites_search, favorites_set, my_profile,
+    onboarding_dismiss,
 )
 from catalog.views import (
-    DecoDemoView, DiscoverView, HomeView, LabView, NavDemoView, log_film,
-    toggle_goal, unlog_film,
+    DecoDemoView, DiscoverView, HomeView, LabView, LoggerView, NavDemoView,
+    log_film, logger_films, toggle_goal, unlog_film,
 )
 from ops.views import FaqListView
 
@@ -34,7 +36,13 @@ urlpatterns = [
     path('', HomeView.as_view(), name='home'),
     path('home/', MemberHomeView.as_view(), name='member_home'),
     path('canon/', DiscoverView.as_view(), name='canon'),
+    path('logger/', LoggerView.as_view(), name='logger'),
+    path('logger/films/', logger_films, name='logger_films'),
     path('profile/', my_profile, name='my_profile'),
+    path('favorites/search/', favorites_search, name='favorites_search'),
+    path('favorites/set/', favorites_set, name='favorites_set'),
+    path('favorites/clear/', favorites_clear, name='favorites_clear'),
+    path('aesthetic/generate/', aesthetic_generate, name='aesthetic_generate'),
     path('goals/<int:collection_id>/toggle/', toggle_goal, name='toggle_goal'),
     path('films/<int:film_id>/log/', log_film, name='log_film'),
     path('films/<int:film_id>/unlog/', unlog_film, name='unlog_film'),
@@ -58,6 +66,7 @@ urlpatterns = [
         'blurb': 'Two fine warm hairlines stacked. A classic Swiss / letterpress move — structural, editorial.',
     })),
     path('settings/', account_settings, name='account_settings'),
+    path('onboarding/dismiss/', onboarding_dismiss, name='onboarding_dismiss'),
     # editorial Lens/Collection CRUD (moved off /settings/ so that's the user
     # account-settings page); its named URLs are unchanged.
     path('manage/', include('catalog.urls')),

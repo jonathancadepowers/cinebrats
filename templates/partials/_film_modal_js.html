@@ -25,6 +25,7 @@ window.CBToast = (function(){
     poster: document.getElementById('fm-poster'), plink: document.getElementById('fm-poster-link'),
     title: document.getElementById('fm-title'), alt: document.getElementById('fm-alt'),
     meta: document.getElementById('fm-meta'), just: document.getElementById('fm-just'),
+    points: document.getElementById('fm-points'),
     reviews: document.getElementById('fm-reviews'), credits: document.getElementById('fm-credits'),
     trailer: document.getElementById('fm-trailer'), analysis: document.getElementById('fm-analysis'),
     watch: document.getElementById('fm-watch'), panel: fm.querySelector('.modal__panel'),
@@ -44,7 +45,9 @@ window.CBToast = (function(){
     if (d.country) bits.push('<span>' + esc(d.country) + '</span>');
     if (d.year) bits.push('<span>' + esc(d.year) + '</span>');
     el.meta.innerHTML = bits.join('<span class="sep">·</span>');
-    el.just.textContent = d.just || '';
+    el.just.textContent = d.desc || '';
+    if (d.points){ el.points.innerHTML = 'CineBrats Points: <b>' + esc(d.points) + '</b>'; el.points.hidden = false; }
+    else { el.points.hidden = true; }
     // "Appears in" — every collection this film belongs to (hidden if none).
     var others = [];
     try { others = JSON.parse(d.collections || '[]'); } catch (e) {}
@@ -159,7 +162,9 @@ window.CBToast = (function(){
   }
   // Update the top-bar Cinephilia Score in place, and flash it ONLY if the
   // value actually changed (a rating update leaves the score untouched).
-  function bumpScore(score){
+  function bumpScore(score, pct){
+    // prefer the shared slot-machine roll (base.html) when present
+    if (window.CBScore){ window.CBScore.roll(score, pct); return; }
     var v = document.querySelector('.scoreband .val'), band = document.querySelector('.scoreband');
     if (!v || score == null) return;
     var label = score + ' points';
@@ -182,7 +187,7 @@ window.CBToast = (function(){
   // Numbers" statbox, and — if the film is newly seen — the film tiles (seen
   // colour) and each containing Collection card's seen / not-seen counts.
   function applyLogUpdates(j){
-    ['seen_count', 'not_seen', 'points_left', 'goal_progress'].forEach(function(k){
+    ['collections_completed', 'seen_count', 'not_seen', 'points_left', 'goal_progress'].forEach(function(k){
       if (j[k] == null) return;
       var elx = document.querySelector('[data-num="' + k + '"]');
       if (elx) elx.textContent = j[k];
@@ -203,7 +208,7 @@ window.CBToast = (function(){
   // The inverse — the film is no longer seen: statbox figures from the server,
   // tiles lose the seen colour, and each Collection card's counts step back.
   function applyUnlogUpdates(j){
-    ['seen_count', 'not_seen', 'points_left', 'goal_progress'].forEach(function(k){
+    ['collections_completed', 'seen_count', 'not_seen', 'points_left', 'goal_progress'].forEach(function(k){
       if (j[k] == null) return;
       var elx = document.querySelector('[data-num="' + k + '"]');
       if (elx) elx.textContent = j[k];
@@ -235,7 +240,8 @@ window.CBToast = (function(){
             });
             applyUnlogUpdates(j);
             if (window.CBrefreshGoals) window.CBrefreshGoals();   // film may return as a rec
-            bumpScore(j.score);
+            bumpScore(j.score, j.pct);
+            document.dispatchEvent(new CustomEvent('cb:film-unlogged', { detail: { filmId: curFilmId, resp: j } }));
             window.CBToast('Unlogged ', curTitle, ' — removed from your seen films.', 'remove');
             close();
           } else { unlogBtn.disabled = false; }
@@ -299,6 +305,7 @@ window.CBToast = (function(){
             applyLogUpdates(j);          // seen tiles + counts + statbox numbers
             if (window.CBrefreshGoals) window.CBrefreshGoals();   // re-evaluate goal recs
             bumpScore(j.score, j.pct);   // live-update + flash the top-bar score
+            document.dispatchEvent(new CustomEvent('cb:film-logged', { detail: { filmId: curFilmId, rating: rating.toFixed(2), resp: j } }));
             saveBtn.disabled = false; saveBtn.textContent = SAVE_LABEL;
             close();   // dismiss the whole film modal back to the page
           } else {
@@ -312,5 +319,7 @@ window.CBToast = (function(){
 
   fm.querySelectorAll('[data-close]').forEach(function(el2){ el2.addEventListener('click', close); });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !fm.hidden) close(); });
+  // expose so other UIs (e.g. the Logger's "Films You've Logged" list) can open it
+  window.CBFilmModal = { open: open };
 })();
 </script>

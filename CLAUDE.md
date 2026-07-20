@@ -18,6 +18,7 @@
 ## Authentication
 
 - Custom user model: `accounts.User` (thin `AbstractUser` subclass). `AUTH_USER_MODEL = 'accounts.User'`. Always reference via `settings.AUTH_USER_MODEL` / `get_user_model()`, never import the class directly.
+- **Identify users by the surrogate integer primary key (`User.id`) everywhere.** Every user reference is a FK/OneToOne to `AUTH_USER_MODEL` (→ `id`) — never store, join on, or key by email. `email` is the login field (`USERNAME_FIELD`) and a human-readable display label only; it can change (it comes from the OAuth provider), so it must never be used as an identifier, FK target, dict/JSON key, URL segment, or stored reference. Using `email` as a *search field* (e.g. admin `search_fields`) or for authentication is fine — those aren't identity keys. Public profiles are addressed by the separate, unique `profile_slug`, not email.
 - Auth is third-party only (Google/Apple) via `django-allauth` (added when the login/onboarding UI is built). No passwords, frictionless sign-up.
 - **Do NOT build a `user_identities` table.** allauth's `SocialAccount` model IS that table (provider + provider-uid → user, plus token storage and multi-provider linking). We adopt it; we do not roll our own.
 - The user model keeps the standard `AbstractUser` admin/permissions fields (`is_staff`, `groups`, `user_permissions`). These power `/admin` access and allauth compatibility — they are for site administration, not end-user features. Keep them.
@@ -40,7 +41,7 @@ score = Σ √(membership_count)   over every film the user has SEEN
 
 **Display:** a Cinephilia Score is ALWAYS shown to two decimal places, even when the fractional part is `.00` (e.g. `140.31`, `96.00`). Computation keeps full precision; the two-decimal format is presentation-only. (The score is a sum of square roots, so it's almost never a whole number.)
 
-**Honorable mentions are excluded from ALL scoring.** A `collection_films` row with `is_honorable_mention=True` is a film the Collection references but is deliberately not part of. Every scoring query MUST filter it out: it does not count toward a film's `membership_count`/centrality, it does not count toward Collection size or completion/Badges, and seeing an honorable-mention film earns the user nothing for that membership. (It's still a real Film; if that same film is a *real* member of some other Collection, that other membership counts normally.)
+**The honorable-mention concept has been removed** (schema + code + data, migration `catalog/0029`). There is no `is_honorable_mention` field — every `collection_films` row is a real membership and counts toward centrality, Collection size, and completion/Badges. A film that is not a real member of at least one Collection is not part of the canon and must not exist (the migration deleted all such films). Do not reintroduce honorable mentions.
 
 **What's computed vs cached:**
 - **Individual profile page → computed on demand** (no storage). Cheap for one user even at large user counts (touches only that user's `user_films` + the bounded canon). Always real-time.
@@ -55,7 +56,7 @@ score = Σ √(membership_count)   over every film the user has SEEN
 
 **Deferred:** the event-sourced ledger (`score_events` / `score_event_items`) for the 0→current score *timeline* is NOT built yet — it's the only thing un-computable from current state, but it's heavy and the formula constants (completion-bonus size, ~75/25 film/bonus split) are still unresolved, so materializing history under numbers that will change is premature. Build it when the timeline UI is built and the formula is tuned. `canon_stats` (global max for "% of canon") likewise deferred.
 
-**Status:** `scoring.UserScore` table built (`user` PK 1:1; `total_score`, `film_points`, `bonus_points`, `films_count`, `collections_completed`, `updated_at`). `films_count` = raw total of ALL films seen (collection-agnostic, includes honorable mentions) — a tally, NOT a score component. The recompute logic, `UserFilm`/`CollectionFilm` signals, background job, and recompute-everyone management command are NOT built yet — that's application code, pending.
+**Status:** `scoring.UserScore` table built (`user` PK 1:1; `total_score`, `film_points`, `bonus_points`, `films_count`, `collections_completed`, `updated_at`). `films_count` = raw total of ALL films seen (collection-agnostic) — a tally, NOT a score component. The recompute logic, `UserFilm`/`CollectionFilm` signals, background job, and recompute-everyone management command are NOT built yet — that's application code, pending.
 
 ## Public URL design (for browse views — NOT built yet)
 
@@ -114,3 +115,22 @@ Generalizes across all five Lenses (Genre/Movement/Period/Auteur/List). Renderin
 - Register every new model in the Django admin by default (in the app's `admin.py`).
 - Ordering/sorting is a presentation-layer concern — do not store display-order columns in the DB.
 - Apps: `catalog` (canon: lenses, collections, films, collection_films) — DONE; `accounts` (users, user_films, goals) — DONE; `scoring` (user_scores) — table built, logic pending; ledger/canon_stats deferred.
+
+## UI conventions
+
+- **Film modal — one standard component; the description is the only context-dependent part.** Clicking any film tile opens the same modal (poster, title, director · country · year, "Collections:", and the Seen / Reviews / Credits / Trailer / Analysis / Watch actions) — identical components everywhere. Each tile carries a single **`data-desc`** attribute that the modal displays; its value is decided **server-side per tile** (one source of truth), not by client logic:
+  - Opened **within a Collection** (collection mosaics, goal cards) → the `CollectionFilm.justification` (falling back to the film's TMDB `overview` when the justification is blank).
+  - Opened **anywhere else** (the All Films grid, the profile page) → the film's TMDB `overview`.
+  Applies on `/canon` and `/profile`. (The modal markup/JS still lives in two copies — `discover.html` inline and `templates/partials/_film_modal*.html`; keep the two in sync until they're consolidated.)
+
+- **Toasts, not banners, for all flash/feedback messages.** Every user-facing status message — including Django `messages`-framework flashes (success/error/info/warning) — must render as the **standard toast**: a dark pill anchored bottom-left with a small status-colored dot (green = ok, red = error), auto-dismissing. Never render these as inline alert/banner boxes.
+  - Public pages: the shared partial `templates/partials/_message_toasts.html` (included by `base.html` and `base_pico.html`) auto-renders `messages` as toasts using the `.toast` styles. Film-log feedback uses the page-level `CBToast`.
+  - Admin console: `siteadmin/base.html` renders `messages` via `window.admToast(text, tag)` (the `.cbtoast` element).
+  - Do **not** add new banner/alert styling for messages; route feedback through the existing toast. (Inline *form-field validation errors* shown next to their field are a separate thing and stay inline.)
+- **Tooltips — two standards, and NEVER the native `title=`.** When a tooltip *is* wanted, use one of these (both shared in `templates/partials/_tooltips.html`, included by every base template, so they work on any page with no per-page CSS/JS):
+  - **Simple, single value** → add `data-tip="your text"` to any element. A shared floating pill (`.tip`) renders it.
+  - **Complex / itemized** (header + list) → the `.tip-rich` markup pattern: `.tip-rich__wrap` (focusable trigger) wrapping the value, containing a `.tip-rich` box with an optional `.tip-rich__head` and a `<ul>`.
+  - Both trigger on **hover + keyboard focus + tap** by default (accessible to mouse, keyboard, and touch). The `data-tip` script also mirrors the text into `aria-label` for screen readers.
+  - **A tooltip must never change the cursor.** No `cursor:help` (or any cursor change) on a tooltip trigger — the cursor stays whatever it would otherwise be.
+  - **Never use the native `title=""` attribute** for tooltips — it's the browser's slow/ugly default with no focus/touch support. For a *disabled* control (which fires no events), put `data-tip` on a wrapping element instead.
+- **Do not create or add help text or tooltips unless specifically asked to.** No `help_text` on model/form fields, no `title=`/tooltip attributes, no explanatory sub-labels — unless the request explicitly calls for them. (When a tooltip *is* requested, it must follow the standards above.)

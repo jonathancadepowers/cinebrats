@@ -1,0 +1,57 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}{% if obj %}Edit prompt{% else %}New prompt{% endif %} · CineBrats Admin{% endblock %}
+{% block heading %}{% if obj %}Edit prompt{% else %}New prompt{% endif %}{% endblock %}
+{% block nav_prompts %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:prompts_list' %}" class="text-decoration-none">Prompts</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% if obj %}{{ obj.name }}{% else %}New{% endif %}</li>
+    </ol>
+  </nav>
+
+  <div class="row">
+    <div class="col-lg-10">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+          <form method="post" action="{% if obj %}{% url 'siteadmin:prompt_edit' obj.pk %}{% else %}{% url 'siteadmin:prompt_create' %}{% endif %}">
+            {% csrf_token %}
+            <div class="row">
+              <div class="col-md-5 mb-3">
+                <label class="form-label" for="{{ form.name.id_for_label }}">Name</label>
+                {{ form.name }}
+                {% for e in form.name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+              </div>
+              <div class="col-md-7 mb-3">
+                <label class="form-label" for="{{ form.description.id_for_label }}">Description</label>
+                {{ form.description }}
+                {% for e in form.description.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+              </div>
+            </div>
+            <div class="row">
+              <div class="col-md-6 mb-3">
+                <label class="form-label" for="{{ form.primary_llm.id_for_label }}">Primary LLM <span class="text-danger">*</span></label>
+                {{ form.primary_llm }}
+                {% for e in form.primary_llm.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6 mb-3">
+                <label class="form-label" for="{{ form.secondary_llm.id_for_label }}">Secondary LLM</label>
+                {{ form.secondary_llm }}
+                {% for e in form.secondary_llm.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+              </div>
+            </div>
+            <div class="mb-4">
+              <label class="form-label" for="{{ form.body.id_for_label }}">Body</label>
+              {{ form.body }}
+              {% for e in form.body.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <button type="submit" class="btn btn-primary">{% if obj %}Save changes{% else %}Create prompt{% endif %}</button>
+            <a href="{% url 'siteadmin:prompts_list' %}" class="btn btn-link text-secondary">Cancel</a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

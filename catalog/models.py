@@ -53,6 +53,10 @@ class Collection(models.Model):
     # here — never regenerated on read.
     icon_svg = models.TextField(blank=True, default="")
 
+    # The single all-time "greatest films" spine List. At most one collection may
+    # have this set (enforced below); scoring gives spine membership a premium.
+    is_spine = models.BooleanField(default=False)
+
     def save(self, *args, **kwargs):
         # Mint the mosaic once, when a collection first gets a slug and has no
         # art yet. Idempotent: once stored, never regenerated.
@@ -68,6 +72,10 @@ class Collection(models.Model):
             ),
             models.UniqueConstraint(
                 fields=["lens", "name"], name="unique_collection_name_per_lens"
+            ),
+            # At most one spine collection across the whole catalog.
+            models.UniqueConstraint(
+                fields=["is_spine"], condition=models.Q(is_spine=True), name="single_spine_collection"
             ),
         ]
 
@@ -99,6 +107,9 @@ class Film(models.Model):
     # External refs: Wikidata QID, and Rotten Tomatoes slug (e.g. 'm/<slug>').
     wikidata_id = models.TextField(blank=True, null=True)
     rt_slug = models.TextField(blank=True, null=True)
+    # TMDB plot synopsis (the `overview` field). Always captured on sync; not
+    # surfaced in the UI yet.
+    overview = models.TextField(blank=True, default="")
 
     @property
     def reviews_url(self):
@@ -151,12 +162,7 @@ class CollectionFilm(models.Model):
 
     This join table is the source of truth for centrality — a film's
     membership count is simply how many rows it has here. ``justification`` is
-    an optional 2-4 sentence note on why this film belongs in (or, for an
-    honorable mention, was left out of) THIS collection.
-
-    ``is_honorable_mention`` marks a film that the Collection references but is
-    deliberately NOT part of it. Honorable mentions MUST be excluded from
-    centrality (membership_count) and from completion/Badge computations.
+    an optional 2-4 sentence note on why this film belongs in THIS collection.
     """
 
     collection = models.ForeignKey(
@@ -170,7 +176,6 @@ class CollectionFilm(models.Model):
         related_name="memberships",
     )
     justification = models.TextField(null=True, blank=True)
-    is_honorable_mention = models.BooleanField(default=False)
 
     class Meta:
         constraints = [

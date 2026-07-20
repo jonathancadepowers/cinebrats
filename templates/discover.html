@@ -16,15 +16,16 @@
   /* canon-wide stats box, split into two labeled groups */
   .statbox{display:flex;flex-direction:column;gap:2rem;
     border:1px solid var(--faint);border-radius:7px;padding:1.5rem 1.3rem;margin-top:1.8rem}
-  .statbox__stats{display:flex;flex-wrap:wrap;align-items:stretch;gap:1.4rem 2.4rem}
-  .statgroup{display:flex;flex-direction:column;align-items:flex-start;gap:1.1rem}
+  /* everything on one row, never wrapping; scrolls horizontally if truly too narrow */
+  .statbox__stats{display:flex;flex-wrap:nowrap;align-items:stretch;gap:1.4rem 2.4rem;overflow-x:auto}
+  .statgroup{display:flex;flex-direction:column;align-items:flex-start;gap:1.1rem;flex:0 0 auto}
   /* squared-off chip label above each group (ink for canon, accent for me) */
   .statgroup__label{display:inline-block;font-family:var(--mono);font-size:.58rem;font-weight:600;
     letter-spacing:.16em;text-transform:uppercase;color:var(--canvas);background:var(--accent);
     padding:.32rem .52rem;border-radius:0}
   .statgroup__label--you{background:var(--ink)}
   .statbox__div{align-self:stretch;width:1px;background:var(--faint)}
-  .facts{display:flex;flex-wrap:wrap;gap:1.6rem 2.4rem}
+  .facts{display:flex;flex-wrap:nowrap;gap:1.6rem 2.4rem}
   .fact dt{font-family:var(--mono);font-size:.64rem;letter-spacing:.16em;text-transform:uppercase;
     color:var(--ink-2);margin-bottom:.4rem}
   .fact dd{font-weight:200;font-size:2rem;line-height:1;font-variant-numeric:tabular-nums}
@@ -47,15 +48,10 @@
   .band:hover{filter:brightness(1.12)}
   .band__n{font-family:var(--mono);font-size:.62rem;letter-spacing:.04em;
     color:rgba(244,239,230,.55);pointer-events:none}
-  .spec-tip{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-100%);
-    background:var(--ink);color:var(--canvas);font-family:var(--mono);font-size:.66rem;letter-spacing:.05em;
-    padding:.34rem .55rem;border-radius:4px;white-space:nowrap;opacity:0;transition:opacity .12s ease;
-    box-shadow:0 5px 16px rgba(0,0,0,.22)}
-  .spec-tip.is-on{opacity:1}
-  .spec-tip .tip-check{color:#3f8f5b;font-weight:700;margin-right:.05em}
 
   /* Lens definition box */
-  .lensdef{border:1px solid var(--faint);border-radius:8px;padding:clamp(1.5rem,3vw,2.2rem);margin-top:2.8rem}
+  .lensdef{border:1px solid var(--faint);border-left:3px solid var(--lens-accent,var(--faint));
+    border-radius:8px;padding:clamp(1.5rem,3vw,2.2rem);margin-top:2.8rem}
   .lensdef__row .tag{margin:0;flex:0 0 auto}
   summary.lensdef__row{list-style:none;cursor:pointer;user-select:none}
   summary.lensdef__row::-webkit-details-marker{display:none}
@@ -63,6 +59,19 @@
     stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;margin-left:auto;transition:transform .2s}
   .lensdef[open] .lensdef__chev{transform:rotate(180deg)}
   .lensdef__row{display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap}
+  /* collapsed-bar completion meter: a slim bar of how much of the lens is watched.
+     Fixed width + right-anchored, so the bars line up across every lens box. */
+  .lensmeter{position:relative;display:flex;align-items:center;flex:0 0 auto;width:13rem;--meter-mark:#9e3b2e}
+  .lensmeter__track{flex:1 1 auto;height:7.5px;border-radius:4px;background:var(--hair);overflow:hidden}
+  .lensmeter__fill{display:block;height:100%;border-radius:4px;transition:width .3s ease;
+    background-color:var(--ink);
+    background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.06) 0,rgba(255,255,255,.06) 3px,transparent 3px,transparent 8px)}
+  /* dotted marker + small % at the fill boundary */
+  .lensmeter__marker{position:absolute;top:50%;transform:translate(-50%,-50%);height:14px;
+    border-left:1.5px dotted var(--meter-mark)}
+  .lensmeter__mpct{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);line-height:1;
+    font-size:.65rem;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--meter-mark);white-space:nowrap}
+  @media (max-width:760px){.lensmeter{display:none}}
   .lensdef__title{font-family:var(--mono);font-weight:600;text-transform:uppercase;letter-spacing:.16em;
     line-height:1;font-size:clamp(.454rem,1.385vw,.673rem);margin:0;flex:0 0 auto;
     color:var(--ink);padding:.42rem .6rem;border-radius:0}
@@ -72,6 +81,112 @@
   /* collections inside the lens box — each in its own card */
   .colls{margin-top:1.7rem;padding-top:1.6rem;border-top:1px solid var(--faint);
     display:flex;flex-direction:column;gap:2.2rem}
+  /* All Films timeline: chronological, bracketed by decade, with a left spine */
+  .tl{position:relative;padding-left:1.6rem}
+  .tl::before{content:"";position:absolute;left:4px;top:.4rem;bottom:.4rem;width:2px;background:var(--faint)}
+  .tl-decade{position:relative;margin-top:calc(1.4rem + 7px)}
+  .tl-decade:first-child{margin-top:.1rem}
+  summary.tl-decade__label{list-style:none;cursor:pointer;user-select:none;position:relative;
+    display:flex;align-items:center;gap:.7rem;font-family:var(--mono);font-size:1rem;font-weight:600;
+    letter-spacing:.06em;color:var(--ink);padding:.15rem 0}
+  summary.tl-decade__label::-webkit-details-marker{display:none}
+  .tl-decade__label::before{content:"";position:absolute;left:calc(-1.6rem + 5px);top:50%;
+    transform:translate(-50%,-50%);width:11px;height:11px;border-radius:50%;background:var(--ink);
+    box-shadow:0 0 0 4px var(--canvas)}
+  .tl-decade__yr{line-height:1}
+  /* count + points share one fixed-width slot: the fixed width keeps the sparks
+     aligned, while inside the slot the two sit a single .7rem gap apart (matching
+     the decade-header → count gap) */
+  .tl-decade__meta{flex:0 0 auto;min-width:11rem;display:inline-flex;align-items:baseline;gap:.7rem;
+    position:relative;top:1px}
+  .tl-decade__n{font-weight:400;font-size:.72rem;letter-spacing:.02em;color:var(--ink-2);line-height:1}
+  /* while filtering, the per-decade count/points are misleading (they reflect the
+     full decade, not the filtered subset) — hide them */
+  #all-films.is-filtered .tl-decade__meta{display:none}
+  /* aggregate decade points, in the page red */
+  .tl-decade__pts{font-weight:400;font-size:.72rem;letter-spacing:.02em;
+    color:var(--accent);font-variant-numeric:tabular-nums;line-height:1}
+  .tl-decade__chev{width:13px;height:13px;stroke:var(--ink-2);stroke-width:1.8;fill:none;
+    stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+  .tl-decade[open] .tl-decade__chev{transform:rotate(180deg);margin-left:auto}
+  /* films grouped by year: each year is a row = [year label][connected tile mosaic],
+     reusing the same tile boxes as the Collection mosaics elsewhere on the page */
+  .tl-years{margin:1rem 0 .5rem;display:flex;flex-direction:column;gap:calc(.95rem + 8px);
+    padding:1.2rem 1.3rem;background:var(--panel);border:1px solid var(--hair);border-radius:8px}
+  .tl-yr{display:flex;align-items:center;gap:.85rem}
+  .tl-yr__label{flex:0 0 2.5rem;font-family:var(--mono);font-size:.78rem;color:var(--ink-2);
+    font-variant-numeric:tabular-nums;text-align:left}
+  /* no background/border fill on the mosaic — it stretches to the row width and
+     the leftover would show as empty dark boxes. The connecting grid lines are
+     collapsed per-tile borders instead, so nothing renders past the real tiles. */
+  .tl-yr__mosaic{flex:0 1 auto;min-width:0;display:flex;flex-wrap:wrap;gap:0}
+  .tl-film{flex:1 1 auto;display:flex;align-items:center;justify-content:center;text-align:center;gap:.45rem;
+    color:rgba(244,239,230,.9);font-family:var(--mono);font-size:.58rem;letter-spacing:.03em;
+    text-transform:uppercase;line-height:1.2;padding:.5rem .7rem;white-space:nowrap;cursor:pointer;
+    background:#565656;border:1px solid #3d3d3d;margin:0 -1px -1px 0;transition:filter .12s}
+  .tl-film:hover{filter:brightness(1.14)}
+  .tl-film:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .tl-film__p{height:11px;width:auto;flex:0 0 auto;border-radius:1px;box-shadow:0 0 0 .5px rgba(0,0,0,.28)}
+  /* seen state — canvas tone + dark text (matches the rest of the page), plus a
+     green check. CSS-driven so live log/unlog just toggles the class. */
+  .tl-film--seen{background:var(--canvas);color:rgba(26,23,18,.82)}
+  .tl-film__chk{display:none;flex:0 0 auto;color:var(--goal);font-weight:700}
+  .tl-film--seen .tl-film__chk{display:inline}
+  /* collapsed-decade "spark": a subtle 10-year line with a dot per release year */
+  /* left edge stays at the old centered position (calc reproduces that offset);
+     grows rightward to ~20px before the chevron. dots use left:%, so they track
+     the width proportionally with no markup change. */
+  .tl-spark{position:relative;flex:1 1 auto;height:16px;margin:0 calc(55px - .7rem) 0 calc(24% - 96px - 6.8rem)}
+  .tl-spark::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--hair)}
+  .tl-decade[open] .tl-spark{display:none}
+  /* the wrap only positions; the visible dot is a ::before so hover-scaling it
+     never scales the tooltip (a child) along with it */
+  .tl-spark .tl-dot{position:absolute;top:50%;transform:translate(-50%,-50%);
+    width:var(--sz,5px);height:var(--sz,5px);border-bottom:0;padding:0;background:transparent}
+  .tl-spark .tl-dot::before{content:"";position:absolute;inset:0;border-radius:50%;
+    background:rgba(26,23,18,.26);transition:background .12s,transform .12s}
+  .tl-spark .tl-dot:hover::before{background:var(--ink-2);transform:scale(1.6)}
+  /* compact tooltip just for the spark (the shared .tip-rich stays full-size elsewhere) */
+  .tl-spark .tip-rich{left:50%;transform:translate(-50%,4px);min-width:0;width:max-content;max-width:220px;
+    padding:.4rem .55rem;border-radius:6px;font-family:var(--sans)}
+  .tl-spark .tip-rich__head{font-size:.58rem;margin-bottom:.25rem}
+  .tl-spark .tip-rich ul{gap:.12rem}
+  .tl-spark .tip-rich li{font-size:.78rem;line-height:1.3}
+  .tl-spark .tip-rich li::before{content:"— ";margin:0;color:var(--ink-2)}
+  .tl-spark .tip-rich__wrap:hover .tip-rich,.tl-spark .tip-rich__wrap:focus-within .tip-rich{transform:translate(-50%,0)}
+  /* filter bar */
+  .tlfilter{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.7rem 1.4rem;margin-bottom:calc(.3rem - 15px)}
+  /* controls absorb the free space and wrap internally, so the chips stay pinned
+     top-right instead of being pushed to the next line */
+  .tlfilter__controls{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:.7rem 1.4rem}
+  .tlfilter__field{display:flex;align-items:center;gap:.55rem}
+  .tlfilter__lbl{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+  .tlfilter__select{font-family:var(--sans);font-size:.85rem;color:var(--ink);background:transparent;border:0;
+    border-bottom:1.5px solid var(--faint);padding:.25rem 1.5rem .25rem .1rem;cursor:pointer;border-radius:0;
+    -webkit-appearance:none;appearance:none;max-width:14rem;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b665c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right .05rem center;background-size:12px}
+  .tlfilter__select:focus{outline:none;border-bottom-color:var(--ink-2)}
+  .tlfilter__seg{display:inline-flex;border:1px solid var(--faint);border-radius:20px;overflow:hidden}
+  .tlfilter__opt{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);
+    background:transparent;border:0;padding:.32rem .72rem;cursor:pointer;transition:background .12s,color .12s}
+  .tlfilter__opt + .tlfilter__opt{border-left:1px solid var(--faint)}
+  .tlfilter__opt.is-on{background:var(--ink);color:var(--canvas)}
+  .tlfilter__count{font-family:var(--mono);font-size:.66rem;letter-spacing:.02em;color:var(--ink-2)}
+  .tlfilter__clear{background:transparent;border:0;padding:0;cursor:pointer;font-family:var(--mono);
+    font-size:.66rem;line-height:1;letter-spacing:.02em;color:var(--ink-2);text-decoration:underline;text-underline-offset:2px}
+  .tlfilter__clear:hover{color:var(--ink)}
+  /* calculated seen / not-seen chips, pinned to the right of the filter row */
+  .tlfacts{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:.5rem}
+  .tlfact{display:inline-flex;align-items:center;gap:.4rem;font-family:var(--mono);font-size:.62rem;
+    letter-spacing:.08em;text-transform:uppercase;line-height:1;padding:.4rem .72rem;border-radius:20px}
+  .tlfact b{font-weight:700;font-size:.72rem;font-variant-numeric:tabular-nums}
+  .tlfact--seen{background:var(--canvas);border:1px solid var(--faint);color:var(--ink-2)}
+  .tlfact--seen b{color:var(--ink)}
+  .tlfact--unseen{background:#565656;color:rgba(244,239,230,.82)}
+  .tlfact--unseen b{color:#fff}
+  @media (max-width:560px){.tl-yr{align-items:flex-start;flex-direction:column;gap:.3rem}
+    .tl-yr__label{text-align:left}}
   .coll{border:1px solid var(--faint);border-radius:7px;background:var(--panel);overflow:hidden}
   /* brief border glow when a collection is reached via its permalink (#collection-<id>) */
   .coll--flash{animation:collFlash 1.9s ease}
@@ -156,6 +271,9 @@
   .coll__tile--seen{background:var(--canvas);color:rgba(26,23,18,.82)}
   /* tiny decorative poster beside the title (not meant to be legible) */
   .coll__tile__p{height:11px;width:auto;flex:0 0 auto;border-radius:1px;box-shadow:0 0 0 .5px rgba(0,0,0,.28)}
+  /* green check on seen tiles — CSS-driven so live log/unlog toggles it */
+  .coll__tile__chk{display:none;flex:0 0 auto;color:var(--goal);font-weight:700}
+  .coll__tile--seen .coll__tile__chk{display:inline}
 
   /* Criteria modal */
   .modal[hidden]{display:none}
@@ -212,19 +330,6 @@
     align-self:center;
   }
   .crit__metric--link dd a:hover .ext-icon{opacity:.85}
-  /* hover tooltip on a metric value (e.g. the other Collections a film lives in) */
-  .crit__tipwrap{position:relative;cursor:help;border-bottom:2px dotted var(--faint);
-    padding-bottom:1px;outline:none}
-  .crit__tip{position:absolute;left:0;bottom:calc(100% + .5rem);z-index:5;min-width:190px;max-width:280px;
-    background:var(--ink);color:var(--canvas);border-radius:7px;padding:.6rem .75rem;
-    box-shadow:0 10px 26px rgba(0,0,0,.3);opacity:0;visibility:hidden;transform:translateY(4px);
-    transition:opacity .14s ease,transform .14s ease,visibility .14s}
-  .crit__tipwrap:hover .crit__tip,.crit__tipwrap:focus .crit__tip{opacity:1;visibility:visible;transform:translateY(0)}
-  .crit__tip-h{display:block;font-family:var(--mono);font-size:.54rem;font-weight:500;letter-spacing:.14em;
-    text-transform:uppercase;color:rgba(244,239,230,.6);margin-bottom:.35rem}
-  .crit__tip ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.22rem}
-  .crit__tip li{font-size:.82rem;line-height:1.3;font-weight:400}
-  .crit__tip li::before{content:"—  ";color:var(--accent)}
   /* poster montage — an elegant overlapping fanned stack. The row fills the
      space left of the metrics; JS shows as many posters as fit (see below). */
   .crit__posters{flex:1 1 0;min-width:0;display:flex;align-items:flex-end;justify-content:flex-end;
@@ -233,7 +338,6 @@
     box-shadow:0 6px 18px rgba(0,0,0,.22);
     margin-left:-18px;transition:transform .22s ease,box-shadow .22s ease,z-index 0s}
   .crit__posters img:first-child{margin-left:0}
-  .crit__posters img:hover{transform:translateY(-7px);z-index:3;box-shadow:0 14px 28px rgba(0,0,0,.32)}
 
   /* editorial prose (rendered markdown) */
   .prose{font-size:1.02rem;line-height:1.62}
@@ -275,18 +379,19 @@
     color:var(--ink-2);margin-top:.3rem;overflow-wrap:break-word}
   .film__alt:empty{display:none}
   .film__meta{font-family:var(--mono);font-size:.74rem;letter-spacing:.02em;color:var(--ink-2);
-    margin:.5rem 0 .9rem;display:flex;flex-wrap:wrap;gap:.35rem .7rem;align-items:center}
+    margin:.5rem 0 .5rem;display:flex;flex-wrap:wrap;gap:.35rem .7rem;align-items:center}
   .film__meta .sep{opacity:.4}
   .cent{color:var(--accent);border:1px solid rgba(158,27,27,.5);border-radius:20px;
     padding:.05rem .45rem;font-size:.66rem;letter-spacing:.05em}
   .film__just{font-size:1rem;line-height:1.58;color:var(--ink);margin:0}
+  .film__points{font-family:var(--mono);font-size:.74rem;letter-spacing:.02em;color:var(--ink-2);margin:0 0 1rem}
+  .film__points b{font-weight:600;font-variant-numeric:tabular-nums}
   .film__just:empty{display:none}
   /* "Collections:" — every collection this film belongs to, as a plain
-     comma-separated line right under the director · country · year meta. */
-  /* negative top nets against .film__meta's .9rem bottom margin so this tucks
-     right under the meta row; small bottom margin keeps the description close.
-     (+3px nudges the row down slightly.) Font size matches the meta row (.74rem). */
-  .fm-also{margin:calc(-.55rem + 3px) 0 .35rem;font-family:var(--mono);font-size:.74rem;
+     comma-separated line right under the director · country · year meta.
+     Equal .5rem bottom margin (with 0 top on the rows below) keeps the gaps
+     between the meta / collections / points rows exactly uniform. */
+  .fm-also{margin:0 0 .5rem;font-family:var(--mono);font-size:.74rem;
     letter-spacing:.02em;line-height:1.5}
   .fm-also[hidden]{display:none}
   /* label + names render identically to the meta row above: mono, .74rem,
@@ -388,7 +493,13 @@
   .logfold__unlog[hidden]{display:none}
 
   /* ---- My Goals box (above the Lenses) ---- */
-  .goals{border:1px solid var(--faint);border-radius:8px;padding:clamp(1.5rem,3vw,2.2rem);margin-top:2.8rem}
+  .goals{border:1px solid var(--faint);border-left:3px solid var(--goal);
+    border-radius:8px;padding:clamp(1.5rem,3vw,2.2rem);margin-top:2.8rem}
+  /* temporary attention pulse when deep-linked open from the Canon onboarding link */
+  .goals--pulse{animation:goalsPulse 1s ease-in-out 3}
+  @keyframes goalsPulse{0%,100%{box-shadow:0 0 0 0 rgba(28,110,98,0)}
+    50%{box-shadow:0 0 0 3px rgba(28,110,98,.45),0 0 16px 2px rgba(28,110,98,.32)}}
+  @media (prefers-reduced-motion:reduce){.goals--pulse{animation:none}}
   summary.goals__bar{list-style:none;cursor:pointer;user-select:none;
     display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap}
   summary.goals__bar::-webkit-details-marker{display:none}
@@ -454,27 +565,27 @@
 
 {% block content %}
   <span class="tag">Canon</span>
-  <h1 class="disco__title">Film is Obsession with Light</h1>
+  <h1 class="disco__title">{{ disco_title }}</h1>
 
   <div class="statbox">
     <div class="statbox__stats">
       <div class="statgroup">
         <div class="statgroup__label">Entire CineBrats Canon</div>
         <dl class="facts">
-          <div class="fact fact--canon"><dt>Lenses</dt><dd>{{ lens_count }}</dd></div>
-          <div class="fact fact--canon"><dt>Collections</dt><dd>{{ collection_count }}</dd></div>
-          <div class="fact fact--canon"><dt>Films</dt><dd>{{ film_count }}</dd></div>
+          <div class="fact fact--canon" data-tip="A Lens is a way of organizing the canon — by Movement, Auteur, or List."><dt>Lenses</dt><dd>{{ lens_count }}</dd></div>
+          <div class="fact fact--canon" data-tip="A Collection is a curated set of films within a Lens."><dt>Collections</dt><dd>{{ collection_count }}</dd></div>
+          <div class="fact fact--canon" data-tip="Every film in the canon."><dt>Films</dt><dd>{{ film_count }}</dd></div>
+          <div class="fact fact--canon" data-tip="The highest Cinephilia Score possible — the whole canon seen."><dt>Max Points</dt><dd>{{ max_points }}</dd></div>
         </dl>
       </div>
       {% if show_progress %}
       <div class="statbox__div" aria-hidden="true"></div>
       <div class="statgroup">
-        <div class="statgroup__label statgroup__label--you">My Numbers vs. CineBrats Canon</div>
+        <div class="statgroup__label statgroup__label--you">My Numbers vs. Canon</div>
         <dl class="facts">
-          <div class="fact fact--you"><dt>I've seen</dt><dd data-num="seen_count">{{ seen_count }}</dd></div>
-          <div class="fact fact--you"><dt>I've not seen</dt><dd data-num="not_seen">{{ not_yet_seen }}</dd></div>
-          <div class="fact fact--you"><dt>Points left to earn</dt><dd data-num="points_left">{{ points_to_earn }}</dd></div>
-          <div class="fact fact--you"><dt>Progress towards goals</dt><dd data-num="goal_progress">{{ goal_progress }}</dd></div>
+          <div class="fact fact--you" data-tip="Collections where you've seen every film."><dt>Collections Completed</dt><dd data-num="collections_completed">{{ collections_completed }}</dd></div>
+          <div class="fact fact--you" data-tip="Canon films you've logged as seen."><dt>Films Seen</dt><dd data-num="seen_count">{{ seen_count }}</dd></div>
+          <div class="fact fact--you" data-tip="Canon films you haven't seen yet."><dt>Films Not Seen</dt><dd data-num="not_seen">{{ not_yet_seen }}</dd></div>
         </dl>
       </div>
       {% endif %}
@@ -497,6 +608,7 @@
 
   {% if user.is_authenticated and user.goals_enabled %}
   {{ goal_recs|json_script:"goal-recs" }}
+  {{ goal_slots|json_script:"goal-slots" }}
   <details class="goals" data-goals-box data-goal-max="{{ goal_max }}">
     <summary class="goals__bar">
       <h2 class="goals__chip">My Goals</h2>
@@ -508,7 +620,7 @@
       <div class="goalcol">
         <div class="goalcol__head">Goal #{{ col.num }}</div>
         {% if col.filled and col.has_film %}
-        <div class="goalfilm" data-film-id="{{ col.film_id }}" data-seen="{% if col.seen %}1{% endif %}" data-rating="{{ col.rating }}" data-title="{{ col.title }}" data-alt="{{ col.alt }}" data-dir="{{ col.director }}" data-country="{{ col.country }}" data-year="{{ col.year }}" data-cent="{{ col.centrality }}" data-just="{{ col.justification }}" data-poster="{{ col.poster_url }}" data-tmdb="{{ col.tmdb_url }}" data-reviews="{{ col.reviews_url }}" data-trailer="{{ col.trailer_url }}" data-analysis="{{ col.analysis_url }}" data-watch="{{ col.watch_url }}" data-collections="{{ col.collections_json }}">
+        <div class="goalfilm" data-film-id="{{ col.film_id }}" data-seen="{% if col.seen %}1{% endif %}" data-rating="{{ col.rating }}" data-title="{{ col.title }}" data-alt="{{ col.alt }}" data-dir="{{ col.director }}" data-country="{{ col.country }}" data-year="{{ col.year }}" data-cent="{{ col.centrality }}" data-desc="{{ col.desc }}" data-points="{{ col.points }}" data-poster="{{ col.poster_url }}" data-tmdb="{{ col.tmdb_url }}" data-reviews="{{ col.reviews_url }}" data-trailer="{{ col.trailer_url }}" data-analysis="{{ col.analysis_url }}" data-watch="{{ col.watch_url }}" data-collections="{{ col.collections_json }}">
           <div class="goalfilm__row">
             <div class="goalfilm__side">
               <button type="button" class="goalfilm__poster goalfilm__open" aria-label="Open {{ col.title }}">
@@ -544,7 +656,7 @@
                 <path d="M22 64h16M20 71h20" stroke="#c7c3bb" stroke-width="2" stroke-linecap="round"/>
               </svg>
             </span>
-            <p class="goalfilm__prose goalfilm__prose--empty">This goal is not set. Pick a Collection below.</p>
+            <p class="goalfilm__prose goalfilm__prose--empty">No goal set. Pick a List, Movement, or Auteur below and click <b>Add to Goals</b>.</p>
           </div>
         </div>
         {% endif %}
@@ -555,10 +667,14 @@
   {% endif %}
 
   {% for L in lens_blocks %}
-  <details class="lensdef">
+  <details class="lensdef" style="--lens-accent:{{ L.color }}">
     <summary class="lensdef__row">
       <h2 class="lensdef__title" style="background:{{ L.color }};color:{{ L.title_color }}">{{ L.name }}</h2>
       <span class="lensdef__body">{{ L.desc }}</span>
+      <span class="lensmeter" data-tip="You've watched {{ L.n_seen }} of {{ L.n_films }} films in this Lens.">
+        <span class="lensmeter__track"><span class="lensmeter__fill" style="width:{{ L.pct_num }}%"></span></span>
+        <span class="lensmeter__marker" style="left:{{ L.pct_num }}%"><span class="lensmeter__mpct">{{ L.pct_label }}</span></span>
+      </span>
       <svg class="lensdef__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </summary>
     {% if L.collections %}
@@ -589,7 +705,7 @@
           {% if c.short_description %}<p class="coll__desc">{{ c.short_description }}</p>{% endif %}
           {% if c.tiles %}
           <div class="coll__mosaic">
-            {% for t in c.tiles %}<span class="coll__tile{% if t.seen %} coll__tile--seen{% endif %}" data-film role="button" tabindex="0" data-film-id="{{ t.film_id }}" data-seen="{% if t.seen %}1{% endif %}" data-rating="{{ t.rating }}" data-title="{{ t.title }}" data-alt="{{ t.alt }}" data-dir="{{ t.director }}" data-country="{{ t.country }}" data-year="{{ t.year }}" data-cent="{{ t.centrality }}" data-just="{{ t.justification }}" data-poster="{{ t.poster_url }}" data-tmdb="{{ t.tmdb_url }}" data-reviews="{{ t.reviews_url }}" data-trailer="{{ t.trailer_url }}" data-analysis="{{ t.analysis_url }}" data-watch="{{ t.watch_url }}" data-collections="{{ t.collections_json }}"><span class="coll__tile__t">{{ t.title }}</span>{% if t.poster %}<img class="coll__tile__p" src="{{ t.poster }}" alt="" loading="lazy">{% endif %}</span>{% endfor %}
+            {% for t in c.tiles %}<span class="coll__tile{% if t.seen %} coll__tile--seen{% endif %}" data-film role="button" tabindex="0" data-film-id="{{ t.film_id }}" data-seen="{% if t.seen %}1{% endif %}" data-rating="{{ t.rating }}" data-title="{{ t.title }}" data-alt="{{ t.alt }}" data-dir="{{ t.director }}" data-country="{{ t.country }}" data-year="{{ t.year }}" data-cent="{{ t.centrality }}" data-desc="{{ t.desc }}" data-points="{{ t.points }}" data-poster="{{ t.poster_url }}" data-tmdb="{{ t.tmdb_url }}" data-reviews="{{ t.reviews_url }}" data-trailer="{{ t.trailer_url }}" data-analysis="{{ t.analysis_url }}" data-watch="{{ t.watch_url }}" data-collections="{{ t.collections_json }}"><span class="coll__tile__t">{{ t.title }}</span>{% if t.poster %}<img class="coll__tile__p" src="{{ t.poster }}" alt="" loading="lazy">{% endif %}<span class="coll__tile__chk" aria-hidden="true">✓</span></span>{% endfor %}
           </div>
           {% endif %}
         </div>
@@ -600,7 +716,64 @@
   </details>
   {% endfor %}
 
-  <div class="spec-tip" id="spec-tip"></div>
+  {% if film_decades %}
+  <details class="lensdef" id="all-films" style="--lens-accent:#5b6570">
+    <summary class="lensdef__row">
+      <h2 class="lensdef__title" style="background:#5b6570;color:var(--canvas)">All Films</h2>
+      <span class="lensdef__body">Every film across the entire CineBrats canon — {{ all_films_count }} in all, organized by decade.</span>
+      <span class="lensmeter" data-tip="You've watched {{ seen_count }} of {{ all_films_count }} films in the canon.">
+        <span class="lensmeter__track"><span class="lensmeter__fill" style="width:{% widthratio seen_count all_films_count 100 %}%"></span></span>
+        <span class="lensmeter__marker" style="left:{% widthratio seen_count all_films_count 100 %}%"><span class="lensmeter__mpct">{% widthratio seen_count all_films_count 100 %}%</span></span>
+      </span>
+      <svg class="lensdef__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </summary>
+    <div class="colls">
+      <div class="tlfilter">
+        <div class="tlfilter__controls">
+          <label class="tlfilter__field">
+            <span class="tlfilter__lbl">Director</span>
+            <select class="tlfilter__select" data-tl-dir>
+              <option value="">All directors</option>
+              {% for d in all_directors %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+            </select>
+          </label>
+          <div class="tlfilter__seg" data-tl-seen role="group" aria-label="Filter by seen">
+            <button type="button" class="tlfilter__opt is-on" data-val="all">All</button>
+            <button type="button" class="tlfilter__opt" data-val="seen">Seen</button>
+            <button type="button" class="tlfilter__opt" data-val="unseen">Not Seen</button>
+          </div>
+          <button type="button" class="tlfilter__clear" data-tl-clear hidden>Clear filters</button>
+        </div>
+        <div class="tlfacts">
+          <span class="tlfact tlfact--seen"><b data-num="seen_count">{{ seen_count }}</b> Films I've Seen</span>
+          <span class="tlfact tlfact--unseen"><b data-num="not_seen">{{ not_yet_seen }}</b> Films Not Seen</span>
+        </div>
+      </div>
+      <div class="tl">
+        {% for dec in film_decades %}
+        <details class="tl-decade">
+          <summary class="tl-decade__label">
+            <span class="tl-decade__yr">{{ dec.decade }}s</span>
+            <span class="tl-decade__meta"><span class="tl-decade__n">{{ dec.films|length }} film{{ dec.films|length|pluralize }}</span><span class="tl-decade__pts">{{ dec.points_total }} points</span></span>
+            <span class="tl-spark" aria-hidden="true">{% for m in dec.spark %}<span class="tip-rich__wrap tl-dot" style="left:{{ m.pct }}%;--sz:{{ m.sz }}px"><span class="tip-rich" role="tooltip"><span class="tip-rich__head">{{ m.year }}</span><ul>{% for t in m.films %}<li>{{ t }}</li>{% endfor %}</ul></span></span>{% endfor %}</span>
+            <svg class="tl-decade__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="tl-years">
+            {% for yr in dec.years %}
+            <div class="tl-yr">
+              <span class="tl-yr__label">{{ yr.year }}</span>
+              <div class="tl-yr__mosaic">
+                {% for f in yr.films %}<span class="tl-film{% if f.seen %} tl-film--seen{% endif %}" data-film role="button" tabindex="0" data-film-id="{{ f.film_id }}" data-seen="{% if f.seen %}1{% endif %}" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster_url }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">{% if f.poster_url %}<img class="tl-film__p" src="{{ f.poster_url }}" alt="" loading="lazy">{% endif %}<span class="tl-film__t">{{ f.title }}</span><span class="tl-film__chk" aria-hidden="true">✓</span></span>{% endfor %}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </details>
+        {% endfor %}
+      </div>
+    </div>
+  </details>
+  {% endif %}
 
   <div class="modal" id="criteria-modal" role="dialog" aria-modal="true" aria-label="Dossier" hidden>
     <div class="modal__backdrop" data-close></div>
@@ -627,9 +800,10 @@
             <div class="film__alt" id="fm-alt"></div>
             <div class="film__meta" id="fm-meta"></div>
             <p class="fm-also" id="fm-also" hidden><span class="fm-also__label">Collections:</span> <span class="fm-also__names" id="fm-also-chips"></span></p>
+            <p class="film__points" id="fm-points" hidden></p>
             <p class="film__just" id="fm-just"></p>
             <div class="actions">
-              <button class="act act--log" type="button" title="Log this film as seen">
+              <button class="act act--log" type="button" data-tip="Log this film as seen">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
               <a class="act" id="fm-reviews" href="#" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6 1 5.2-4.7-2.6-4.7 2.6 1-5.2L4.5 9.6l5.2-.7z"/></svg>Reviews</a>
@@ -724,7 +898,7 @@
                       </svg>
                     </a>
                   {% elif m.tip %}
-                    <span class="crit__tipwrap" tabindex="0">{{ m.value }}<span class="crit__tip" role="tooltip"><span class="crit__tip-h">Also appears in</span><ul>{% for n in m.tip %}<li>{{ n }}</li>{% endfor %}</ul></span></span>
+                    <span class="tip-rich__wrap" tabindex="0">{{ m.value }}<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Also appears in</span><ul>{% for n in m.tip %}<li>{{ n }}</li>{% endfor %}</ul></span></span>
                   {% else %}
                     {{ m.value }}
                   {% endif %}
@@ -805,27 +979,6 @@
 })();
 </script>
 <script>
-(function(){
-  var tip = document.getElementById('spec-tip');
-  if (!tip) return;
-  function esc(s){ return (s || '').replace(/[&<>]/g, function(ch){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]; }); }
-  var tipEls = document.querySelectorAll('[data-tip]');
-  tipEls.forEach(function(el){
-    el.addEventListener('mouseenter', function(){
-      var html = esc(el.dataset.tip);
-      if (el.dataset.seen === '1') html += ' · <span class="tip-check">✓</span> Seen';
-      else if (el.dataset.seen === '0') html += ' · +' + esc(el.dataset.points) + ' pts if watched';
-      tip.innerHTML = html;
-      tip.classList.add('is-on');
-    });
-    el.addEventListener('mousemove', function(e){
-      tip.style.left = e.clientX + 'px';
-      tip.style.top = (e.clientY - 12) + 'px';
-    });
-    el.addEventListener('mouseleave', function(){ tip.classList.remove('is-on'); });
-  });
-})();
-
 // Criteria modal: open from any [data-criteria] chip (without toggling the
 // collection's <details>), injecting that collection's content; close via
 // backdrop / close button / Escape.
@@ -888,6 +1041,7 @@ window.CBToast = (function(){
     poster: document.getElementById('fm-poster'), plink: document.getElementById('fm-poster-link'),
     title: document.getElementById('fm-title'), alt: document.getElementById('fm-alt'),
     meta: document.getElementById('fm-meta'), just: document.getElementById('fm-just'),
+    points: document.getElementById('fm-points'),
     reviews: document.getElementById('fm-reviews'), credits: document.getElementById('fm-credits'),
     trailer: document.getElementById('fm-trailer'), analysis: document.getElementById('fm-analysis'),
     watch: document.getElementById('fm-watch'), panel: fm.querySelector('.modal__panel'),
@@ -907,7 +1061,9 @@ window.CBToast = (function(){
     if (d.country) bits.push('<span>' + esc(d.country) + '</span>');
     if (d.year) bits.push('<span>' + esc(d.year) + '</span>');
     el.meta.innerHTML = bits.join('<span class="sep">·</span>');
-    el.just.textContent = d.just || '';
+    el.just.textContent = d.desc || '';
+    if (d.points){ el.points.innerHTML = 'CineBrats Points: <b>' + esc(d.points) + '</b>'; el.points.hidden = false; }
+    else { el.points.hidden = true; }
     // "Appears in" — every collection this film belongs to (hidden if none).
     var others = [];
     try { others = JSON.parse(d.collections || '[]'); } catch (e) {}
@@ -1022,12 +1178,13 @@ window.CBToast = (function(){
   }
   // Update the top-bar Cinephilia Score in place, and flash it ONLY if the
   // value actually changed (a rating update leaves the score untouched).
-  function bumpScore(score){
+  function bumpScore(score, pct){
     var v = document.querySelector('.scoreband .val'), band = document.querySelector('.scoreband');
     if (!v || score == null) return;
-    var label = score + ' points';
-    var changed = v.textContent !== label;
-    v.textContent = label;
+    var changed = v.textContent !== String(score);
+    v.textContent = score;
+    var p = document.querySelector('.scoreband .pct');
+    if (p && pct != null) p.textContent = pct;
     if (changed && band){ band.classList.remove('is-bump'); void band.offsetWidth; band.classList.add('is-bump');
       setTimeout(function(){ band.classList.remove('is-bump'); }, 1900); }
   }
@@ -1045,10 +1202,9 @@ window.CBToast = (function(){
   // Numbers" statbox, and — if the film is newly seen — the film tiles (seen
   // colour) and each containing Collection card's seen / not-seen counts.
   function applyLogUpdates(j){
-    ['seen_count', 'not_seen', 'points_left', 'goal_progress'].forEach(function(k){
+    ['collections_completed', 'seen_count', 'not_seen', 'points_left', 'goal_progress'].forEach(function(k){
       if (j[k] == null) return;
-      var elx = document.querySelector('[data-num="' + k + '"]');
-      if (elx) elx.textContent = j[k];
+      document.querySelectorAll('[data-num="' + k + '"]').forEach(function(elx){ elx.textContent = j[k]; });
     });
     if (j.created && curFilmId != null){
       document.querySelectorAll('.coll__tile[data-film-id="' + curFilmId + '"]').forEach(function(tile){
@@ -1061,15 +1217,17 @@ window.CBToast = (function(){
         if (ub) ub.textContent = Math.max(0, (parseInt(ub.textContent, 10) || 0) - 1);
         syncComplete(card);
       });
+      document.querySelectorAll('.tl-film[data-film-id="' + curFilmId + '"]').forEach(function(row){
+        row.classList.add('tl-film--seen');
+      });
     }
   }
   // The inverse — the film is no longer seen: statbox figures from the server,
   // tiles lose the seen colour, and each Collection card's counts step back.
   function applyUnlogUpdates(j){
-    ['seen_count', 'not_seen', 'points_left', 'goal_progress'].forEach(function(k){
+    ['collections_completed', 'seen_count', 'not_seen', 'points_left', 'goal_progress'].forEach(function(k){
       if (j[k] == null) return;
-      var elx = document.querySelector('[data-num="' + k + '"]');
-      if (elx) elx.textContent = j[k];
+      document.querySelectorAll('[data-num="' + k + '"]').forEach(function(elx){ elx.textContent = j[k]; });
     });
     if (curFilmId != null){
       document.querySelectorAll('.coll__tile[data-film-id="' + curFilmId + '"]').forEach(function(tile){
@@ -1081,6 +1239,9 @@ window.CBToast = (function(){
         if (sb) sb.textContent = Math.max(0, (parseInt(sb.textContent, 10) || 0) - 1);
         if (ub) ub.textContent = (parseInt(ub.textContent, 10) || 0) + 1;
         syncComplete(card);
+      });
+      document.querySelectorAll('.tl-film[data-film-id="' + curFilmId + '"]').forEach(function(row){
+        row.classList.remove('tl-film--seen');
       });
     }
   }
@@ -1098,7 +1259,7 @@ window.CBToast = (function(){
             });
             applyUnlogUpdates(j);
             if (window.CBrefreshGoals) window.CBrefreshGoals();   // film may return as a rec
-            bumpScore(j.score);
+            bumpScore(j.score, j.pct);
             window.CBToast('Unlogged ', curTitle, ' — removed from your seen films.', 'remove');
             close();
           } else { unlogBtn.disabled = false; }
@@ -1191,6 +1352,12 @@ window.CBToast = (function(){
   var MAX = parseInt(box && box.getAttribute('data-goal-max'), 10) || 3;
   var recs = {};
   try { recs = JSON.parse(document.getElementById('goal-recs').textContent); } catch (e) {}
+  // Fixed slots: slots[i] holds a collection id for Goal #(i+1), or null if that
+  // slot is empty. A removed goal clears its own slot (leaving a hole); a new
+  // goal fills the lowest empty slot — matching the server, so nothing shifts.
+  var slots = [];
+  try { slots = JSON.parse(document.getElementById('goal-slots').textContent)
+                  .map(function(x){ return x == null ? null : String(x); }); } catch (e) {}
   var busy = false;
 
   function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
@@ -1212,11 +1379,8 @@ window.CBToast = (function(){
     return { name: rec.name || 'Collection', pct: films.length ? Math.round(100 * seenCt / films.length) : 0,
              filmId: recId, earned: earned.toFixed(2) };
   }
-  // Current goals (ids) derived from the lit card chips; sorted by name.
-  function goalIds(){
-    return cardButtons.filter(function(b){ return b.classList.contains('is-on'); })
-                      .map(function(b){ return String(b.dataset.goal); });
-  }
+  // The set goals (non-empty slots), for counting.
+  function goalIds(){ return slots.filter(function(x){ return x != null; }); }
   var NUM = ['zero','one','two','three','four','five'];
   function numWord(n){ return NUM[n] != null ? NUM[n] : String(n); }
 
@@ -1281,22 +1445,39 @@ window.CBToast = (function(){
       + '<rect x="16" y="31" width="28" height="22" rx="2.5"/><circle cx="24" cy="39" r="2.4" fill="#b0aca2" stroke="none"/>'
       + '<path d="M16 49l8-7 5 4 6-6 9 8"/></g>'
       + '<path d="M22 64h16M20 71h20" stroke="#c7c3bb" stroke-width="2" stroke-linecap="round"/></svg></span>'
-      + '<p class="goalfilm__prose goalfilm__prose--empty">This goal is not set. Pick a Collection below.</p>'
+      + '<p class="goalfilm__prose goalfilm__prose--empty">No goal set. Pick a List, Movement, or Auteur below and click <b>Add to Goals</b>.</p>'
       + '</div>';
     col.appendChild(film);
     return col;
   }
   function render(){
-    var ids = goalIds().sort(function(a, bb){ return nameOf(a).localeCompare(nameOf(bb)); });
     colsWrap.innerHTML = '';
     for (var i = 0; i < MAX; i++){
-      colsWrap.appendChild(i < ids.length ? filledColumn(i + 1, ids[i]) : emptyColumn(i + 1));
+      colsWrap.appendChild(slots[i] ? filledColumn(i + 1, slots[i]) : emptyColumn(i + 1));
     }
-    var set = ids.length, rem = MAX - set;
+    var set = goalIds().length, rem = MAX - set;
     if (descEl){
-      descEl.innerHTML = 'You have set <span class="goals__num">' + numWord(set) + '</span> goal'
-        + (set === 1 ? '' : 's') + ' and have <span class="goals__num">' + numWord(rem)
-        + '</span> remaining goal' + (rem === 1 ? '' : 's') + ' open to fill.';
+      if (set === 0){
+        descEl.innerHTML = 'You have not yet set any goals. A goal declares your intention to complete a collection.';
+      } else {
+        // Films watched across the set goals (union; recs films already exclude
+        // honorable mentions). Recomputed live off tile seen-state.
+        var union = {}, gSeen = 0, gTotal = 0;
+        goalIds().forEach(function(id){
+          (((recs[id] && recs[id].films)) || []).forEach(function(fid){ union[fid] = true; });
+        });
+        Object.keys(union).forEach(function(fid){ gTotal++; if (isSeen(fid)) gSeen++; });
+        var scope = (set === 1) ? 'within your goal' : 'across your goals';
+        var progress = " You've watched <strong>" + gSeen + '</strong> of <strong>' + gTotal + '</strong> films ' + scope + '.';
+        var base;
+        if (set >= MAX){
+          base = "You've set <span class=\"goals__num\">" + numWord(set) + '</span> goals.';
+        } else {
+          base = "You've set <span class=\"goals__num\">" + numWord(set) + '</span> goal'
+            + (set === 1 ? '' : 's') + ". You can set <span class=\"goals__num\">" + numWord(rem) + '</span> more.';
+        }
+        descEl.innerHTML = base + progress;
+      }
     }
     var full = set >= MAX;
     cardButtons.forEach(function(bn){
@@ -1335,10 +1516,21 @@ window.CBToast = (function(){
         }
         var b = cardFor(id);
         if (b){ b.classList.toggle('is-on', j.in_goals); b.setAttribute('aria-pressed', j.in_goals ? 'true' : 'false'); }
+        // Update the fixed slots using the slot the server assigned/freed, so
+        // client and server agree and slots never shift.
+        if (j.slot){ slots[j.slot - 1] = j.in_goals ? id : null; }
+        else if (!j.in_goals){ slots = slots.map(function(x){ return x === id ? null : x; }); }
         render();
         // live-update the "Progress towards goals" statbox
         var gp = document.querySelector('[data-num="goal_progress"]');
         if (gp && j.goal_progress != null) gp.textContent = j.goal_progress;
+        // onboarding: reaching the goal cap advances to state 3 — swap the guidance toast live
+        if (j.onboarding_state === 3){
+          var otb = document.querySelector('[data-onb-toast-body]');
+          if (otb) otb.innerHTML = 'View your public <a class="cb-onb-toast__link" href="{% url 'my_profile' %}">CineBrats profile</a>. Share it when you\'re ready.';
+          var ot = document.querySelector('[data-onb-toast]');
+          if (ot){ ot.classList.remove('is-on'); void ot.offsetWidth; ot.classList.add('is-on'); }
+        }
         toast(j.in_goals ? 'Added ' : 'Removed ', nameOf(id),
               j.in_goals ? ' to your goals.' : ' from your goals.', j.in_goals ? 'add' : 'remove');
       })
@@ -1361,6 +1553,78 @@ window.CBToast = (function(){
   // Re-evaluate every goal recommendation (e.g. after a film is logged seen, so
   // the just-seen film stops being recommended). Reads live tile seen-state.
   window.CBrefreshGoals = render;
+})();
+
+// All Films timeline filters: by director + seen/not-seen. Filtering opens the
+// decades that have matches and hides empty ones; clearing restores the default
+// (all shown, all collapsed).
+(function(){
+  var box = document.getElementById('all-films'); if (!box) return;
+  var dirSel = box.querySelector('[data-tl-dir]');
+  var seg = box.querySelector('[data-tl-seen]');
+  var clearBtn = box.querySelector('[data-tl-clear]');
+  var rows = Array.prototype.slice.call(box.querySelectorAll('.tl-film'));
+  var decades = Array.prototype.slice.call(box.querySelectorAll('.tl-decade'));
+  var seenVal = 'all';
+  function apply(){
+    // opening/collapsing the decade <details> changes document height, which can
+    // make the browser clamp/shift scroll — snapshot and restore so the page
+    // stays exactly where it is.
+    var keepX = window.pageXOffset, keepY = window.pageYOffset;
+    var dir = dirSel ? dirSel.value : '';
+    var active = !!dir || seenVal !== 'all';
+    var shown = 0;
+    rows.forEach(function(r){
+      var okDir = !dir || (r.dataset.dir || '').split(',').map(function(s){ return s.trim(); }).indexOf(dir) !== -1;
+      var isSeen = r.dataset.seen === '1';
+      var okSeen = seenVal === 'all' || (seenVal === 'seen' ? isSeen : !isSeen);
+      var vis = okDir && okSeen;
+      r.style.display = vis ? '' : 'none';
+      if (vis) shown++;
+    });
+    box.querySelectorAll('.tl-yr').forEach(function(y){
+      var any = false;
+      y.querySelectorAll('.tl-film').forEach(function(r){ if (r.style.display !== 'none') any = true; });
+      y.style.display = any ? '' : 'none';
+    });
+    decades.forEach(function(d){
+      var any = false;
+      d.querySelectorAll('.tl-film').forEach(function(r){ if (r.style.display !== 'none') any = true; });
+      d.style.display = any ? '' : 'none';
+      if (active) { if (any) d.setAttribute('open', ''); }
+      else { d.removeAttribute('open'); }
+    });
+    if (clearBtn) clearBtn.hidden = !active;
+    // hide the per-decade count/points metadata while a filter is active
+    box.classList.toggle('is-filtered', active);
+    // keep the page from jumping as the details expand/collapse
+    window.scrollTo(keepX, keepY);
+    requestAnimationFrame(function(){ window.scrollTo(keepX, keepY); });
+  }
+  if (clearBtn) clearBtn.addEventListener('click', function(){
+    if (dirSel) dirSel.value = '';
+    seenVal = 'all';
+    if (seg) seg.querySelectorAll('.tlfilter__opt').forEach(function(x){ x.classList.toggle('is-on', x.getAttribute('data-val') === 'all'); });
+    apply();
+  });
+  if (dirSel) dirSel.addEventListener('change', apply);
+  if (seg) seg.addEventListener('click', function(e){
+    var b = e.target.closest('.tlfilter__opt'); if (!b) return;
+    seenVal = b.getAttribute('data-val');
+    seg.querySelectorAll('.tlfilter__opt').forEach(function(x){ x.classList.toggle('is-on', x === b); });
+    apply();
+  });
+})();
+
+// Deep-link from onboarding: /canon/?goals=open expands the My Goals box.
+(function(){
+  if (new URLSearchParams(location.search).get('goals') !== 'open') return;
+  var box = document.querySelector('[data-goals-box]');
+  if (!box) return;
+  box.setAttribute('open', '');
+  box.classList.add('goals--pulse');   // temporary attention pulse on the border
+  box.addEventListener('animationend', function(){ box.classList.remove('goals--pulse'); }, { once: true });
+  setTimeout(function(){ box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 80);
 })();
 </script>
 {% endblock %}

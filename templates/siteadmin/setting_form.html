@@ -1,0 +1,40 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}{% if obj %}Edit setting{% else %}New setting{% endif %} · CineBrats Admin{% endblock %}
+{% block heading %}{% if obj %}Edit setting{% else %}New setting{% endif %}{% endblock %}
+{% block nav_settings %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:settings_list' %}" class="text-decoration-none">Settings</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% if obj %}{{ obj.key }}{% else %}New{% endif %}</li>
+    </ol>
+  </nav>
+
+  <div class="row">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+          <form method="post" action="{% if obj %}{% url 'siteadmin:setting_edit' obj.pk %}{% else %}{% url 'siteadmin:setting_create' %}{% endif %}">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.key.id_for_label }}">Key</label>
+              {{ form.key }}
+              {% if form.key.help_text %}<div class="form-text">{{ form.key.help_text }}</div>{% endif %}
+              {% for e in form.key.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-4">
+              <label class="form-label" for="{{ form.value.id_for_label }}">Value</label>
+              {{ form.value }}
+              {% if form.value.help_text %}<div class="form-text">{{ form.value.help_text }}</div>{% endif %}
+              {% for e in form.value.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <button type="submit" class="btn btn-primary">{% if obj %}Save changes{% else %}Create setting{% endif %}</button>
+            <a href="{% url 'siteadmin:settings_list' %}" class="btn btn-link text-secondary">Cancel</a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

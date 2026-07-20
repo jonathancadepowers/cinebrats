@@ -1,0 +1,59 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Exchange #{{ orch.pk }} · CineBrats Admin{% endblock %}
+{% block heading %}Exchange #{{ orch.pk }}{% endblock %}
+{% block nav_exchanges %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:exchanges_list' %}" class="text-decoration-none">Exchanges</a></li>
+      <li class="breadcrumb-item active" aria-current="page">#{{ orch.pk }}</li>
+    </ol>
+  </nav>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        {% if orch.kind == "connectivity_test" %}<span class="badge text-bg-light border">Connectivity test</span>
+        {% else %}<span class="badge text-bg-primary">Collection build</span>{% endif %}
+        <span class="badge text-bg-{{ orch.status_badge }}">{{ orch.get_status_display }}</span>
+        <span class="text-secondary small ms-auto">{{ orch.created_at|date:"M j, Y · g:i A" }}</span>
+      </div>
+      <dl class="row small mb-0">
+        <dt class="col-sm-2 text-secondary">Description</dt>
+        <dd class="col-sm-10">{{ orch.description|default:"—" }}</dd>
+        {% if orch.lens %}<dt class="col-sm-2 text-secondary">Lens</dt><dd class="col-sm-10">{{ orch.lens.name }}</dd>{% endif %}
+        {% if orch.collection %}<dt class="col-sm-2 text-secondary">Collection</dt><dd class="col-sm-10">{{ orch.collection.name }}</dd>{% endif %}
+        {% if orch.error %}<dt class="col-sm-2 text-danger">Error</dt><dd class="col-sm-10 text-danger">{{ orch.error }}</dd>{% endif %}
+        <dt class="col-sm-2 text-secondary">Legs</dt>
+        <dd class="col-sm-10">{{ legs|length }}{% if total_tokens %} · {{ total_tokens }} tokens</dd>{% else %}</dd>{% endif %}
+      </dl>
+    </div>
+  </div>
+
+  <h6 class="text-secondary text-uppercase small mb-3">Legs</h6>
+  {% for leg in legs %}
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-header bg-white d-flex flex-wrap align-items-center gap-2">
+      {% if leg.direction == "to_llm" %}
+        <span class="badge text-bg-secondary"><i class="bi bi-arrow-up-right"></i> To LLM</span>
+      {% else %}
+        <span class="badge text-bg-dark"><i class="bi bi-arrow-down-left"></i> From LLM</span>
+      {% endif %}
+      <span class="fw-semibold">{{ leg.llm.get_platform_display }}</span>
+      <code class="small">{{ leg.llm.model }}</code>
+      {% if leg.status %}<span class="badge text-bg-light border">{{ leg.status }}</span>{% endif %}
+      <span class="text-secondary small ms-auto">
+        {% if leg.input_tokens is not None or leg.output_tokens is not None %}{{ leg.input_tokens|default:"0" }} in / {{ leg.output_tokens|default:"0" }} out · {% endif %}
+        {% if leg.stop_reason %}{{ leg.stop_reason }} · {% endif %}
+        {{ leg.timestamp|date:"M j · g:i:s A" }}
+      </span>
+    </div>
+    <div class="card-body">
+      <pre class="mb-0 small" style="white-space:pre-wrap;word-break:break-word;max-height:460px;overflow:auto">{{ leg.body }}</pre>
+    </div>
+  </div>
+  {% empty %}
+  <p class="text-secondary">No legs recorded for this exchange.</p>
+  {% endfor %}
+{% endblock %}

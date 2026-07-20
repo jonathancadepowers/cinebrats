@@ -28,7 +28,7 @@ class FilmAdmin(admin.ModelAdmin):
 
 @admin.register(CollectionFilm)
 class CollectionFilmAdmin(admin.ModelAdmin):
-    list_display = ("film", "collection", "is_honorable_mention")
-    list_filter = ("is_honorable_mention", "collection__lens")
+    list_display = ("film", "collection")
+    list_filter = ("collection__lens",)
     search_fields = ("film__title", "collection__name")
     autocomplete_fields = ("collection", "film")

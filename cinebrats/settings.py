@@ -107,6 +107,7 @@ INSTALLED_APPS = [
     'allauth.socialaccount.providers.apple',
     # Local apps
     'accounts',
+    'ai',
     'catalog',
     'ops',
     'scoring',
@@ -129,6 +130,11 @@ MIDDLEWARE = [
     # allauth: manages the social-login session state
     'allauth.account.middleware.AccountMiddleware',
 ]
+
+# Dev only: stop browsers caching HTML so template/inline-CSS edits show up on a
+# normal reload (no hard-refresh needed). Never active in production.
+if DEBUG:
+    MIDDLEWARE += ['ops.middleware.DevNoCacheHTMLMiddleware']
 
 ROOT_URLCONF = 'cinebrats.urls'
 
@@ -193,6 +199,11 @@ CACHES = {
         'TIMEOUT': 60 * 60 * 24 * 7,
     }
 }
+
+# Fernet key for encrypting secret model fields at rest (e.g. ai.LLM.api_key).
+# Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+# Store in .env (local) and a Heroku config var (prod); never commit it.
+FIELD_ENCRYPTION_KEY = os.environ.get('FIELD_ENCRYPTION_KEY', '')
 
 
 # Password validation
@@ -277,6 +288,8 @@ SOCIALACCOUNT_AUTO_SIGNUP = True
 SOCIALACCOUNT_EMAIL_VERIFICATION = 'none'
 SOCIALACCOUNT_LOGIN_ON_GET = True
 SOCIALACCOUNT_ADAPTER = 'accounts.adapters.SocialAccountAdapter'
+# Post-login redirect logic (onboarding step 1 → Logger); default is /canon/.
+ACCOUNT_ADAPTER = 'accounts.adapters.AccountAdapter'
 
 SOCIALACCOUNT_PROVIDERS = {
     'google': {

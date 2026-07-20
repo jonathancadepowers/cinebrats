@@ -36,6 +36,13 @@
       padding:7rem clamp(1.5rem,4vw,3.5rem) clamp(1.5rem,4vw,3.5rem)}
 
     /* reusable bits */
+    /* Shared page-title chip (red pill above the H1). Must sit at the same
+       vertical position on every top-level page (/canon, /logger, /profile,
+       /settings). Geometry pinned to the /canon reference. */
+    .pagetag{display:inline-block;background:var(--accent);color:var(--canvas);
+      font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.16em;
+      text-transform:uppercase;padding:calc(.32rem - 2px) calc(.52rem - 2px);
+      border-radius:3px;margin:-10px 0 .3rem}
     .kick{font-family:var(--mono);font-size:.7rem;font-weight:500;text-transform:uppercase;
       letter-spacing:.2em;color:var(--ink-2)}
     hr.rule{height:0;border:0;border-top:var(--rule);margin:2.6rem 0}
@@ -56,8 +63,16 @@
       color:rgba(244,239,230,.72);text-decoration:none;padding:.2rem 0;
       border-bottom:1.5px solid transparent;transition:color .15s,border-color .15s}
     .topnav a:hover{color:var(--canvas);border-bottom-color:var(--accent)}
+    /* current page: persistent red underline that pulses */
+    .topnav a.nav-active{color:var(--canvas);border-bottom-color:var(--accent);animation:navUnderline 4.5s ease-in-out infinite}
+    @keyframes navUnderline{0%,100%{border-bottom-color:var(--accent)}50%{border-bottom-color:rgba(158,27,27,.6)}}
+    @media (prefers-reduced-motion:reduce){.topnav a.nav-active{animation:none}}
+    /* onboarding step 2: pull attention to Canon with a soft gold glow */
+    .topnav a.nav-glow{color:var(--canvas);animation:navGlow 1.7s ease-in-out infinite}
+    @keyframes navGlow{0%,100%{text-shadow:0 0 0 rgba(232,196,102,0)}50%{text-shadow:0 0 11px rgba(232,196,102,.95)}}
+    @media (prefers-reduced-motion:reduce){.topnav a.nav-glow{animation:none}}
     /* decorative "movie barcode" filling the bar's open middle space */
-    .bar__bc{flex:1 1 auto;min-width:0;height:34.5px;margin:0 1.5rem;display:flex;align-items:stretch;
+    .bar__bc{flex:1 1 auto;min-width:0;height:34.5px;margin:0 1.2rem;display:flex;align-items:stretch;
       /* gently soften all four edges into the black bar (narrow fade bands) */
       -webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent),linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent);
       -webkit-mask-composite:source-in;
@@ -70,14 +85,20 @@
     /* matches the .topnav links (Canon / FAQ): mono, .7rem, same tint */
     .scorelabel{font-family:var(--mono);font-size:.7rem;line-height:1.25;letter-spacing:.14em;
       text-transform:uppercase;color:rgba(244,239,230,.72);text-align:right;white-space:nowrap}
-    /* score + max as ONE continuous pill; the "of X" section is a darker red */
-    .scoreband{position:relative;display:inline-flex;align-items:stretch;line-height:1;outline:none;border-radius:5px;
-      font-family:var(--mono);font-variant-numeric:tabular-nums;transition:box-shadow .2s ease}
-    .scoreband .val,.scoreband .scoremax{display:inline-flex;align-items:center;height:1.65rem;
-      padding:0 .58rem;font-weight:500;font-size:.78rem;letter-spacing:.01em;
-      color:var(--canvas);white-space:nowrap}
-    .scoreband .val{justify-content:center;min-width:3.7rem;border-radius:5px 0 0 5px;background:var(--accent)}
-    .scoreband .scoremax{border-radius:0 5px 5px 0;background:var(--canvas);color:var(--ink)}
+    /* two chips, matching the /faq scoreformat: a solid score chip + a gold-
+       outlined percentage chip. The score chip is inverted (cream fill) so it
+       reads on the black bar; the FAQ page renders it dark on its light canvas. */
+    .scoreband{position:relative;display:inline-flex;align-items:center;gap:.4rem;line-height:1;
+      border-radius:7px;font-family:var(--mono);font-variant-numeric:tabular-nums;text-decoration:none;
+      cursor:pointer;transition:transform .15s ease,opacity .15s ease}
+    .scoreband:hover{opacity:.85}
+    .scoreband:focus-visible{outline:2px solid rgba(185,141,51,.7);outline-offset:2px}
+    .scoreband .val{display:inline-flex;align-items:center;justify-content:center;background:var(--canvas);
+      color:var(--ink);font-weight:700;font-size:.92rem;letter-spacing:-.01em;padding:.3rem .55rem;
+      border-radius:6px;white-space:nowrap}
+    .scoreband .pct{display:inline-flex;align-items:center;color:#d9b45e;background:rgba(185,141,51,.14);
+      border:1.5px solid rgba(185,141,51,.55);font-weight:600;font-size:.74rem;letter-spacing:.01em;
+      padding:.28rem .5rem;border-radius:6px;white-space:nowrap}
     /* temporary glow when the score updates (e.g. after logging a film) */
     .scoreband.is-bump{animation:scoreGlow 1.9s ease}
     @keyframes scoreGlow{
@@ -86,14 +107,6 @@
       55%{box-shadow:0 0 0 2px rgba(232,196,102,.35),0 0 10px 2px rgba(232,196,102,.35);transform:scale(1)}
       100%{box-shadow:0 0 0 0 rgba(232,196,102,0);transform:scale(1)}
     }
-    /* hover tooltip explaining the score */
-    .scoretip{position:absolute;top:calc(100% + .55rem);right:0;z-index:50;width:270px;max-width:70vw;
-      background:var(--ink);color:var(--canvas);font-family:var(--sans);font-size:.76rem;font-weight:400;
-      line-height:1.45;letter-spacing:.01em;text-transform:none;padding:.65rem .8rem;border-radius:8px;
-      box-shadow:0 12px 30px rgba(0,0,0,.4);opacity:0;visibility:hidden;transform:translateY(4px);
-      pointer-events:none;transition:opacity .15s ease,transform .15s ease}
-    .scoreband:hover .scoretip,.scoreband:focus-visible .scoretip,.scoreband:focus .scoretip{
-      opacity:1;visibility:visible;transform:translateY(0)}
 
     /* clickable avatar (opens the nav dropdown) */
     .menu{position:relative}
@@ -129,14 +142,16 @@
        in/out. Markup: <div class="toast"><span class="toast__dot"></span>
        <span>message</span></div>; add class "is-on" to show, "toast--remove"
        for the muted (grey-dot) variant. Reuse this everywhere. ---- */
-    .toast{position:fixed;left:1.4rem;bottom:1.4rem;z-index:90;max-width:min(360px,80vw);
-      display:flex;align-items:center;gap:.6rem;background:var(--ink);color:var(--canvas);
+    .toast{position:fixed;left:1.4rem;bottom:1.4rem;z-index:90;width:270px;max-width:calc(100vw - 2.8rem);
+      display:flex;align-items:flex-start;gap:.6rem;background:var(--ink);color:var(--canvas);
       font-family:var(--sans);font-size:.86rem;line-height:1.35;padding:.7rem .95rem;border-radius:7px;
       box-shadow:0 8px 26px rgba(0,0,0,.28);opacity:0;transform:translateY(8px);pointer-events:none;
-      transition:opacity .22s ease,transform .22s ease}
+      transition:opacity .22s ease,transform .22s ease,bottom .22s ease}
     .toast.is-on{opacity:1;transform:translateY(0)}
     .toast__dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--accent)}
     .toast--remove .toast__dot{background:var(--ink-2)}
+    .toast--ok .toast__dot{background:#1c6e62}
+    .toast--error .toast__dot{background:#9e1b1b}
   </style>
   {% block head %}{% endblock %}
 </head>
@@ -146,8 +161,9 @@
       <a class="chip" href="/canon/">CINE<i>·</i><b>BRATS</b></a>
       <nav class="topnav">
         {% block topnav %}
-          <a href="/canon/">Canon</a>
-          <a href="/faq/">FAQ</a>
+          <a href="/logger/"{% if request.path == '/logger/' %} class="nav-active"{% endif %}>Logger</a>
+          <a href="/canon/" id="nav-canon"{% if request.path == '/canon/' %} class="nav-active"{% endif %}>Canon</a>
+          <a href="/faq/"{% if request.path == '/faq/' %} class="nav-active"{% endif %}>Guide</a>
         {% endblock %}
       </nav>
     </div>
@@ -156,13 +172,12 @@
     <div class="topbar__right">
       <div class="scoremeta">
         <span class="scorelabel">My Cinephilia<br>Score:</span>
-        <span class="scoreband" tabindex="0">
-          <span class="val">{{ user_score }} points</span><span class="scoremax">({{ user_max }} max)</span>
-          <span class="scoretip" role="tooltip">Your current Cinephilia Score based on the films you've watched and collections you've completed. See FAQ for more info.</span>
-        </span>
+        <a class="scoreband" href="{% url 'my_profile' %}" aria-label="View your profile">
+          <span class="val" data-tip="Every film/collection you complete increases your score. Not all are equal.">{{ user_score }}</span><span class="pct" data-tip="Your percentage of the max possible score.">{{ user_pct }}</span>
+        </a>
       </div>
       <details class="menu">
-        <summary class="avatar" title="{{ user.get_full_name|default:user.email }}">
+        <summary class="avatar">
           <span class="avatar__badge">
             <svg class="avatar__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11a7 7 0 0 1 14 0v9l-2.3-1.6-2.3 1.6-2.4-1.6-2.4 1.6-2.3-1.6z"/><circle cx="9.7" cy="11.2" r=".9" fill="currentColor" stroke="none"/><circle cx="14.3" cy="11.2" r=".9" fill="currentColor" stroke="none"/></svg>
           </span>
@@ -180,6 +195,8 @@
     <a class="banner__signin" href="/">Sign in</a>
     {% endif %}
   </header>
+
+  {% include 'partials/_onboarding.html' %}
 
   <div class="wrap">
     {% block content %}{% endblock %}
@@ -217,7 +234,129 @@
     }
     burst();
   })();
+
+  // Top-bar Cinephilia Score: roll like a slot machine, then settle on the new
+  // value. window.CBScore.roll("140.31", "72%").
+  // THIS IS THE SINGLE SOURCE OF TRUTH for score-change feedback: it ALWAYS plays
+  // the glow/swell, and fires the fireworks ONLY when the score went up. Any UI
+  // action that changes the score just calls roll() and inherits both behaviors —
+  // never call CBFireworks.burst() directly from a caller.
+  window.CBScore = (function(){
+    var raf = null;
+    function fmt(n){ return (Math.max(0, n)).toFixed(2); }
+    function roll(score, pct){
+      var band = document.querySelector('.scoreband');
+      var v = document.querySelector('.scoreband .val');
+      var p = document.querySelector('.scoreband .pct');
+      if (!v || score == null) return;
+      var target = parseFloat(score);
+      var start = parseFloat(v.textContent);
+      if (isNaN(start)) start = target;
+      if (p && pct != null){ var ps = String(pct); if (!/%$/.test(ps)) ps += '%'; p.textContent = ps; }
+      // glow/swell — ALWAYS, whether the score rose or fell (reuses .is-bump)
+      if (band){ band.classList.remove('is-bump'); void band.offsetWidth;
+        band.classList.add('is-bump'); setTimeout(function(){ band.classList.remove('is-bump'); }, 1900); }
+      // fireworks — ONLY when the score went up (compare displayed value to target)
+      if (!isNaN(target) && !isNaN(start) && target > start + 0.005 && window.CBFireworks){
+        CBFireworks.burst(band);
+      }
+      if (isNaN(target)){ v.textContent = score; return; }
+      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches){
+        v.textContent = fmt(target); return;
+      }
+      if (raf) cancelAnimationFrame(raf);
+      var dur = 950, t0 = null;
+      // churn amplitude — bigger when the jump is bigger, decays to 0 on settle
+      var spread = Math.min(40, Math.max(4, Math.abs(target - start) * 0.7 + 5));
+      function ease(x){ return 1 - Math.pow(1 - x, 4); }   // easeOutQuart
+      function frame(ts){
+        if (t0 == null) t0 = ts;
+        var e = Math.min(1, (ts - t0) / dur);
+        var base = start + (target - start) * ease(e);
+        if (e < 1){
+          var jitter = (Math.random() * 2 - 1) * spread * (1 - e);
+          v.textContent = fmt(base + jitter);
+          raf = requestAnimationFrame(frame);
+        } else { v.textContent = fmt(target); raf = null; }
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    return { roll: roll };
+  })();
+
+  // Subtle celebratory spark burst near the top-bar score. CBFireworks.burst().
+  window.CBFireworks = (function(){
+    var COLORS = ['#e8c466', '#d9b45e', '#f0d488', '#c9a24a', '#9e1b1b'];
+    function burst(anchor){
+      anchor = anchor || document.querySelector('.scoreband');
+      if (!anchor) return;
+      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var r = anchor.getBoundingClientRect();
+      var ox = r.left + r.width * 0.5, oy = r.top + r.height * 0.5;
+      var n = 44;
+      for (var i = 0; i < n; i++){
+        var p = document.createElement('span');
+        var c = COLORS[i % COLORS.length];
+        var sz = 6 + Math.random() * 8;
+        p.style.cssText = 'position:fixed;left:' + ox + 'px;top:' + oy + 'px;width:' + sz +
+          'px;height:' + sz + 'px;border-radius:50%;background:' + c +
+          ';box-shadow:0 0 13px ' + c + ';pointer-events:none;z-index:2000;will-change:transform,opacity';
+        document.body.appendChild(p);
+        var ang = (Math.PI * 2) * (i / n) + (Math.random() - 0.5) * 0.35;
+        var dist = 75 + Math.random() * 130;
+        var dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist + (28 + Math.random() * 26);
+        (function(el, dx, dy){
+          el.animate([
+            { transform: 'translate(-50%,-50%) scale(1.3)', opacity: 1, offset: 0 },
+            { opacity: 1, offset: 0.6 },
+            { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) scale(.3)', opacity: 0, offset: 1 }
+          ], { duration: 900 + Math.random() * 520, easing: 'cubic-bezier(.15,.7,.3,1)' })
+            .onfinish = function(){ el.remove(); };
+        })(p, dx, dy);
+      }
+    }
+    return { burst: burst };
+  })();
   </script>
+  {% include 'partials/_message_toasts.html' %}
+  {% include 'partials/_tooltips.html' %}
   {% block scripts %}{% endblock %}
+  <script>
+  // Toast stacking: every bottom-left toast (.cb-onb-toast + .toast — the latter
+  // shared by Django messages and CBToast) is independently position:fixed, so
+  // they'd pile on the same corner. This positions each VISIBLE (.is-on) toast in
+  // a stack from the corner upward, so they never overlap. The persistent
+  // onboarding toast sits at the base; transient toasts stack above it.
+  (function(){
+    var EDGE = 22, GAP = 10;   // px; EDGE ~= 1.4rem
+    function toasts(){ return Array.prototype.slice.call(document.querySelectorAll('.cb-onb-toast, .toast')); }
+    function layout(){
+      var list = toasts().sort(function(a, b){
+        return (a.classList.contains('cb-onb-toast') ? 0 : 1) - (b.classList.contains('cb-onb-toast') ? 0 : 1);
+      });
+      var bottom = EDGE;
+      list.forEach(function(t){
+        if (!t.classList.contains('is-on')) return;   // skip hidden toasts — no reserved gap
+        t.style.bottom = bottom + 'px';
+        bottom += t.offsetHeight + GAP;
+      });
+    }
+    function watch(t){ new MutationObserver(layout).observe(t, { attributes: true, attributeFilter: ['class'] }); }
+    function init(){
+      toasts().forEach(watch);
+      layout();
+      new MutationObserver(function(muts){
+        muts.forEach(function(m){
+          Array.prototype.forEach.call(m.addedNodes, function(n){
+            if (n.nodeType === 1 && n.matches && n.matches('.cb-onb-toast, .toast')){ watch(n); layout(); }
+          });
+        });
+      }).observe(document.body, { childList: true, subtree: true });
+      window.addEventListener('resize', layout);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+  })();
+  </script>
 </body>
 </html>

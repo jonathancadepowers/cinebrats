@@ -1,0 +1,94 @@
+{% comment %}
+The app's TWO standard tooltips — self-contained (explicit colors so this works
+on any base: main site, admin, pico). Include once per base template.
+
+  1. Simple, single-value  →  add  data-tip="your text"  to ANY element.
+     A shared floating pill (.tip) shows it on hover, keyboard focus, and tap.
+  2. Complex / itemized     →  markup pattern using .tip-rich (header + list).
+     Shown on hover/focus via CSS; the wrapper is focusable for keyboard/tap.
+
+Never use the native `title=""` attribute for tooltips — use these.
+{% endcomment %}
+<style>
+  /* ── 1. Simple single-value tip (floating, JS-driven) ── */
+  .tip{position:fixed;z-index:1000;pointer-events:none;transform:translate(-50%,-100%);
+    background:#1a1712;color:#ecebe8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:.7rem;letter-spacing:.03em;line-height:1.35;text-align:center;
+    padding:.4rem .58rem;border-radius:5px;width:max-content;max-width:min(260px,80vw);
+    box-shadow:0 6px 18px rgba(0,0,0,.24);opacity:0;transition:opacity .12s ease}
+  .tip.is-on{opacity:1}
+  .tip.tip--below{transform:translate(-50%,0)}
+  .tip .tip-check{color:#3f8f5b;font-weight:700;margin-right:.05em}
+
+  /* ── 2. Complex itemized tip (anchored, CSS-driven) ── */
+  .tip-rich__wrap{position:relative;border-bottom:2px dotted rgba(120,116,110,.55);
+    padding-bottom:1px;outline:none}
+  .tip-rich{position:absolute;left:0;bottom:calc(100% + .5rem);z-index:1000;min-width:190px;max-width:280px;
+    background:#1a1712;color:#ecebe8;border-radius:7px;padding:.6rem .75rem;
+    box-shadow:0 10px 26px rgba(0,0,0,.3);opacity:0;visibility:hidden;transform:translateY(4px);
+    transition:opacity .14s ease,transform .14s ease,visibility .14s}
+  .tip-rich__wrap:hover .tip-rich,.tip-rich__wrap:focus .tip-rich,
+  .tip-rich__wrap:focus-within .tip-rich{opacity:1;visibility:visible;transform:translateY(0)}
+  .tip-rich__head{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.54rem;
+    font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:rgba(236,235,232,.6);margin-bottom:.35rem}
+  .tip-rich ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.22rem}
+  .tip-rich li{font-size:.82rem;line-height:1.3;font-weight:400}
+  .tip-rich li::before{content:"—  ";color:#9e1b1b}
+</style>
+
+<div class="tip" data-tip-host></div>
+
+<script>
+  (function () {
+    var host = document.querySelector("[data-tip-host]");
+    if (!host || host.__wired) return;
+    host.__wired = true;
+    var active = null;
+
+    function show(el) {
+      var text = el.getAttribute("data-tip");
+      if (!text) return;
+      host.textContent = text;
+      host.classList.remove("tip--below");
+      host.classList.add("is-on");
+      var r = el.getBoundingClientRect();
+      var top = r.top - 8;
+      if (r.top - host.offsetHeight - 12 < 0) {   // no room above → flip below
+        top = r.bottom + 8;
+        host.classList.add("tip--below");
+      }
+      // center over the target, but clamp horizontally so the pill never runs off
+      // (or gets shrink-wrapped by) the viewport edge
+      var half = host.offsetWidth / 2, cx = r.left + r.width / 2;
+      var lo = 8 + half, hi = window.innerWidth - 8 - half;
+      if (lo <= hi) cx = Math.max(lo, Math.min(hi, cx));
+      host.style.left = cx + "px";
+      host.style.top = top + "px";
+      active = el;
+    }
+    function hide() { host.classList.remove("is-on"); active = null; }
+
+    function wire(el) {
+      if (el.__tip) return;
+      el.__tip = true;
+      // Make it reachable/announceable for keyboard + screen-reader users.
+      if (!el.hasAttribute("tabindex") && !/^(a|button|summary|input|select|textarea)$/i.test(el.tagName))
+        el.setAttribute("tabindex", "0");
+      if (!el.hasAttribute("aria-label")) el.setAttribute("aria-label", el.getAttribute("data-tip") || "");
+      el.addEventListener("mouseenter", function () { show(el); });
+      el.addEventListener("mouseleave", hide);
+      el.addEventListener("focus", function () { show(el); });
+      el.addEventListener("blur", hide);
+      el.addEventListener("click", function () { active === el ? hide() : show(el); });
+    }
+
+    function scan() { document.querySelectorAll("[data-tip]").forEach(wire); }
+    scan();
+    window.CBTip = { refresh: scan };           // call after injecting new [data-tip] nodes
+    window.addEventListener("scroll", hide, true);
+    window.addEventListener("resize", hide);
+    document.addEventListener("click", function (e) {
+      if (active && !active.contains(e.target)) hide();
+    }, true);
+  })();
+</script>

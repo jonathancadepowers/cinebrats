@@ -1,0 +1,72 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Settings · CineBrats Admin{% endblock %}
+{% block heading %}Settings{% endblock %}
+{% block nav_settings %}active{% endblock %}
+
+{% block content %}
+  <div class="d-flex align-items-center mb-3">
+    <a href="{% url 'siteadmin:setting_create' %}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> New setting</a>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Key</th>
+            <th>Value</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in settings %}
+          <tr>
+            <td><a href="{% url 'siteadmin:setting_edit' s.pk %}" class="text-decoration-none fw-semibold"><code>{{ s.key }}</code></a></td>
+            <td class="small">{{ s.value|truncatechars:80|linebreaksbr }}</td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-2">
+                <a href="{% url 'siteadmin:setting_edit' s.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-del-setting
+                        data-name="{{ s.key }}" data-url="{% url 'siteadmin:setting_delete' s.pk %}">Delete</button>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="3" class="text-center text-secondary py-4">No settings yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="modal fade" id="delSettingModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Delete setting</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">Permanently delete the setting <strong id="delSettingName"></strong>? Anything that reads it falls back to its built-in default.</div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <form method="post" id="delSettingForm">{% csrf_token %}<button type="submit" class="btn btn-danger">Delete setting</button></form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function(){
+    var modal = new bootstrap.Modal(document.getElementById('delSettingModal'));
+    var form = document.getElementById('delSettingForm');
+    var nameEl = document.getElementById('delSettingName');
+    document.querySelectorAll('[data-del-setting]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        form.action = btn.getAttribute('data-url');
+        nameEl.textContent = btn.getAttribute('data-name');
+        modal.show();
+      });
+    });
+  })();
+</script>
+{% endblock %}

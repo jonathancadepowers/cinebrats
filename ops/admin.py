@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import Faq, Log
+from .models import Faq, Log, Setting
+
+
+@admin.register(Setting)
+class SettingAdmin(admin.ModelAdmin):
+    list_display = ("key", "updated_at")
+    search_fields = ("key", "value")
+    readonly_fields = ("updated_at",)
 
 
 @admin.register(Log)

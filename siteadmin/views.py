@@ -7,14 +7,20 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import user_passes_test
-from django.db.models import Count, ProtectedError
+from django.core.paginator import Paginator
+from django.db.models import Count, ProtectedError, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from ai.lenses import LENSES
+from ai.models import LLM, Orchestration, Prompt
 from catalog import tmdb
 from catalog.models import Collection, CollectionFilm, Film, Lens
+from ops.models import Setting
+from scoring.models import ScoringWeights
+from scoring.scoring import catalog_stats, example_values
 
 User = get_user_model()
 
@@ -136,13 +142,20 @@ class CollectionForm(forms.ModelForm):
         # Direct properties only. A Collection connects to exactly one Lens
         # (required FK, single-select) — never zero, never many. Its child
         # film memberships are managed elsewhere.
-        fields = ["lens", "name", "slug", "description", "short_description"]
+        fields = ["lens", "name", "slug", "description", "short_description", "is_spine"]
         widgets = {
             "lens": forms.Select(attrs={"class": "form-select"}),
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "slug": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 5}),
             "short_description": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+            "is_spine": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+        labels = {
+            "is_spine": "Spine list (the single all-time “Greatest Films” List)",
+        }
+        help_texts = {
+            "is_spine": "Only one Collection may be the spine; scoring gives its films a premium. Setting this here will fail to save if another Collection already holds it.",
         }
 
     def __init__(self, *args, **kwargs):
@@ -150,17 +163,187 @@ class CollectionForm(forms.ModelForm):
         self.fields["lens"].queryset = Lens.objects.order_by("name")
         self.fields["lens"].empty_label = "— Choose a Lens —"
 
+    def clean_is_spine(self):
+        is_spine = self.cleaned_data.get("is_spine")
+        if is_spine:
+            other = Collection.objects.filter(is_spine=True)
+            if self.instance.pk:
+                other = other.exclude(pk=self.instance.pk)
+            existing = other.first()
+            if existing:
+                raise forms.ValidationError(
+                    f"“{existing.name}” is already the spine list. Unset it there first — "
+                    "only one Collection can be the spine."
+                )
+        return is_spine
+
 
 @staff_required
 def collections_list(request):
+    from ai.pipeline import reap_stalled_builds
+    # Clear out any builds whose worker thread died so they don't linger as
+    # "Processing" rows forever.
+    reap_stalled_builds()
     collections = (
         Collection.objects.select_related("lens")
         .annotate(nfilm=Count("memberships"))
         .order_by("lens__name", "name")
     )
-    return render(
-        request, "siteadmin/collections_list.html", {"collections": collections}
+    # In-progress AI builds have no Collection row yet — surface them as
+    # "Processing" rows that link back to their (otherwise ephemeral) build page.
+    in_progress = (
+        Orchestration.objects.filter(
+            kind=Orchestration.Kind.COLLECTION_BUILD,
+            status__in=[
+                Orchestration.Status.PENDING,
+                Orchestration.Status.CURATING,
+                Orchestration.Status.SYNTHESIZING,
+                Orchestration.Status.RESOLVING_FILMS,
+            ],
+            collection__isnull=True,
+        )
+        .select_related("lens")
+        .order_by("-created_at")
     )
+    builds = [
+        {
+            "pk": o.pk,
+            "name": (o.description or "").split(" — ", 1)[0] or "Untitled",
+            "lens": o.lens.name if o.lens else "—",
+            "status_display": o.get_status_display(),
+        }
+        for o in in_progress
+    ]
+    return render(
+        request,
+        "siteadmin/collections_list.html",
+        {"collections": collections, "builds": builds},
+    )
+
+
+class CollectionBuildForm(forms.Form):
+    """AI collection creation, driven entirely by ``ai.lenses.LENSES``. The form
+    carries every lens's inputs (namespaced ``<slug>__<key>``); the template
+    reveals only the selected lens's group; clean() enforces that lens's
+    required fields; values_for_lens() returns the pipeline's values dict."""
+    lens = forms.ChoiceField(widget=forms.Select(attrs={"class": "form-select", "id": "id_lens"}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        names = {l.slug: l.name for l in Lens.objects.filter(slug__in=LENSES.keys())}
+        self.fields["lens"].choices = [("", "— Choose a Lens —")] + [
+            (slug, names.get(slug, slug.title())) for slug in LENSES if slug in names
+        ]
+        for slug, cfg in LENSES.items():
+            for f in cfg["fields"]:
+                self.fields[f"{slug}__{f['key']}"] = forms.CharField(
+                    required=False, label=f["label"], widget=self._widget(slug, f),
+                    initial=f.get("default"),
+                )
+
+    @staticmethod
+    def _widget(slug, f):
+        attrs = {"class": "form-control", "data-lens-input": slug}
+        if f["widget"] == "textarea":
+            attrs["rows"] = 3 if f["key"] == "instructions" else 5
+            return forms.Textarea(attrs=attrs)
+        if f["widget"] == "number":
+            attrs["min"] = 1
+            return forms.NumberInput(attrs=attrs)
+        return forms.TextInput(attrs=attrs)
+
+    def clean(self):
+        cleaned = super().clean()
+        slug = cleaned.get("lens")
+        cfg = LENSES.get(slug)
+        if slug and not cfg:
+            self.add_error("lens", "This lens can't be built yet.")
+        if cfg:
+            for f in cfg["fields"]:
+                if f["required"] and not (cleaned.get(f"{slug}__{f['key']}") or "").strip():
+                    self.add_error(f"{slug}__{f['key']}", "This field is required.")
+        return cleaned
+
+    def values_for_lens(self):
+        slug = self.cleaned_data["lens"]
+        return {
+            f["key"]: (self.cleaned_data.get(f"{slug}__{f['key']}") or "").strip()
+            for f in LENSES[slug]["fields"]
+        }
+
+
+def _collection_build_groups(form):
+    """Bound fields grouped by lens, for the dynamic template (shown/hidden by JS)."""
+    return [
+        {
+            "slug": slug,
+            "fields": [
+                {"bf": form[f"{slug}__{f['key']}"], "required": f["required"]}
+                for f in cfg["fields"]
+            ],
+        }
+        for slug, cfg in LENSES.items()
+    ]
+
+
+@staff_required
+def collection_new(request):
+    """Kick off an async AI collection build, then hand off to the live build
+    page (which polls for progress and shows the final summary)."""
+    from ai import pipeline
+
+    if request.method == "POST":
+        form = CollectionBuildForm(request.POST)
+        if form.is_valid():
+            lens = Lens.objects.get(slug=form.cleaned_data["lens"])
+            orch = pipeline.start_collection_build_async(lens, form.values_for_lens())
+            return redirect("siteadmin:collection_build", pk=orch.pk)
+        messages.error(request, "Please fix the errors below.")
+    else:
+        form = CollectionBuildForm()
+    return render(request, "siteadmin/collection_new.html",
+                  {"form": form, "field_groups": _collection_build_groups(form)})
+
+
+@staff_required
+def collection_build(request, pk):
+    """The live build page. While running, it polls collection_build_status and
+    renders progress; once terminal it renders the summary or the error."""
+    from ai.pipeline import reap_stalled_builds
+    reap_stalled_builds(pk=pk)
+    orch = get_object_or_404(Orchestration, pk=pk)
+    terminal = orch.status in (
+        Orchestration.Status.COMPLETED,
+        Orchestration.Status.FAILED,
+        Orchestration.Status.REJECTED,
+    )
+    return render(request, "siteadmin/collection_build.html", {
+        "orch": orch,
+        "terminal": terminal,
+        "result": orch.result or {},
+    })
+
+
+@staff_required
+def collection_build_status(request, pk):
+    """JSON poll endpoint for the build page."""
+    from ai.pipeline import reap_stalled_builds
+    # Self-heal: if this build's worker thread died (process restart mid-run), the
+    # poll is what notices — reap it so the page stops spinning and shows why.
+    reap_stalled_builds(pk=pk)
+    orch = get_object_or_404(Orchestration, pk=pk)
+    terminal = orch.status in (
+        Orchestration.Status.COMPLETED,
+        Orchestration.Status.FAILED,
+        Orchestration.Status.REJECTED,
+    )
+    return JsonResponse({
+        "terminal": terminal,
+        "status": orch.status,
+        "status_display": orch.get_status_display(),
+        "progress": orch.progress or [],
+        "error": orch.error,
+    })
 
 
 @staff_required
@@ -204,17 +387,22 @@ _STALE_AFTER = timedelta(days=182)
 
 @staff_required
 def films_list(request):
-    films = (
-        Film.objects.annotate(
-            nmemb=Count("memberships", distinct=True),
-            nseen=Count("seen_by", distinct=True),
-        )
-        .order_by("title", "release_date")
+    q = (request.GET.get("q") or "").strip()
+    films = Film.objects.annotate(
+        nmemb=Count("memberships", distinct=True),
+        nseen=Count("seen_by", distinct=True),
     )
+    if q:
+        films = films.filter(
+            Q(title__icontains=q)
+            | Q(alternate_title__icontains=q)
+            | Q(director__icontains=q)
+        )
+    films = films.order_by("title", "release_date")
     cutoff = timezone.now() - _STALE_AFTER
     for f in films:
         f.is_stale = f.tmdb_synced_at < cutoff
-    return render(request, "siteadmin/films_list.html", {"films": films})
+    return render(request, "siteadmin/films_list.html", {"films": films, "q": q})
 
 
 @staff_required
@@ -319,7 +507,6 @@ def film_collections(request, pk):
                 "id": m.collection_id,
                 "name": m.collection.name,
                 "lens": m.collection.lens.name,
-                "honorable": m.is_honorable_mention,
             }
             for m in memberships
         ],
@@ -346,3 +533,376 @@ def film_collection_remove(request, pk):
         collection_id=request.POST.get("collection"), film=film
     ).delete()
     return JsonResponse({"ok": True})
+
+
+# ------------------------------------------------------------------ LLMs --------
+# The models we call in the AI pipeline — one row per platform, looked up by
+# platform. Editing `model` here upgrades that step with no code change.
+
+class LLMForm(forms.ModelForm):
+    class Meta:
+        model = LLM
+        fields = ["platform", "model", "platform_console_url", "api_key"]
+        widgets = {
+            "platform": forms.Select(attrs={"class": "form-select"}),
+            "model": forms.TextInput(attrs={"class": "form-control"}),
+            "platform_console_url": forms.URLInput(
+                attrs={"class": "form-control", "placeholder": "https://…"}
+            ),
+            # PasswordInput(render_value=False): never echo the stored key back
+            # into the HTML; on edit, leaving it blank keeps the existing key.
+            "api_key": forms.PasswordInput(
+                render_value=False,
+                attrs={"class": "form-control", "autocomplete": "new-password"},
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["api_key"].required = False
+        if self.instance and self.instance.pk and self.instance.api_key:
+            self.fields["api_key"].widget.attrs["placeholder"] = "••••••••••••••••"
+
+    def clean_api_key(self):
+        # Blank on edit → preserve the existing key (form cleaning runs before
+        # _post_clean sets the instance, so self.instance still holds the old value).
+        val = self.cleaned_data.get("api_key", "")
+        if not val and self.instance and self.instance.pk:
+            return self.instance.api_key
+        return val
+
+
+@staff_required
+def llms_list(request):
+    llms = LLM.objects.annotate(nlogs=Count("logs")).order_by("platform")
+    return render(request, "siteadmin/llms_list.html", {"llms": llms})
+
+
+@staff_required
+def llm_form(request, pk=None):
+    obj = get_object_or_404(LLM, pk=pk) if pk else None
+    if request.method == "POST":
+        form = LLMForm(request.POST, instance=obj)
+        if form.is_valid():
+            saved = form.save()
+            messages.success(
+                request,
+                f"{'Saved' if pk else 'Added'} {saved.get_platform_display()} model “{saved.model}.”",
+            )
+            return redirect("siteadmin:llms_list")
+        messages.error(request, "Please fix the errors below.")
+    else:
+        form = LLMForm(instance=obj)
+    return render(request, "siteadmin/llm_form.html", {"form": form, "obj": obj})
+
+
+@staff_required
+@require_POST
+def llm_test(request, pk):
+    """Send a one-off test prompt to this LLM. Returns JSON for the AJAX button
+    (rendered as a toast); falls back to a flash + redirect without JS."""
+    from ai.integrations import test_llm
+
+    llm = get_object_or_404(LLM, pk=pk)
+    status, message = test_llm(llm)
+
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        return JsonResponse({"status": status, "message": message})
+
+    # No-JS fallback.
+    {"ok": messages.success, "warn": messages.warning}.get(status, messages.error)(
+        request, message
+    )
+    return redirect("siteadmin:llm_edit", pk=pk)
+
+
+@staff_required
+@require_POST
+def llm_delete(request, pk):
+    obj = get_object_or_404(LLM, pk=pk)
+    label = f"{obj.get_platform_display()} · {obj.model}"
+    try:
+        obj.delete()
+        messages.success(request, f"Deleted {label}.")
+    except ProtectedError:
+        messages.error(
+            request,
+            f"Can't delete {label} — it has call logs. That history is kept on "
+            "purpose; edit the model name instead of deleting.",
+        )
+    return redirect("siteadmin:llms_list")
+
+
+# --------------------------------------------------------------- Prompts -------
+# Editable LLM prompts — no prompt text is hardcoded in source; the pipeline
+# loads them by name at runtime.
+
+class PromptForm(forms.ModelForm):
+    class Meta:
+        model = Prompt
+        fields = ["name", "description", "primary_llm", "secondary_llm", "body"]
+        widgets = {
+            "name": forms.TextInput(attrs={"class": "form-control"}),
+            "description": forms.TextInput(attrs={"class": "form-control"}),
+            "primary_llm": forms.Select(attrs={"class": "form-select"}),
+            "secondary_llm": forms.Select(attrs={"class": "form-select"}),
+            "body": forms.Textarea(
+                attrs={"class": "form-control font-monospace", "rows": 20}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # primary is required in the UI even though the DB column is nullable.
+        self.fields["primary_llm"].required = True
+        self.fields["primary_llm"].empty_label = "— Choose an LLM —"
+        self.fields["secondary_llm"].required = False
+        self.fields["secondary_llm"].empty_label = "— None —"
+
+    def clean(self):
+        cleaned = super().clean()
+        primary = cleaned.get("primary_llm")
+        secondary = cleaned.get("secondary_llm")
+        if primary and secondary and primary == secondary:
+            self.add_error(
+                "secondary_llm", "Secondary must be a different LLM than primary."
+            )
+        return cleaned
+
+
+@staff_required
+def prompts_list(request):
+    prompts = Prompt.objects.select_related("primary_llm", "secondary_llm").order_by("name")
+    return render(request, "siteadmin/prompts_list.html", {"prompts": prompts})
+
+
+@staff_required
+def prompt_form(request, pk=None):
+    obj = get_object_or_404(Prompt, pk=pk) if pk else None
+    if request.method == "POST":
+        form = PromptForm(request.POST, instance=obj)
+        if form.is_valid():
+            saved = form.save()
+            messages.success(
+                request, f"{'Saved' if pk else 'Created'} prompt “{saved.name}.”"
+            )
+            return redirect("siteadmin:prompts_list")
+        messages.error(request, "Please fix the errors below.")
+    else:
+        form = PromptForm(instance=obj)
+    return render(request, "siteadmin/prompt_form.html", {"form": form, "obj": obj})
+
+
+@staff_required
+@require_POST
+def prompt_delete(request, pk):
+    obj = get_object_or_404(Prompt, pk=pk)
+    name = obj.name
+    obj.delete()
+    messages.success(request, f"Deleted prompt “{name}.”")
+    return redirect("siteadmin:prompts_list")
+
+
+# ------------------------------------------------------------- Exchanges -------
+# Read-only viewer over Orchestrations (each an "exchange") and their LLMLog
+# legs (each a to_llm / from_llm record).
+
+_STATUS_BADGE = {
+    "completed": "success",
+    "failed": "danger",
+    "rejected": "warning",
+}
+
+
+def _status_badge(status):
+    return _STATUS_BADGE.get(status, "secondary")
+
+
+@staff_required
+def exchanges_list(request):
+    qs = (
+        Orchestration.objects.annotate(nlegs=Count("logs"))
+        .prefetch_related("logs__llm")
+        .order_by("-created_at")
+    )
+    page = Paginator(qs, 50).get_page(request.GET.get("page"))
+    for o in page:
+        tokens, platforms = 0, []
+        for leg in o.logs.all():
+            tokens += (leg.input_tokens or 0) + (leg.output_tokens or 0)
+            name = leg.llm.get_platform_display()
+            if name not in platforms:
+                platforms.append(name)
+        o.total_tokens = tokens
+        o.platforms = platforms
+        o.status_badge = _status_badge(o.status)
+    return render(request, "siteadmin/exchanges_list.html", {"page": page})
+
+
+@staff_required
+def exchange_detail(request, pk):
+    orch = get_object_or_404(
+        Orchestration.objects.select_related("lens", "collection"), pk=pk
+    )
+    orch.status_badge = _status_badge(orch.status)
+    legs = list(orch.logs.select_related("llm").order_by("timestamp", "id"))
+    total_tokens = sum(
+        (leg.input_tokens or 0) + (leg.output_tokens or 0) for leg in legs
+    )
+    return render(
+        request,
+        "siteadmin/exchange_detail.html",
+        {"orch": orch, "legs": legs, "total_tokens": total_tokens},
+    )
+
+
+# ── Scoring weights ──────────────────────────────────────────────────────────
+class ScoringWeightsForm(forms.ModelForm):
+    class Meta:
+        model = ScoringWeights
+        fields = [
+            "base_z", "movement_weight", "list_weight", "spine_premium",
+            "completion_auteur", "completion_movement", "completion_list", "completion_spine",
+        ]
+        widgets = {
+            f: forms.NumberInput(attrs={"class": "form-control", "step": "any", "min": "0"})
+            for f in fields
+        }
+
+
+@staff_required
+def scoring_weights(request):
+    """Edit the tunable Cinephilia Score weights (the singleton), with a live
+    preview of the resulting ceiling and a few example figures."""
+    obj = ScoringWeights.load()
+    if request.method == "POST":
+        form = ScoringWeightsForm(request.POST, instance=obj)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Scoring weights saved — the score re-tunes immediately.")
+            return redirect("siteadmin:scoring_weights")
+        messages.error(request, "Please fix the errors below.")
+    else:
+        form = ScoringWeightsForm(instance=obj)
+
+    stats = catalog_stats()
+    return render(request, "siteadmin/scoring_weights.html", {
+        "form": form,
+        "stats": stats,
+        "example": example_values(),
+    })
+
+
+# ── General settings (key/value) ─────────────────────────────────────────────
+class SettingForm(forms.ModelForm):
+    class Meta:
+        model = Setting
+        fields = ["key", "value"]
+        widgets = {
+            "key": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. canon_hero_titles"}),
+            "value": forms.Textarea(attrs={"class": "form-control", "rows": 6}),
+        }
+        help_texts = {
+            "value": "Free text. For a multi-value key, add one value per line. Leading "
+                     "and trailing white spaces are stripped.",
+        }
+
+
+@staff_required
+def settings_list(request):
+    settings = Setting.objects.all()
+    return render(request, "siteadmin/settings_list.html", {"settings": settings})
+
+
+@staff_required
+def setting_form(request, pk=None):
+    obj = get_object_or_404(Setting, pk=pk) if pk else None
+    if request.method == "POST":
+        form = SettingForm(request.POST, instance=obj)
+        if form.is_valid():
+            saved = form.save()
+            messages.success(request, f"{'Saved' if pk else 'Created'} setting “{saved.key}.”")
+            return redirect("siteadmin:settings_list")
+        messages.error(request, "Please fix the errors below.")
+    else:
+        form = SettingForm(instance=obj)
+    return render(request, "siteadmin/setting_form.html", {"form": form, "obj": obj})
+
+
+@staff_required
+@require_POST
+def setting_delete(request, pk):
+    obj = get_object_or_404(Setting, pk=pk)
+    key = obj.key
+    obj.delete()
+    messages.success(request, f"Deleted setting “{key}.”")
+    return redirect("siteadmin:settings_list")
+
+
+# ------------------------------------------------------------------ Jobs -------
+# A single place to see and run the project's management commands (jobs) — e.g.
+# recompute_scores. Jobs are auto-discovered from the project's own apps so a new
+# management command shows up here automatically; Django/third-party commands
+# (migrate, flush, …) are never listed. Each run is captured and logged to
+# ops.Log so the page can show a "last run" per job.
+
+from io import StringIO
+
+from django.core.management import call_command, get_commands, load_command_class
+
+from ops.models import Log
+
+# Only surface commands defined by these (project) apps.
+_JOB_APPS = {"accounts", "catalog", "scoring", "ops", "ai", "siteadmin"}
+
+
+def _discover_jobs():
+    jobs = []
+    for name, app in sorted(get_commands().items()):
+        if app not in _JOB_APPS:
+            continue
+        try:
+            help_text = (load_command_class(app, name).help or "").strip()
+        except Exception:
+            help_text = ""
+        jobs.append({"name": name, "app": app, "help": help_text})
+    return jobs
+
+
+@staff_required
+def jobs_list(request):
+    jobs = _discover_jobs()
+    for j in jobs:
+        j["last_run"] = (
+            Log.objects.filter(source=j["name"]).order_by("-created_at").first()
+        )
+    return render(request, "siteadmin/jobs_list.html", {"jobs": jobs})
+
+
+@staff_required
+@require_POST
+def job_run(request, name):
+    """Run one management command synchronously, capture its output, log it, and
+    return the result as JSON. Suitable for quick jobs; a long job blocks the
+    request (move those to a background worker later)."""
+    if name not in {j["name"] for j in _discover_jobs()}:
+        return JsonResponse({"ok": False, "error": "Unknown job."}, status=404)
+
+    buf = StringIO()
+    started = timezone.now()
+    ok, err = True, ""
+    try:
+        call_command(name, stdout=buf, stderr=buf)
+    except Exception as exc:  # a failing job must not 500 the console
+        ok, err = False, str(exc)
+    duration = round((timezone.now() - started).total_seconds(), 2)
+    output = buf.getvalue().strip()
+
+    Log.objects.create(
+        source=name,
+        result=Log.Result.SUCCESS if ok else Log.Result.ERROR,
+        message=("\n".join(p for p in (output, err) if p)).strip()[:5000],
+    )
+    return JsonResponse(
+        {"ok": ok, "output": output, "error": err, "duration": duration}
+    )

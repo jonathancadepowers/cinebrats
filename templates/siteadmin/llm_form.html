@@ -1,0 +1,100 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}{% if obj %}Edit LLM{% else %}Add LLM{% endif %} · CineBrats Admin{% endblock %}
+{% block heading %}{% if obj %}Edit LLM{% else %}Add LLM{% endif %}{% endblock %}
+{% block nav_llms %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:llms_list' %}" class="text-decoration-none">LLMs</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% if obj %}{{ obj.get_platform_display }}{% else %}New{% endif %}</li>
+    </ol>
+  </nav>
+
+  <div class="row">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+          <form id="llmform" method="post" action="{% if obj %}{% url 'siteadmin:llm_edit' obj.pk %}{% else %}{% url 'siteadmin:llm_create' %}{% endif %}">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.platform.id_for_label }}">Platform</label>
+              {{ form.platform }}
+              {% for e in form.platform.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.model.id_for_label }}">Model</label>
+              {{ form.model }}
+              {% for e in form.model.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+              <div class="d-flex align-items-center">
+                <label class="form-label mb-0" for="{{ form.platform_console_url.id_for_label }}">Console URL</label>
+                {% if obj and obj.platform_console_url %}
+                <a href="{{ obj.platform_console_url }}" target="_blank" rel="noopener noreferrer" class="ms-auto small text-decoration-none">
+                  Open console <i class="bi bi-box-arrow-up-right"></i>
+                </a>
+                {% endif %}
+              </div>
+              {{ form.platform_console_url }}
+              {% for e in form.platform_console_url.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-4">
+              <label class="form-label" for="{{ form.api_key.id_for_label }}">API key</label>
+              {{ form.api_key }}
+              {% for e in form.api_key.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+          </form>
+
+          <div class="d-flex align-items-center gap-2">
+            {# Save/Cancel submit the form above via the HTML5 form= attribute. #}
+            <button type="submit" form="llmform" class="btn btn-primary">{% if obj %}Save changes{% else %}Add LLM{% endif %}</button>
+            <a href="{% url 'siteadmin:llms_list' %}" class="btn btn-link text-secondary">Cancel</a>
+            {% if obj %}
+            <form id="llmtest" method="post" action="{% url 'siteadmin:llm_test' obj.pk %}" class="m-0 ms-auto">
+              {% csrf_token %}
+              <span class="d-inline-block"{% if not obj.api_key %} data-tip="Add and save an API key first"{% endif %}>
+              <button type="submit" class="btn btn-outline-primary"
+                      {% if not obj.api_key %}disabled{% endif %}>
+                <i class="bi bi-send"></i> Send Test Prompt
+              </button>
+              </span>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+{% if obj %}
+<script>
+  (function () {
+    var f = document.getElementById("llmtest");
+    if (!f) return;
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var btn = f.querySelector('button[type="submit"]');
+      if (btn.disabled) return;
+      var orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Testing…';
+      fetch(f.action, {
+        method: "POST",
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+          "X-CSRFToken": f.querySelector("[name=csrfmiddlewaretoken]").value,
+        },
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { window.admToast(j.message, j.status); })
+        .catch(function () { window.admToast("Test request failed — check your connection.", "error"); })
+        .finally(function () { btn.disabled = false; btn.innerHTML = orig; });
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

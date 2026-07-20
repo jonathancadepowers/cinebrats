@@ -32,8 +32,7 @@
               <div class="d-inline-flex gap-2">
                 <a href="{% url 'siteadmin:lens_edit' l.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
                 {% if l.ncol %}
-                  <button type="button" class="btn btn-sm btn-outline-danger" disabled
-                          title="Remove its {{ l.ncol }} collection{{ l.ncol|pluralize }} first">Delete</button>
+                  <span class="d-inline-block" data-tip="Remove its {{ l.ncol }} collection{{ l.ncol|pluralize }} first"><button type="button" class="btn btn-sm btn-outline-danger" disabled>Delete</button></span>
                 {% else %}
                   <button type="button" class="btn btn-sm btn-outline-danger" data-del-lens
                           data-name="{{ l.name }}" data-url="{% url 'siteadmin:lens_delete' l.pk %}">Delete</button>

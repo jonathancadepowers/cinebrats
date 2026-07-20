@@ -28,6 +28,50 @@ class Log(models.Model):
         return f"{self.source} [{self.result}]"
 
 
+class Setting(models.Model):
+    """A general site setting: one key → one value. A single table for all
+    miscellaneous, editorially-tunable knobs — adding a setting is a new ``key``,
+    not a new table/model. Values are free text; a value meant as a *pool* of
+    options (e.g. rotating hero titles) is stored one option per line and read
+    via ``lines()`` / ``choice()``.
+    """
+
+    key = models.SlugField(max_length=100, unique=True)
+    value = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["key"]
+
+    def save(self, *args, **kwargs):
+        # Normalize on every write (console form, Django admin, or code): strip
+        # each line's leading/trailing whitespace and trim blank ends, so stored
+        # values — single- or multi-value — are always clean.
+        self.value = "\n".join(ln.strip() for ln in (self.value or "").splitlines()).strip()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.key
+
+    @classmethod
+    def get(cls, key, default=""):
+        obj = cls.objects.filter(key=key).first()
+        return obj.value if obj else default
+
+    @classmethod
+    def lines(cls, key):
+        """The value as a list of non-empty, stripped lines (a 'pool')."""
+        return [ln.strip() for ln in cls.get(key).splitlines() if ln.strip()]
+
+    @classmethod
+    def choice(cls, key, default=""):
+        """A random line from the pool at ``key``; ``default`` if the pool is
+        empty. Picking happens per call, so callers get a fresh choice per load."""
+        import random
+        pool = cls.lines(key)
+        return random.choice(pool) if pool else default
+
+
 class Faq(models.Model):
     """A public FAQ entry. ``answer`` is authored in Markdown and rendered on
     the /faq page."""

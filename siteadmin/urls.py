@@ -16,7 +16,9 @@ urlpatterns = [
     path("lenses/<int:pk>/delete/", views.lens_delete, name="lens_delete"),
 
     path("collections/", views.collections_list, name="collections_list"),
-    path("collections/new/", views.collection_form, name="collection_create"),
+    path("collections/new/", views.collection_new, name="collection_create"),
+    path("collections/build/<int:pk>/", views.collection_build, name="collection_build"),
+    path("collections/build/<int:pk>/status/", views.collection_build_status, name="collection_build_status"),
     path("collections/<int:pk>/", views.collection_form, name="collection_edit"),
     path("collections/<int:pk>/delete/", views.collection_delete, name="collection_delete"),
 
@@ -28,4 +30,28 @@ urlpatterns = [
     path("films/<int:pk>/collections/", views.film_collections, name="film_collections"),
     path("films/<int:pk>/collections/add/", views.film_collection_add, name="film_collection_add"),
     path("films/<int:pk>/collections/remove/", views.film_collection_remove, name="film_collection_remove"),
+
+    path("llms/", views.llms_list, name="llms_list"),
+    path("llms/new/", views.llm_form, name="llm_create"),
+    path("llms/<int:pk>/", views.llm_form, name="llm_edit"),
+    path("llms/<int:pk>/test/", views.llm_test, name="llm_test"),
+    path("llms/<int:pk>/delete/", views.llm_delete, name="llm_delete"),
+
+    path("prompts/", views.prompts_list, name="prompts_list"),
+    path("prompts/new/", views.prompt_form, name="prompt_create"),
+    path("prompts/<int:pk>/", views.prompt_form, name="prompt_edit"),
+    path("prompts/<int:pk>/delete/", views.prompt_delete, name="prompt_delete"),
+
+    path("exchanges/", views.exchanges_list, name="exchanges_list"),
+    path("exchanges/<int:pk>/", views.exchange_detail, name="exchange_detail"),
+
+    path("scoring/", views.scoring_weights, name="scoring_weights"),
+
+    path("jobs/", views.jobs_list, name="jobs_list"),
+    path("jobs/<str:name>/run/", views.job_run, name="job_run"),
+
+    path("settings/", views.settings_list, name="settings_list"),
+    path("settings/new/", views.setting_form, name="setting_create"),
+    path("settings/<int:pk>/", views.setting_form, name="setting_edit"),
+    path("settings/<int:pk>/delete/", views.setting_delete, name="setting_delete"),
 ]

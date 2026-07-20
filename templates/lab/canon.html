@@ -7,11 +7,6 @@
   /* ---- masthead ---- */
   .mast__title{font-weight:600;letter-spacing:-.01em;line-height:1.04;text-transform:uppercase;
     color:var(--ink);font-size:clamp(1.9rem,4.5vw,3.2rem);margin:0 0 .2rem}
-  /* small horizontal tag chip sitting just above the page header */
-  .mast__kind{display:inline-block;background:var(--accent);color:var(--canvas);
-    font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
-    padding:calc(.32rem - 2px) calc(.52rem - 2px);border-radius:3px;margin:-10px 0 .3rem}
-
   /* stats live in the same boxed container as the disclosures, but static */
   .statbox{border:1px solid var(--faint);border-radius:7px;padding:1.5rem 1.3rem;margin-top:1.6rem}
   .facts{display:flex;flex-wrap:wrap;gap:1.6rem 2.4rem}
@@ -136,7 +131,7 @@
 {% block content %}
     <!-- MASTHEAD -->
     <section class="mast">
-      <span class="mast__kind">{{ lens_singular }}</span>
+      <span class="pagetag">{{ lens_singular }}</span>
       <h1 class="mast__title">{{ collection.name }}</h1>
 
       <div class="statbox">
@@ -149,7 +144,7 @@
             <div class="facts__div" aria-hidden="true"></div>
             <div class="fact fact--you"><dt>You've seen</dt><dd>{{ seen_count }}</dd></div>
             <div class="fact fact--you"><dt>Not yet seen</dt><dd>{{ unseen_count }}</dd></div>
-            <div class="fact fact--you" title="Cinephilia Score you'd gain by seeing every film here (film points; completion bonus not included yet)"><dt>Points to earn</dt><dd>{{ points_to_gain }}</dd></div>
+            <div class="fact fact--you" data-tip="Cinephilia Score you'd gain by seeing every film here (film points; completion bonus not included yet)"><dt>Points to earn</dt><dd>{{ points_to_gain }}</dd></div>
           {% endif %}
         </dl>
       </div>
@@ -223,11 +218,11 @@
               {% if f.film.director %}<span>{{ f.film.director }}</span><span class="sep">·</span>{% endif %}
               {% if f.film.country %}<span>{{ f.film.country }}</span><span class="sep">·</span>{% endif %}
               <span>{{ f.film.release_date.year }}</span>
-              {% if f.centrality > 1 %}<span class="cent" title="Appears in {{ f.centrality }} Collections">◆ in {{ f.centrality }} Collections</span>{% endif %}
+              {% if f.centrality > 1 %}<span class="cent" data-tip="Appears in {{ f.centrality }} Collections">◆ in {{ f.centrality }} Collections</span>{% endif %}
             </div>
             {% if f.just %}<p class="film__just">{{ f.just }}</p>{% endif %}
             <div class="actions">
-              <button class="act act--log" type="button" title="Log this film as seen">
+              <button class="act act--log" type="button" data-tip="Log this film as seen">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
               <a class="act" href="{{ f.film.reviews_url }}" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6 1 5.2-4.7-2.6-4.7 2.6 1-5.2L4.5 9.6l5.2-.7z"/></svg>Reviews</a>

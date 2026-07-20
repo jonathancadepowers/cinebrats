@@ -1,0 +1,14 @@
+{% for s in progress %}
+  <li class="d-flex align-items-start gap-3 py-2 border-bottom">
+    <span class="mt-1" style="width:1.25rem;text-align:center">
+      {% if s.state == "done" %}<i class="bi bi-check-circle-fill text-success"></i>
+      {% elif s.state == "error" %}<i class="bi bi-x-circle-fill text-danger"></i>
+      {% elif s.state == "running" %}<span class="spinner-border spinner-border-sm text-primary" role="status"></span>
+      {% else %}<i class="bi bi-circle text-secondary"></i>{% endif %}
+    </span>
+    <div>
+      <div class="fw-semibold{% if s.state == 'pending' %} text-secondary{% endif %}">{{ s.label }}</div>
+      {% if s.detail %}<div class="small text-secondary">{{ s.detail }}</div>{% endif %}
+    </div>
+  </li>
+{% endfor %}

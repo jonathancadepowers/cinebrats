@@ -25,18 +25,19 @@
     color:var(--ink-2);margin-top:.3rem;overflow-wrap:break-word}
   .film__alt:empty{display:none}
   .film__meta{font-family:var(--mono);font-size:.74rem;letter-spacing:.02em;color:var(--ink-2);
-    margin:.5rem 0 .9rem;display:flex;flex-wrap:wrap;gap:.35rem .7rem;align-items:center}
+    margin:.5rem 0 .5rem;display:flex;flex-wrap:wrap;gap:.35rem .7rem;align-items:center}
   .film__meta .sep{opacity:.4}
   .cent{color:var(--accent);border:1px solid rgba(158,27,27,.5);border-radius:20px;
     padding:.05rem .45rem;font-size:.66rem;letter-spacing:.05em}
   .film__just{font-size:1rem;line-height:1.58;color:var(--ink);margin:0}
+  .film__points{font-family:var(--mono);font-size:.74rem;letter-spacing:.02em;color:var(--ink-2);margin:0 0 1rem}
+  .film__points b{font-weight:600;font-variant-numeric:tabular-nums}
   .film__just:empty{display:none}
   /* "Collections:" — every collection this film belongs to, as a plain
-     comma-separated line right under the director · country · year meta. */
-  /* negative top nets against .film__meta's .9rem bottom margin so this tucks
-     right under the meta row; small bottom margin keeps the description close.
-     (+3px nudges the row down slightly.) Font size matches the meta row (.74rem). */
-  .fm-also{margin:calc(-.55rem + 3px) 0 .35rem;font-family:var(--mono);font-size:.74rem;
+     comma-separated line right under the director · country · year meta.
+     Equal .5rem bottom margin (with 0 top on the rows below) keeps the gaps
+     between the meta / collections / points rows exactly uniform. */
+  .fm-also{margin:0 0 .5rem;font-family:var(--mono);font-size:.74rem;
     letter-spacing:.02em;line-height:1.5}
   .fm-also[hidden]{display:none}
   /* label + names render identically to the meta row above: mono, .74rem,

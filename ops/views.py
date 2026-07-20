@@ -1,6 +1,6 @@
 from django.views.generic import ListView
 
-from scoring.scoring import catalog_stats
+from scoring.scoring import catalog_stats, example_values
 
 from .models import Faq
 
@@ -17,11 +17,20 @@ class FaqListView(ListView):
         # database rather than going stale. Tokens are lowercase to avoid any
         # collision with the {{UPPER_CASE}} prompt placeholders in other answers.
         stats = catalog_stats()
+        ex = example_values()
         repl = {
             # A Cinephilia Score is always shown to two decimal places.
             "{{max_score}}": f"{stats['max_score']:,.2f}",
             "{{film_count}}": f"{stats['film_count']:,}",
             "{{collection_count}}": str(stats["collection_count"]),
+            # Worked-example figures, computed live from the current weights.
+            "{{ex_ordinary}}": ex["ordinary"],
+            "{{ex_movement_spine}}": ex["movement_spine"],
+            "{{ex_two_lists_spine}}": ex["two_lists_spine"],
+            "{{ex_docs_size}}": str(ex["docs_size"]),
+            "{{ex_docs_bonus}}": ex["docs_bonus"],
+            "{{ex_spine_size}}": str(ex["spine_size"]),
+            "{{ex_spine_bonus}}": ex["spine_bonus"],
         }
         faqs = list(ctx["faqs"])
         for faq in faqs:

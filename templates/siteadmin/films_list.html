@@ -5,9 +5,18 @@
 
 {% block content %}
   {% csrf_token %}
-  <div class="d-flex align-items-center mb-3">
-    <p class="text-secondary mb-0">{{ films|length }} film{{ films|length|pluralize }}</p>
-    <a href="{% url 'siteadmin:film_add' %}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> Add film</a>
+  <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
+    <p class="text-secondary mb-0">
+      {{ films|length }} film{{ films|length|pluralize }}{% if q %} matching “{{ q }}”{% endif %}
+    </p>
+    <form method="get" role="search" class="ms-auto" style="flex:0 1 320px;min-width:200px">
+      <div class="input-group input-group-sm">
+        <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search title or director…" aria-label="Search films" autofocus>
+        <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search"></i></button>
+        {% if q %}<a href="{% url 'siteadmin:films_list' %}" class="btn btn-outline-secondary" data-tip="Clear search">&times;</a>{% endif %}
+      </div>
+    </form>
+    <a href="{% url 'siteadmin:film_add' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add film</a>
   </div>
 
   <div class="card border-0 shadow-sm">
@@ -44,22 +53,26 @@
             </td>
             <td class="small pe-5">
               {{ f.tmdb_synced_at|date:"M j, Y" }}
-              {% if f.is_stale %}<span class="badge text-bg-warning ms-1" title="Older than 6 months">stale</span>{% endif %}
+              {% if f.is_stale %}<span class="badge text-bg-warning ms-1" data-tip="Older than 6 months">stale</span>{% endif %}
             </td>
             <td class="ps-4">
               <div class="d-inline-flex gap-1">
                 <form method="post" action="{% url 'siteadmin:film_refresh' f.pk %}" class="m-0">
                   {% csrf_token %}
-                  <button type="submit" class="btn btn-sm btn-light border text-secondary px-2" title="Refresh from TMDB"><i class="bi bi-arrow-clockwise"></i></button>
+                  <button type="submit" class="btn btn-sm btn-light border text-secondary px-2" data-tip="Refresh from TMDB"><i class="bi bi-arrow-clockwise"></i></button>
                 </form>
-                <button type="button" class="btn btn-sm btn-light border text-danger px-2" title="Delete film" data-del-film
+                <button type="button" class="btn btn-sm btn-light border text-danger px-2" data-tip="Delete film" data-del-film
                         data-name="{{ f.title }}" data-memb="{{ f.nmemb }}" data-seen="{{ f.nseen }}"
                         data-url="{% url 'siteadmin:film_delete' f.pk %}"><i class="bi bi-trash"></i></button>
               </div>
             </td>
           </tr>
           {% empty %}
+          {% if q %}
+          <tr><td colspan="5" class="text-center text-secondary py-4">No films match “{{ q }}”. <a href="{% url 'siteadmin:films_list' %}">Clear search.</a></td></tr>
+          {% else %}
           <tr><td colspan="5" class="text-center text-secondary py-4">No films yet. <a href="{% url 'siteadmin:film_add' %}">Add one from TMDB.</a></td></tr>
+          {% endif %}
           {% endfor %}
         </tbody>
       </table>
@@ -165,8 +178,7 @@
           li.className = 'list-group-item d-flex align-items-center gap-2 px-0';
           var lbl = document.createElement('div');
           lbl.className = 'flex-grow-1';
-          lbl.innerHTML = '<span class="badge text-bg-light border me-2">' + m.lens + '</span>' + m.name +
-            (m.honorable ? ' <span class="badge text-bg-secondary ms-1">honorable</span>' : '');
+          lbl.innerHTML = '<span class="badge text-bg-light border me-2">' + m.lens + '</span>' + m.name;
           var rm = document.createElement('button');
           rm.className = 'btn btn-sm btn-light border text-danger px-2';
           rm.title = 'Remove from collection';

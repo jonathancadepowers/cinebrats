@@ -20,7 +20,7 @@ MAX_FAV_FILMS = 10
 # profile_slug (the route would shadow the user's public page). Kept in sync
 # with cinebrats/urls.py single-segment paths.
 RESERVED_SLUGS = {
-    "admin", "accounts", "canon", "home", "faq", "lab", "settings",
+    "admin", "accounts", "canon", "logger", "home", "faq", "lab", "settings",
     "profile", "nav", "deco", "border", "goals", "films", "static", "media",
 }
 
@@ -81,15 +81,42 @@ class User(AbstractUser):
     # metadata here. Capped at MAX_FAV_FILMS in application code.
     fav_films = models.JSONField(default=list, blank=True)
     # A short critic-shorthand description of the user's taste ("My Cinematic
-    # Aesthetic"), derived from their top films. Freeform text for now; later
-    # populated by an LLM pipeline over the user's fav_films.
+    # Aesthetic"), articulated by an LLM from the user's Top Ten (fav_films).
     cinematic_aesthetic = models.TextField(blank=True, default="")
+    # When True, the aesthetic is auto-generated (and regenerated) from the Top
+    # Ten. Editing the text on /settings flips this to False (manual mode); the
+    # user can toggle it back on, which regenerates immediately.
+    cinematic_aesthetic_auto = models.BooleanField(default=True)
     # The big header on the user's profile page. Empty → the default
     # "A Record of My Cinephilia" is shown. Length-capped to stay a headline.
     profile_header = models.CharField(max_length=60, blank=True, default="")
     # Whether the user participates in Goals. When off, /canon and the profile
     # hide all goals UI/data for this user.
     goals_enabled = models.BooleanField(default=True)
+    # New-user onboarding progress. An integer state, 0–5 only. A freshly
+    # created user starts at 1 (the first onboarding step). Steps: 1 rank films,
+    # 2 set goals, 3 explore (profile/settings toast), 4 same toast but closeable
+    # (after first own-profile visit), 5 dismissed (toast gone). Range enforced by
+    # a validator (forms/admin) and a DB check constraint (see Meta). Adjustable
+    # in /settings.
+    onboarding_state = models.PositiveSmallIntegerField(
+        default=1, validators=[MaxValueValidator(5)]
+    )
+
+    def advance_onboarding(self, from_state):
+        """Move to the next onboarding step, but only when currently at exactly
+        ``from_state`` — so steps advance in order and never regress."""
+        if self.onboarding_state == from_state and from_state < 3:
+            self.onboarding_state = from_state + 1
+            self.save(update_fields=["onboarding_state"])
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(onboarding_state__gte=0) & models.Q(onboarding_state__lte=5),
+                name="onboarding_state_0_5",
+            ),
+        ]
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
@@ -191,11 +218,22 @@ class Goal(models.Model):
         on_delete=models.CASCADE,
         related_name="goals",
     )
+    # When the goal was set (UTC).
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    # The fixed 1..MAX_GOALS slot this goal occupies in the "My Goals" strip. A
+    # goal holds its slot until released; removing it leaves that slot EMPTY and
+    # the others don't shift. A new goal fills the lowest free slot. This has to
+    # be stored (not derived) because a deleted goal's gap can't be reconstructed
+    # from the surviving goals alone.
+    slot = models.PositiveSmallIntegerField(default=1)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "collection"], name="unique_user_goal"
+            ),
+            models.UniqueConstraint(
+                fields=["user", "slot"], name="unique_user_goal_slot"
             ),
         ]
 

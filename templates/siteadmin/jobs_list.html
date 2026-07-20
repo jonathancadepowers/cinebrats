@@ -1,0 +1,90 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Jobs · CineBrats Admin{% endblock %}
+{% block heading %}Jobs{% endblock %}
+{% block nav_jobs %}active{% endblock %}
+
+{% block content %}
+  <p class="text-secondary" style="max-width:54rem">
+    Run a maintenance job on demand. Its output is captured below and recorded in the
+    log. Quick jobs finish in a moment; a long one holds the button until it's done.
+    Jobs here are the project's own management commands — a new one appears automatically.
+  </p>
+
+  <div class="d-flex flex-column gap-3" style="max-width:62rem">
+    {% for job in jobs %}
+    <div class="card border-0 shadow-sm" data-job="{{ job.name }}">
+      <div class="card-body">
+        <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
+          <div class="flex-grow-1">
+            <div class="d-flex align-items-center gap-2">
+              <code class="fs-6 text-dark">{{ job.name }}</code>
+              <span class="badge text-bg-light border">{{ job.app }}</span>
+            </div>
+            {% if job.help %}<p class="text-secondary small mb-2 mt-2">{{ job.help }}</p>{% endif %}
+            <div class="small text-secondary" data-job-last>
+              {% if job.last_run %}
+                Last run {{ job.last_run.created_at|date:"M j, Y · H:i" }} UTC ·
+                <span class="fw-semibold {% if job.last_run.result == 'success' %}text-success{% else %}text-danger{% endif %}">{{ job.last_run.get_result_display }}</span>
+              {% else %}
+                <span class="text-body-tertiary">Never run</span>
+              {% endif %}
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" data-run data-run-url="{% url 'siteadmin:job_run' name=job.name %}">
+            <i class="bi bi-play-fill"></i> Run
+          </button>
+        </div>
+        <pre class="bg-dark text-light rounded p-3 mt-3 mb-0 small d-none" data-output
+             style="white-space:pre-wrap;max-height:22rem;overflow:auto"></pre>
+      </div>
+    </div>
+    {% empty %}
+    <div class="text-secondary">No jobs found.</div>
+    {% endfor %}
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var CSRF = "{{ csrf_token }}";
+    document.querySelectorAll("[data-run]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var card = btn.closest("[data-job]");
+        var name = card.getAttribute("data-job");
+        var out = card.querySelector("[data-output]");
+        var last = card.querySelector("[data-job-last]");
+        var orig = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Running…';
+        out.classList.remove("d-none", "text-danger");
+        out.textContent = "Running " + name + "…";
+        fetch(btn.getAttribute("data-run-url"), {
+          method: "POST",
+          headers: { "X-CSRFToken": CSRF, "X-Requested-With": "XMLHttpRequest" }
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          btn.disabled = false; btn.innerHTML = orig;
+          var msg = [j.output, j.error].filter(Boolean).join("\n");
+          out.textContent = msg || (j.ok ? "Done." : "Failed.");
+          if (j.ok) {
+            window.admToast(name + " finished in " + j.duration + "s", "success");
+            if (last) last.innerHTML = "Last run just now · <span class='fw-semibold text-success'>Success</span>";
+          } else {
+            out.classList.add("text-danger");
+            window.admToast(name + " failed", "error");
+            if (last) last.innerHTML = "Last run just now · <span class='fw-semibold text-danger'>Error</span>";
+          }
+        })
+        .catch(function () {
+          btn.disabled = false; btn.innerHTML = orig;
+          out.classList.add("text-danger");
+          out.textContent = "Request failed.";
+          window.admToast("Request failed", "error");
+        });
+      });
+    });
+  })();
+</script>
+{% endblock %}

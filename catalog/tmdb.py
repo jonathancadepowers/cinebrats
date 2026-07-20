@@ -136,6 +136,7 @@ def sync_film(tmdb_id):
             "poster_path": data.get("poster_path") or None,
             "wikidata_id": wikidata_id or None,
             "rt_slug": rt_slug or None,
+            "overview": (data.get("overview") or "").strip(),
             "tmdb_synced_at": timezone.now(),
         },
     )

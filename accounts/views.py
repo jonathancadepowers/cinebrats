@@ -6,18 +6,170 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Avg, Count, Max, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import TemplateView
 
 from accounts.models import Goal, UserFilm
 from catalog.models import Collection, CollectionFilm, Film
-from catalog.tmdb import hydrate_favorites
-from scoring.scoring import catalog_stats, user_score
+from catalog.tmdb import hydrate_favorites, movie_basics, search_movie
+from scoring.scoring import (
+    catalog_index, catalog_stats, percentile_and_tier, user_score,
+)
 
 # Social providers CineBrats supports, in display order.
 SOCIAL_PROVIDERS = [("google", "Google"), ("apple", "Apple")]
+
+
+@login_required
+@require_POST
+def onboarding_dismiss(request):
+    """Close the onboarding toast for good: mark it dismissed (state 5, terminal —
+    the toast no longer renders). Driven by the X on the state-4 toast."""
+    request.user.onboarding_state = 5
+    request.user.save(update_fields=["onboarding_state"])
+    if request.headers.get("x-requested-with"):
+        return JsonResponse({"ok": True})
+    return redirect(request.POST.get("next") or "/")
+
+
+# --- My Top Ten (profile favorites) ----------------------------------------
+# fav_films is stored positionally: index i == rank i+1, None for an empty slot.
+# TMDB-id-only (no metadata persisted); the display is hydrated live + cached.
+TOP_TEN = 10
+
+
+def _fav_slots(user):
+    """The user's fav_films padded to a fixed TOP_TEN-length list of ids/None."""
+    raw = list(user.fav_films or [])
+    return (raw + [None] * TOP_TEN)[:TOP_TEN]
+
+
+def _fav_save(user, slots):
+    """Persist a TOP_TEN-length slot list, trimming trailing empties for tidiness."""
+    while slots and slots[-1] is None:
+        slots.pop()
+    user.fav_films = slots
+    user.save(update_fields=["fav_films"])
+
+
+def _top_ten_complete(user):
+    """True once all TOP_TEN slots hold a film."""
+    return len([f for f in (user.fav_films or []) if f]) >= TOP_TEN
+
+
+@login_required
+@require_GET
+def favorites_search(request):
+    """TMDB movie lookup for the Top Ten editor. Returns trimmed results, flagging
+    any film already held in another Top Ten slot (so it can't be double-added)."""
+    q = (request.GET.get("q") or "").strip()
+    if len(q) < 2:
+        return JsonResponse({"results": []})
+    try:
+        pos = int(request.GET.get("pos") or 0)
+    except (TypeError, ValueError):
+        pos = 0
+    slots = _fav_slots(request.user)
+    used = {v for i, v in enumerate(slots) if v and i != pos - 1}
+    try:
+        raw = search_movie(q)
+    except Exception:
+        return JsonResponse({"results": []})
+    results = []
+    for m in raw[:12]:
+        tid = m.get("id")
+        if not tid:
+            continue
+        poster = m.get("poster_path")
+        results.append({
+            "tmdb_id": tid,
+            "title": m.get("title") or m.get("original_title") or "",
+            "year": (m.get("release_date") or "")[:4],
+            "poster_url": f"https://image.tmdb.org/t/p/w92{poster}" if poster else "",
+            "in_top": tid in used,
+        })
+    return JsonResponse({"results": results})
+
+
+@login_required
+@require_POST
+def favorites_set(request):
+    """Place a film into one Top Ten slot (1..TOP_TEN). Rejects a film that's
+    already in a different slot, so the same film can't appear twice."""
+    try:
+        pos = int(request.POST.get("position", ""))
+        tmdb_id = int(request.POST.get("tmdb_id", ""))
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False, "error": "bad_input"}, status=400)
+    if not (1 <= pos <= TOP_TEN):
+        return JsonResponse({"ok": False, "error": "bad_position"}, status=400)
+    slots = _fav_slots(request.user)
+    for i, v in enumerate(slots):
+        if v == tmdb_id and i != pos - 1:
+            return JsonResponse({"ok": False, "error": "duplicate", "at": i + 1}, status=409)
+    basics = movie_basics(tmdb_id)   # resolves + caches; None => unusable id
+    if not basics:
+        return JsonResponse({"ok": False, "error": "unresolved"}, status=404)
+    slots[pos - 1] = tmdb_id
+    _fav_save(request.user, slots)
+    complete = _top_ten_complete(request.user)
+    return JsonResponse({
+        "ok": True, "position": pos, "film": basics,
+        "top_ten_complete": complete,
+        # regenerate the cinematic aesthetic whenever a complete Top Ten changes
+        # (and only while the user is in auto mode)
+        "aesthetic_should_regenerate": complete and request.user.cinematic_aesthetic_auto,
+    })
+
+
+@login_required
+@require_POST
+def favorites_clear(request):
+    """Empty one Top Ten slot."""
+    try:
+        pos = int(request.POST.get("position", ""))
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False, "error": "bad_input"}, status=400)
+    if not (1 <= pos <= TOP_TEN):
+        return JsonResponse({"ok": False, "error": "bad_position"}, status=400)
+    slots = _fav_slots(request.user)
+    slots[pos - 1] = None
+    _fav_save(request.user, slots)
+    return JsonResponse({
+        "ok": True, "position": pos,
+        "top_ten_complete": _top_ten_complete(request.user),
+    })
+
+
+@login_required
+@require_POST
+def aesthetic_generate(request):
+    """Regenerate the current user's Cinematic Aesthetic from their Top Ten via
+    Anthropic and store it. Called by the profile after a complete-Top-Ten change
+    (the client shows a "Generating…" state while this runs). Owner-only, auto-
+    mode only — a manual aesthetic is never overwritten here."""
+    from ai.aesthetic import generate_aesthetic_text
+
+    user = request.user
+    if not user.cinematic_aesthetic_auto:
+        return JsonResponse({"ok": False, "error": "manual"}, status=400)
+    if not _top_ten_complete(user):
+        return JsonResponse({"ok": False, "error": "incomplete"}, status=400)
+    try:
+        text = generate_aesthetic_text(user)
+    except Exception:
+        return JsonResponse({"ok": False, "error": "failed"}, status=502)
+    if not text:
+        return JsonResponse({"ok": False, "error": "empty"}, status=502)
+    user.cinematic_aesthetic = text
+    user.save(update_fields=["cinematic_aesthetic"])
+    return JsonResponse({"ok": True, "aesthetic": text})
+
+
 PROFILE_HEADER_DEFAULT = "A Record of My Cinephilia"
 
 
@@ -55,23 +207,35 @@ class ProfileView(TemplateView):
         ctx = super().get_context_data(**kwargs)
         User = get_user_model()
         profile = get_object_or_404(User, profile_slug=self.kwargs["slug"])
+        # onboarding step 3 -> 4: owner reaches their own profile for the first time
+        # (state 4 = the same "explore" toast, now closeable via an X)
+        if (self.request.user.is_authenticated
+                and self.request.user.pk == profile.pk
+                and self.request.user.onboarding_state == 3):
+            self.request.user.onboarding_state = 4
+            self.request.user.save(update_fields=["onboarding_state"])
 
-        score, pct = user_score(profile)
-        max_score = catalog_stats()["max_score"]
+        score, score_pct = user_score(profile)   # score_pct: % of catalog max
+        stats = catalog_stats()
+        max_score = stats["max_score"]
+        # standing among all members (percentile + named tier), from the cache
+        tier_top_pct, tier_ahead_pct, tier_label = percentile_and_tier(profile, score)
         seen_ids = set(
             UserFilm.objects.filter(user=profile).values_list("film_id", flat=True)
         )
         # Each film's centrality = its count of real (non-honorable) memberships.
         cent_map = dict(
             Film.objects.annotate(
-                k=Count("memberships", filter=Q(memberships__is_honorable_mention=False))
+                k=Count("memberships")
             ).values_list("id", "k")
         )
+        # Per-film Cinephilia value (for the "points" shown in the film modal).
+        film_value = catalog_index()["value"]
         completed = 0
         completed_collections = []
         for col in Collection.objects.select_related("lens").order_by("name"):
             members = list(
-                col.memberships.filter(is_honorable_mention=False).select_related("film")
+                col.memberships.select_related("film")
             )
             member_ids = {m.film_id for m in members}
             if not member_ids or not (member_ids <= seen_ids):
@@ -105,34 +269,35 @@ class ProfileView(TemplateView):
                 "posters": posters,
             })
 
-        # One mosaic tile per goal (goals map to collections), with the user's
-        # completion % of that collection. Ordered by name to match /canon.
-        # Suppressed entirely if the user has turned Goals off.
-        goal_tiles = []
-        goal_qs = (
-            Goal.objects.filter(user=profile)
-            .select_related("collection")
-            .order_by("collection__name")
-            if profile.goals_enabled else Goal.objects.none()
-        )
-        for i, g in enumerate(goal_qs, 1):
-            col = g.collection
-            member_ids = set(
-                col.memberships.filter(is_honorable_mention=False)
-                .values_list("film_id", flat=True)
-            )
-            pct = round(100 * len(member_ids & seen_ids) / len(member_ids)) if member_ids else 0
-            goal_tiles.append({
-                "num": i, "name": col.name, "slug": col.slug,
-                "icon_svg": col.icon_svg, "pct": pct,
-            })
+        # One column per goal SLOT (1..3 = MAX_GOALS), mirroring /canon's My Goals:
+        # a filled tile where the user holds a goal, an empty "pick one" placeholder
+        # where they don't. Suppressed entirely if the user has turned Goals off.
+        goal_columns = []
+        if profile.goals_enabled:
+            goals_by_slot = {
+                g.slot: g for g in
+                Goal.objects.filter(user=profile).select_related("collection")
+            }
+            for slot in range(1, 4):   # 3 goal slots (catalog.views.MAX_GOALS)
+                g = goals_by_slot.get(slot)
+                if not g:
+                    goal_columns.append({"num": slot, "empty": True})
+                    continue
+                col = g.collection
+                member_ids = set(col.memberships.values_list("film_id", flat=True))
+                pct = round(100 * len(member_ids & seen_ids) / len(member_ids)) if member_ids else 0
+                goal_columns.append({
+                    "num": slot, "empty": False, "name": col.name,
+                    "slug": col.slug, "icon_svg": col.icon_svg, "pct": pct,
+                    "film_count": len(member_ids),
+                })
 
         # Every watched film, bucketed into resonance bands (high → low). Only
         # non-empty bands are shown.
         # film_id -> collection names it belongs to (for the modal's "Collections:")
         film_collections = {}
         for cf in (
-            CollectionFilm.objects.filter(is_honorable_mention=False)
+            CollectionFilm.objects
             .select_related("collection")
         ):
             film_collections.setdefault(cf.film_id, []).append(cf.collection.name)
@@ -152,6 +317,9 @@ class ProfileView(TemplateView):
                         "title": f.title,
                         "poster": f.poster_url,
                         "rating": f"{uf.rating:.2f}",
+                        # Not a collection context → the modal shows the overview.
+                        "desc": f.overview,
+                        "points": f"{film_value.get(f.id, 0.0):.2f}",
                         # full payload so the shared film modal can populate
                         "alt": f.alternate_title or "",
                         "director": f.director or "",
@@ -185,10 +353,24 @@ class ProfileView(TemplateView):
             "profile_header": profile.profile_header or PROFILE_HEADER_DEFAULT,
             "score": f"{score:.2f}",
             "max_score": f"{max_score:.2f}",
+            "pct": score_pct,   # score as % of the catalog maximum
+            "tier_label": tier_label,
+            "tier_top_pct": tier_top_pct,
+            "tier_ahead_pct": tier_ahead_pct,
             "films_count": len(seen_ids),
+            "canon_film_count": stats["film_count"],        # total films in the canon
             "collections_completed": completed,
+            "collection_count": stats["collection_count"],  # total collections
             "cinematic_aesthetic": profile.cinematic_aesthetic,
-            "goal_tiles": goal_tiles,
+            # aesthetic box state: show the placeholder when there's no text, or
+            # (in auto mode) while the Top Ten isn't complete yet.
+            "aesthetic_auto": profile.cinematic_aesthetic_auto,
+            "aesthetic_top_ten_complete": _top_ten_complete(profile),
+            "aesthetic_placeholder": (
+                not profile.cinematic_aesthetic
+                or (profile.cinematic_aesthetic_auto and not _top_ten_complete(profile))
+            ),
+            "goal_columns": goal_columns,
             "completed_collections": completed_collections,
             # for the shared film modal's "my avg rating" marker
             "rating_count": len(seen_ids),
@@ -198,11 +380,31 @@ class ProfileView(TemplateView):
             ),
             # Every film the user has seen, as a rating-tinted mosaic tile.
             "watched_groups": watched_groups,
-            # Live TMDB hydration (server-side cached) of the user's pinned
-            # favorites. Never raises: unresolvable ids are simply dropped.
-            "favorites": hydrate_favorites(profile.fav_films or []),
+            # My Top Ten: a fixed TOP_TEN rows, each a hydrated film or an empty
+            # slot. The owner can click any row to fill/replace it (see below).
+            "fav_slots": self._fav_slots_display(profile),
+            # only the profile's owner may edit their Top Ten
+            "is_owner": (
+                self.request.user.is_authenticated
+                and self.request.user.pk == profile.pk
+            ),
         })
         return ctx
+
+    @staticmethod
+    def _fav_slots_display(profile):
+        """TOP_TEN positional rows for the profile: each is a hydrated film dict
+        (with ``pos``/``filled``) or an empty ``{pos, filled: False}``."""
+        raw = profile.fav_films or []
+        rows = []
+        for i in range(TOP_TEN):
+            tid = raw[i] if i < len(raw) else None
+            basics = movie_basics(tid) if tid else None
+            if basics:
+                rows.append({"pos": i + 1, "filled": True, **basics})
+            else:
+                rows.append({"pos": i + 1, "filled": False})
+        return rows
 
 
 @login_required(login_url="/")
@@ -237,6 +439,46 @@ def account_settings(request):
                 request,
                 "Goals enabled." if user.goals_enabled else "Goals disabled.",
             )
+        elif which == "onboarding":
+            try:
+                state = int(request.POST.get("onboarding_state", ""))
+            except (TypeError, ValueError):
+                state = None
+            if state in (0, 1, 2, 3, 4, 5):
+                user.onboarding_state = state
+                user.save(update_fields=["onboarding_state"])
+                messages.success(request, f"Onboarding state set to {state}.")
+            else:
+                messages.error(request, "Invalid onboarding state.")
+        elif which == "aesthetic":
+            auto = request.POST.get("aesthetic_auto") == "on"
+            if auto:
+                # turn auto ON and regenerate now from the Top Ten (if complete)
+                user.cinematic_aesthetic_auto = True
+                if _top_ten_complete(user):
+                    from ai.aesthetic import generate_aesthetic_text
+                    try:
+                        user.cinematic_aesthetic = generate_aesthetic_text(user)
+                        user.save(update_fields=["cinematic_aesthetic",
+                                                 "cinematic_aesthetic_auto"])
+                        messages.success(request, "Auto-generation on — your aesthetic "
+                                         "was regenerated from your Top Ten.")
+                    except Exception:
+                        user.save(update_fields=["cinematic_aesthetic_auto"])
+                        messages.error(request, "Auto-generation on, but the write-up "
+                                       "couldn't be generated just now.")
+                else:
+                    user.save(update_fields=["cinematic_aesthetic_auto"])
+                    messages.success(request, "Auto-generation on. Complete your Top "
+                                     "Ten to generate your aesthetic.")
+            else:
+                # manual: save the edited text and stop auto-regenerating
+                user.cinematic_aesthetic = request.POST.get(
+                    "cinematic_aesthetic", "").strip()
+                user.cinematic_aesthetic_auto = False
+                user.save(update_fields=["cinematic_aesthetic",
+                                         "cinematic_aesthetic_auto"])
+                messages.success(request, "Cinematic aesthetic saved (manual mode).")
         return redirect("account_settings")
 
     connected = {sa.provider: sa for sa in SocialAccount.objects.filter(user=user)}

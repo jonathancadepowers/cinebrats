@@ -1,0 +1,25 @@
+{% comment %}
+Renders Django flash messages as the standard toast (dark pill, bottom-left,
+status-colored dot) — never as inline banners. Relies on the `.toast` /
+`.toast__dot` styles the including base already defines. Uses its own
+[data-msg-toast] host so it never collides with the film-log CBToast.
+{% endcomment %}
+{% if messages %}
+<div class="toast" data-msg-toast><span class="toast__dot"></span><span class="toast__msg"></span></div>
+<script>
+  (function(){
+    var el = document.querySelector('[data-msg-toast]'); if(!el) return;
+    var msgs = [{% for m in messages %}{t:"{{ m.message|escapejs }}",k:"{{ m.tags|escapejs }}"}{% if not forloop.last %},{% endif %}{% endfor %}];
+    var msg = el.querySelector('.toast__msg'), timer;
+    function show(m){
+      var err = (m.k === 'error' || m.k === 'danger');
+      el.className = 'toast' + (err ? ' toast--error' : (m.k === 'success' ? ' toast--ok' : ''));
+      msg.textContent = m.t;
+      void el.offsetWidth; el.classList.add('is-on');
+      clearTimeout(timer);
+      timer = setTimeout(function(){ el.classList.remove('is-on'); }, err ? 9000 : 5600);
+    }
+    msgs.forEach(function(m, i){ setTimeout(function(){ show(m); }, i * 250); });
+  })();
+</script>
+{% endif %}
