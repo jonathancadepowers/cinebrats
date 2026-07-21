@@ -241,6 +241,14 @@ def _build(orch, lens, values):
         _set_step(orch, "create", "error", detail=f"{type(exc).__name__}: {_trim(str(exc))}")
         return _fail(orch, f"Couldn't save the collection: {type(exc).__name__}: {_trim(str(exc))}")
 
+    # Record the scoring/ledger impact (bumps canon, fans out to affected users).
+    # Non-fatal: a stale score is repairable via recompute; don't fail the build.
+    try:
+        from scoring.mutations import sync_collection_created
+        sync_collection_created(collection, actor=None)
+    except Exception:  # noqa: BLE001
+        pass
+
     orch.collection = collection
     orch.result = {
         "collection_id": collection.pk,

@@ -36,6 +36,26 @@
     letter-spacing:.1em;color:var(--canvas);background:var(--ink);border:1px solid var(--ink);
     border-radius:6px;padding:.6rem 1.1rem;cursor:pointer;transition:opacity .15s}
   .set-save:hover{opacity:.88}
+  select.set-input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23888'%3E%3Cpath d='M4.5 6l3.5 3.5L11.5 6z'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right .7rem center;background-size:14px;padding-right:2rem}
+
+  /* autocomplete (IMDb people, film answers) */
+  .ac{position:relative}
+  .ac-menu{position:absolute;z-index:30;top:calc(100% + 4px);left:0;right:0;
+    background:var(--canvas);border:1px solid var(--faint);border-radius:6px;
+    box-shadow:0 8px 24px rgba(0,0,0,.14);max-height:260px;overflow-y:auto;padding:.25rem}
+  .ac-item{display:flex;flex-direction:column;gap:.1rem;width:100%;text-align:left;
+    background:none;border:0;border-radius:4px;padding:.45rem .55rem;cursor:pointer;color:var(--ink)}
+  .ac-item:hover{background:var(--panel)}
+  .ac-item__main{font-size:.9rem;font-weight:600}
+  .ac-item__sub{font-family:var(--mono);font-size:.68rem;color:var(--ink-2)}
+  .ac-hint{margin-top:.35rem;font-family:var(--mono);font-size:.66rem;color:var(--ink-2)}
+
+  /* profile-question slots */
+  .qslot{display:grid;grid-template-columns:1fr 1fr;gap:1rem;padding-bottom:1.1rem;
+    border-bottom:1px solid var(--faint)}
+  .qslot:last-of-type{border-bottom:0;padding-bottom:0}
+  @media (max-width:520px){.qslot{grid-template-columns:1fr}}
 
   /* social logins */
   .social-list{display:flex;flex-direction:column;gap:.7rem}
@@ -125,6 +145,108 @@
             </div>
           </div>
           <div class="set-actions"><button class="set-save" type="submit">Save name</button></div>
+        </form>
+      </div>
+    </section>
+
+    {# ---- About Me ---- #}
+    <section class="setcard">
+      <h2 class="setcard__h">About Me</h2>
+      <p class="setcard__desc">The details shown in the “About Me” box on your profile.
+        Everything here is optional.</p>
+      <div class="setcard__body">
+        <form class="set-form" method="post" action="{% url 'account_settings' %}">
+          {% csrf_token %}
+          <input type="hidden" name="form" value="about">
+          <div class="set-grid">
+            <div class="set-field">
+              <label class="set-flabel" for="id_birth_year">Birth year</label>
+              <input class="set-input" id="id_birth_year" name="birth_year" type="number"
+                     inputmode="numeric" min="{{ birth_year_min }}" max="{{ birth_year_max }}"
+                     value="{{ user.birth_year|default_if_none:'' }}" placeholder="e.g. 1983">
+            </div>
+            <div class="set-field">
+              <label class="set-flabel" for="id_country">Country</label>
+              <select class="set-input" id="id_country" name="country">
+                <option value="">—</option>
+                {% for code, name in countries %}
+                <option value="{{ code }}" {% if code == current_country %}selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="set-field">
+            <label class="set-flabel" for="id_region">State / Province / Region</label>
+            <input class="set-input" id="id_region" name="region" type="text" maxlength="100"
+                   value="{{ user.region }}" placeholder="e.g. Texas">
+          </div>
+          <div class="set-grid">
+            <div class="set-field">
+              <label class="set-flabel" for="id_twitter">Twitter / X</label>
+              <input class="set-input" id="id_twitter" name="twitter" type="text"
+                     value="{{ user.twitter_handle }}" placeholder="handle or profile URL">
+            </div>
+            <div class="set-field">
+              <label class="set-flabel" for="id_letterboxd">Letterboxd</label>
+              <input class="set-input" id="id_letterboxd" name="letterboxd" type="text"
+                     value="{{ user.letterboxd_username }}" placeholder="username or profile URL">
+            </div>
+          </div>
+          <div class="set-field ac" data-person-ac>
+            <label class="set-flabel" for="id_imdb">IMDb credits page</label>
+            <input class="set-input" id="id_imdb" name="imdb" type="text" autocomplete="off"
+                   value="{{ user.imdb_id }}"
+                   placeholder="Only if you have personal IMDB credits (above or below the line). Search your name..."
+                   data-person-input>
+            <div class="ac-menu" data-person-menu hidden></div>
+            <span class="ac-hint" data-person-hint></span>
+          </div>
+          <div class="set-field">
+            <label class="set-flabel" for="id_website">Personal website</label>
+            <input class="set-input" id="id_website" name="website" type="text"
+                   value="{{ user.website_url }}" placeholder="https://your-site.com">
+          </div>
+          <div class="set-actions"><button class="set-save" type="submit">Save About Me</button></div>
+        </form>
+      </div>
+    </section>
+
+    {# ---- Profile questions ---- #}
+    <section class="setcard">
+      <h2 class="setcard__h">Profile questions</h2>
+      <p class="setcard__desc">Pick up to two questions to answer on your profile.
+        Film answers are chosen from a search; leave a slot on “None” to skip it.</p>
+      <div class="setcard__body">
+        <form class="set-form" method="post" action="{% url 'account_settings' %}">
+          {% csrf_token %}
+          <input type="hidden" name="form" value="questions">
+          {% for slot in answer_slots %}
+          <div class="qslot" data-qslot>
+            <div class="set-field">
+              <label class="set-flabel">Question {{ forloop.counter }}</label>
+              <select class="set-input" name="q{{ forloop.counter }}_question" data-q-select>
+                <option value="">— None —</option>
+                {% for q in profile_questions %}
+                <option value="{{ q.id }}" data-type="{{ q.type }}" {% if q.id == slot.question_id %}selected{% endif %}>{{ q.question }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="set-field">
+              <label class="set-flabel">Answer</label>
+              <input class="set-input" type="text" name="q{{ forloop.counter }}_text" maxlength="120"
+                     value="{{ slot.text }}" placeholder="Your answer" data-q-text
+                     {% if slot.type == 'film' %}hidden{% endif %}>
+              <div class="ac" data-q-film {% if slot.type != 'film' %}hidden{% endif %}>
+                <input class="set-input" type="text" autocomplete="off" placeholder="Search a film…"
+                       value="{{ slot.film_title }}" data-q-film-input>
+                <input type="hidden" name="q{{ forloop.counter }}_tmdb_id"
+                       value="{{ slot.tmdb_id }}" data-q-tmdb>
+                <div class="ac-menu" data-q-film-menu hidden></div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+          <div class="set-actions"><button class="set-save" type="submit">Save questions</button></div>
         </form>
       </div>
     </section>
@@ -252,6 +374,98 @@
     var max = input.getAttribute('maxlength');
     function upd(){ count.textContent = input.value.length + ' / ' + max; }
     input.addEventListener('input', upd); upd();
+  })();
+</script>
+
+<script>
+  // About Me autocompletes: IMDb person lookup + per-slot film pickers.
+  (function(){
+    function esc(s){ return (s||'').replace(/[&<>"]/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+    function debounce(fn, ms){ var t; return function(){ var a=arguments, c=this;
+      clearTimeout(t); t=setTimeout(function(){ fn.apply(c,a); }, ms); }; }
+    function getJSON(url){
+      return fetch(url, {headers:{'X-Requested-With':'XMLHttpRequest'}})
+        .then(function(r){ return r.json(); });
+    }
+    // Wire an input + menu into a typeahead. fetchResults(q)->Promise(list);
+    // render(item)->html; onPick(item).
+    function attachAC(input, menu, fetchResults, render, onPick){
+      if(!input || !menu) return;
+      var items = [];
+      function close(){ menu.hidden = true; menu.innerHTML = ''; }
+      function open(list){
+        items = list || [];
+        if(!items.length){ close(); return; }
+        menu.innerHTML = items.map(function(it,i){
+          return '<button type="button" class="ac-item" data-i="'+i+'">'+render(it)+'</button>';
+        }).join('');
+        menu.hidden = false;
+      }
+      var run = debounce(function(){
+        var q = input.value.trim();
+        if(q.length < 2){ close(); return; }
+        fetchResults(q).then(open).catch(close);
+      }, 220);
+      input.addEventListener('input', run);
+      menu.addEventListener('mousedown', function(e){
+        var b = e.target.closest('.ac-item'); if(!b) return;
+        e.preventDefault();
+        onPick(items[+b.dataset.i]); close();
+      });
+      document.addEventListener('click', function(e){
+        if(e.target !== input && !menu.contains(e.target)) close();
+      });
+    }
+
+    // ---- IMDb person autocomplete ----
+    var pWrap = document.querySelector('[data-person-ac]');
+    if(pWrap){
+      var pIn = pWrap.querySelector('[data-person-input]');
+      var pMenu = pWrap.querySelector('[data-person-menu]');
+      var pHint = pWrap.querySelector('[data-person-hint]');
+      attachAC(pIn, pMenu,
+        function(q){ return getJSON('{% url "person_search" %}?q='+encodeURIComponent(q))
+          .then(function(j){ return j.results; }); },
+        function(it){ return '<span class="ac-item__main">'+esc(it.name)+'</span>'+
+          (it.known_for ? '<span class="ac-item__sub">'+esc(it.known_for)+'</span>' : ''); },
+        function(it){
+          pHint.textContent = 'Resolving…';
+          getJSON('{% url "person_imdb" %}?tmdb_id='+it.tmdb_id).then(function(j){
+            if(j && j.ok){ pIn.value = j.imdb_id; pHint.textContent = it.name+' → '+j.imdb_id; }
+            else { pHint.textContent = 'No IMDb credits page found for '+it.name+'.'; }
+          }).catch(function(){ pHint.textContent = ''; });
+        }
+      );
+    }
+
+    // ---- question slots: type toggle + film autocomplete ----
+    Array.prototype.forEach.call(document.querySelectorAll('[data-qslot]'), function(slot){
+      var sel = slot.querySelector('[data-q-select]');
+      var textIn = slot.querySelector('[data-q-text]');
+      var filmWrap = slot.querySelector('[data-q-film]');
+      var filmIn = slot.querySelector('[data-q-film-input]');
+      var filmMenu = slot.querySelector('[data-q-film-menu]');
+      var tmdbHidden = slot.querySelector('[data-q-tmdb]');
+      function syncType(){
+        var opt = sel.options[sel.selectedIndex];
+        var isFilm = opt && opt.getAttribute('data-type') === 'film';
+        filmWrap.hidden = !isFilm;
+        textIn.hidden = !!isFilm;
+        if(isFilm){ textIn.value = ''; } else { filmIn.value = ''; tmdbHidden.value = ''; }
+      }
+      sel.addEventListener('change', syncType);
+      attachAC(filmIn, filmMenu,
+        function(q){ return getJSON('{% url "favorites_search" %}?q='+encodeURIComponent(q))
+          .then(function(j){ return j.results; }); },
+        function(it){ return '<span class="ac-item__main">'+esc(it.title)+'</span>'+
+          (it.year ? '<span class="ac-item__sub">'+it.year+'</span>' : ''); },
+        function(it){
+          filmIn.value = it.title + (it.year ? (' ('+it.year+')') : '');
+          tmdbHidden.value = it.tmdb_id;
+        }
+      );
+    });
   })();
 </script>
 {% endblock %}

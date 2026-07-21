@@ -59,6 +59,32 @@ def get_movie(tmdb_id):
     return _get(f"/movie/{tmdb_id}")
 
 
+def search_person(query):
+    """Return TMDB person search results (list) — used by the settings IMDb
+    autocomplete so a member can find their own credits page by name."""
+    return _get("/search/person", query=query).get("results", [])
+
+
+# IMDb ids for a TMDB person rarely change; cache the resolution briefly to
+# avoid a second round-trip when the same pick is re-saved.
+_PERSON_IMDB_PREFIX = "tmdb:person_imdb:v1:"
+
+
+def person_imdb_id(tmdb_person_id):
+    """Resolve a TMDB person id to their IMDb name id (``nm…``), or ``""`` if
+    none/unresolvable. Cached; degrades gracefully on TMDB errors."""
+    key = f"{_PERSON_IMDB_PREFIX}{tmdb_person_id}"
+    hit = cache.get(key)
+    if hit is not None:
+        return hit
+    try:
+        imdb = (_get(f"/person/{tmdb_person_id}/external_ids").get("imdb_id") or "")
+    except TMDBError:
+        return ""
+    cache.set(key, imdb)
+    return imdb
+
+
 def _trim_movie(data):
     """Reduce a TMDB movie payload to the fields the profile displays. Requires
     the payload to have been fetched with ``append_to_response=credits`` for the

@@ -10,15 +10,30 @@ returns) and rewarding collection completion:
     SCORE = Σ value(f)              over films the user has seen
           + Σ β_lens·√(size)        over collections fully completed
 
-The weights live in the ``ScoringWeights``
-singleton (editable in the admin console) — this module reads them live, so the
-score re-tunes the moment they change. Only the formula's *shape* is fixed here.
+The weights live in ``ScoringWeightsVersion`` (dated, immutable snapshots;
+editable in the admin console, where a change inserts a new version) — this
+module reads the *current* version live, so the score re-tunes the moment a new
+version lands. Only the formula's *shape* is fixed here.
 """
 from collections import defaultdict
 from math import sqrt
+from types import SimpleNamespace
+
+from django.core.cache import cache
 
 from catalog.models import Collection, CollectionFilm, Film
-from .models import ScoringWeights
+from .models import CanonVersion, ScoringWeightsVersion
+
+# The shared per-film value index is identical for every user and changes only on
+# editorial/weights changes, so it's cached (in the cache backend) keyed by
+# CanonVersion.version. A version bump invalidates it. TTL is only a cleanup
+# safety net — correctness comes from the version key, not expiry.
+_CANON_INDEX_TTL = 60 * 60 * 12  # 12h
+
+_WEIGHT_FIELDS = (
+    "base_z", "movement_weight", "list_weight", "spine_premium",
+    "completion_auteur", "completion_movement", "completion_list", "completion_spine",
+)
 
 
 def _completion_weight(w, lens_slug, is_spine):
@@ -31,11 +46,36 @@ def _completion_weight(w, lens_slug, is_spine):
     }.get(lens_slug, 0.0)
 
 
+def get_canon_index():
+    """The shared per-film value index, served from the cache and keyed by the
+    current CanonVersion. Computed on a miss; reused by every score computation
+    until an editorial/weights change bumps the version. Use this everywhere
+    instead of ``catalog_index()`` unless you deliberately want a fresh compute."""
+    version = CanonVersion.get().version
+    key = f"canon_index:v{version}"
+    idx = cache.get(key)
+    if idx is None:
+        idx = catalog_index()
+        cache.set(key, idx, _CANON_INDEX_TTL)
+    return idx
+
+
+def bump_canon_version():
+    """Invalidate the cached canon index (call after any editorial/weights change
+    that alters film values). Returns the new version."""
+    return CanonVersion.bump()
+
+
 def catalog_index():
     """Precompute everything the score needs from the live catalog in a couple of
     queries: each film's point value, each collection's facts, and the ceiling.
-    Carries the loaded ``weights`` so downstream helpers stay consistent."""
-    w = ScoringWeights.load()
+    Carries a plain (cacheable) ``weights`` snapshot so downstream helpers stay
+    consistent. This is the *uncached* compute — prefer ``get_canon_index()``."""
+    wv = ScoringWeightsVersion.current()
+    # A picklable snapshot (not the model instance) so the whole index caches
+    # cleanly; attribute access (w.base_z, w.completion_spine, …) is preserved.
+    w = SimpleNamespace(**{f: getattr(wv, f) for f in _WEIGHT_FIELDS},
+                        version_id=wv.pk)
     rows = CollectionFilm.objects.values_list(
         "film_id", "collection_id", "collection__lens__slug", "collection__is_spine",
     )
@@ -79,7 +119,7 @@ def _seen_ids(user):
 def user_totals(user, idx=None, seen=None):
     """A user's full standing, computed live. ``score`` and ``points_left`` are
     floats; the caller formats to 2 decimals for display."""
-    idx = idx if idx is not None else catalog_index()
+    idx = idx if idx is not None else get_canon_index()
     seen = seen if seen is not None else _seen_ids(user)
     w, value, film_ids = idx["weights"], idx["value"], idx["film_ids"]
 
@@ -227,7 +267,7 @@ def percentile_and_tier(user, score=None):
 def user_numbers(user):
     """The live "My Numbers vs. Canon" payload the log endpoint pushes to the
     page — same figures Discover renders on a fresh load, pre-formatted."""
-    idx = catalog_index()
+    idx = get_canon_index()
     seen = _seen_ids(user)
     t = user_totals(user, idx, seen)
     return {
@@ -243,7 +283,7 @@ def user_numbers(user):
 
 def catalog_stats():
     """The current catalog ceiling and the figures behind it (for the FAQ)."""
-    idx = catalog_index()
+    idx = get_canon_index()
     return {
         "max_score": idx["max_score"],
         "film_count": len(idx["film_ids"]),
@@ -256,7 +296,7 @@ def example_values():
     current weights so the numbers never go stale. Per-film values use synthetic
     membership shapes (so they don't depend on any one film existing); completion
     bonuses use the real spine/themed-list sizes where present."""
-    w = ScoringWeights.load()
+    w = ScoringWeightsVersion.current()
 
     def fmt(x):
         return f"{x:.2f}"

@@ -1,0 +1,81 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Profile Questions · CineBrats Admin{% endblock %}
+{% block heading %}Profile Questions{% endblock %}
+{% block nav_profile_questions %}active{% endblock %}
+
+{% block content %}
+  <div class="d-flex align-items-center mb-3">
+    <p class="text-secondary mb-0">{{ questions|length }} question{{ questions|length|pluralize }} members can choose from (up to 2 each)</p>
+    <a href="{% url 'siteadmin:profile_question_create' %}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> New question</a>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Question</th>
+            <th>Type</th>
+            <th class="text-end">In use</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for q in questions %}
+          <tr>
+            <td><a href="{% url 'siteadmin:profile_question_edit' q.pk %}" class="text-decoration-none fw-semibold">{{ q.question }}</a></td>
+            <td>
+              {% if q.type == 'film' %}<span class="badge text-bg-info">Film (TMDB)</span>{% else %}<span class="badge text-bg-secondary">Free text</span>{% endif %}
+            </td>
+            <td class="text-end small text-secondary">{{ q.nanswers }} answer{{ q.nanswers|pluralize }}</td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-2">
+                <a href="{% url 'siteadmin:profile_question_edit' q.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-del-q
+                        data-name="{{ q.question }}" data-count="{{ q.nanswers }}"
+                        data-url="{% url 'siteadmin:profile_question_delete' q.pk %}">Delete</button>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-secondary py-4">No questions yet. <a href="{% url 'siteadmin:profile_question_create' %}">Create one.</a></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="modal fade" id="delQModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Delete question</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">Permanently delete the question <strong id="delQName"></strong>? <span id="delQWarn" class="text-danger"></span> This cannot be undone.</div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <form method="post" id="delQForm">{% csrf_token %}<button type="submit" class="btn btn-danger">Delete question</button></form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function(){
+    var modal = new bootstrap.Modal(document.getElementById('delQModal'));
+    var form = document.getElementById('delQForm');
+    var nameEl = document.getElementById('delQName');
+    var warnEl = document.getElementById('delQWarn');
+    document.querySelectorAll('[data-del-q]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        form.action = btn.getAttribute('data-url');
+        nameEl.textContent = btn.getAttribute('data-name');
+        var n = parseInt(btn.getAttribute('data-count'), 10) || 0;
+        warnEl.textContent = n ? ('This will also remove it from ' + n + ' member ' + (n === 1 ? 'profile' : 'profiles') + '.') : '';
+        modal.show();
+      });
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}{% if obj %}Edit question{% else %}New question{% endif %} · CineBrats Admin{% endblock %}
+{% block heading %}{% if obj %}Edit question{% else %}New question{% endif %}{% endblock %}
+{% block nav_profile_questions %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:profile_questions_list' %}" class="text-decoration-none">Profile Questions</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% if obj %}{{ obj.question }}{% else %}New{% endif %}</li>
+    </ol>
+  </nav>
+
+  <div class="row">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+          <form method="post" action="{% if obj %}{% url 'siteadmin:profile_question_edit' obj.pk %}{% else %}{% url 'siteadmin:profile_question_create' %}{% endif %}">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.question.id_for_label }}">Question</label>
+              {{ form.question }}
+              {% for e in form.question.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-4">
+              <label class="form-label" for="{{ form.type.id_for_label }}">Answer type</label>
+              {{ form.type }}
+              {% for e in form.type.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <button type="submit" class="btn btn-primary">{% if obj %}Save changes{% else %}Create question{% endif %}</button>
+            <a href="{% url 'siteadmin:profile_questions_list' %}" class="btn btn-link text-secondary">Cancel</a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

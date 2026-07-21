@@ -13,8 +13,11 @@
   /* stretch: the aesthetic box grows to match the left block's height, so its
      bottom edge lines up with the bottom of the goal-tile captions */
   .prof__top{margin:3rem 0 0;display:grid;
-    grid-template-columns:minmax(0,1fr) clamp(340px,37%,470px);
-    gap:clamp(1.1rem,2.2vw,1.9rem);align-items:stretch}
+    /* Metrics keep their width (63% minus the old gap); the box is the flexible
+       track, so tightening the gap widens the box without shrinking the metric
+       columns to its left. */
+    grid-template-columns:calc(63% - clamp(1.1rem,2.2vw,1.9rem)) minmax(0,1fr);
+    gap:clamp(.35rem,.8vw,.6rem);align-items:stretch}
   .prof__top--nobox{grid-template-columns:minmax(0,1fr)}
   .prof__left{min-width:0;display:flex;flex-direction:column}
 
@@ -53,6 +56,37 @@
     font-family:var(--mono);font-size:.62rem;font-weight:600;
     text-transform:uppercase;letter-spacing:.15em;color:var(--ink-2)}
   .aesthetic__labelicon{flex:none;width:1.05em;height:1.05em;opacity:.9}
+  /* About Me — mock profile card. Identity rows are inline (label left,
+     value right); the three taste rows are stacked with an italic answer. */
+  /* two columns: identity on the left, taste questions on the right,
+     split by a hairline, using the box's full width. */
+  .about{flex:1 1 auto;min-height:0;align-self:stretch;overflow-y:auto;width:100%;
+    margin-top:6px;display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);
+    column-gap:1.1rem;align-items:start;overflow-wrap:break-word}
+  .about__id{display:flex;flex-direction:column;gap:.3rem}
+  .about__name{font-family:var(--sans);font-size:1rem;font-weight:600;color:var(--ink)}
+  .about__meta{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;
+    font-family:var(--sans);font-size:.9rem;color:var(--ink)}
+  .about__dot{color:var(--ink-2)}
+  .about__loc{color:inherit;outline:none}
+  .about__loc[data-tip]{text-decoration:underline dotted;text-underline-offset:3px;
+    text-decoration-color:var(--faint)}
+  .about__loc[data-tip]:hover,.about__loc[data-tip]:focus-visible{text-decoration-color:var(--ink-2)}
+  .about__socials{display:flex;align-items:center;gap:.6rem;margin-top:4px}
+  .about__soc{display:inline-flex;color:var(--ink-2);transition:color .15s}
+  .about__soc svg{width:calc(1.05rem - 2px);height:calc(1.05rem - 2px);display:block}
+  .about__soc:hover{color:var(--accent)}
+  .about__q{display:flex;flex-direction:column;gap:.6rem;
+    padding-left:1.1rem;border-left:1px solid rgba(26,23,18,.12)}
+  .about__qrow{display:flex;flex-direction:column;gap:.14rem}
+  .about__qk{font-family:var(--mono);font-size:.56rem;font-weight:500;
+    text-transform:uppercase;letter-spacing:.13em;color:var(--ink-2)}
+  .about__qv{font-family:var(--sans);font-size:.9rem;color:var(--ink)}
+  .about__qv a{color:inherit;text-decoration:underline;text-underline-offset:2px;
+    text-decoration-color:rgba(26,23,18,.35)}
+  .about__qv a:hover{text-decoration-color:var(--ink)}
+  .about__hint{font-size:.85rem;color:var(--ink-2)}
+  .about__hint a{color:inherit;text-decoration:underline;text-underline-offset:2px}
   /* the body owns the scroll so the box's own padding stays a permanent
      gap — overflowing text clips above the bottom padding. A bottom fade
      mask dissolves the last partial line so nothing is cut mid-word. */
@@ -122,7 +156,7 @@
 
   /* favorite films — a ranked two-column list (light bordered box, matches
      the "My Goals" card; dotted page texture shows through) */
-  .favbox{margin-top:3.4rem;border:1px solid var(--faint);border-left:3px solid var(--ink);
+  .favbox{margin-top:1.7rem;border:1px solid var(--faint);border-left:3px solid var(--ink);
     border-radius:7px;padding:1.5rem 1.3rem}
   /* black chip, matching the "My Numbers vs. CineBrats Canon" chip on /canon */
   .favbox__head{display:inline-flex;align-items:center;gap:.42rem;margin:0;font-family:var(--mono);font-weight:600;
@@ -265,6 +299,32 @@
   .tmdb-attr{margin-top:1.4rem;display:flex;align-items:center;gap:.7rem;
     font-family:var(--mono);font-size:.62rem;line-height:1.5;color:var(--ink-2);max-width:640px}
   .tmdb-attr__logo{flex:0 0 auto;height:14px;width:auto;opacity:.85}
+
+  /* Score timeline (ledger) */
+  .tl{list-style:none;margin:0;padding:0}
+  .tl__row{display:grid;grid-template-columns:6.5rem minmax(0,1fr) auto 4.5rem;
+    gap:1rem;align-items:baseline;padding:.6rem 0;border-bottom:1px solid var(--faint)}
+  .tl__row:last-of-type{border-bottom:0}
+  .tl__when{font-family:var(--mono);font-size:.62rem;text-transform:uppercase;
+    letter-spacing:.06em;color:var(--ink-2);white-space:nowrap}
+  .tl__label{font-size:.92rem;color:var(--ink);overflow-wrap:anywhere}
+  .tl__row--ed .tl__label{font-style:italic;color:var(--ink-2)}
+  .tl__delta{font-family:var(--mono);font-size:.82rem;text-align:right;white-space:nowrap}
+  .tl__delta--pos{color:#1c6e62}
+  .tl__delta--neg{color:var(--accent)}
+  .tl__total{font-family:var(--mono);font-size:.82rem;color:var(--ink-2);
+    text-align:right;white-space:nowrap}
+  .tl__more{margin-top:1.1rem;font-family:var(--mono);font-size:.66rem;font-weight:600;
+    text-transform:uppercase;letter-spacing:.1em;color:var(--ink);background:none;
+    border:1px solid var(--ink-2);border-radius:6px;padding:.5rem .95rem;cursor:pointer;
+    transition:background .15s,color .15s}
+  .tl__more:hover{background:var(--ink);color:var(--canvas)}
+  .tl__more:disabled{opacity:.5;cursor:default}
+  @media (max-width:600px){
+    .tl__row{grid-template-columns:minmax(0,1fr) auto}
+    .tl__when{grid-column:1/-1;order:-1}
+    .tl__total{display:none}
+  }
 </style>
 {% include 'partials/_film_modal_css.html' %}
 {% endblock %}
@@ -313,9 +373,45 @@
 
     <div class="aesthetic-wrap">
       <div class="aesthetic">
-        <div class="aesthetic__label"><svg class="aesthetic__labelicon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8M1.173 8a13 13 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5s3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5s-3.879-1.168-5.168-2.457A13 13 0 0 1 1.172 8z"/><path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0"/></svg>My Cinematic Aesthetic</div>
-        <div class="aesthetic__body{% if aesthetic_placeholder %} aesthetic__body--soft{% endif %}"
-             data-aesthetic-body data-aesthetic-auto="{% if aesthetic_auto %}1{% else %}0{% endif %}">{% if aesthetic_placeholder %}<svg class="aesthetic__phicon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M12.854.146a.5.5 0 0 0-.707 0L10.5 1.793 14.207 5.5l1.647-1.646a.5.5 0 0 0 0-.708zm.646 6.061L9.793 2.5 3.293 9H3.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.207zm-7.468 7.468A.5.5 0 0 1 6 13.5V13h-.5a.5.5 0 0 1-.5-.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.5-.5V10h-.5a.499.499 0 0 1-.175-.032l-.179.178a.5.5 0 0 0-.11.168l-2 5a.5.5 0 0 0 .65.65l5-2a.5.5 0 0 0 .168-.11z"/></svg>Identify your all-time top ten below to see an articulation of your personal cinematic aesthetic.<br><br>You can modify this text on <a href="{% url 'account_settings' %}">Settings</a>.{% else %}{{ cinematic_aesthetic }}{% endif %}</div>
+        <div class="aesthetic__label"><svg class="aesthetic__labelicon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6m2-3a2 2 0 1 1-4 0 2 2 0 0 1 4 0m4 8c0 1-1 1-1 1H3s-1 0-1-1 1-4 6-4 6 3 6 4m-1-.004c-.001-.246-.154-.986-.832-1.664C11.516 10.68 10.289 10 8 10s-3.516.68-4.168 1.332c-.678.678-.83 1.418-.832 1.664z"/></svg>About Me</div>
+        <div class="about">
+          <div class="about__id">
+            <div class="about__name">{{ profile_user.first_name|default:display_name }}</div>
+            {% if about_age or about_location %}
+            <div class="about__meta">
+              {% if profile_user.country %}<span class="about__loc"{% if profile_user.region %} data-tip="{{ profile_user.region }}" tabindex="0"{% endif %}>{{ profile_user.country.name }}</span>{% elif profile_user.region %}<span>{{ profile_user.region }}</span>{% endif %}
+              {% if about_location and about_age %}<span class="about__dot" aria-hidden="true">·</span>{% endif %}
+              {% if about_age %}<span>{{ about_age }}</span>{% endif %}
+            </div>
+            {% endif %}
+            {% if about_socials %}
+            <div class="about__socials">
+              {% for stype, surl in about_socials %}
+              <a class="about__soc" href="{{ surl }}" target="_blank" rel="noopener noreferrer" data-tip="{% if stype == 'twitter' %}Twitter / X{% elif stype == 'letterboxd' %}Letterboxd{% elif stype == 'imdb' %}IMDb{% elif stype == 'website' %}Personal website{% else %}{{ stype|capfirst }}{% endif %}">
+                {% if stype == 'imdb' %}<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.3781 0H1.6218C.7411.0583.0587.7437.0018 1.5953l-.001 20.783c.0585.8761.7125 1.543 1.5559 1.6191A.337.337 0 0 0 1.6016 24h20.7971a.4579.4579 0 0 0 .0437-.002c.8727-.0768 1.5568-.8271 1.5568-1.7085V1.7098c0-.8914-.696-1.6416-1.584-1.7078A.3294.3294 0 0 0 22.3781 0zm0 .496a1.2144 1.2144 0 0 1 1.1252 1.2139v20.5797c0 .6377-.4875 1.1602-1.1045 1.2145H1.6016c-.5967-.0543-1.0645-.5297-1.1053-1.1258V1.6284C.5371 1.0185 1.0184.5364 1.6217.496h20.7564zM4.7954 8.2603v7.3636H2.8899V8.2603h1.9055zm6.5367 0v7.3636H9.6707v-4.9704l-.6711 4.9704H7.813l-.6986-4.8618-.0066 4.8618h-1.668V8.2603h2.468c.0748.4476.1492.9694.2307 1.5734l.2712 1.8713.4407-3.4447h2.4817zm2.9772 1.3289c.0742.0404.122.108.1417.2034.0279.0953.0345.3118.0345.6442v2.8548c0 .4881-.0345.7867-.0955.8954-.0609.1152-.2304.1695-.5018.1695V9.5211c.204 0 .3457.0205.4211.0681zm-.0211 6.0347c.4543 0 .8006-.0265 1.0245-.0742.2304-.0477.4204-.1357.5694-.2648.1556-.1218.2642-.298.3251-.5219.0611-.2238.1021-.6648.1021-1.3224v-2.5832c0-.6986-.0271-1.1668-.0742-1.4039-.041-.237-.1431-.4543-.3126-.6437-.1695-.1973-.4198-.3324-.7456-.421-.3191-.0808-.8542-.1285-1.7694-.1285h-1.4244v7.3636h2.3051zm5.14-1.7827c0 .3523-.0199.5762-.0544.6708-.033.0947-.1894.1424-.3046.1424-.1086 0-.19-.0477-.2238-.1351-.041-.0887-.0609-.2986-.0609-.6238v-1.9469c0-.3324.0199-.5423.0543-.6237.0338-.0808.1086-.122.2171-.122.1153 0 .2709.0412.3114.1425.041.0947.0609.2986.0609.6032v1.8926zm-2.4747-5.5809v7.3636h1.7157l.1152-.4675c.1556.1894.3251.3324.5152.4271.1828.0881.4608.1357.678.1357.3047 0 .5629-.0748.7802-.237.2165-.1562.3589-.3462.4198-.5628.0543-.2173.0887-.543.0887-.9841v-2.0675c0-.4409-.0139-.7324-.0344-.8681-.0199-.1357-.0742-.2781-.1695-.4204-.1021-.1425-.2437-.251-.4272-.3325-.1834-.0742-.3999-.1152-.6576-.1152-.2172 0-.4952.0477-.6846.1285-.1835.0887-.353.2238-.5086.4007V8.2603h-1.8309z"/></svg>
+                {% elif stype == 'twitter' %}<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"/></svg>
+                {% elif stype == 'letterboxd' %}<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.224 14.352a4.447 4.447 0 0 1-3.775 2.092C1.992 16.444 0 14.454 0 12s1.992-4.444 4.45-4.444c1.592 0 2.988.836 3.774 2.092-.427.682-.673 1.488-.673 2.352s.246 1.67.673 2.352zM15.101 12c0-.864.247-1.67.674-2.352-.786-1.256-2.183-2.092-3.775-2.092s-2.989.836-3.775 2.092c.427.682.674 1.488.674 2.352s-.247 1.67-.674 2.352c.786 1.256 2.183 2.092 3.775 2.092s2.989-.836 3.775-2.092A4.42 4.42 0 0 1 15.1 12zm4.45-4.444a4.447 4.447 0 0 0-3.775 2.092c.427.682.673 1.488.673 2.352s-.246 1.67-.673 2.352a4.447 4.447 0 0 0 3.775 2.092C22.008 16.444 24 14.454 24 12s-1.992-4.444-4.45-4.444z"/></svg>
+                {% elif stype == 'website' %}<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M352 256c0 22.2-1.2 43.6-3.3 64l-185.3 0c-2.2-20.4-3.3-41.8-3.3-64s1.2-43.6 3.3-64l185.3 0c2.2 20.4 3.3 41.8 3.3 64zm28.8-64l123.1 0c5.3 20.5 8.1 41.9 8.1 64s-2.8 43.5-8.1 64l-123.1 0c2.1-20.6 3.2-42 3.2-64s-1.1-43.4-3.2-64zm112.6-32l-116.7 0c-10-63.9-29.8-117.4-55.3-151.6c78.3 20.7 142 77.5 171.9 151.6zm-149.1 0l-176.6 0c6.1-36.4 15.5-68.6 27-94.7c10.5-23.6 22.2-40.7 33.5-51.5C239.4 3.2 248.7 0 256 0s16.6 3.2 27.8 13.8c11.3 10.8 23 27.9 33.5 51.5c11.6 26 20.9 58.2 27 94.7zm-209 0L18.6 160C48.6 85.9 112.2 29.1 190.6 8.4C165.1 42.6 145.3 96.1 135.3 160zM8.1 192l123.1 0c-2.1 20.6-3.2 42-3.2 64s1.1 43.4 3.2 64L8.1 320C2.8 299.5 0 278.1 0 256s2.8-43.5 8.1-64zM194.7 446.6c-11.6-26-20.9-58.2-27-94.6l176.6 0c-6.1 36.4-15.5 68.6-27 94.6c-10.5 23.6-22.2 40.7-33.5 51.5C272.6 508.8 263.3 512 256 512s-16.6-3.2-27.8-13.8c-11.3-10.8-23-27.9-33.5-51.5zM135.3 352c10 63.9 29.8 117.4 55.3 151.6C112.2 482.9 48.6 426.1 18.6 352l116.7 0zm358.1 0c-30 74.1-93.6 130.9-171.9 151.6c25.5-34.2 45.2-87.7 55.3-151.6l116.7 0z"/></svg>{% endif %}
+              </a>
+              {% endfor %}
+            </div>
+            {% endif %}
+            {% if is_owner and not about_age and not about_location and not about_socials and not about_questions %}
+            <div class="about__hint">Add your details on <a href="{% url 'account_settings' %}">Settings</a>.</div>
+            {% endif %}
+          </div>
+
+          {% if about_questions %}
+          <div class="about__q">
+            {% for q in about_questions %}
+            <div class="about__qrow">
+              <span class="about__qk">{{ q.label }}</span>
+              <span class="about__qv">{% if q.url %}<a href="{{ q.url }}" target="_blank" rel="noopener noreferrer">{{ q.value }}</a>{% else %}{{ q.value }}{% endif %}</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
       </div>
     </div>
   </div>
@@ -464,6 +560,27 @@
       {% endif %}
     </div>
   </section>
+
+  {% if timeline_rows %}
+  <section class="favs">
+    <div class="favbox">
+      <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0"/></svg>Score Timeline</p>
+      <ol class="tl" data-timeline data-slug="{{ handle }}">
+        {% for r in timeline_rows %}
+        <li class="tl__row{% if r.is_editorial %} tl__row--ed{% endif %}">
+          <span class="tl__when">{{ r.when|date:"M j, Y" }}</span>
+          <span class="tl__label">{{ r.label }}</span>
+          <span class="tl__delta {% if r.positive %}tl__delta--pos{% else %}tl__delta--neg{% endif %}">{{ r.delta }}</span>
+          <span class="tl__total">{{ r.total }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% if timeline_has_more %}
+      <button type="button" class="tl__more" data-tl-more data-page="1">Load more</button>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
 </section>
 
 {# shared film modal (same component as /canon) + toast host for CBToast #}
@@ -492,6 +609,42 @@
 
 {% block scripts %}
 {% include 'partials/_film_modal_js.html' %}
+
+<script>
+  // Score timeline "Load more" — appends the next page from the JSON endpoint.
+  (function(){
+    var box = document.querySelector('[data-timeline]');
+    var btn = document.querySelector('[data-tl-more]');
+    if(!box || !btn) return;
+    var slug = box.getAttribute('data-slug');
+    btn.addEventListener('click', function(){
+      var next = parseInt(btn.getAttribute('data-page'), 10) + 1;
+      btn.disabled = true;
+      fetch('/timeline/' + encodeURIComponent(slug) + '/?page=' + next,
+            {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          (j.rows || []).forEach(function(r){
+            var li = document.createElement('li');
+            li.className = 'tl__row' + (r.is_editorial ? ' tl__row--ed' : '');
+            li.innerHTML = '<span class="tl__when"></span>'
+              + '<span class="tl__label"></span>'
+              + '<span class="tl__delta ' + (r.positive ? 'tl__delta--pos' : 'tl__delta--neg') + '"></span>'
+              + '<span class="tl__total"></span>';
+            li.querySelector('.tl__when').textContent = r.when;
+            li.querySelector('.tl__label').textContent = r.label;
+            li.querySelector('.tl__delta').textContent = r.delta;
+            li.querySelector('.tl__total').textContent = r.total;
+            box.appendChild(li);
+          });
+          btn.setAttribute('data-page', j.page);
+          if(j.has_more){ btn.disabled = false; } else { btn.remove(); }
+        })
+        .catch(function(){ btn.disabled = false; });
+    });
+  })();
+</script>
+
 {% if is_owner %}
 <script>
 // Top Ten editor: click a row -> modal -> search TMDB -> set that one slot.

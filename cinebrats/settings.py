@@ -105,6 +105,8 @@ INSTALLED_APPS = [
     'allauth.socialaccount',
     'allauth.socialaccount.providers.google',
     'allauth.socialaccount.providers.apple',
+    # ISO country field/choices for profile location
+    'django_countries',
     # Local apps
     'accounts',
     'ai',
@@ -115,6 +117,11 @@ INSTALLED_APPS = [
 
 # Custom user model (thin AbstractUser subclass). Set before the first migrate.
 AUTH_USER_MODEL = 'accounts.User'
+
+# Shorten a few long ISO country names for display (and the settings dropdown).
+COUNTRIES_OVERRIDE = {
+    'US': 'United States',
+}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

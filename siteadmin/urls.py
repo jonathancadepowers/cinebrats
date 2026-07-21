@@ -10,6 +10,11 @@ urlpatterns = [
     path("users/<int:pk>/toggle-active/", views.user_toggle_active, name="user_toggle_active"),
     path("users/<int:pk>/delete/", views.user_delete, name="user_delete"),
 
+    path("profile-questions/", views.profile_questions_list, name="profile_questions_list"),
+    path("profile-questions/new/", views.profile_question_form, name="profile_question_create"),
+    path("profile-questions/<int:pk>/", views.profile_question_form, name="profile_question_edit"),
+    path("profile-questions/<int:pk>/delete/", views.profile_question_delete, name="profile_question_delete"),
+
     path("lenses/", views.lenses_list, name="lenses_list"),
     path("lenses/new/", views.lens_form, name="lens_create"),
     path("lenses/<int:pk>/", views.lens_form, name="lens_edit"),

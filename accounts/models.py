@@ -2,12 +2,35 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser, BaseUserManager
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import (
+    MaxValueValidator,
+    MinValueValidator,
+    RegexValidator,
+)
 from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
+from django_countries.fields import CountryField
 
 from catalog.models import Collection, Film
+
+# Earliest plausible birth year (upper bound / age gating is enforced in the
+# settings form, where "now" is available — a model validator can't track it).
+MIN_BIRTH_YEAR = 1900
+
+# Social identifiers are stored as bare handles/ids (never full URLs) so a
+# domain change (e.g. twitter.com → x.com) is a one-line display change, not a
+# data migration. Blank values skip validation (empty strings are not run
+# through validators). The public URL is rebuilt on demand via the properties.
+TWITTER_HANDLE_RE = RegexValidator(
+    r"^[A-Za-z0-9_]{1,15}$", "Enter a Twitter/X handle (letters, numbers, underscore)."
+)
+LETTERBOXD_USERNAME_RE = RegexValidator(
+    r"^[A-Za-z0-9]{1,32}$", "Enter a Letterboxd username (letters and numbers)."
+)
+IMDB_NAME_ID_RE = RegexValidator(
+    r"^nm\d{1,12}$", "Enter an IMDb person id like nm0000093."
+)
 
 # Rating bounds — any 2-decimal value in [0, 1] is allowed (continuous slider).
 RATING_MIN = Decimal("0")
@@ -22,6 +45,7 @@ MAX_FAV_FILMS = 10
 RESERVED_SLUGS = {
     "admin", "accounts", "canon", "logger", "home", "faq", "lab", "settings",
     "profile", "nav", "deco", "border", "goals", "films", "static", "media",
+    "timeline",
 }
 
 
@@ -90,6 +114,31 @@ class User(AbstractUser):
     # The big header on the user's profile page. Empty → the default
     # "A Record of My Cinephilia" is shown. Length-capped to stay a headline.
     profile_header = models.CharField(max_length=60, blank=True, default="")
+
+    # --- "About Me" profile card (all optional) --------------------------------
+    # Birth year, not age: age is derived at the presentation layer (we show a
+    # coarse "40s" decade, never the exact age). Lower-bounded only; the upper
+    # bound / minimum-age gate lives in the settings form.
+    birth_year = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(MIN_BIRTH_YEAR)]
+    )
+    # Location: canonical ISO 3166-1 country (rendered with name + flag) plus a
+    # free-text region/state/province that works for every country without a
+    # subdivision table to maintain.
+    country = CountryField(blank=True)
+    region = models.CharField(max_length=100, blank=True, default="")
+    # Socials — stored as bare identifiers, not URLs (see module constants).
+    twitter_handle = models.CharField(
+        max_length=15, blank=True, default="", validators=[TWITTER_HANDLE_RE]
+    )
+    letterboxd_username = models.CharField(
+        max_length=32, blank=True, default="", validators=[LETTERBOXD_USERNAME_RE]
+    )
+    imdb_id = models.CharField(
+        max_length=12, blank=True, default="", validators=[IMDB_NAME_ID_RE]
+    )
+    # Personal website — a full URL, stored as-is (unlike the handle fields).
+    website_url = models.URLField(blank=True, default="")
     # Whether the user participates in Goals. When off, /canon and the profile
     # hide all goals UI/data for this user.
     goals_enabled = models.BooleanField(default=True)
@@ -102,6 +151,33 @@ class User(AbstractUser):
     onboarding_state = models.PositiveSmallIntegerField(
         default=1, validators=[MaxValueValidator(5)]
     )
+
+    @property
+    def age_decade(self):
+        """A coarse, privacy-preserving age label like ``"40s"`` derived from
+        ``birth_year`` (never the exact age). Empty when no birth year is set."""
+        if not self.birth_year:
+            return ""
+        age = timezone.now().year - self.birth_year
+        if age < 0:
+            return ""
+        return f"{(age // 10) * 10}s"
+
+    @property
+    def twitter_url(self):
+        return f"https://x.com/{self.twitter_handle}" if self.twitter_handle else ""
+
+    @property
+    def letterboxd_url(self):
+        return (
+            f"https://letterboxd.com/{self.letterboxd_username}/"
+            if self.letterboxd_username
+            else ""
+        )
+
+    @property
+    def imdb_url(self):
+        return f"https://www.imdb.com/name/{self.imdb_id}/" if self.imdb_id else ""
 
     def advance_onboarding(self, from_state):
         """Move to the next onboarding step, but only when currently at exactly
@@ -239,3 +315,67 @@ class Goal(models.Model):
 
     def __str__(self):
         return f"{self.user} → {self.collection}"
+
+
+class ProfileQuestion(models.Model):
+    """A pre-defined question a user may choose to answer on their "About Me"
+    card (e.g. "Greatest Director", "Most Overrated Film").
+
+    ``type`` drives how the answer is captured and stored on ``ProfileAnswer``:
+
+        text  — a free-text answer (``ProfileAnswer.answer_text``).
+        film  — a TMDB film, picked from an autocomplete; only the TMDB id is
+                stored (``ProfileAnswer.answer_tmdb_id``) and hydrated live at
+                display time, per the favorites convention. No metadata cached.
+
+    Questions are curated editorial data (seed via migration / admin). Retiring
+    a question is a hard delete — its FK cascades away the answers that pointed
+    at it (never the user).
+    """
+
+    class Type(models.TextChoices):
+        TEXT = "text", "Free text"
+        FILM = "film", "Film (TMDB)"
+
+    question = models.CharField(max_length=120)
+    type = models.CharField(max_length=10, choices=Type.choices, default=Type.TEXT)
+
+    def __str__(self):
+        return self.question
+
+
+class ProfileAnswer(models.Model):
+    """One question a user has chosen to answer on their profile, plus the
+    answer (Option B join model — the chosen questions ARE these rows).
+
+    Exactly one of ``answer_text`` / ``answer_tmdb_id`` is meaningful, per the
+    question's ``type``. Max 2 answers per user is enforced in application code
+    (the settings view), not the DB — a per-user row-count cap can't be a column
+    constraint, the same reasoning as the Goal cap.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="profile_answers",
+    )
+    question = models.ForeignKey(
+        ProfileQuestion,
+        on_delete=models.CASCADE,
+        related_name="answers",
+    )
+    # Free-text answer (question.type == TEXT). Blank for film answers.
+    answer_text = models.CharField(max_length=120, blank=True, default="")
+    # TMDB movie id (question.type == FILM). Null for text answers. Hydrated
+    # live at display time; never stored as film metadata here.
+    answer_tmdb_id = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "question"], name="unique_user_profile_question"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} — {self.question}"

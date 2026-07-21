@@ -14,12 +14,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from accounts.models import ProfileQuestion
 from ai.lenses import LENSES
 from ai.models import LLM, Orchestration, Prompt
 from catalog import tmdb
 from catalog.models import Collection, CollectionFilm, Film, Lens
 from ops.models import Setting
-from scoring.models import ScoringWeights
+from scoring.models import ScoringWeightsVersion
 from scoring.scoring import catalog_stats, example_values
 
 User = get_user_model()
@@ -82,6 +83,58 @@ def user_delete(request, pk):
         obj.delete()
         messages.success(request, f"Deleted {email}.")
     return redirect("siteadmin:users_list")
+
+
+# ----------------------------------------------------- Profile questions -------
+
+class ProfileQuestionForm(forms.ModelForm):
+    class Meta:
+        model = ProfileQuestion
+        fields = ["question", "type"]
+        widgets = {
+            "question": forms.TextInput(attrs={"class": "form-control"}),
+            "type": forms.Select(attrs={"class": "form-select"}),
+        }
+
+
+@staff_required
+def profile_questions_list(request):
+    questions = (
+        ProfileQuestion.objects.annotate(nanswers=Count("answers"))
+        .order_by("type", "question")
+    )
+    return render(
+        request, "siteadmin/profile_questions_list.html", {"questions": questions}
+    )
+
+
+@staff_required
+def profile_question_form(request, pk=None):
+    obj = get_object_or_404(ProfileQuestion, pk=pk) if pk else None
+    if request.method == "POST":
+        form = ProfileQuestionForm(request.POST, instance=obj)
+        if form.is_valid():
+            saved = form.save()
+            messages.success(
+                request, f"{'Saved' if pk else 'Created'} question “{saved.question}.”"
+            )
+            return redirect("siteadmin:profile_questions_list")
+        messages.error(request, "Please fix the errors below.")
+    else:
+        form = ProfileQuestionForm(instance=obj)
+    return render(
+        request, "siteadmin/profile_question_form.html", {"form": form, "obj": obj}
+    )
+
+
+@staff_required
+@require_POST
+def profile_question_delete(request, pk):
+    obj = get_object_or_404(ProfileQuestion, pk=pk)
+    label = obj.question
+    obj.delete()   # cascades any user answers to this question
+    messages.success(request, f"Deleted question “{label}.”")
+    return redirect("siteadmin:profile_questions_list")
 
 
 # --------------------------------------------------------------- Lenses --------
@@ -370,7 +423,8 @@ def collection_form(request, pk=None):
 def collection_delete(request, pk):
     obj = get_object_or_404(Collection, pk=pk)
     name = obj.name
-    obj.delete()
+    from scoring.mutations import delete_collection
+    delete_collection(obj, actor=request.user)
     messages.success(request, f"Deleted collection “{name}.”")
     return redirect("siteadmin:collections_list")
 
@@ -521,7 +575,8 @@ def film_collections(request, pk):
 def film_collection_add(request, pk):
     film = get_object_or_404(Film, pk=pk)
     col = get_object_or_404(Collection, pk=request.POST.get("collection"))
-    CollectionFilm.objects.get_or_create(collection=col, film=film)
+    from scoring.mutations import add_membership
+    add_membership(col, film, actor=request.user)
     return JsonResponse({"ok": True})
 
 
@@ -529,9 +584,9 @@ def film_collection_add(request, pk):
 @require_POST
 def film_collection_remove(request, pk):
     film = get_object_or_404(Film, pk=pk)
-    CollectionFilm.objects.filter(
-        collection_id=request.POST.get("collection"), film=film
-    ).delete()
+    col = get_object_or_404(Collection, pk=request.POST.get("collection"))
+    from scoring.mutations import remove_membership
+    remove_membership(col, film, actor=request.user)
     return JsonResponse({"ok": True})
 
 
@@ -757,33 +812,40 @@ def exchange_detail(request, pk):
 
 
 # ── Scoring weights ──────────────────────────────────────────────────────────
+_WEIGHT_FIELDS = [
+    "base_z", "movement_weight", "list_weight", "spine_premium",
+    "completion_auteur", "completion_movement", "completion_list", "completion_spine",
+]
+
+
 class ScoringWeightsForm(forms.ModelForm):
     class Meta:
-        model = ScoringWeights
-        fields = [
-            "base_z", "movement_weight", "list_weight", "spine_premium",
-            "completion_auteur", "completion_movement", "completion_list", "completion_spine",
-        ]
+        model = ScoringWeightsVersion
+        fields = _WEIGHT_FIELDS + ["note"]
         widgets = {
-            f: forms.NumberInput(attrs={"class": "form-control", "step": "any", "min": "0"})
-            for f in fields
+            **{f: forms.NumberInput(attrs={"class": "form-control", "step": "any", "min": "0"})
+               for f in _WEIGHT_FIELDS},
+            "note": forms.TextInput(attrs={"class": "form-control",
+                                           "placeholder": "why this recalibration (optional)"}),
         }
 
 
 @staff_required
 def scoring_weights(request):
-    """Edit the tunable Cinephilia Score weights (the singleton), with a live
-    preview of the resulting ceiling and a few example figures."""
-    obj = ScoringWeights.load()
+    """Edit the tunable Cinephilia Score weights. Saving inserts a NEW immutable
+    version (never edits the current one) and recalibrates every user's score +
+    ledger via the service layer. Shows a live ceiling/example preview."""
+    current = ScoringWeightsVersion.current()
     if request.method == "POST":
-        form = ScoringWeightsForm(request.POST, instance=obj)
+        form = ScoringWeightsForm(request.POST)   # a new version, not an edit
         if form.is_valid():
-            form.save()
-            messages.success(request, "Scoring weights saved — the score re-tunes immediately.")
+            from scoring.mutations import apply_weights
+            apply_weights(form.cleaned_data, actor=request.user)
+            messages.success(request, "New weights version saved — scores recalibrated.")
             return redirect("siteadmin:scoring_weights")
         messages.error(request, "Please fix the errors below.")
     else:
-        form = ScoringWeightsForm(instance=obj)
+        form = ScoringWeightsForm(initial={f: getattr(current, f) for f in _WEIGHT_FIELDS})
 
     stats = catalog_stats()
     return render(request, "siteadmin/scoring_weights.html", {

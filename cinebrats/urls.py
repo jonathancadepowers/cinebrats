@@ -21,7 +21,7 @@ from django.views.generic import TemplateView
 from accounts.views import (
     MemberHomeView, ProfileView, account_settings, aesthetic_generate,
     favorites_clear, favorites_search, favorites_set, my_profile,
-    onboarding_dismiss,
+    onboarding_dismiss, person_imdb, person_search, profile_timeline,
 )
 from catalog.views import (
     DecoDemoView, DiscoverView, HomeView, LabView, LoggerView, NavDemoView,
@@ -43,6 +43,8 @@ urlpatterns = [
     path('favorites/set/', favorites_set, name='favorites_set'),
     path('favorites/clear/', favorites_clear, name='favorites_clear'),
     path('aesthetic/generate/', aesthetic_generate, name='aesthetic_generate'),
+    path('settings/person-search/', person_search, name='person_search'),
+    path('settings/person-imdb/', person_imdb, name='person_imdb'),
     path('goals/<int:collection_id>/toggle/', toggle_goal, name='toggle_goal'),
     path('films/<int:film_id>/log/', log_film, name='log_film'),
     path('films/<int:film_id>/unlog/', unlog_film, name='unlog_film'),
@@ -65,6 +67,7 @@ urlpatterns = [
         'frame_css': '--frame:3px double rgba(23,20,13,.34);',
         'blurb': 'Two fine warm hairlines stacked. A classic Swiss / letterpress move — structural, editorial.',
     })),
+    path('timeline/<slug:slug>/', profile_timeline, name='profile_timeline'),
     path('settings/', account_settings, name='account_settings'),
     path('onboarding/dismiss/', onboarding_dismiss, name='onboarding_dismiss'),
     # editorial Lens/Collection CRUD (moved off /settings/ so that's the user

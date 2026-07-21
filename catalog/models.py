@@ -1,6 +1,7 @@
 from urllib.parse import quote_plus
 
 from django.db import models
+from django.utils import timezone
 
 
 class Lens(models.Model):
@@ -176,6 +177,10 @@ class CollectionFilm(models.Model):
         related_name="memberships",
     )
     justification = models.TextField(null=True, blank=True)
+    # When this membership was created (UTC). Timestamps editorial changes so
+    # score events have a native creation time. Added post-launch; pre-existing
+    # rows backfill to the migration time.
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     class Meta:
         constraints = [

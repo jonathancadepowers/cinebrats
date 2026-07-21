@@ -1,27 +1,51 @@
 import json
+import re
 
 from allauth.socialaccount.models import SocialAccount
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.db.models import Avg, Count, Max, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import TemplateView
+from django_countries import countries
 
-from accounts.models import Goal, UserFilm
+from accounts.models import (
+    IMDB_NAME_ID_RE,
+    LETTERBOXD_USERNAME_RE,
+    MIN_BIRTH_YEAR,
+    TWITTER_HANDLE_RE,
+    Goal,
+    ProfileAnswer,
+    ProfileQuestion,
+    UserFilm,
+)
 from catalog.models import Collection, CollectionFilm, Film
-from catalog.tmdb import hydrate_favorites, movie_basics, search_movie
+from catalog.tmdb import (
+    hydrate_favorites,
+    movie_basics,
+    person_imdb_id,
+    search_movie,
+    search_person,
+)
 from scoring.scoring import (
     catalog_index, catalog_stats, percentile_and_tier, user_score,
 )
+from scoring.timeline import user_timeline
 
 # Social providers CineBrats supports, in display order.
 SOCIAL_PROVIDERS = [("google", "Google"), ("apple", "Apple")]
+
+# Minimum age to record a birth year on the profile (used to bound the input).
+MIN_AGE = 13
 
 
 @login_required
@@ -168,6 +192,50 @@ def aesthetic_generate(request):
     user.cinematic_aesthetic = text
     user.save(update_fields=["cinematic_aesthetic"])
     return JsonResponse({"ok": True, "aesthetic": text})
+
+
+# --- IMDb autocomplete (settings) ------------------------------------------
+@login_required
+@require_GET
+def person_search(request):
+    """TMDB person lookup for the settings IMDb field. Returns name + known-for
+    + TMDB id; the IMDb id (``nm…``) is resolved on pick via ``person_imdb``."""
+    q = (request.GET.get("q") or "").strip()
+    if len(q) < 2:
+        return JsonResponse({"results": []})
+    try:
+        raw = search_person(q)
+    except Exception:
+        return JsonResponse({"results": []})
+    results = []
+    for p in raw[:8]:
+        pid = p.get("id")
+        if not pid:
+            continue
+        known = [k.get("title") or k.get("name") for k in (p.get("known_for") or [])]
+        known = [k for k in known if k][:2]
+        profile_path = p.get("profile_path")
+        results.append({
+            "tmdb_id": pid,
+            "name": p.get("name") or "",
+            "known_for": ", ".join(known),
+            "img": f"https://image.tmdb.org/t/p/w45{profile_path}" if profile_path else "",
+        })
+    return JsonResponse({"results": results})
+
+
+@login_required
+@require_GET
+def person_imdb(request):
+    """Resolve a chosen TMDB person id to their IMDb name id (``nm…``)."""
+    try:
+        pid = int(request.GET.get("tmdb_id") or "")
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False}, status=400)
+    imdb = person_imdb_id(pid)
+    if not imdb:
+        return JsonResponse({"ok": False, "error": "no_imdb"}, status=404)
+    return JsonResponse({"ok": True, "imdb_id": imdb})
 
 
 PROFILE_HEADER_DEFAULT = "A Record of My Cinephilia"
@@ -346,9 +414,46 @@ class ProfileView(TemplateView):
                 "bed": bed, "pattern": pattern, "films": films,
             })
 
+        # --- About Me card (real data; empty pieces are hidden in the template)
+        about_socials = []
+        if profile.twitter_url:
+            about_socials.append(("twitter", profile.twitter_url))
+        if profile.letterboxd_url:
+            about_socials.append(("letterboxd", profile.letterboxd_url))
+        if profile.imdb_url:
+            about_socials.append(("imdb", profile.imdb_url))
+        if profile.website_url:
+            about_socials.append(("website", profile.website_url))
+        about_location = ", ".join(
+            b for b in [profile.region.strip(),
+                        (profile.country.name if profile.country else "")] if b
+        )
+        about_questions = []
+        for a in (ProfileAnswer.objects.filter(user=profile)
+                  .select_related("question").order_by("id")[:2]):
+            url = ""
+            if a.question.type == ProfileQuestion.Type.FILM and a.answer_tmdb_id:
+                b = movie_basics(a.answer_tmdb_id)
+                value = b["title"] if b else ""
+                url = b["tmdb_url"] if b else ""   # links the film to its TMDB page
+            else:
+                value = a.answer_text
+            if value:
+                about_questions.append(
+                    {"label": a.question.question, "value": value, "url": url}
+                )
+
+        timeline_rows, timeline_has_more = user_timeline(profile, page=1)
+
         ctx.update({
             "profile_user": profile,
             "display_name": profile.get_full_name() or profile.profile_slug,
+            "about_age": profile.age_decade,
+            "about_location": about_location,
+            "about_socials": about_socials,
+            "about_questions": about_questions,
+            "timeline_rows": timeline_rows,
+            "timeline_has_more": timeline_has_more,
             "handle": profile.profile_slug,
             "profile_header": profile.profile_header or PROFILE_HEADER_DEFAULT,
             "score": f"{score:.2f}",
@@ -411,6 +516,155 @@ class ProfileView(TemplateView):
 def my_profile(request):
     """/profile → the signed-in user's own public page at /<their-slug>."""
     return redirect("profile", slug=request.user.profile_slug)
+
+
+@require_GET
+def profile_timeline(request, slug):
+    """JSON page of a profile's score timeline (the "Load more" endpoint)."""
+    from django.template.defaultfilters import date as date_filter
+
+    User = get_user_model()
+    profile = get_object_or_404(User, profile_slug=slug)
+    try:
+        page = int(request.GET.get("page") or 1)
+    except (TypeError, ValueError):
+        page = 1
+    rows, has_more = user_timeline(profile, page=page)
+    for r in rows:
+        r["when"] = date_filter(r["when"], "M j, Y")
+    return JsonResponse({"rows": rows, "has_more": has_more, "page": page})
+
+
+# --- "About Me" settings ----------------------------------------------------
+# Socials are stored as bare handles/ids. Accept either a bare handle or a
+# pasted profile URL and reduce it to the identifier before validating.
+def _normalize_twitter(v):
+    v = (v or "").strip()
+    if not v:
+        return ""
+    m = re.search(r"(?:twitter\.com|x\.com)/@?([A-Za-z0-9_]{1,15})", v, re.I)
+    return m.group(1) if m else v.lstrip("@").strip("/")
+
+
+def _normalize_letterboxd(v):
+    v = (v or "").strip()
+    if not v:
+        return ""
+    m = re.search(r"letterboxd\.com/@?([A-Za-z0-9]{1,32})", v, re.I)
+    return m.group(1) if m else v.lstrip("@").strip("/")
+
+
+def _normalize_imdb(v):
+    v = (v or "").strip()
+    if not v:
+        return ""
+    m = re.search(r"(nm\d{1,12})", v, re.I)
+    return m.group(1).lower() if m else v
+
+
+def _save_about(request, user):
+    """Validate + persist the About Me fields. Rejects the whole submission (no
+    partial save) and flashes each problem if anything is invalid."""
+    errors = []
+    # Birth year (optional). Lower bound + minimum-age ceiling.
+    by_raw = (request.POST.get("birth_year") or "").strip()
+    if by_raw:
+        max_year = timezone.now().year - MIN_AGE
+        try:
+            by = int(by_raw)
+        except ValueError:
+            by = None
+        if by is None or by < MIN_BIRTH_YEAR or by > max_year:
+            errors.append("Enter a valid birth year.")
+        else:
+            user.birth_year = by
+    else:
+        user.birth_year = None
+    # Country (2-letter ISO from the select; "" clears).
+    code = (request.POST.get("country") or "").strip().upper()
+    if code and code not in {c.code for c in countries}:
+        errors.append("Choose a valid country.")
+    else:
+        user.country = code
+    # Region (free text).
+    user.region = (request.POST.get("region") or "").strip()[:100]
+    # Socials: normalize a handle-or-URL, then validate the identifier.
+    socials = [
+        ("twitter_handle", _normalize_twitter(request.POST.get("twitter")),
+         TWITTER_HANDLE_RE, "Twitter/X handle"),
+        ("letterboxd_username", _normalize_letterboxd(request.POST.get("letterboxd")),
+         LETTERBOXD_USERNAME_RE, "Letterboxd username"),
+        ("imdb_id", _normalize_imdb(request.POST.get("imdb")),
+         IMDB_NAME_ID_RE, "IMDb id (like nm0000093)"),
+    ]
+    for field, value, validator, label in socials:
+        if value:
+            try:
+                validator(value)
+            except ValidationError:
+                errors.append(f"Enter a valid {label}.")
+                continue
+        setattr(user, field, value)
+    # Personal website — any URL, stored whole. Add a scheme if the user omitted
+    # one so "example.com" is accepted.
+    web = (request.POST.get("website") or "").strip()
+    if web and "://" not in web:
+        web = "https://" + web
+    if web:
+        try:
+            URLValidator()(web)
+        except ValidationError:
+            errors.append("Enter a valid website URL.")
+        else:
+            user.website_url = web
+    else:
+        user.website_url = ""
+    if errors:
+        for e in errors:
+            messages.error(request, e)
+        return
+    user.save(update_fields=[
+        "birth_year", "country", "region",
+        "twitter_handle", "letterboxd_username", "imdb_id", "website_url",
+    ])
+    messages.success(request, "About Me updated.")
+
+
+def _save_questions(request, user):
+    """Replace the user's chosen profile questions (≤2) from two slot inputs.
+    Skips empty/incomplete slots and silently drops a duplicate question."""
+    slots, chosen = [], set()
+    for i in (1, 2):
+        qid = (request.POST.get(f"q{i}_question") or "").strip()
+        if not qid:
+            continue
+        try:
+            q = ProfileQuestion.objects.get(pk=int(qid))
+        except (ValueError, ProfileQuestion.DoesNotExist):
+            continue
+        if q.id in chosen:
+            continue
+        if q.type == ProfileQuestion.Type.FILM:
+            try:
+                tmdb = int(request.POST.get(f"q{i}_tmdb_id") or "")
+            except ValueError:
+                continue
+            if not movie_basics(tmdb):
+                continue
+            slots.append((q, "", tmdb))
+        else:
+            text = (request.POST.get(f"q{i}_text") or "").strip()[:120]
+            if not text:
+                continue
+            slots.append((q, text, None))
+        chosen.add(q.id)
+    # Wholesale replace so slot order == row insertion order (see ProfileAnswer).
+    ProfileAnswer.objects.filter(user=user).delete()
+    for q, text, tmdb in slots:
+        ProfileAnswer.objects.create(
+            user=user, question=q, answer_text=text, answer_tmdb_id=tmdb
+        )
+    messages.success(request, "Profile questions updated.")
 
 
 @login_required(login_url="/")
@@ -479,6 +733,10 @@ def account_settings(request):
                 user.save(update_fields=["cinematic_aesthetic",
                                          "cinematic_aesthetic_auto"])
                 messages.success(request, "Cinematic aesthetic saved (manual mode).")
+        elif which == "about":
+            _save_about(request, user)
+        elif which == "questions":
+            _save_questions(request, user)
         return redirect("account_settings")
 
     connected = {sa.provider: sa for sa in SocialAccount.objects.filter(user=user)}
@@ -498,9 +756,36 @@ def account_settings(request):
             "connect_url": f"/accounts/{pid}/login/?process=connect",
         })
 
+    # About Me: current chosen questions (≤2), prefilled into the two slots.
+    answer_slots = []
+    for a in (ProfileAnswer.objects.filter(user=user)
+              .select_related("question").order_by("id")[:2]):
+        film_title = ""
+        if a.question.type == ProfileQuestion.Type.FILM and a.answer_tmdb_id:
+            b = movie_basics(a.answer_tmdb_id)
+            film_title = b["title"] if b else ""
+        answer_slots.append({
+            "question_id": a.question_id,
+            "type": a.question.type,
+            "text": a.answer_text,
+            "tmdb_id": a.answer_tmdb_id or "",
+            "film_title": film_title,
+        })
+    while len(answer_slots) < 2:
+        answer_slots.append(
+            {"question_id": "", "type": "", "text": "", "tmdb_id": "", "film_title": ""}
+        )
+
     return render(request, "settings.html", {
         "profile_header_default": PROFILE_HEADER_DEFAULT,
         "profile_header_max": user._meta.get_field("profile_header").max_length,
         "social_rows": social_rows,
         "single_login": sum(1 for r in social_rows if r["connected"]) <= 1,
+        # About Me
+        "countries": list(countries),   # [(code, name), ...]
+        "current_country": user.country.code if user.country else "",
+        "birth_year_min": MIN_BIRTH_YEAR,
+        "birth_year_max": timezone.now().year - MIN_AGE,
+        "profile_questions": list(ProfileQuestion.objects.all()),
+        "answer_slots": answer_slots,
     })

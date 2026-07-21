@@ -730,9 +730,11 @@ def log_film(request, film_id):
         return JsonResponse({"ok": False, "error": "bad_rating"}, status=400)
     if not (RATING_MIN <= rating <= RATING_MAX):
         return JsonResponse({"ok": False, "error": "bad_rating"}, status=400)
-    _, created = UserFilm.objects.update_or_create(
-        user=request.user, film=film, defaults={"rating": rating},
-    )
+    created = UserFilm.objects.filter(user=request.user, film=film).first() is None
+    # Route through the scoring service: writes UserFilm + ledger event(s) +
+    # updates the score cache in one transaction.
+    from scoring.mutations import log_film as _log_film
+    _log_film(request.user, film, rating)
     request.user.advance_onboarding(0)   # legacy 0->1 (new users already start at 1)
     agg = UserFilm.objects.filter(user=request.user).aggregate(
         n=Count("id"), a=Avg("rating"),
@@ -760,7 +762,8 @@ def unlog_film(request, film_id):
     Idempotent — a no-op if it wasn't logged. AJAX endpoint driven by the film
     modal's "Unlog" action; returns the recomputed figures so the page updates."""
     film = get_object_or_404(Film, pk=film_id)
-    UserFilm.objects.filter(user=request.user, film=film).delete()
+    from scoring.mutations import unlog_film as _unlog_film
+    _unlog_film(request.user, film)
     # onboarding: dropping back under the 10-film target reverts step 2 -> step 1
     # (mirror of the step 1 -> 2 advance in log_film). ONLY from state 2 — once the
     # user is past 2 (state 3+), onboarding never regresses, even below 10 films.
