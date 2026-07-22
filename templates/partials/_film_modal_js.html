@@ -52,7 +52,7 @@ window.CBToast = (function(){
     var others = [];
     try { others = JSON.parse(d.collections || '[]'); } catch (e) {}
     if (others.length) {
-      el.alsoChips.textContent = others.join(', ');
+      el.alsoChips.textContent = others.map(function(o){ return (o && o.name) ? o.name : o; }).join(', ');
       el.also.hidden = false;
     } else {
       el.alsoChips.textContent = '';

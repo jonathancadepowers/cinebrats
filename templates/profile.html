@@ -317,6 +317,11 @@
   .spine__more{text-decoration:underline dotted;text-underline-offset:2px;
     text-decoration-color:var(--faint);color:var(--ink-2);outline:none}
   .spine__more:hover,.spine__more:focus-visible{text-decoration-color:var(--ink-2)}
+  /* Editorial-row info icon — explains what the site did and its score impact. */
+  .spine__info{display:inline-flex;vertical-align:middle;line-height:0;color:var(--ink-2);
+    opacity:.6;outline:none;transition:opacity .12s}
+  .spine__info:hover,.spine__info:focus-visible{opacity:1}
+  .spine__info svg{width:13px;height:13px;display:block}
   .spine__sub{margin-top:.18rem;font-family:var(--mono);font-size:.6rem;
     text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
 
@@ -579,7 +584,7 @@
           <span class="spine__node" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor">{% include 'partials/_tl_icon.html' with icon=r.icon %}</svg></span>
           <div class="spine__body">
             <div class="spine__top">
-              <span class="spine__label">{{ r.verb }}{% if r.items %}: {% for it in r.items %}{% if not forloop.first %} · {% endif %}{% if it.url %}<a href="{{ it.url }}"{% if it.external %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}{% endfor %}{% endif %}{% if r.more_count %} <span class="spine__more" data-tip="{{ r.more_titles }}" tabindex="0">and {{ r.more_count }} more</span>{% endif %}</span>
+              <span class="spine__label">{{ r.verb }}{% if r.items %}: {% for it in r.items %}{% if not forloop.first %} · {% endif %}{% if it.url %}<a href="{{ it.url }}"{% if it.external %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}{% endfor %}{% endif %}{% if r.more_count %} <span class="spine__more" data-tip="{{ r.more_titles }}" tabindex="0">and {{ r.more_count }} more</span>{% endif %}{% if r.node == 'editorial' and r.info %} <span class="spine__info" data-tip="{{ r.info }}" tabindex="0" aria-label="{{ r.info }}"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>{% endif %}</span>
               <span class="spine__amt"><span class="spine__beg">{{ r.beg }}</span> <span class="spine__arw">&rarr;</span> <span class="spine__new {% if r.positive %}is-pos{% else %}is-neg{% endif %}">{{ r.new }}</span></span>
             </div>
             <div class="spine__sub">{{ r.when|date:"M j, Y" }}</div>
@@ -674,6 +679,16 @@
               more.textContent = 'and ' + r.more_count + ' more';
               labelEl.appendChild(document.createTextNode(' '));
               labelEl.appendChild(more);
+            }
+            if(r.node === 'editorial' && r.info){
+              var info = document.createElement('span');
+              info.className = 'spine__info';
+              info.setAttribute('tabindex', '0');
+              info.setAttribute('data-tip', r.info);
+              info.setAttribute('aria-label', r.info);
+              info.innerHTML = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg>';
+              labelEl.appendChild(document.createTextNode(' '));
+              labelEl.appendChild(info);
             }
             li.querySelector('.spine__beg').textContent = r.beg;
             li.querySelector('.spine__new').textContent = r.new;

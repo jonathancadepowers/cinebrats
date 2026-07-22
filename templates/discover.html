@@ -74,13 +74,78 @@
   @media (max-width:760px){.lensmeter{display:none}}
   .lensdef__title{font-family:var(--mono);font-weight:600;text-transform:uppercase;letter-spacing:.16em;
     line-height:1;font-size:clamp(.454rem,1.385vw,.673rem);margin:0;flex:0 0 auto;
-    color:var(--ink);padding:.42rem .6rem;border-radius:0}
+    color:var(--ink);padding:.42rem .6rem;border-radius:0;
+    display:inline-flex;align-items:center;gap:.45rem}
+  .lensdef__ico{display:inline-flex;line-height:0;flex:0 0 auto}
+  .lensdef__ico svg{width:.95rem;height:.95rem;fill:none;stroke:currentColor;stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round}
   .lensdef__body{font-size:.95rem;line-height:1.6;color:var(--ink);flex:1 1 320px;min-width:0;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
   /* collections inside the lens box — each in its own card */
   .colls{margin-top:1.7rem;padding-top:1.6rem;border-top:1px solid var(--faint);
     display:flex;flex-direction:column;gap:2.2rem}
+  /* One global collection filter/sort — a subtle funnel fixed at the top-right,
+     just under the nav bar, opening a popout that drives EVERY lens at once.
+     Filters COLLECTIONS; a shown collection keeps all its films. */
+  /* The pinned canon tools (random-collection + filter) at the top-right. */
+  .canontools{position:fixed;top:calc(4.35rem + 6px);right:calc(clamp(1.1rem,3vw,2rem) - 13px);z-index:39;
+    display:flex;align-items:center;gap:calc(.4rem + 2px)}
+  /* each tool is a subtle recessed well that blends into the page surface */
+  .canontools__btn,.cfilter__btn{display:inline-flex;align-items:center;justify-content:center;position:relative;
+    width:32px;height:32px;border:1px solid rgba(23,20,13,.06);border-radius:7px;
+    background:rgba(23,20,13,.025);color:var(--ink-2);cursor:pointer;
+    box-shadow:inset 0 1px 1.5px rgba(23,20,13,.05);
+    transition:border-color .15s,color .15s,background .15s}
+  .canontools__btn:hover,.cfilter__btn:hover,.cfilter__btn[aria-expanded="true"]{
+    border-color:rgba(158,27,27,.5);color:var(--accent);background:rgba(23,20,13,.045)}
+  .canontools__btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;
+    stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease}
+  .canontools__btn--random svg{width:20.5px;height:20.5px}
+  /* a little whimsy: the sparkle tips + grows on hover */
+  .canontools__btn--random:hover svg{transform:rotate(-14deg) scale(1.08)}
+  .cfilter{position:relative}
+  .cfilter__btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+  .cfilter__dot{position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:50%;
+    background:var(--accent);border:2px solid var(--canvas)}
+  .cfilter__pop{position:absolute;top:calc(100% + 8px);right:0;z-index:40;width:min(21rem,92vw);
+    background:var(--panel);border:1px solid var(--faint);border-radius:9px;
+    box-shadow:0 12px 34px rgba(23,20,13,.16);padding:1rem 1.05rem;
+    display:flex;flex-direction:column;gap:1rem;animation:cfPop .16s ease}
+  /* the display:flex above beats the UA [hidden] rule — restore it so the popout
+     is genuinely hidden until opened (and can be dismissed). */
+  .cfilter__pop[hidden]{display:none}
+  @keyframes cfPop{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+  .cfilter__sec{display:flex;flex-direction:column;gap:.5rem}
+  .cfilter__h{font-family:var(--mono);font-size:.6rem;font-weight:600;text-transform:uppercase;
+    letter-spacing:.16em;color:var(--ink-2)}
+  .cfilter__segs{display:flex;gap:.5rem;flex-wrap:wrap}
+  .cfilter__seg{display:inline-flex;border:1px solid var(--faint);border-radius:6px;overflow:hidden}
+  .cfilter__opt{border:0;background:var(--panel);color:var(--ink-2);font-size:.78rem;
+    padding:.32rem .6rem;cursor:pointer;font-family:inherit;transition:background .12s,color .12s}
+  .cfilter__opt + .cfilter__opt{border-left:1px solid var(--faint)}
+  .cfilter__opt:hover{color:var(--ink)}
+  .cfilter__opt.is-on{background:var(--accent);color:var(--canvas)}
+  .cfilter__chips{display:flex;flex-wrap:wrap;gap:.35rem}
+  .cfilter__chip{border:1px solid var(--faint);border-radius:20px;background:var(--panel);color:var(--ink-2);
+    font-size:.74rem;padding:.24rem .62rem;cursor:pointer;font-family:inherit;transition:all .12s}
+  .cfilter__chip:hover{border-color:var(--accent);color:var(--ink)}
+  .cfilter__chip.is-on{background:var(--accent);border-color:var(--accent);color:var(--canvas)}
+  .cfilter__row{display:flex;align-items:center;gap:.5rem;font-size:.85rem;color:var(--ink);
+    padding:.22rem .3rem;border-radius:4px;cursor:pointer}
+  .cfilter__row:hover{background:var(--hair)}
+  .cfilter__row input{accent-color:var(--accent);flex:0 0 auto;margin:0}
+  .cfilter__head{display:flex;align-items:center;justify-content:space-between;gap:.8rem;
+    border-bottom:1px solid var(--faint);padding-bottom:.75rem}
+  .cfilter__title{font-family:var(--mono);font-size:.66rem;font-weight:600;text-transform:uppercase;
+    letter-spacing:.13em;color:var(--ink)}
+  .cfilter__clear{display:inline-flex;line-height:0;border:0;background:none;color:var(--ink-2);
+    cursor:pointer;padding:0;opacity:.7;transition:color .12s,opacity .12s}
+  .cfilter__clear:hover{color:var(--accent);opacity:1}
+  .cfilter__clear svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+  .coll.is-filtered-out{display:none}
+  /* Collection spotlight — one not-yet-completed collection featured at the top of
+     a big lens box, re-picked each page load, to pull the user toward something new. */
   /* All Films timeline: chronological, bracketed by decade, with a left spine */
   .tl{position:relative;padding-left:1.6rem}
   .tl::before{content:"";position:absolute;left:4px;top:.4rem;bottom:.4rem;width:2px;background:var(--faint)}
@@ -178,13 +243,6 @@
   .tlfilter__clear:hover{color:var(--ink)}
   /* calculated seen / not-seen chips, pinned to the right of the filter row */
   .tlfacts{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:.5rem}
-  .tlfact{display:inline-flex;align-items:center;gap:.4rem;font-family:var(--mono);font-size:.62rem;
-    letter-spacing:.08em;text-transform:uppercase;line-height:1;padding:.4rem .72rem;border-radius:20px}
-  .tlfact b{font-weight:700;font-size:.72rem;font-variant-numeric:tabular-nums}
-  .tlfact--seen{background:var(--canvas);border:1px solid var(--faint);color:var(--ink-2)}
-  .tlfact--seen b{color:var(--ink)}
-  .tlfact--unseen{background:#565656;color:rgba(244,239,230,.82)}
-  .tlfact--unseen b{color:#fff}
   @media (max-width:560px){.tl-yr{align-items:flex-start;flex-direction:column;gap:.3rem}
     .tl-yr__label{text-align:left}}
   .coll{border:1px solid var(--faint);border-radius:7px;background:var(--panel);overflow:hidden}
@@ -210,11 +268,19 @@
   a.coll__icolink:hover{box-shadow:0 0 0 2px rgba(158,27,27,.55);transform:translateY(-1px)}
   .coll__name{font-weight:600;font-size:1.05rem;line-height:1;letter-spacing:-.01em;
     text-transform:uppercase;color:var(--ink)}
+  /* subtle year span after a Movement/Auteur collection's title */
+  .coll__span{font-family:var(--mono);font-size:.66rem;font-weight:400;color:var(--ink-2);
+    opacity:.65;letter-spacing:.02em;white-space:nowrap;flex:0 0 auto;position:relative;top:-.5px;left:-3px}
   .coll__chev{width:14px;height:14px;stroke:var(--ink-2);stroke-width:1.8;fill:none;
     stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;transition:transform .2s}
   .coll[open] .coll__chev{transform:rotate(180deg)}
   .coll__body{padding:0 1.3rem 1.4rem}
   .coll__desc{font-size:.92rem;line-height:1.5;color:var(--ink-2);margin:0 0 1rem}
+  /* short description shown in the collapsed header, spanning the full width.
+     Placed after .coll__desc so this margin wins. Nudged down 3px; the negative
+     bottom margin cancels the line's bottom leading (line-height 1.5 → ~.23rem) so
+     the gap to the card's bottom border matches the top-border → title gap. */
+  .coll__desc--head{flex-basis:100%;width:100%;margin:calc(.2rem + 3px) 0 -.23rem}
   .coll__stats{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
   /* uniform font throughout the chip; value in the lens's accent color */
   .coll__stat{display:inline-flex;align-items:baseline;gap:.4rem;font-family:var(--mono);font-size:.64rem;
@@ -367,6 +433,68 @@
   .sources a:hover{border-bottom-color:var(--accent)}
   .sources__blurb{font-size:.92rem;line-height:1.55;color:var(--ink-2);margin-bottom:1.3rem;max-width:46rem}
 
+  /* random-collection slot machine modal */
+  .modal__panel--random{width:min(480px,100%)}
+  .modal__inner.rnd{padding:1.7rem 1.5rem 1.5rem}
+  .rnd{text-align:center}
+  /* display:flex below beats the UA [hidden] rule — restore it so toggling
+     spin/result actually hides the other half. */
+  .rnd__spin[hidden],.rnd__result[hidden]{display:none}
+  /* one uniform vertical gap between every element (spin + result) */
+  .rnd__spin,.rnd__result{display:flex;flex-direction:column;align-items:center;gap:1rem}
+  .rnd__spin{min-height:8rem;justify-content:center}
+  .rnd__status{font-family:var(--mono);font-size:.62rem;font-weight:600;text-transform:uppercase;
+    letter-spacing:.16em;color:var(--ink-2)}
+  .rnd__reel{font-size:1.5rem;font-weight:600;color:var(--ink);line-height:1.25;min-height:1.5em;
+    max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  /* kicker + name + meta are one tight title block within the uniform result gap */
+  .rnd__header{display:flex;flex-direction:column;align-items:center;gap:.25rem}
+  .rnd__kicker{font-family:var(--mono);font-size:.58rem;font-weight:600;text-transform:uppercase;
+    letter-spacing:.16em;color:var(--accent)}
+  .rnd__name{margin:0;font-size:1.5rem;font-weight:600;line-height:1.15;color:var(--ink)}
+  .rnd__meta{font-family:var(--mono);font-size:.74rem;color:var(--ink-2);letter-spacing:.02em}
+  .rnd__desc{max-width:30rem;margin:-4px 0 0;font-size:.95rem;line-height:1.55;color:var(--ink-2);
+    position:relative;top:-1.5px}
+  .rnd__desc[hidden]{display:none}
+  /* the collection's own film tiles (cloned from its lens-box mosaic), so they
+     carry the same seen coloring + green checks — locked to two across, any
+     number of rows tall (titles wrap so they never overflow a cell). A lone
+     final tile (odd count) spans the whole row. */
+  .rnd__mosaic{width:100%;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:relative;top:-4px}
+  .rnd__mosaic .coll__tile{cursor:default;white-space:normal}
+  .rnd__mosaic .coll__tile:last-child:nth-child(odd){grid-column:1 / -1}
+  .rnd__mosaic .coll__tile:hover{filter:none}
+  .rnd__go{display:inline-block;background:var(--accent);color:var(--canvas);text-decoration:none;
+    font-family:var(--mono);font-size:.66rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em;
+    padding:.62rem 1.15rem;border-radius:4px;transition:background .15s}
+  .rnd__go:hover{background:#851616}
+  .rnd__again{display:inline-flex;align-items:center;gap:.4rem;border:0;background:none;color:var(--ink-2);
+    font-family:var(--mono);font-size:.6rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em;cursor:pointer}
+  .rnd__again svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .rnd__again:hover{color:var(--accent)}
+
+  /* canon search — command-palette style, top-aligned */
+  .modal__panel--search{width:min(560px,100%);align-self:flex-start;margin-top:11vh;overflow:hidden}
+  .srch{display:flex;flex-direction:column}
+  .srch__bar{display:flex;align-items:center;gap:.75rem;padding:1rem 1.15rem}
+  .srch__ico{width:19px;height:19px;flex:0 0 auto;fill:none;stroke:var(--ink-2);stroke-width:1.8;stroke-linecap:round}
+  .srch__input{flex:1 1 auto;min-width:0;border:0;background:none;outline:none;font-family:inherit;
+    font-size:1.1rem;color:var(--ink)}
+  .srch__input::placeholder{color:var(--ink-2);opacity:.75}
+  .srch__input::-webkit-search-cancel-button{-webkit-appearance:none}
+  .srch__close{flex:0 0 auto;border:0;background:none;color:var(--ink-2);font-size:1.4rem;line-height:1;
+    cursor:pointer;padding:.1rem .35rem;border-radius:5px;transition:color .12s,background .12s}
+  .srch__close:hover{color:var(--ink);background:rgba(26,23,18,.06)}
+  .srch__results{max-height:min(52vh,440px);overflow-y:auto;border-top:1px solid var(--faint);padding:.5rem}
+  .srch__results:empty{display:none}
+  .srch__item{display:flex;align-items:baseline;gap:.7rem;width:100%;text-align:left;text-decoration:none;
+    border:0;background:none;padding:.5rem .7rem;border-radius:6px;cursor:pointer;font-size:.98rem;
+    color:var(--ink);font-family:inherit}
+  .srch__item > span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .srch__item:hover,.srch__item.is-active{background:var(--hair)}
+  .srch__meta{margin-left:auto;flex:0 0 auto;font-family:var(--mono);font-size:.64rem;color:var(--ink-2);
+    text-transform:uppercase;letter-spacing:.05em}
+  .srch__none{padding:1.4rem;text-align:center;color:var(--ink-2);font-size:.92rem}
   /* film modal (mirrors the /lab film row) */
   .modal__panel--film{width:min(820px,100%)}
   .film{display:grid;grid-template-columns:138px 1fr;gap:1.7rem;align-items:start}
@@ -401,6 +529,9 @@
      weight 400, muted ink-2 — no weight/colour/family difference */
   .fm-also__label{color:var(--ink-2)}
   .fm-also__names{color:var(--ink-2)}
+  .fm-also__link{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--faint);
+    transition:color .15s,border-color .15s}
+  .fm-also__link:hover{color:var(--accent);border-bottom-color:var(--accent)}
   /* action buttons — kept on one row (scrolls if truly cramped), never wrapping */
   .actions{margin-top:auto;padding-top:1.4rem;display:flex;flex-wrap:nowrap;overflow-x:auto;
     gap:.4rem;align-items:center}
@@ -567,6 +698,61 @@
 {% endblock %}
 
 {% block content %}
+  {% if show_search or show_random or show_canon_filter %}
+  <div class="canontools">
+    {% if show_search %}
+    <button type="button" class="canontools__btn canontools__btn--search" data-search-open data-tip="Search the canon" data-tip-below aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.9-4.9"/></svg>
+    </button>
+    {% endif %}
+    {% if show_random %}
+    {{ random_pool|json_script:"random-pool" }}
+    <button type="button" class="canontools__btn canontools__btn--random" data-random-open data-tip="Discover a random collection" data-tip-below aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.5 4 1.5 5 5.5 5.5-4 .5-5 1.5-5.5 5.5-.5-4-1.5-5-5.5-5.5 4-.5 5-1.5 5.5-5.5z"/><path d="M18.6 13.6c.25 1.9.85 2.5 2.75 2.75-1.9.25-2.5.85-2.75 2.75-.25-1.9-.85-2.5-2.75-2.75 1.9-.25 2.5-.85 2.75-2.75z"/></svg>
+    </button>
+    {% endif %}
+    {% if show_canon_filter %}
+    <div class="cfilter" data-cfilter>
+    <button type="button" class="cfilter__btn" data-cf-toggle aria-expanded="false" aria-haspopup="dialog" data-tip="Filter &amp; sort collections" data-tip-below>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5.5h17M6.5 12h11M10 18.5h4"/></svg>
+      <span class="cfilter__dot" data-cf-dot hidden></span>
+    </button>
+    <div class="cfilter__pop" data-cf-pop hidden role="dialog" aria-label="Filter and sort collections">
+      <div class="cfilter__head">
+        <span class="cfilter__title">Filter &amp; Sort Collections</span>
+        <button type="button" class="cfilter__clear" data-cf-clear data-tip="Reset all filters" aria-label="Reset all filters">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 1 1-2.3-5.6"/><path d="M20 3.5v4h-4"/></svg>
+        </button>
+      </div>
+      <div class="cfilter__sec">
+        <div class="cfilter__h">Sort</div>
+        <div class="cfilter__segs">
+          <div class="cfilter__seg" data-cf-sort role="group" aria-label="Sort by">
+            <button type="button" class="cfilter__opt is-on" data-val="alpha">Alphabetically</button>
+            <button type="button" class="cfilter__opt" data-val="decade">Decade</button>
+          </div>
+          <div class="cfilter__seg" data-cf-dir role="group" aria-label="Sort direction">
+            <button type="button" class="cfilter__opt is-on" data-val="asc" aria-label="Ascending">↑</button>
+            <button type="button" class="cfilter__opt" data-val="desc" aria-label="Descending">↓</button>
+          </div>
+        </div>
+      </div>
+      {% if canon_filter_decades %}
+      <div class="cfilter__sec">
+        <div class="cfilter__h">By Decade</div>
+        <div class="cfilter__chips" data-cf-decades>
+          {% for d in canon_filter_decades %}<button type="button" class="cfilter__chip" data-decade="{{ d }}">{{ d }}s</button>{% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      <div class="cfilter__sec">
+        <label class="cfilter__row cfilter__row--toggle"><input type="checkbox" data-cf-hidecompleted><span>Hide completed collections</span></label>
+      </div>
+    </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
   <span class="pagetag">Canon</span>
   <h1 class="disco__title">{{ disco_title }}</h1>
 
@@ -619,14 +805,14 @@
                 <svg viewBox="0 0 100 12" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="0" y="9.5" textLength="100" lengthAdjust="spacingAndGlyphs">REMOVE GOAL</text></svg>
               </button>
             </div>
-            <p class="goalfilm__prose">I've completed <b>{{ col.coll_pct }}%</b> of the <span class="goalfilm__coll">{{ col.coll_name }}</span> Collection. Watch <a class="goalfilm__open" role="button" tabindex="0">{{ col.title }}</a> to progress my goal.</p>
+            <p class="goalfilm__prose">I've completed <b>{{ col.coll_pct }}%</b> of the <a class="goalfilm__coll" href="#{{ col.coll_slug }}">{{ col.coll_name }}</a> Collection. Watch <a class="goalfilm__open" role="button" tabindex="0">{{ col.title }}</a> to progress my goal.</p>
           </div>
         </div>
         {% elif col.filled %}
         <div class="goalfilm goalfilm--done">
           <div class="goalfilm__row">
             <div class="goalfilm__donebody">
-              <p class="goalfilm__prose">I've completed the <span class="goalfilm__coll">{{ col.coll_name }}</span> Collection. <a data-goal-remove="{{ col.id }}" role="button" tabindex="0" aria-label="Remove {{ col.coll_name }} from goals">Remove this goal</a> and add a new one.</p>
+              <p class="goalfilm__prose">I've completed the <a class="goalfilm__coll" href="#{{ col.coll_slug }}">{{ col.coll_name }}</a> Collection. <a data-goal-remove="{{ col.id }}" role="button" tabindex="0" aria-label="Remove {{ col.coll_name }} from goals">Remove this goal</a> and add a new one.</p>
               <span class="goalfilm__earned">{{ col.earned }} points earned</span>
             </div>
           </div>
@@ -658,7 +844,7 @@
   {% for L in lens_blocks %}
   <details class="lensdef" style="--lens-accent:{{ L.color }}">
     <summary class="lensdef__row">
-      <h2 class="lensdef__title" style="background:{{ L.color }};color:{{ L.title_color }}">{{ L.name }}</h2>
+      <h2 class="lensdef__title" style="background:{{ L.color }};color:{{ L.title_color }}"><span class="lensdef__ico" aria-hidden="true">{% if L.slug == "lists" %}<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>{% elif L.slug == "movements" %}<svg viewBox="0 0 24 24"><path d="M2.5 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>{% elif L.slug == "auteurs" %}<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.1"/><path d="M5.6 20a6.4 6.4 0 0 1 12.8 0"/></svg>{% endif %}</span>{{ L.name }}</h2>
       <span class="lensdef__body">{{ L.desc }}</span>
       <span class="lensmeter" data-tip="I've watched {{ L.n_seen }} of {{ L.n_films }} films in this Lens.">
         <span class="lensmeter__track"><span class="lensmeter__fill" style="width:{{ L.pct_num }}%"></span></span>
@@ -669,16 +855,16 @@
     {% if L.collections %}
     <div class="colls">
       {% for c in L.collections %}
-      <details class="coll" id="{{ c.slug }}">
+      <details class="coll" id="{{ c.slug }}" data-sort-name="{{ c.sort_name }}" data-min-year="{{ c.min_year }}" data-max-year="{{ c.max_year }}" data-decades="{% for d in c.decades %}{{ d }} {% endfor %}"{% if c.completed %} data-completed="1"{% endif %}{% if c.is_spine %} data-spine="1"{% endif %}>
         <summary class="coll__head">
           <span class="coll__title">
             <a class="coll__ico coll__icolink" href="{% url 'canon' %}#{{ c.slug }}"
                aria-label="Permalink to {{ c.name }}">{{ c.icon_svg|safe }}</a>
-            <span class="coll__name">{{ c.name }}</span>
+            <span class="coll__name">{{ c.name }}</span>{% if c.span %}<span class="coll__span">({{ c.span }})</span>{% endif %}
           </span>
           <div class="coll__stats{% if c.not_seen == 0 and c.seen %} is-complete{% endif %}">
-            <span class="coll__stat coll__stat--seen"><b>{{ c.seen }}</b> films i've seen</span>
-            <span class="coll__stat coll__stat--unseen"><b>{{ c.not_seen }}</b> films not seen</span>
+            <span class="coll__stat coll__stat--seen"><b>{{ c.seen }}</b> seen</span>
+            <span class="coll__stat coll__stat--unseen"><b>{{ c.not_seen }}</b> not seen</span>
             <span class="coll__stat coll__stat--done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>I've Completed this Collection</span>
             <button type="button" class="coll__stat coll__crit" data-criteria="{{ c.id }}" aria-haspopup="dialog">Dossier</button>
             {% if user.is_authenticated and user.goals_enabled %}
@@ -689,9 +875,9 @@
             {% endif %}
           </div>
           <svg class="coll__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          {% if c.short_description %}<p class="coll__desc coll__desc--head">{{ c.short_description }}</p>{% endif %}
         </summary>
         <div class="coll__body">
-          {% if c.short_description %}<p class="coll__desc">{{ c.short_description }}</p>{% endif %}
           {% if c.tiles %}
           <div class="coll__mosaic">
             {% for t in c.tiles %}<span class="coll__tile{% if t.seen %} coll__tile--seen{% endif %}" data-film role="button" tabindex="0" data-film-id="{{ t.film_id }}" data-seen="{% if t.seen %}1{% endif %}" data-rating="{{ t.rating }}" data-title="{{ t.title }}" data-alt="{{ t.alt }}" data-dir="{{ t.director }}" data-country="{{ t.country }}" data-year="{{ t.year }}" data-cent="{{ t.centrality }}" data-desc="{{ t.desc }}" data-points="{{ t.points }}" data-poster="{{ t.poster_url }}" data-tmdb="{{ t.tmdb_url }}" data-reviews="{{ t.reviews_url }}" data-trailer="{{ t.trailer_url }}" data-analysis="{{ t.analysis_url }}" data-watch="{{ t.watch_url }}" data-collections="{{ t.collections_json }}"><span class="coll__tile__t">{{ t.title }}</span>{% if t.poster %}<img class="coll__tile__p" src="{{ t.poster }}" alt="" loading="lazy">{% endif %}<span class="coll__tile__chk" aria-hidden="true">✓</span></span>{% endfor %}
@@ -708,7 +894,7 @@
   {% if film_decades %}
   <details class="lensdef" id="all-films" style="--lens-accent:#5b6570">
     <summary class="lensdef__row">
-      <h2 class="lensdef__title" style="background:#5b6570;color:var(--canvas)">All Films</h2>
+      <h2 class="lensdef__title" style="background:#5b6570;color:var(--canvas)"><span class="lensdef__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></svg></span>All Films</h2>
       <span class="lensdef__body">Every film across the entire CineBrats canon — {{ all_films_count }} in all, organized by decade.</span>
       <span class="lensmeter" data-tip="I've watched {{ seen_count }} of {{ all_films_count }} films in the canon.">
         <span class="lensmeter__track"><span class="lensmeter__fill" style="width:{% widthratio seen_count all_films_count 100 %}%"></span></span>
@@ -734,8 +920,8 @@
           <button type="button" class="tlfilter__clear" data-tl-clear hidden>Clear filters</button>
         </div>
         <div class="tlfacts">
-          <span class="tlfact tlfact--seen"><b data-num="seen_count">{{ seen_count }}</b> Films I've Seen</span>
-          <span class="tlfact tlfact--unseen"><b data-num="not_seen">{{ not_yet_seen }}</b> Films Not Seen</span>
+          <span class="coll__stat coll__stat--seen"><b data-num="seen_count">{{ seen_count }}</b> Seen</span>
+          <span class="coll__stat coll__stat--unseen"><b data-num="not_seen">{{ not_yet_seen }}</b> Not Seen</span>
         </div>
       </div>
       <div class="tl">
@@ -771,6 +957,50 @@
       <div class="modal__inner" id="criteria-body"></div>
     </div>
   </div>
+
+  {# Random-collection slot machine — opened from the shuffle icon in the top-right tools. #}
+  {% if show_random %}
+  <div class="modal" id="random-modal" role="dialog" aria-modal="true" aria-label="Discover a random collection" hidden>
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel modal__panel--random">
+      <button type="button" class="modal__close" data-close aria-label="Close">&times;</button>
+      <div class="modal__inner rnd">
+        <div class="rnd__spin" data-rnd-spin>
+          <div class="rnd__status">Finding a random collection…</div>
+          <div class="rnd__reel" data-rnd-reel>&nbsp;</div>
+        </div>
+        <div class="rnd__result" data-rnd-result hidden>
+          <div class="rnd__header">
+            <div class="rnd__kicker" data-rnd-lens></div>
+            <h2 class="rnd__name" data-rnd-name></h2>
+            <div class="rnd__meta" data-rnd-meta></div>
+          </div>
+          <p class="rnd__desc" data-rnd-desc></p>
+          <div class="coll__mosaic rnd__mosaic" data-rnd-mosaic></div>
+          <a class="rnd__go" data-rnd-go href="#">Go to this collection →</a>
+          <button type="button" class="rnd__again" data-rnd-again><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.5 4 1.5 5 5.5 5.5-4 .5-5 1.5-5.5 5.5-.5-4-1.5-5-5.5-5.5 4-.5 5-1.5 5.5-5.5z"/><path d="M18.6 13.6c.25 1.9.85 2.5 2.75 2.75-1.9.25-2.5.85-2.75 2.75-.25-1.9-.85-2.5-2.75-2.75 1.9-.25 2.5-.85 2.75-2.75z"/></svg>Spin again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# Canon search — opened from the search icon; searches collections + films off the rendered DOM. #}
+  {% if show_search %}
+  <div class="modal" id="search-modal" role="dialog" aria-modal="true" aria-label="Search the canon" hidden>
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel modal__panel--search">
+      <div class="srch">
+        <div class="srch__bar">
+          <svg class="srch__ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.9-4.9"/></svg>
+          <input type="search" class="srch__input" data-srch-input placeholder="Search by Collection or Film title…" autocomplete="off" spellcheck="false" aria-label="Search by collection or film title">
+          <button type="button" class="srch__close" data-close aria-label="Close search">&times;</button>
+        </div>
+        <div class="srch__results" data-srch-results></div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 
   {# Film modal — opened by clicking a film tile; populated from tile data-*. #}
   <div class="modal" id="film-modal" role="dialog" aria-modal="true" aria-label="Film" hidden>
@@ -966,6 +1196,20 @@
       openColl(coll);
     });
   });
+  // Any in-page "#<collection-slug>" link (the spotlight's "Learn more", the My
+  // Goals collection links, and anything added later) scrolls to + expands that
+  // collection — no jump-then-smooth double. Delegated, so dynamically-rendered
+  // goal links inherit it. (The icolink above stops propagation, so it's exempt.)
+  document.addEventListener('click', function(e){
+    var a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    var el = id && document.getElementById(id);
+    if (!el || !el.classList.contains('coll')) return;
+    e.preventDefault();
+    if (history.replaceState) history.replaceState(null, '', '#' + id);
+    openColl(el);
+  });
 })();
 </script>
 <script>
@@ -1039,6 +1283,9 @@ window.CBToast = (function(){
   };
   var curFilmId = null, curTitle = '', curSeen = false, curRating = NaN;
   function close(){ fm.hidden = true; closeFold(); }
+  // clicking a collection link closes this modal; the global #slug handler then
+  // scrolls to + expands that collection behind it.
+  el.alsoChips.addEventListener('click', function(e){ if (e.target.closest('a')) close(); });
   function open(t){
     var d = t.dataset;
     if (d.poster){ el.poster.src = d.poster; el.poster.alt = (d.title || '') + ' poster'; el.poster.style.display = ''; }
@@ -1054,14 +1301,18 @@ window.CBToast = (function(){
     el.just.textContent = d.desc || '';
     if (d.points){ el.points.innerHTML = 'CineBrats Points: <b>' + esc(d.points) + '</b>'; el.points.hidden = false; }
     else { el.points.hidden = true; }
-    // "Appears in" — every collection this film belongs to (hidden if none).
+    // "Collections:" — every collection this film belongs to (hidden if none).
+    // Each is a link that scrolls to + expands the collection's box on /canon.
     var others = [];
     try { others = JSON.parse(d.collections || '[]'); } catch (e) {}
     if (others.length) {
-      el.alsoChips.textContent = others.join(', ');
+      el.alsoChips.innerHTML = others.map(function(o){
+        var name = (o && o.name) ? o.name : o, slug = (o && o.slug) ? o.slug : '';
+        return slug ? '<a class="fm-also__link" href="#' + esc(slug) + '">' + esc(name) + '</a>' : esc(name);
+      }).join(', ');
       el.also.hidden = false;
     } else {
-      el.alsoChips.textContent = '';
+      el.alsoChips.innerHTML = '';
       el.also.hidden = true;
     }
     el.reviews.href = d.reviews || '#';
@@ -1356,7 +1607,7 @@ window.CBToast = (function(){
       var t = tileFor(fid), c = t ? parseFloat(t.dataset.cent) : NaN;
       earned += Math.sqrt(c > 0 ? c : 1);
     });
-    return { name: rec.name || 'Collection', pct: films.length ? Math.round(100 * seenCt / films.length) : 0,
+    return { name: rec.name || 'Collection', slug: rec.slug || '', pct: films.length ? Math.round(100 * seenCt / films.length) : 0,
              filmId: recId, earned: earned.toFixed(2) };
   }
   // The set goals (non-empty slots), for counting.
@@ -1375,7 +1626,8 @@ window.CBToast = (function(){
     rm.setAttribute('data-goal-remove', id); rm.setAttribute('aria-label', 'Remove ' + pr.name + ' from goals');
     rm.innerHTML = REMOVE_SVG;
     var prose = el('p', 'goalfilm__prose');
-    var coll = el('span', 'goalfilm__coll'); coll.textContent = pr.name;
+    var coll = el('a', 'goalfilm__coll'); coll.textContent = pr.name;
+    if (pr.slug) coll.setAttribute('href', '#' + pr.slug);   // scroll to + expand the collection
     if (pr.filmId){
       // recommendation column — mirror the film's tile so its modal opens
       var tile = tileFor(pr.filmId), d = tile ? tile.dataset : {};
@@ -1605,6 +1857,228 @@ window.CBToast = (function(){
   box.classList.add('goals--pulse');   // temporary attention pulse on the border
   box.addEventListener('animationend', function(){ box.classList.remove('goals--pulse'); }, { once: true });
   setTimeout(function(){ box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 80);
+})();
+
+// One global collection filter/sort — drives EVERY lens at once. It filters
+// COLLECTIONS (a shown collection always keeps ALL its films) and sorts them
+// within each lens's own list.
+(function(){
+  var cf = document.querySelector('[data-cfilter]');
+  if (!cf) return;
+  var lists = Array.prototype.slice.call(document.querySelectorAll('.colls'));   // one per lens
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.colls > .coll'));
+  if (!cards.length) return;
+  var toggle = cf.querySelector('[data-cf-toggle]');
+  var pop = cf.querySelector('[data-cf-pop]');
+  var dot = cf.querySelector('[data-cf-dot]');
+  var hideDone = cf.querySelector('[data-cf-hidecompleted]');
+  var clearBtn = cf.querySelector('[data-cf-clear]');
+
+  var sortMode = 'alpha', sortDir = 'asc';
+  var selDecades = new Set(), hideCompleted = false;
+
+  function decadesOf(card){ return (card.getAttribute('data-decades') || '').split(/\s+/).filter(Boolean); }
+  function num(card, attr){ return parseInt(card.getAttribute(attr), 10) || 0; }
+  function anyActive(){ return selDecades.size || hideCompleted; }
+  function cmp(a, b){
+    // the spine List is always pinned first, whatever the sort.
+    var as = a.hasAttribute('data-spine'), bs = b.hasAttribute('data-spine');
+    if (as !== bs) return as ? -1 : 1;
+    if (sortMode === 'decade'){
+      var r = (sortDir === 'asc')
+        ? num(a, 'data-min-year') - num(b, 'data-min-year')
+        : num(b, 'data-max-year') - num(a, 'data-max-year');
+      return r || (a.getAttribute('data-sort-name') || '').localeCompare(b.getAttribute('data-sort-name') || '');
+    }
+    var c = (a.getAttribute('data-sort-name') || '').localeCompare(b.getAttribute('data-sort-name') || '');
+    return sortDir === 'asc' ? c : -c;
+  }
+
+  function apply(){
+    cards.forEach(function(card){
+      var ok = true;
+      if (selDecades.size) ok = decadesOf(card).some(function(d){ return selDecades.has(d); });
+      if (ok && hideCompleted && card.getAttribute('data-completed') === '1') ok = false;
+      card.classList.toggle('is-filtered-out', !ok);
+    });
+    if (dot) dot.hidden = !anyActive();
+    // sort each lens's collections within its own container
+    lists.forEach(function(list){
+      Array.prototype.slice.call(list.querySelectorAll(':scope > .coll'))
+        .sort(cmp).forEach(function(card){ list.appendChild(card); });
+    });
+  }
+
+  function wireSeg(sel, cb){
+    var seg = cf.querySelector(sel); if (!seg) return;
+    seg.addEventListener('click', function(e){
+      var b = e.target.closest('.cfilter__opt'); if (!b) return;
+      seg.querySelectorAll('.cfilter__opt').forEach(function(x){ x.classList.toggle('is-on', x === b); });
+      cb(b.getAttribute('data-val')); apply();
+    });
+  }
+  wireSeg('[data-cf-sort]', function(v){ sortMode = v; });
+  wireSeg('[data-cf-dir]', function(v){ sortDir = v; });
+
+  var decadeWrap = cf.querySelector('[data-cf-decades]');
+  if (decadeWrap) decadeWrap.addEventListener('click', function(e){
+    var chip = e.target.closest('.cfilter__chip'); if (!chip) return;
+    var d = chip.getAttribute('data-decade');
+    if (chip.classList.toggle('is-on')) selDecades.add(d); else selDecades.delete(d);
+    apply();
+  });
+  if (hideDone) hideDone.addEventListener('change', function(){ hideCompleted = hideDone.checked; apply(); });
+  if (clearBtn) clearBtn.addEventListener('click', function(){
+    selDecades.clear(); hideCompleted = false;
+    cf.querySelectorAll('.cfilter__chip.is-on').forEach(function(c){ c.classList.remove('is-on'); });
+    if (hideDone) hideDone.checked = false;
+    apply();
+  });
+
+  function setOpen(open){ pop.hidden = !open; toggle.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  toggle.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); setOpen(pop.hidden); });
+  document.addEventListener('click', function(e){ if (!cf.contains(e.target)) setOpen(false); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') setOpen(false); });
+  pop.addEventListener('click', function(e){ e.stopPropagation(); });
+
+  apply();   // default sort on load: alphabetical asc (auteurs by last name)
+})();
+
+// Random-collection slot machine — the shuffle icon spins through real collections
+// and lands on one (weighted toward the ones you've seen least; never a completed
+// one), shows its metadata, then links to it (which expands + scrolls to its box).
+(function(){
+  var openBtn = document.querySelector('[data-random-open]');
+  var modal = document.getElementById('random-modal');
+  var poolEl = document.getElementById('random-pool');
+  if (!openBtn || !modal || !poolEl) return;
+  var pool = [];
+  try { pool = JSON.parse(poolEl.textContent) || []; } catch (e) {}
+  if (!pool.length) return;
+
+  var spinBox = modal.querySelector('[data-rnd-spin]');
+  var reel = modal.querySelector('[data-rnd-reel]');
+  var result = modal.querySelector('[data-rnd-result]');
+  var lensEl = modal.querySelector('[data-rnd-lens]');
+  var nameEl = modal.querySelector('[data-rnd-name]');
+  var metaEl = modal.querySelector('[data-rnd-meta]');
+  var descEl = modal.querySelector('[data-rnd-desc]');
+  var mosaicEl = modal.querySelector('[data-rnd-mosaic]');
+  var goLink = modal.querySelector('[data-rnd-go]');
+  var againBtn = modal.querySelector('[data-rnd-again]');
+  var timer = null;
+
+  function weightedPick(){
+    var total = 0, i;
+    for (i = 0; i < pool.length; i++){ total += 1 / ((pool[i].seen || 0) + 1); }
+    var r = Math.random() * total, acc = 0;
+    for (i = 0; i < pool.length; i++){ acc += 1 / ((pool[i].seen || 0) + 1); if (r <= acc) return pool[i]; }
+    return pool[pool.length - 1];
+  }
+  function randName(){ return pool[Math.floor(Math.random() * pool.length)].name; }
+
+  function land(c){
+    reel.textContent = c.name;
+    lensEl.textContent = c.lens || 'Collection';
+    nameEl.textContent = c.name;
+    metaEl.textContent = c.span + ' · ' + c.count + ' film' + (c.count === 1 ? '' : 's');
+    descEl.textContent = c.desc || '';
+    descEl.hidden = !c.desc;
+    // reuse the collection's own film tiles (rendered in its lens box) so they
+    // carry the exact seen coloring + green checks; cloned tiles are inert.
+    var src = document.getElementById(c.slug);
+    var srcMosaic = src && src.querySelector('.coll__mosaic');
+    mosaicEl.innerHTML = srcMosaic ? srcMosaic.innerHTML : '';
+    goLink.setAttribute('href', '#' + c.slug);
+    spinBox.hidden = true; result.hidden = false;
+  }
+  function spin(){
+    clearTimeout(timer);
+    spinBox.hidden = false; result.hidden = true;
+    var winner = weightedPick();
+    var elapsed = 0, dur = 1500, delay = 45;
+    (function tick(){
+      reel.textContent = randName();
+      elapsed += delay;
+      delay = 45 + Math.pow(Math.min(1, elapsed / dur), 2) * 260;   // decelerate to a stop
+      if (elapsed < dur){ timer = setTimeout(tick, delay); }
+      else { land(winner); }
+    })();
+  }
+  function close(){ modal.hidden = true; clearTimeout(timer); }
+
+  openBtn.addEventListener('click', function(){ modal.hidden = false; spin(); });
+  againBtn.addEventListener('click', spin);
+  // "Go to this collection": close the modal — the global #<slug> handler
+  // (permalink IIFE) expands + scrolls to the collection behind it.
+  goLink.addEventListener('click', function(){ setTimeout(close, 0); });
+  modal.addEventListener('click', function(e){ if (e.target.closest('[data-close]')) close(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !modal.hidden) close(); });
+})();
+
+// Canon search — searches collection names + film titles off the already-rendered
+// DOM. A collection result scrolls to + expands its box (via the global #slug
+// handler); a film result opens that film's modal by clicking its tile.
+(function(){
+  var openBtn = document.querySelector('[data-search-open]');
+  var modal = document.getElementById('search-modal');
+  if (!openBtn || !modal) return;
+  var input = modal.querySelector('[data-srch-input]');
+  var resultsEl = modal.querySelector('[data-srch-results]');
+
+  var collections = [];
+  document.querySelectorAll('details.coll').forEach(function(c){
+    var n = c.querySelector('.coll__name');
+    if (!n || !c.id) return;
+    var lb = c.closest('.lensdef'), lt = lb && lb.querySelector('.lensdef__title');
+    collections.push({ name: n.textContent.trim(), slug: c.id, lens: lt ? lt.textContent.trim() : '' });
+  });
+  var films = [], seen = {};
+  document.querySelectorAll('[data-film-id][data-title]').forEach(function(t){
+    var id = t.getAttribute('data-film-id'); if (!id || seen[id]) return;
+    seen[id] = 1;
+    films.push({ title: t.getAttribute('data-title') || '', id: id, year: t.getAttribute('data-year') || '' });
+  });
+
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(ch){
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
+
+  function render(q){
+    q = q.trim().toLowerCase();
+    if (!q){ resultsEl.innerHTML = ''; return; }   // empty → just the search bar
+    var cM = collections.filter(function(c){ return c.name.toLowerCase().indexOf(q) !== -1; }).slice(0, 8);
+    var fM = films.filter(function(f){ return f.title.toLowerCase().indexOf(q) !== -1; }).slice(0, 12);
+    var html = '';
+    cM.forEach(function(c){
+      html += '<a class="srch__item" href="#' + esc(c.slug) + '"><span>' + esc(c.name) +
+        '</span><span class="srch__meta">Collection</span></a>';
+    });
+    fM.forEach(function(f){
+      html += '<button type="button" class="srch__item" data-film="' + esc(f.id) + '"><span>' +
+        esc(f.title) + '</span><span class="srch__meta">Film</span></button>';
+    });
+    resultsEl.innerHTML = html || '<div class="srch__none">No matches for “' + esc(q) + '”.</div>';
+  }
+
+  function open(){ modal.hidden = false; input.value = ''; render(''); setTimeout(function(){ input.focus(); }, 30); }
+  function close(){ modal.hidden = true; }
+
+  openBtn.addEventListener('click', open);
+  input.addEventListener('input', function(){ render(input.value); });
+  modal.addEventListener('click', function(e){
+    if (e.target.closest('[data-close]')){ close(); return; }
+    var item = e.target.closest('.srch__item'); if (!item) return;
+    var filmId = item.getAttribute('data-film');
+    close();
+    if (filmId){
+      var tile = document.querySelector('[data-film][data-film-id="' + filmId + '"]');
+      if (tile) tile.click();
+    }
+    // a collection <a href="#slug"> is opened by the global permalink handler.
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && !modal.hidden) close();
+  });
 })();
 </script>
 {% endblock %}

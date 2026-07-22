@@ -62,6 +62,45 @@ def _label(ev):
     }.get(ev.kind, ev.get_kind_display())
 
 
+def _editorial_info(kind, ev, delta):
+    """A one-sentence explanation of an editorial (site-driven) event and how it
+    moved the user's score — for the per-row info icon. "" for user events."""
+    if kind not in _EDITORIAL:
+        return ""
+    K = ScoreEvent.Kind
+    d = ev.detail or {}
+    coll = (
+        d.get("collection")
+        or (ev.collection.name if ev.collection_id and ev.collection else None)
+        or "this collection"
+    )
+    base = {
+        K.MEMBERSHIP_ADDED: (
+            f"“{coll}” was added to the canon by an editor. Films in it you'd "
+            "already seen began counting toward your score."
+            if d.get("created")
+            else f"A film was added to “{coll}”, changing its size — which shifts "
+            "the value of every film in it."
+        ),
+        K.MEMBERSHIP_REMOVED: (
+            f"A film was removed from “{coll}”, changing its size and the value of "
+            "its remaining films."
+        ),
+        K.COLLECTION_DELETED: (
+            f"“{coll}” was removed from the canon, so the points it contributed "
+            "came off your score."
+        ),
+        K.WEIGHTS_CHANGED: (
+            "The scoring formula was recalibrated by an editor, so every score "
+            "was recomputed."
+        ),
+        K.RECONCILE: (
+            "A routine reconciliation corrected your score to match the current canon."
+        ),
+    }.get(kind, "An editorial change to the canon updated your score.")
+    return f"{base} Net effect on your score: {float(delta):+.2f} points."
+
+
 # Verb prefix per event kind — the row reads "Verb: title · title …".
 _VERB = {
     ScoreEvent.Kind.FILM_LOGGED: "Watched",
@@ -186,6 +225,8 @@ def user_timeline(user, page=1, per_page=PER_PAGE):
                 "when": date_,
                 "positive": delta >= 0,
                 "count": len(its),
+                # Explanatory tooltip text — only editorial rows get one.
+                "info": _editorial_info(kind, newest.event, delta),
             }
         )
 

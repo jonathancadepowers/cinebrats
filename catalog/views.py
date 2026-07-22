@@ -339,7 +339,10 @@ class DiscoverView(TemplateView):
             lens_name = cf.collection.lens.name
             lens_sing = lens_name[:-1] if lens_name.endswith("s") else lens_name
             film_collections[cf.film_id].append(
-                (cf.collection_id, f"{cf.collection.name} ({lens_sing})")
+                {
+                    "name": f"{cf.collection.name} ({lens_sing})",
+                    "slug": cf.collection.slug,
+                }
             )
 
         # "My Goals" box: one column per goal slot (up to MAX_GOALS). Each SET
@@ -366,8 +369,7 @@ class DiscoverView(TemplateView):
                 "analysis_url": f.analysis_search_url,
                 "watch_url": f.watch_url,
                 "collections_json": json.dumps(
-                    [name for (cid, name) in film_collections.get(f.id, [])],
-                    ensure_ascii=False,
+                    film_collections.get(f.id, []), ensure_ascii=False
                 ),
             }
 
@@ -394,13 +396,14 @@ class DiscoverView(TemplateView):
                 earned = collection_worth(idx, col.pk)
                 recs[col.pk] = {
                     "name": col.name,
+                    "slug": col.slug,
                     "pct": round(100 * seen_ct / total) if total else 0,
                     "film": _film_payload(rec_m.film, rec_m) if rec_m else None,
                     "films": [str(m.film_id) for m in ordered],
                     "earned": f"{earned:.2f}",
                 }
             goal_recs = {
-                str(pk): {"name": r["name"], "films": r["films"]}
+                str(pk): {"name": r["name"], "slug": r["slug"], "films": r["films"]}
                 for pk, r in recs.items()
             }
             # Fixed slots: each goal holds its 1..MAX_GOALS slot until released,
@@ -417,6 +420,7 @@ class DiscoverView(TemplateView):
                         "num": i,
                         "id": cid,
                         "coll_name": rec["name"],
+                        "coll_slug": rec["slug"],
                         "coll_pct": rec["pct"],
                         "earned": rec["earned"],
                         "has_film": bool(rec["film"]),
@@ -484,9 +488,7 @@ class DiscoverView(TemplateView):
                 for m in mems:
                     f = m.film
                     seen = m.film_id in seen_ids
-                    in_colls = [
-                        name for (cid, name) in film_collections.get(m.film_id, [])
-                    ]
+                    in_colls = film_collections.get(m.film_id, [])
                     tiles.append(
                         {
                             "film_id": f.id,
@@ -637,6 +639,30 @@ class DiscoverView(TemplateView):
                         "is_goal": col.pk in goal_col_ids,
                         "lens_singular": lens_singular,
                         "lens_color": lens_color,
+                        # Collection-level filter/sort data (client-side controls,
+                        # shown once a lens has enough collections). Decades come from
+                        # the already-loaded member films; sort_name is the last name
+                        # for an Auteur (its name IS a director), the full name otherwise.
+                        "decades": sorted({(y // 10) * 10 for y in years}),
+                        "completed": seen_n == len(tiles) and seen_n > 0,
+                        "sort_name": (
+                            col.name.split()[-1] if is_auteur else col.name
+                        ).lower(),
+                        "min_year": min(years) if years else 0,
+                        "max_year": max(years) if years else 0,
+                        "is_spine": col.is_spine,  # pinned first in its lens
+                        # A collection's year span, shown after its title — for
+                        # Movements/Auteurs only (a List spans everything, so it's
+                        # meaningless there).
+                        "span": (
+                            ""
+                            if not years or lens.slug == "lists"
+                            else (
+                                str(min(years))
+                                if min(years) == max(years)
+                                else f"{min(years)}–{max(years)}"
+                            )
+                        ),
                     }
                 )
             # Collapsed-bar completion meter: how much of the lens the user has seen.
@@ -646,9 +672,11 @@ class DiscoverView(TemplateView):
             pct_label = f"{pct_num}%" if user.is_authenticated else "—"
             # Original muted warm grays for the chip; the left-edge spine matches it.
             header_gray = _LENS_HEADER_GRAYS.get(lens.slug, "#736e64")
+
             lens_blocks.append(
                 {
                     "name": lens.name,
+                    "slug": lens.slug,
                     "desc": lens.description.strip(),
                     "color": header_gray,
                     "title_color": _readable_text(header_gray),
@@ -660,10 +688,39 @@ class DiscoverView(TemplateView):
                 }
             )
 
+        # One global collection filter/sort control (top-right of the page) drives
+        # every lens at once. Its decade options are the union across the canon; it
+        # only appears once there are enough collections to be worth filtering.
+        all_cols = [c for lb in lens_blocks for c in lb["collections"]]
+        canon_filter_decades = sorted({d for c in all_cols for d in c["decades"]})
+        show_canon_filter = len(all_cols) >= 5
+        # Search (collections + films) is available whenever there's a canon to
+        # search; it works off the already-rendered DOM, so no extra payload.
+        show_search = len(all_cols) >= 1
+
+        # "Discover a random collection" slot machine: the pool is every NOT-yet-
+        # completed collection, with the metadata the modal shows. The client picks
+        # one weighted toward the ones the user has seen the fewest films in
+        # (weight = 1/(seen+1)); never a completed collection.
+        random_pool = [
+            {
+                "name": c["name"],
+                "slug": c["slug"],
+                "lens": c["lens_singular"],
+                "span": (f"{c['min_year']}–{c['max_year']}" if c["min_year"] else "—"),
+                "count": len(c["tiles"]),
+                "seen": c["seen"],
+                "desc": c["short_description"],
+            }
+            for c in all_cols
+            if not c["completed"] and not c["is_spine"]
+        ]
+        show_random = len(random_pool) >= 2
+
         # ---- "All Films": a chronological timeline, bracketed by decade ----
         all_tiles = []
         for f in Film.objects.all():
-            in_colls = [name for (cid, name) in film_collections.get(f.id, [])]
+            in_colls = film_collections.get(f.id, [])
             all_tiles.append(
                 {
                     "film_id": f.id,
@@ -743,6 +800,11 @@ class DiscoverView(TemplateView):
                 "max_points": f"{max_score:.2f}",
                 "collections_completed": collections_completed,
                 "lens_blocks": lens_blocks,
+                "show_canon_filter": show_canon_filter,
+                "canon_filter_decades": canon_filter_decades,
+                "show_search": show_search,
+                "show_random": show_random,
+                "random_pool": random_pool,
                 "seen_count": seen_count,
                 "not_yet_seen": film_count - seen_count,
                 "points_to_earn": f"{max_score - seen_score:.2f}",
@@ -960,10 +1022,11 @@ class LoggerView(TemplateView):
         ctx["pool_films"] = pool
         ctx["pool_json"] = mark_safe(json.dumps(pool, ensure_ascii=False))
         ctx["pool_size"] = self.POOL
-        # collections grouped by Lens for the custom "Show films from" dropdown
+        # collections grouped by Lens for the custom "Show films from" dropdown,
+        # ordered Lists → Movements → Auteurs (the canonical lens order).
         colls = sorted(
             Collection.objects.select_related("lens").all(),
-            key=lambda c: (c.lens.name, c.name),
+            key=lambda c: (_LENS_ORDER.get(c.lens.slug, 9), c.name),
         )
         lens_groups = []
         for lens_name, items in groupby(colls, key=lambda c: c.lens.name):
