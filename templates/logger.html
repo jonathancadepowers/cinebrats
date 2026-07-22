@@ -258,7 +258,7 @@
     <div class="lg-pool__head">
       <p class="lg-pool__label">Rate These Films</p>
       <button type="button" class="lg-pool__refresh" data-lg-refresh
-              data-tip="Get 5 New Films" aria-label="Get 5 New Films">
+              data-tip="Get 5 New Films (Shift+R)" aria-label="Get 5 New Films (Shift+R)">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2z"/><path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466"/></svg>
       </button>
     </div>
@@ -906,10 +906,10 @@
     });
   }
 
-  // ---- refresh ("Get 5 New Films") — fade the current films out, five in ----
+  // ---- refresh ("Get 5 New Films" / Shift+R) — fade out, five fresh in ------
   var refreshBtn = document.querySelector('[data-lg-refresh]');
   if (refreshBtn){
-    refreshBtn.addEventListener('click', function(){
+    function doRefresh(){
       if (refreshBtn.classList.contains('is-busy')) return;
       refreshBtn.classList.add('is-busy');
       var slots = poolEl.querySelectorAll('.lg-slot');
@@ -924,6 +924,16 @@
         });
       }
       slots.length ? setTimeout(swap, 340) : swap();   // wait out the leave anim
+    }
+    refreshBtn.addEventListener('click', doRefresh);
+    // keyboard shortcut: Shift+R (ignored while typing in a field)
+    document.addEventListener('keydown', function(e){
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !e.shiftKey) return;
+      if (e.key !== 'R' && e.key !== 'r') return;
+      var t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault();
+      doRefresh();
     });
   }
 

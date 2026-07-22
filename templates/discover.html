@@ -234,7 +234,10 @@
   .coll__stat--done svg{width:12px;height:12px;flex:0 0 auto;stroke:currentColor;
     stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
   .coll__stats.is-complete .coll__stat--seen,
-  .coll__stats.is-complete .coll__stat--unseen{display:none}
+  .coll__stats.is-complete .coll__stat--unseen,
+  /* once completed, the goal control (Add to Goals / Goal) drops off the card —
+     the "completed" pill takes its place; goal management moves to the goals box */
+  .coll__stats.is-complete .coll__goal{display:none}
   .coll__stats.is-complete .coll__stat--done{display:inline-flex}
   /* CRITERIA: an interactive chip-button (accent red) that opens the modal */
   .coll__crit{cursor:pointer;font-family:var(--mono);background:var(--accent);
@@ -1185,7 +1188,7 @@ window.CBToast = (function(){
     var changed = v.textContent !== String(score);
     v.textContent = score;
     var p = document.querySelector('.scoreband .pct');
-    if (p && pct != null) p.textContent = pct;
+    if (p && pct != null){ var ps = String(pct); if (!/%$/.test(ps)) ps += '%'; p.textContent = ps; }
     if (changed && band){ band.classList.remove('is-bump'); void band.offsetWidth; band.classList.add('is-bump');
       setTimeout(function(){ band.classList.remove('is-bump'); }, 1900); }
   }
