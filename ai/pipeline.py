@@ -32,19 +32,26 @@ from .models import LLM, Orchestration, Prompt
 
 # Web search + a reasoning model (e.g. GPT-5.x) spend heavily on searches and
 # reasoning tokens, which count toward output — 8192 truncated mid-curation.
-_CURATION_MAX_TOKENS = 16000
-_CURATION_TIMEOUT = 300  # curation uses live web search/fetch, which adds latency
+# Raised to 32000 so each curator can propose the full 250-film spine list; the
+# <=25-film collections never approach it.
+_CURATION_MAX_TOKENS = 32000
+_CURATION_TIMEOUT = 1200  # 20 min. Curation does live web search/fetch; the
+# 250-film spine list ("Greatest Films of All Time") needs a wide window. Every
+# other collection is <=25 films and finishes in a couple of minutes, so the only
+# cost of this larger value is that a genuinely-hung small build fails slower.
 # Provider stop reasons that mean the reply was cut off at the token limit.
 _TRUNCATED_STOPS = {"incomplete", "max_tokens", "length"}
-_SYNTHESIS_MAX_TOKENS = 8192
-_SYNTHESIS_TIMEOUT = 180
+# Raised to 24000 so the final synthesized 250-film spine list isn't truncated
+# (a 250-film list far exceeds the old 8192 output cap).
+_SYNTHESIS_MAX_TOKENS = 24000
+_SYNTHESIS_TIMEOUT = 600  # 10 min — synthesizing a 250-film list is heavier too
 
 # A live build advances its progress at least once per leg; the longest single
 # leg without an update is curation (_CURATION_TIMEOUT). If a non-terminal build's
 # updated_at goes stale well past that, its worker thread is gone (the web process
 # restarted or crashed mid-run) and it will never finish — so we reap it. The
 # threshold sits comfortably above the slowest legit leg to avoid false positives.
-_MAX_BUILD_IDLE = _CURATION_TIMEOUT + 300  # 10 minutes
+_MAX_BUILD_IDLE = _CURATION_TIMEOUT + 300  # 25 minutes (auto-tracks curation)
 
 _NON_TERMINAL_STATUSES = (
     Orchestration.Status.PENDING,

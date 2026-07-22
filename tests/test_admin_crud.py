@@ -8,7 +8,12 @@ invalid forms re-rendering instead of saving.
 import pytest
 
 from catalog.models import Lens
-from tests.factories import CollectionFactory, LensFactory
+from tests.factories import (
+    CollectionFactory,
+    CollectionFilmFactory,
+    FilmFactory,
+    LensFactory,
+)
 
 REDIRECT = (301, 302)
 
@@ -52,6 +57,17 @@ class TestLensAdminCRUD:
         )
         assert r.status_code in REDIRECT  # staff_required bounces to /canon
         assert not Lens.objects.filter(slug="x").exists()
+
+    def test_collection_edit_lists_and_links_member_films(self, staff_client):
+        col = CollectionFactory()
+        film = FilmFactory(title="Persona")
+        CollectionFilmFactory(collection=col, film=film, justification="A masterwork.")
+        r = staff_client.get(f"/admin/collections/{col.id}/")
+        assert r.status_code == 200
+        body = r.content.decode()
+        assert "Persona" in body  # film listed
+        assert film.tmdb_url in body  # linked out to its TMDB page
+        assert "A masterwork." not in body  # justification intentionally not shown
 
     def test_invalid_form_rerenders_without_saving(self, staff_client):
         before = Lens.objects.count()  # migration-seeded lenses may be present

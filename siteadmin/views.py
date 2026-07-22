@@ -462,7 +462,15 @@ def collection_form(request, pk=None):
         messages.error(request, "Please fix the errors below.")
     else:
         form = CollectionForm(instance=obj)
-    return render(request, "siteadmin/collection_form.html", {"form": form, "obj": obj})
+    # The films in this collection (edit view only) — listed with a link out.
+    films = (
+        obj.memberships.select_related("film").order_by("film__title") if obj else None
+    )
+    return render(
+        request,
+        "siteadmin/collection_form.html",
+        {"form": form, "obj": obj, "films": films},
+    )
 
 
 @staff_required

@@ -55,5 +55,35 @@
         </div>
       </div>
     </div>
+
+    {% if obj %}
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white d-flex align-items-center">
+          <span class="fw-semibold">Films</span>
+          <span class="badge text-bg-light border ms-2">{{ films|length }}</span>
+        </div>
+        <ul class="list-group list-group-flush">
+          {% for m in films %}
+          <li class="list-group-item d-flex gap-2 align-items-start">
+            {% if m.film.poster_url %}
+              <img src="{{ m.film.poster_url }}" alt=""
+                   style="width:34px;height:51px;object-fit:cover;border-radius:3px;flex:0 0 auto;background:#eee">
+            {% endif %}
+            <div style="min-width:0">
+              <a href="{{ m.film.tmdb_url }}" target="_blank" rel="noopener"
+                 class="text-decoration-none fw-semibold">{{ m.film.title }}</a>
+              <div class="small text-secondary">
+                {{ m.film.director|default:"—" }}{% if m.film.release_date %} · {{ m.film.release_date.year }}{% endif %}
+              </div>
+            </div>
+          </li>
+          {% empty %}
+          <li class="list-group-item text-secondary small">No films in this collection yet.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endif %}
   </div>
 {% endblock %}

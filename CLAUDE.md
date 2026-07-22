@@ -101,7 +101,7 @@ Generalizes across all three Lenses (Movement/Auteur/List). Rendering of the sec
 
 ## Curation guidelines
 
-- **Collection size: aim for ~10 films, but vary per Collection when warranted.** This is an editorial target, NOT a schema constraint — `collection_films` imposes no min/max. Do not add a film-count constraint to the DB.
+- **Collection size: aim for ~10–25 films per Collection; the single spine List ("Greatest Films of All Time") is the deliberate large exception at ~250.** This is an editorial target, NOT a schema constraint — `collection_films` imposes no min/max. Do not add a film-count constraint to the DB.
 - First two Movements to build: **Mumblecore** (loose/contested recent canon — bold brand signal) and **French New Wave** (canonical anchor). Chosen as a deliberate high/low-centrality, settled/contested contrast to stress-test curation + scoring.
 
 ## Background jobs & scheduled tasks
@@ -117,6 +117,7 @@ Generalizes across all three Lenses (Movement/Auteur/List). Rendering of the sec
 - **What it is:** an admin-triggered agentic builder that creates a Collection + its Films from a prompt — two curators (Claude + GPT) → a synthesizer (Gemini) → validation → TMDB film resolution. Built and wired.
 - **Execution:** runs **in-process on Python threads** (`ThreadPoolExecutor` in `ai/pipeline.py`), NOT Celery/broker/worker dyno (consistent with the Celery-deferred stance above). Progress is written to `ai.Orchestration` and polled by the admin; `reap_stalled_builds` marks builds killed by a dyno restart as failed. Works on the single always-on web dyno.
 - **Config lives in the DB, seeded by migration** `ai/0011_seed_pipeline_config` (+ `pipeline_seed.json`): the 3 `LLM` rows (one per platform) and the prompts. Prompts are loaded by **name** at runtime (`<family>_curation` / `<family>_synthesis` for families `movement`/`auteurs`/`lists`, plus `collection_validation`) — no prompt text is hardcoded. Seeding makes the config reproducible and **survives a DB reset** (a wipe previously left prod empty because nothing was seeded).
+- **Sized for the spine:** the curation/synthesis timeouts and output-token caps in `ai/pipeline.py` are tuned for the ~250-film spine List (curation up to 20 min, 32k/24k token caps; the reaper auto-tracks at curation + 5 min). Every other collection is ≤25 films and finishes in minutes, well under those ceilings — so the large limits only ever bite for the spine.
 - **Secrets:** `LLM.api_key` is Fernet-encrypted at rest (`ai/fields.py`), keyed by **`FIELD_ENCRYPTION_KEY`** — a required Heroku/`.env` config var; any encrypted-field access raises without it. API keys are **entered per-environment in `/admin → LLMs`**, never committed (the seed migration leaves them blank).
 - **`TMDB_API_KEY`** (env var) powers the film-resolution stage.
 
