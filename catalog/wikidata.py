@@ -16,12 +16,14 @@ def rotten_tomatoes_slug(wikidata_id):
     """Return the Rotten Tomatoes ID (P1258), e.g. 'm/my_night_at_mauds', or ''."""
     if not wikidata_id:
         return ""
-    params = urllib.parse.urlencode({
-        "action": "wbgetclaims",
-        "entity": wikidata_id,
-        "property": "P1258",
-        "format": "json",
-    })
+    params = urllib.parse.urlencode(
+        {
+            "action": "wbgetclaims",
+            "entity": wikidata_id,
+            "property": "P1258",
+            "format": "json",
+        }
+    )
     request = urllib.request.Request(
         f"{API_URL}?{params}", headers={"User-Agent": USER_AGENT}
     )

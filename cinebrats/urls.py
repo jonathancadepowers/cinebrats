@@ -14,6 +14,7 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -21,68 +22,105 @@ from django.urls import include, path
 from django.views.generic import TemplateView
 
 from accounts.views import (
-    MemberHomeView, ProfileView, account_settings,
-    favorites_clear, favorites_search, favorites_set, my_profile,
-    onboarding_dismiss, person_imdb, person_search, profile_timeline,
+    MemberHomeView,
+    ProfileView,
+    account_settings,
+    favorites_clear,
+    favorites_search,
+    favorites_set,
+    my_profile,
+    onboarding_dismiss,
+    person_imdb,
+    person_search,
+    profile_timeline,
 )
 from catalog.views import (
-    DecoDemoView, DiscoverView, HomeView, LabView, LoggerView, NavDemoView,
-    log_film, logger_films, toggle_goal, unlog_film,
+    DecoDemoView,
+    DiscoverView,
+    HomeView,
+    LabView,
+    LoggerView,
+    NavDemoView,
+    log_film,
+    logger_films,
+    toggle_goal,
+    unlog_film,
 )
 from ops.views import FaqListView
 
 # Throwaway border-style comparison pages (remove once a style is chosen).
-_border_demo = 'border_demo/page.html'
+_border_demo = "border_demo/page.html"
 
 urlpatterns = [
-    path('', HomeView.as_view(), name='home'),
-    path('home/', MemberHomeView.as_view(), name='member_home'),
-    path('canon/', DiscoverView.as_view(), name='canon'),
-    path('logger/', LoggerView.as_view(), name='logger'),
-    path('logger/films/', logger_films, name='logger_films'),
-    path('profile/', my_profile, name='my_profile'),
-    path('favorites/search/', favorites_search, name='favorites_search'),
-    path('favorites/set/', favorites_set, name='favorites_set'),
-    path('favorites/clear/', favorites_clear, name='favorites_clear'),
-    path('settings/person-search/', person_search, name='person_search'),
-    path('settings/person-imdb/', person_imdb, name='person_imdb'),
-    path('goals/<int:collection_id>/toggle/', toggle_goal, name='toggle_goal'),
-    path('films/<int:film_id>/log/', log_film, name='log_film'),
-    path('films/<int:film_id>/unlog/', unlog_film, name='unlog_film'),
-    path('guide/', FaqListView.as_view(), name='guide'),
-    path('lab/', LabView.as_view(), name='lab'),
-    path('nav/<slug:pattern>/', NavDemoView.as_view()),
-    path('deco/<slug:deco>/', DecoDemoView.as_view()),
-    path('border/warm/', TemplateView.as_view(template_name=_border_demo, extra_context={
-        'idx': 1, 'style_name': 'Warm gray hairline',
-        'frame_css': '--frame:1px solid rgba(23,20,13,.30);',
-        'blurb': 'A quiet, thin warm-gray line. Recedes into the design instead of fighting it.',
-    })),
-    path('border/gold/', TemplateView.as_view(template_name=_border_demo, extra_context={
-        'idx': 2, 'style_name': 'Gold rule',
-        'frame_css': '--frame:1.5px solid #b98d33;',
-        'blurb': 'The brand gold, slightly heavier. Warm and intentional — the border becomes part of the brand.',
-    })),
-    path('border/double/', TemplateView.as_view(template_name=_border_demo, extra_context={
-        'idx': 3, 'style_name': 'Ink double-rule',
-        'frame_css': '--frame:3px double rgba(23,20,13,.34);',
-        'blurb': 'Two fine warm hairlines stacked. A classic Swiss / letterpress move — structural, editorial.',
-    })),
-    path('timeline/<slug:slug>/', profile_timeline, name='profile_timeline'),
-    path('settings/', account_settings, name='account_settings'),
-    path('onboarding/dismiss/', onboarding_dismiss, name='onboarding_dismiss'),
+    path("", HomeView.as_view(), name="home"),
+    path("home/", MemberHomeView.as_view(), name="member_home"),
+    path("canon/", DiscoverView.as_view(), name="canon"),
+    path("logger/", LoggerView.as_view(), name="logger"),
+    path("logger/films/", logger_films, name="logger_films"),
+    path("profile/", my_profile, name="my_profile"),
+    path("favorites/search/", favorites_search, name="favorites_search"),
+    path("favorites/set/", favorites_set, name="favorites_set"),
+    path("favorites/clear/", favorites_clear, name="favorites_clear"),
+    path("settings/person-search/", person_search, name="person_search"),
+    path("settings/person-imdb/", person_imdb, name="person_imdb"),
+    path("goals/<int:collection_id>/toggle/", toggle_goal, name="toggle_goal"),
+    path("films/<int:film_id>/log/", log_film, name="log_film"),
+    path("films/<int:film_id>/unlog/", unlog_film, name="unlog_film"),
+    path("guide/", FaqListView.as_view(), name="guide"),
+    path("lab/", LabView.as_view(), name="lab"),
+    path("nav/<slug:pattern>/", NavDemoView.as_view()),
+    path("deco/<slug:deco>/", DecoDemoView.as_view()),
+    path(
+        "border/warm/",
+        TemplateView.as_view(
+            template_name=_border_demo,
+            extra_context={
+                "idx": 1,
+                "style_name": "Warm gray hairline",
+                "frame_css": "--frame:1px solid rgba(23,20,13,.30);",
+                "blurb": "A quiet, thin warm-gray line. Recedes into the design instead of fighting it.",
+            },
+        ),
+    ),
+    path(
+        "border/gold/",
+        TemplateView.as_view(
+            template_name=_border_demo,
+            extra_context={
+                "idx": 2,
+                "style_name": "Gold rule",
+                "frame_css": "--frame:1.5px solid #b98d33;",
+                "blurb": "The brand gold, slightly heavier. Warm and intentional — the border becomes part of the brand.",
+            },
+        ),
+    ),
+    path(
+        "border/double/",
+        TemplateView.as_view(
+            template_name=_border_demo,
+            extra_context={
+                "idx": 3,
+                "style_name": "Ink double-rule",
+                "frame_css": "--frame:3px double rgba(23,20,13,.34);",
+                "blurb": "Two fine warm hairlines stacked. A classic Swiss / letterpress move — structural, editorial.",
+            },
+        ),
+    ),
+    path("timeline/<slug:slug>/", profile_timeline, name="profile_timeline"),
+    path("settings/", account_settings, name="account_settings"),
+    path("onboarding/dismiss/", onboarding_dismiss, name="onboarding_dismiss"),
     # editorial Lens/Collection CRUD (moved off /settings/ so that's the user
     # account-settings page); its named URLs are unchanged.
-    path('manage/', include('catalog.urls')),
+    path("manage/", include("catalog.urls")),
     # staff-only admin console (its own Bootstrap UI); Django's built-in admin
     # moved to /django-admin/ so this can live at /admin/.
-    path('admin/', include('siteadmin.urls')),
-    path('accounts/', include('allauth.urls')),
-    path('django-admin/', admin.site.urls),
+    path("admin/", include("siteadmin.urls")),
+    path("accounts/", include("allauth.urls")),
+    path("django-admin/", admin.site.urls),
     # Public profile at /<slug>. MUST stay last: it's a root-level catch-all,
     # so every named route above wins first. Reserved slugs (accounts.models
     # .RESERVED_SLUGS) are never auto-assigned, so a user can't claim one.
-    path('<slug:slug>/', ProfileView.as_view(), name='profile'),
+    path("<slug:slug>/", ProfileView.as_view(), name="profile"),
 ]
 
 # Serve user-uploaded media in development. In production media should live on

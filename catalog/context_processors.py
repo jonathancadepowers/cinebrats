@@ -49,10 +49,12 @@ def top_bar(request):
     max_score = catalog_stats()["max_score"]
     name = user.get_full_name() or user.email or user.get_username()
     parts = [p for p in name.replace("@", " ").replace(".", " ").split() if p]
-    ctx.update({
-        "user_score": f"{score:.2f}",
-        "user_pct": f"{pct}%",
-        "user_max": f"{max_score:.2f}",
-        "user_initials": "".join(p[0] for p in parts[:2]).upper() or "?",
-    })
+    ctx.update(
+        {
+            "user_score": f"{score:.2f}",
+            "user_pct": f"{pct}%",
+            "user_max": f"{max_score:.2f}",
+            "user_initials": "".join(p[0] for p in parts[:2]).upper() or "?",
+        }
+    )
     return ctx

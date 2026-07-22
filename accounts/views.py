@@ -8,7 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
-from django.db.models import Avg, Count, Max, Q
+from django.db.models import Avg, Count, Max
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -30,14 +30,16 @@ from accounts.models import (
 )
 from catalog.models import Collection, CollectionFilm, Film
 from catalog.tmdb import (
-    hydrate_favorites,
     movie_basics,
     person_imdb_id,
     search_movie,
     search_person,
 )
 from scoring.scoring import (
-    catalog_index, catalog_stats, percentile_and_tier, user_score,
+    catalog_index,
+    catalog_stats,
+    percentile_and_tier,
+    user_score,
 )
 from scoring.timeline import user_timeline
 
@@ -109,13 +111,17 @@ def favorites_search(request):
         if not tid:
             continue
         poster = m.get("poster_path")
-        results.append({
-            "tmdb_id": tid,
-            "title": m.get("title") or m.get("original_title") or "",
-            "year": (m.get("release_date") or "")[:4],
-            "poster_url": f"https://image.tmdb.org/t/p/w92{poster}" if poster else "",
-            "in_top": tid in used,
-        })
+        results.append(
+            {
+                "tmdb_id": tid,
+                "title": m.get("title") or m.get("original_title") or "",
+                "year": (m.get("release_date") or "")[:4],
+                "poster_url": f"https://image.tmdb.org/t/p/w92{poster}"
+                if poster
+                else "",
+                "in_top": tid in used,
+            }
+        )
     return JsonResponse({"results": results})
 
 
@@ -134,16 +140,22 @@ def favorites_set(request):
     slots = _fav_slots(request.user)
     for i, v in enumerate(slots):
         if v == tmdb_id and i != pos - 1:
-            return JsonResponse({"ok": False, "error": "duplicate", "at": i + 1}, status=409)
-    basics = movie_basics(tmdb_id)   # resolves + caches; None => unusable id
+            return JsonResponse(
+                {"ok": False, "error": "duplicate", "at": i + 1}, status=409
+            )
+    basics = movie_basics(tmdb_id)  # resolves + caches; None => unusable id
     if not basics:
         return JsonResponse({"ok": False, "error": "unresolved"}, status=404)
     slots[pos - 1] = tmdb_id
     _fav_save(request.user, slots)
-    return JsonResponse({
-        "ok": True, "position": pos, "film": basics,
-        "top_ten_complete": _top_ten_complete(request.user),
-    })
+    return JsonResponse(
+        {
+            "ok": True,
+            "position": pos,
+            "film": basics,
+            "top_ten_complete": _top_ten_complete(request.user),
+        }
+    )
 
 
 @login_required
@@ -159,10 +171,13 @@ def favorites_clear(request):
     slots = _fav_slots(request.user)
     slots[pos - 1] = None
     _fav_save(request.user, slots)
-    return JsonResponse({
-        "ok": True, "position": pos,
-        "top_ten_complete": _top_ten_complete(request.user),
-    })
+    return JsonResponse(
+        {
+            "ok": True,
+            "position": pos,
+            "top_ten_complete": _top_ten_complete(request.user),
+        }
+    )
 
 
 # --- IMDb autocomplete (settings) ------------------------------------------
@@ -186,12 +201,16 @@ def person_search(request):
         known = [k.get("title") or k.get("name") for k in (p.get("known_for") or [])]
         known = [k for k in known if k][:2]
         profile_path = p.get("profile_path")
-        results.append({
-            "tmdb_id": pid,
-            "name": p.get("name") or "",
-            "known_for": ", ".join(known),
-            "img": f"https://image.tmdb.org/t/p/w45{profile_path}" if profile_path else "",
-        })
+        results.append(
+            {
+                "tmdb_id": pid,
+                "name": p.get("name") or "",
+                "known_for": ", ".join(known),
+                "img": f"https://image.tmdb.org/t/p/w45{profile_path}"
+                if profile_path
+                else "",
+            }
+        )
     return JsonResponse({"results": results})
 
 
@@ -227,10 +246,46 @@ class MemberHomeView(LoginRequiredMixin, TemplateView):
 _RATING_BANDS = [
     # (lo, hi, phrase, range, tile_bg, text, bed, pattern) — Deep is white; the
     # other three share one off-white, differentiated by a subtle tile pattern.
-    (0.75, 1.001, "Deep Resonance",   "1.00 – 0.75", "#eee4c7", "#1a1712", "#d8ca9e", "cross"),
-    (0.50, 0.75,  "Strong Resonance", "0.75 – 0.50", "#f2f0ea", "#1a1712", "#d3d0ca", "grid"),
-    (0.25, 0.50,  "Faint Resonance",  "0.50 – 0.25", "#f2f0ea", "#1a1712", "#d3d0ca", "hatch"),
-    (0.00, 0.25,  "Little Resonance", "0.25 – 0.00", "#f2f0ea", "#1a1712", "#d3d0ca", "dots"),
+    (
+        0.75,
+        1.001,
+        "Deep Resonance",
+        "1.00 – 0.75",
+        "#eee4c7",
+        "#1a1712",
+        "#d8ca9e",
+        "cross",
+    ),
+    (
+        0.50,
+        0.75,
+        "Strong Resonance",
+        "0.75 – 0.50",
+        "#f2f0ea",
+        "#1a1712",
+        "#d3d0ca",
+        "grid",
+    ),
+    (
+        0.25,
+        0.50,
+        "Faint Resonance",
+        "0.50 – 0.25",
+        "#f2f0ea",
+        "#1a1712",
+        "#d3d0ca",
+        "hatch",
+    ),
+    (
+        0.00,
+        0.25,
+        "Little Resonance",
+        "0.25 – 0.00",
+        "#f2f0ea",
+        "#1a1712",
+        "#d3d0ca",
+        "dots",
+    ),
 ]
 
 
@@ -248,13 +303,15 @@ class ProfileView(TemplateView):
         profile = get_object_or_404(User, profile_slug=self.kwargs["slug"])
         # onboarding step 3 -> 4: owner reaches their own profile for the first time
         # (state 4 = the same "explore" toast, now closeable via an X)
-        if (self.request.user.is_authenticated
-                and self.request.user.pk == profile.pk
-                and self.request.user.onboarding_state == 3):
+        if (
+            self.request.user.is_authenticated
+            and self.request.user.pk == profile.pk
+            and self.request.user.onboarding_state == 3
+        ):
             self.request.user.onboarding_state = 4
             self.request.user.save(update_fields=["onboarding_state"])
 
-        score, score_pct = user_score(profile)   # score_pct: % of catalog max
+        score, score_pct = user_score(profile)  # score_pct: % of catalog max
         stats = catalog_stats()
         max_score = stats["max_score"]
         # standing among all members (percentile + named tier), from the cache
@@ -264,18 +321,14 @@ class ProfileView(TemplateView):
         )
         # Each film's centrality = its count of real (non-honorable) memberships.
         cent_map = dict(
-            Film.objects.annotate(
-                k=Count("memberships")
-            ).values_list("id", "k")
+            Film.objects.annotate(k=Count("memberships")).values_list("id", "k")
         )
         # Per-film Cinephilia value (for the "points" shown in the film modal).
         film_value = catalog_index()["value"]
         completed = 0
         completed_collections = []
         for col in Collection.objects.select_related("lens").order_by("name"):
-            members = list(
-                col.memberships.select_related("film")
-            )
+            members = list(col.memberships.select_related("film"))
             member_ids = {m.film_id for m in members}
             if not member_ids or not (member_ids <= seen_ids):
                 continue
@@ -297,16 +350,18 @@ class ProfileView(TemplateView):
                 span = str(years[0])
             else:
                 span = "—"
-            completed_collections.append({
-                "name": col.name,
-                "slug": col.slug,
-                "lens": lens_name[:-1] if lens_name.endswith("s") else lens_name,
-                "date": completed_at,
-                "film_count": n,
-                "years": span,
-                "points": f"{points:.2f}",
-                "posters": posters,
-            })
+            completed_collections.append(
+                {
+                    "name": col.name,
+                    "slug": col.slug,
+                    "lens": lens_name[:-1] if lens_name.endswith("s") else lens_name,
+                    "date": completed_at,
+                    "film_count": n,
+                    "years": span,
+                    "points": f"{points:.2f}",
+                    "posters": posters,
+                }
+            )
 
         # One column per goal SLOT (1..3 = MAX_GOALS), mirroring /canon's My Goals:
         # a filled tile where the user holds a goal, an empty "pick one" placeholder
@@ -314,31 +369,38 @@ class ProfileView(TemplateView):
         goal_columns = []
         if profile.goals_enabled:
             goals_by_slot = {
-                g.slot: g for g in
-                Goal.objects.filter(user=profile).select_related("collection")
+                g.slot: g
+                for g in Goal.objects.filter(user=profile).select_related("collection")
             }
-            for slot in range(1, 4):   # 3 goal slots (catalog.views.MAX_GOALS)
+            for slot in range(1, 4):  # 3 goal slots (catalog.views.MAX_GOALS)
                 g = goals_by_slot.get(slot)
                 if not g:
                     goal_columns.append({"num": slot, "empty": True})
                     continue
                 col = g.collection
                 member_ids = set(col.memberships.values_list("film_id", flat=True))
-                pct = round(100 * len(member_ids & seen_ids) / len(member_ids)) if member_ids else 0
-                goal_columns.append({
-                    "num": slot, "empty": False, "name": col.name,
-                    "slug": col.slug, "icon_svg": col.icon_svg, "pct": pct,
-                    "film_count": len(member_ids),
-                })
+                pct = (
+                    round(100 * len(member_ids & seen_ids) / len(member_ids))
+                    if member_ids
+                    else 0
+                )
+                goal_columns.append(
+                    {
+                        "num": slot,
+                        "empty": False,
+                        "name": col.name,
+                        "slug": col.slug,
+                        "icon_svg": col.icon_svg,
+                        "pct": pct,
+                        "film_count": len(member_ids),
+                    }
+                )
 
         # Every watched film, bucketed into resonance bands (high → low). Only
         # non-empty bands are shown.
         # film_id -> collection names it belongs to (for the modal's "Collections:")
         film_collections = {}
-        for cf in (
-            CollectionFilm.objects
-            .select_related("collection")
-        ):
+        for cf in CollectionFilm.objects.select_related("collection"):
             film_collections.setdefault(cf.film_id, []).append(cf.collection.name)
 
         buckets = [[] for _ in _RATING_BANDS]
@@ -351,39 +413,48 @@ class ProfileView(TemplateView):
             for bi, band in enumerate(_RATING_BANDS):
                 if band[0] <= r < band[1]:
                     f = uf.film
-                    buckets[bi].append({
-                        "film_id": f.id,
-                        "title": f.title,
-                        "poster": f.poster_url,
-                        "rating": f"{uf.rating:.2f}",
-                        # Not a collection context → the modal shows the overview.
-                        "desc": f.overview,
-                        "points": f"{film_value.get(f.id, 0.0):.2f}",
-                        # full payload so the shared film modal can populate
-                        "alt": f.alternate_title or "",
-                        "director": f.director or "",
-                        "country": f.country or "",
-                        "year": f.release_date.year if f.release_date else "",
-                        "centrality": cent_map.get(f.id, 1),
-                        "tmdb_url": f.tmdb_url,
-                        "reviews_url": f.reviews_url,
-                        "trailer_url": f.trailer_search_url,
-                        "analysis_url": f.analysis_search_url,
-                        "watch_url": f.watch_url,
-                        "collections_json": json.dumps(
-                            film_collections.get(f.id, []), ensure_ascii=False
-                        ),
-                    })
+                    buckets[bi].append(
+                        {
+                            "film_id": f.id,
+                            "title": f.title,
+                            "poster": f.poster_url,
+                            "rating": f"{uf.rating:.2f}",
+                            # Not a collection context → the modal shows the overview.
+                            "desc": f.overview,
+                            "points": f"{film_value.get(f.id, 0.0):.2f}",
+                            # full payload so the shared film modal can populate
+                            "alt": f.alternate_title or "",
+                            "director": f.director or "",
+                            "country": f.country or "",
+                            "year": f.release_date.year if f.release_date else "",
+                            "centrality": cent_map.get(f.id, 1),
+                            "tmdb_url": f.tmdb_url,
+                            "reviews_url": f.reviews_url,
+                            "trailer_url": f.trailer_search_url,
+                            "analysis_url": f.analysis_search_url,
+                            "watch_url": f.watch_url,
+                            "collections_json": json.dumps(
+                                film_collections.get(f.id, []), ensure_ascii=False
+                            ),
+                        }
+                    )
                     break
         watched_groups = []
         for bi, films in enumerate(buckets):
             if not films:
                 continue
             _lo, _hi, phrase, rng, bg, text, bed, pattern = _RATING_BANDS[bi]
-            watched_groups.append({
-                "phrase": phrase, "range": rng, "bg": bg, "text": text,
-                "bed": bed, "pattern": pattern, "films": films,
-            })
+            watched_groups.append(
+                {
+                    "phrase": phrase,
+                    "range": rng,
+                    "bg": bg,
+                    "text": text,
+                    "bed": bed,
+                    "pattern": pattern,
+                    "films": films,
+                }
+            )
 
         # --- About Me card (real data; empty pieces are hidden in the template)
         about_socials = []
@@ -396,17 +467,24 @@ class ProfileView(TemplateView):
         if profile.website_url:
             about_socials.append(("website", profile.website_url))
         about_location = ", ".join(
-            b for b in [profile.region.strip(),
-                        (profile.country.name if profile.country else "")] if b
+            b
+            for b in [
+                profile.region.strip(),
+                (profile.country.name if profile.country else ""),
+            ]
+            if b
         )
         about_questions = []
-        for a in (ProfileAnswer.objects.filter(user=profile)
-                  .select_related("question").order_by("id")[:2]):
+        for a in (
+            ProfileAnswer.objects.filter(user=profile)
+            .select_related("question")
+            .order_by("id")[:2]
+        ):
             url = ""
             if a.question.type == ProfileQuestion.Type.FILM and a.answer_tmdb_id:
                 b = movie_basics(a.answer_tmdb_id)
                 value = b["title"] if b else ""
-                url = b["tmdb_url"] if b else ""   # links the film to its TMDB page
+                url = b["tmdb_url"] if b else ""  # links the film to its TMDB page
             else:
                 value = a.answer_text
             if value:
@@ -416,46 +494,49 @@ class ProfileView(TemplateView):
 
         timeline_rows, timeline_has_more = user_timeline(profile, page=1)
 
-        ctx.update({
-            "profile_user": profile,
-            "display_name": profile.get_full_name() or profile.profile_slug,
-            "about_age": profile.age_decade,
-            "about_location": about_location,
-            "about_socials": about_socials,
-            "about_questions": about_questions,
-            "timeline_rows": timeline_rows,
-            "timeline_has_more": timeline_has_more,
-            "handle": profile.profile_slug,
-            "profile_header": profile.profile_header or PROFILE_HEADER_DEFAULT,
-            "score": f"{score:.2f}",
-            "max_score": f"{max_score:.2f}",
-            "pct": score_pct,   # score as % of the catalog maximum
-            "tier_label": tier_label,
-            "tier_top_pct": tier_top_pct,
-            "tier_ahead_pct": tier_ahead_pct,
-            "films_count": len(seen_ids),
-            "canon_film_count": stats["film_count"],        # total films in the canon
-            "collections_completed": completed,
-            "collection_count": stats["collection_count"],  # total collections
-            "goal_columns": goal_columns,
-            "completed_collections": completed_collections,
-            # for the shared film modal's "my avg rating" marker
-            "rating_count": len(seen_ids),
-            "rating_avg": (
-                f"{UserFilm.objects.filter(user=profile).aggregate(a=Avg('rating'))['a']:.2f}"
-                if seen_ids else None
-            ),
-            # Every film the user has seen, as a rating-tinted mosaic tile.
-            "watched_groups": watched_groups,
-            # My Top Ten: a fixed TOP_TEN rows, each a hydrated film or an empty
-            # slot. The owner can click any row to fill/replace it (see below).
-            "fav_slots": self._fav_slots_display(profile),
-            # only the profile's owner may edit their Top Ten
-            "is_owner": (
-                self.request.user.is_authenticated
-                and self.request.user.pk == profile.pk
-            ),
-        })
+        ctx.update(
+            {
+                "profile_user": profile,
+                "display_name": profile.get_full_name() or profile.profile_slug,
+                "about_age": profile.age_decade,
+                "about_location": about_location,
+                "about_socials": about_socials,
+                "about_questions": about_questions,
+                "timeline_rows": timeline_rows,
+                "timeline_has_more": timeline_has_more,
+                "handle": profile.profile_slug,
+                "profile_header": profile.profile_header or PROFILE_HEADER_DEFAULT,
+                "score": f"{score:.2f}",
+                "max_score": f"{max_score:.2f}",
+                "pct": score_pct,  # score as % of the catalog maximum
+                "tier_label": tier_label,
+                "tier_top_pct": tier_top_pct,
+                "tier_ahead_pct": tier_ahead_pct,
+                "films_count": len(seen_ids),
+                "canon_film_count": stats["film_count"],  # total films in the canon
+                "collections_completed": completed,
+                "collection_count": stats["collection_count"],  # total collections
+                "goal_columns": goal_columns,
+                "completed_collections": completed_collections,
+                # for the shared film modal's "my avg rating" marker
+                "rating_count": len(seen_ids),
+                "rating_avg": (
+                    f"{UserFilm.objects.filter(user=profile).aggregate(a=Avg('rating'))['a']:.2f}"
+                    if seen_ids
+                    else None
+                ),
+                # Every film the user has seen, as a rating-tinted mosaic tile.
+                "watched_groups": watched_groups,
+                # My Top Ten: a fixed TOP_TEN rows, each a hydrated film or an empty
+                # slot. The owner can click any row to fill/replace it (see below).
+                "fav_slots": self._fav_slots_display(profile),
+                # only the profile's owner may edit their Top Ten
+                "is_owner": (
+                    self.request.user.is_authenticated
+                    and self.request.user.pk == profile.pk
+                ),
+            }
+        )
         return ctx
 
     @staticmethod
@@ -554,12 +635,24 @@ def _save_about(request, user, silent=False):
     user.region = (request.POST.get("region") or "").strip()[:100]
     # Socials: normalize a handle-or-URL, then validate the identifier.
     socials = [
-        ("twitter_handle", _normalize_twitter(request.POST.get("twitter")),
-         TWITTER_HANDLE_RE, "Twitter/X handle"),
-        ("letterboxd_username", _normalize_letterboxd(request.POST.get("letterboxd")),
-         LETTERBOXD_USERNAME_RE, "Letterboxd username"),
-        ("imdb_id", _normalize_imdb(request.POST.get("imdb")),
-         IMDB_NAME_ID_RE, "IMDb id (like nm0000093)"),
+        (
+            "twitter_handle",
+            _normalize_twitter(request.POST.get("twitter")),
+            TWITTER_HANDLE_RE,
+            "Twitter/X handle",
+        ),
+        (
+            "letterboxd_username",
+            _normalize_letterboxd(request.POST.get("letterboxd")),
+            LETTERBOXD_USERNAME_RE,
+            "Letterboxd username",
+        ),
+        (
+            "imdb_id",
+            _normalize_imdb(request.POST.get("imdb")),
+            IMDB_NAME_ID_RE,
+            "IMDb id (like nm0000093)",
+        ),
     ]
     for field, value, validator, label in socials:
         if value:
@@ -587,10 +680,17 @@ def _save_about(request, user, silent=False):
         for e in errors:
             messages.error(request, e)
         return False
-    user.save(update_fields=[
-        "birth_year", "country", "region",
-        "twitter_handle", "letterboxd_username", "imdb_id", "website_url",
-    ])
+    user.save(
+        update_fields=[
+            "birth_year",
+            "country",
+            "region",
+            "twitter_handle",
+            "letterboxd_username",
+            "imdb_id",
+            "website_url",
+        ]
+    )
     if not silent:
         messages.success(request, "About Me updated.")
     return True
@@ -673,47 +773,59 @@ def account_settings(request):
         sa = connected.get(pid)
         detail = ""
         if sa:
-            detail = (sa.extra_data.get("email") or sa.extra_data.get("name")
-                      or sa.uid or "")
-        social_rows.append({
-            "id": pid,
-            "label": label,
-            "connected": sa is not None,
-            "detail": detail,
-            "since": sa.date_joined if sa else None,
-            "connect_url": f"/accounts/{pid}/login/?process=connect",
-        })
+            detail = (
+                sa.extra_data.get("email") or sa.extra_data.get("name") or sa.uid or ""
+            )
+        social_rows.append(
+            {
+                "id": pid,
+                "label": label,
+                "connected": sa is not None,
+                "detail": detail,
+                "since": sa.date_joined if sa else None,
+                "connect_url": f"/accounts/{pid}/login/?process=connect",
+            }
+        )
 
     # About Me: current chosen questions (≤2), prefilled into the two slots.
     answer_slots = []
-    for a in (ProfileAnswer.objects.filter(user=user)
-              .select_related("question").order_by("id")[:2]):
+    for a in (
+        ProfileAnswer.objects.filter(user=user)
+        .select_related("question")
+        .order_by("id")[:2]
+    ):
         film_title = ""
         if a.question.type == ProfileQuestion.Type.FILM and a.answer_tmdb_id:
             b = movie_basics(a.answer_tmdb_id)
             film_title = b["title"] if b else ""
-        answer_slots.append({
-            "question_id": a.question_id,
-            "type": a.question.type,
-            "text": a.answer_text,
-            "tmdb_id": a.answer_tmdb_id or "",
-            "film_title": film_title,
-        })
+        answer_slots.append(
+            {
+                "question_id": a.question_id,
+                "type": a.question.type,
+                "text": a.answer_text,
+                "tmdb_id": a.answer_tmdb_id or "",
+                "film_title": film_title,
+            }
+        )
     while len(answer_slots) < 2:
         answer_slots.append(
             {"question_id": "", "type": "", "text": "", "tmdb_id": "", "film_title": ""}
         )
 
-    return render(request, "settings.html", {
-        "profile_header_default": PROFILE_HEADER_DEFAULT,
-        "profile_header_max": user._meta.get_field("profile_header").max_length,
-        "social_rows": social_rows,
-        "single_login": sum(1 for r in social_rows if r["connected"]) <= 1,
-        # About Me
-        "countries": list(countries),   # [(code, name), ...]
-        "current_country": user.country.code if user.country else "",
-        "birth_year_min": MIN_BIRTH_YEAR,
-        "birth_year_max": timezone.now().year - MIN_AGE,
-        "profile_questions": list(ProfileQuestion.objects.all()),
-        "answer_slots": answer_slots,
-    })
+    return render(
+        request,
+        "settings.html",
+        {
+            "profile_header_default": PROFILE_HEADER_DEFAULT,
+            "profile_header_max": user._meta.get_field("profile_header").max_length,
+            "social_rows": social_rows,
+            "single_login": sum(1 for r in social_rows if r["connected"]) <= 1,
+            # About Me
+            "countries": list(countries),  # [(code, name), ...]
+            "current_country": user.country.code if user.country else "",
+            "birth_year_min": MIN_BIRTH_YEAR,
+            "birth_year_max": timezone.now().year - MIN_AGE,
+            "profile_questions": list(ProfileQuestion.objects.all()),
+            "answer_slots": answer_slots,
+        },
+    )

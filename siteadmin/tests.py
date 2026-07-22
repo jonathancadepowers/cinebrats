@@ -21,16 +21,26 @@ class GuideAdminTests(TestCase):
         # list
         self.assertEqual(self.c.get("/admin/guide/").status_code, 200)
         # create
-        r = self.c.post("/admin/guide/new/", {
-            "question": "What is a test?", "order": 5, "answer": "A **test** answer.",
-        })
+        r = self.c.post(
+            "/admin/guide/new/",
+            {
+                "question": "What is a test?",
+                "order": 5,
+                "answer": "A **test** answer.",
+            },
+        )
         self.assertRedirects(r, "/admin/guide/")
         faq = Faq.objects.get(question="What is a test?")
         self.assertEqual(faq.order, 5)
         # edit
-        r = self.c.post(f"/admin/guide/{faq.pk}/", {
-            "question": "What is a test?", "order": 2, "answer": "Edited answer.",
-        })
+        r = self.c.post(
+            f"/admin/guide/{faq.pk}/",
+            {
+                "question": "What is a test?",
+                "order": 2,
+                "answer": "Edited answer.",
+            },
+        )
         self.assertRedirects(r, "/admin/guide/")
         faq.refresh_from_db()
         self.assertEqual(faq.order, 2)

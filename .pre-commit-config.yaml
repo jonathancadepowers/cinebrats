@@ -1,0 +1,22 @@
+# Fast checks on staged files at commit time.
+#   Install the git hook once:  pre-commit install
+#   Run against everything:      pre-commit run --all-files
+minimum_pre_commit_version: "3.5.0"
+
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.22
+    hooks:
+      - id: ruff-check          # lint (with autofix)
+        args: [--fix]
+      - id: ruff-format         # format
+
+  - repo: https://github.com/djlint/djLint
+    rev: v1.36.4
+    hooks:
+      - id: djlint-django       # Django template lint
+
+# Dependency CVEs (pip-audit) and secret scanning are handled on-demand by Qlty
+# (osv-scanner / trivy / trufflehog) and in CI, not on every commit. Run manually:
+#   pip-audit -r requirements.txt        # dependency vulnerabilities
+#   qlty check                            # full aggregate scan (security + smells)

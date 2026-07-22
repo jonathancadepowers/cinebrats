@@ -43,8 +43,23 @@ MAX_FAV_FILMS = 10
 # profile_slug (the route would shadow the user's public page). Kept in sync
 # with cinebrats/urls.py single-segment paths.
 RESERVED_SLUGS = {
-    "admin", "accounts", "canon", "logger", "home", "faq", "guide", "lab", "settings",
-    "profile", "nav", "deco", "border", "goals", "films", "static", "media",
+    "admin",
+    "accounts",
+    "canon",
+    "logger",
+    "home",
+    "faq",
+    "guide",
+    "lab",
+    "settings",
+    "profile",
+    "nav",
+    "deco",
+    "border",
+    "goals",
+    "films",
+    "static",
+    "media",
     "timeline",
 }
 
@@ -182,7 +197,8 @@ class User(AbstractUser):
     class Meta(AbstractUser.Meta):
         constraints = [
             models.CheckConstraint(
-                check=models.Q(onboarding_state__gte=0) & models.Q(onboarding_state__lte=5),
+                check=models.Q(onboarding_state__gte=0)
+                & models.Q(onboarding_state__lte=5),
                 name="onboarding_state_0_5",
             ),
         ]
@@ -198,10 +214,12 @@ class User(AbstractUser):
         base = (base or "cinephile")[:50]
         slug, n = base, 2
         Model = type(self)
-        while (slug in RESERVED_SLUGS
-               or Model.objects.exclude(pk=self.pk).filter(profile_slug=slug).exists()):
+        while (
+            slug in RESERVED_SLUGS
+            or Model.objects.exclude(pk=self.pk).filter(profile_slug=slug).exists()
+        ):
             suffix = f"-{n}"
-            slug = f"{base[:50 - len(suffix)]}{suffix}"
+            slug = f"{base[: 50 - len(suffix)]}{suffix}"
             n += 1
         return slug
 
@@ -255,7 +273,8 @@ class UserFilm(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["user", "film"], name="unique_user_film"),
             models.CheckConstraint(
-                check=models.Q(rating__gte=RATING_MIN) & models.Q(rating__lte=RATING_MAX),
+                check=models.Q(rating__gte=RATING_MIN)
+                & models.Q(rating__lte=RATING_MAX),
                 name="rating_0_1",
             ),
         ]

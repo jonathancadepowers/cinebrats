@@ -21,24 +21,72 @@ LENSES = {
     "movements": {
         "family": "movement",
         "fields": [
-            {"key": "name", "label": "Collection's Name", "widget": "text", "required": True, "placeholder": "{{COLLECTION_NAME}}"},
-            {"key": "definition", "label": "Description", "widget": "textarea", "required": True, "placeholder": "{{COLLECTION_DEFINITION}}"},
+            {
+                "key": "name",
+                "label": "Collection's Name",
+                "widget": "text",
+                "required": True,
+                "placeholder": "{{COLLECTION_NAME}}",
+            },
+            {
+                "key": "definition",
+                "label": "Description",
+                "widget": "textarea",
+                "required": True,
+                "placeholder": "{{COLLECTION_DEFINITION}}",
+            },
         ],
     },
     "auteurs": {
         "family": "auteurs",
         "fields": [
-            {"key": "name", "label": "Director's Name", "widget": "text", "required": True, "placeholder": "{{AUTEUR_NAME}}"},
-            {"key": "instructions", "label": "Optional Instructions", "widget": "textarea", "required": False},
+            {
+                "key": "name",
+                "label": "Director's Name",
+                "widget": "text",
+                "required": True,
+                "placeholder": "{{AUTEUR_NAME}}",
+            },
+            {
+                "key": "instructions",
+                "label": "Optional Instructions",
+                "widget": "textarea",
+                "required": False,
+            },
         ],
     },
     "lists": {
         "family": "lists",
         "fields": [
-            {"key": "name", "label": "Name", "widget": "text", "required": True, "placeholder": "{{LIST_NAME}}"},
-            {"key": "film_count", "label": "Target Size", "widget": "number", "required": True, "placeholder": "{{FILM_COUNT}}", "default": "10"},
-            {"key": "definition", "label": "Definition", "widget": "textarea", "required": True, "placeholder": "{{LIST_DEFINITION}}"},
-            {"key": "sources", "label": "Sources", "widget": "textarea", "required": True, "placeholder": "{{LIST_SOURCES}}"},
+            {
+                "key": "name",
+                "label": "Name",
+                "widget": "text",
+                "required": True,
+                "placeholder": "{{LIST_NAME}}",
+            },
+            {
+                "key": "film_count",
+                "label": "Target Size",
+                "widget": "number",
+                "required": True,
+                "placeholder": "{{FILM_COUNT}}",
+                "default": "10",
+            },
+            {
+                "key": "definition",
+                "label": "Definition",
+                "widget": "textarea",
+                "required": True,
+                "placeholder": "{{LIST_DEFINITION}}",
+            },
+            {
+                "key": "sources",
+                "label": "Sources",
+                "widget": "textarea",
+                "required": True,
+                "placeholder": "{{LIST_SOURCES}}",
+            },
         ],
     },
 }

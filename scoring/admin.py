@@ -11,8 +11,14 @@ from .models import (
 
 @admin.register(ScoringWeightsVersion)
 class ScoringWeightsVersionAdmin(admin.ModelAdmin):
-    list_display = ("effective_at", "base_z", "movement_weight", "list_weight",
-                    "spine_premium", "note")
+    list_display = (
+        "effective_at",
+        "base_z",
+        "movement_weight",
+        "list_weight",
+        "spine_premium",
+        "note",
+    )
     readonly_fields = ("created_at",)
     ordering = ("-effective_at",)
 

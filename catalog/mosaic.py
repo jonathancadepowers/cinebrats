@@ -9,20 +9,31 @@ Style: a 5x5 grid of colored cells on a cream mat, in the spirit of the plates
 in Emily Vanderpoel's "Color Problems" — purely decorative, no representational
 meaning.
 """
+
 import zlib
 from random import Random
 
 # Vanderpoel-ish palette: mustards, ochres, brick, blues, greens, brown, pink,
 # black. Cream is reserved for the mat + grid gaps, never a cell.
 PALETTE = [
-    "#d9a12e", "#e8c84a", "#c9772b", "#b5372b", "#2f3f7a", "#4f6f9c",
-    "#9db8d6", "#3f8f6b", "#7d7a3a", "#6b4423", "#d98f97", "#1c1a17",
+    "#d9a12e",
+    "#e8c84a",
+    "#c9772b",
+    "#b5372b",
+    "#2f3f7a",
+    "#4f6f9c",
+    "#9db8d6",
+    "#3f8f6b",
+    "#7d7a3a",
+    "#6b4423",
+    "#d98f97",
+    "#1c1a17",
 ]
 CREAM = "#efe6c8"
-N = 5                        # grid is N x N
-MARGIN = 1.4                 # cream mat around the grid (24-unit viewBox)
+N = 5  # grid is N x N
+MARGIN = 1.4  # cream mat around the grid (24-unit viewBox)
 STEP = (24.0 - 2 * MARGIN) / N
-GAP = 0.55                   # cream gap between cells
+GAP = 0.55  # cream gap between cells
 
 
 def _build_grid(slug):

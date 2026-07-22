@@ -33,10 +33,16 @@ class HeroBannerTests(TestCase):
     def test_upload_enters_rotation_and_homepage_renders(self):
         c = Client()
         c.force_login(self.staff)
-        r = c.post("/admin/banners/new/", {
-            "image": _png(), "credit": "Smoke · 2026",
-            "alt": "smoke", "focus": "40% 40%", "is_active": "on",
-        })
+        r = c.post(
+            "/admin/banners/new/",
+            {
+                "image": _png(),
+                "credit": "Smoke · 2026",
+                "alt": "smoke",
+                "focus": "40% 40%",
+                "is_active": "on",
+            },
+        )
         self.assertRedirects(r, "/admin/banners/")
         obj = HeroImage.objects.get(credit="Smoke · 2026")
         self.assertTrue(obj.image.storage.exists(obj.image.name))

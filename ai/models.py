@@ -9,6 +9,7 @@ Roles (validator/curator/synthesizer/extractor) and per-step settings (web
 search, thinking/effort) are hardcoded in the pipeline, NOT stored here.
 All timestamps are UTC (``USE_TZ=True``; use ``timezone.now``) — see CLAUDE.md.
 """
+
 from django.db import models
 from django.utils import timezone
 
@@ -26,9 +27,7 @@ class LLM(models.Model):
         GOOGLE = "google", "Google"
 
     # One row per platform — enforced unique so lookup-by-platform is unambiguous.
-    platform = models.CharField(
-        max_length=20, choices=Platform.choices, unique=True
-    )
+    platform = models.CharField(max_length=20, choices=Platform.choices, unique=True)
     # Specific model name including version (e.g. "claude-opus-4-8").
     model = models.CharField(max_length=100)
     # Link to this platform's console — where usage / billing / cost live.

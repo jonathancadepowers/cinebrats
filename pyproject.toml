@@ -1,0 +1,73 @@
+# Tooling config only (no build system — the project uses requirements.txt).
+
+[tool.ruff]
+target-version = "py39"
+line-length = 88
+# Migrations are auto-generated (and historical); don't relint/reformat them.
+extend-exclude = [".venv", "staticfiles", "static/border_demo", "**/migrations"]
+
+[tool.ruff.lint]
+# Strict-but-sane: real bugs, security, imports, modernization, Django, and a
+# handful of clean-code rulesets. E501 is left to the formatter (long unsplittable
+# strings/URLs are not reflowed).
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort (import order)
+    "N",        # pep8-naming
+    "UP",       # pyupgrade (modern syntax for the target version)
+    "B",        # flake8-bugbear (likely bugs)
+    "A",        # flake8-builtins (shadowing builtins)
+    "C4",       # flake8-comprehensions
+    "S",        # flake8-bandit (security)
+    "DJ",       # flake8-django
+    "SIM",      # flake8-simplify
+    "RET",      # flake8-return
+    "PIE",      # flake8-pie
+    "PERF",     # perflint
+    "RUF",      # ruff-specific
+]
+ignore = [
+    "E501",     # line length — handled by the formatter
+    "RUF012",   # mutable class attrs w/o ClassVar — noisy for Django Meta/forms
+    "RUF001", "RUF002", "RUF003",  # em-dashes / curly quotes are intentional editorial typography
+    "S311",     # random is used for presentation (hero rotation, reel/poster shuffle), never security
+    "N806", "N803",  # `User = get_user_model()` class aliases + short domain vars (K, L) are intentional
+    "DJ001",    # null=True on existing string fields is a deliberate schema choice, not a lint fix
+    "DJ012",    # model-body ordering is cosmetic — not worth churning existing models
+]
+
+[tool.ruff.lint.per-file-ignores]
+# settings intentionally reads secrets/DSNs from the environment.
+"cinebrats/settings.py" = ["S105", "S106"]
+# Django TestCase uses self.assert*, throwaway credentials, and best-effort cleanup.
+"**/tests.py" = ["S101", "S105", "S106", "S110"]
+"**/test_*.py" = ["S101", "S105", "S106", "S110"]
+# In-progress collection pipeline: best-effort try/except + admin __all__; revisit when finished.
+"ai/**/*.py" = ["S110", "SIM105", "PERF401", "RET504", "DJ007"]
+# Trusted first-party API fetches over https.
+"catalog/tmdb.py" = ["S310"]
+"catalog/wikidata.py" = ["S310"]
+# mark_safe only on internally-built strings / rendered Markdown (the filter's purpose).
+"catalog/views.py" = ["S308"]
+"ops/templatetags/cb_markdown.py" = ["S308"]
+# SELECT ... FOR SHARE/UPDATE row lock: table from _meta, mode is an internal literal — no user input.
+"scoring/mutations.py" = ["S608"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["accounts", "ai", "catalog", "cinebrats", "ops", "scoring", "siteadmin"]
+
+[tool.ruff.format]
+# Black-compatible defaults; skip reformatting inside docstrings/strings.
+docstring-code-format = false
+
+[tool.djlint]
+profile = "django"
+# Templates carry hand-tuned inline CSS/JS; lint for issues, don't hard-wrap.
+max_line_length = 240
+# Silence opinionated/false-positive rules for this codebase: endblock naming
+# (T003), HTML/tag quote style (T002), hardcoded hrefs (D018 — many external
+# links), intentional editorial entities like &mdash; (H023), inline styles/img
+# dimensions (H021/H006), and per-page meta description/keywords (H030/H031).
+# Keeps the useful ones: alt text (H013), orphan/empty tags, stray blank lines.
+ignore = "T002,T003,D018,H006,H021,H023,H030,H031"

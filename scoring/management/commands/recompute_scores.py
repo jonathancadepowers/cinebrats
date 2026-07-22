@@ -7,6 +7,7 @@ ranked queries don't recompute across all users per request.
 Idempotent: safe to run repeatedly (and on a skipped/duplicate schedule). Run
 after bulk editorial changes, on suspected drift, or on a nightly schedule.
 """
+
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -23,17 +24,20 @@ def _dec(x):
 
 
 class Command(BaseCommand):
-    help = "Recompute the cached Cinephilia Score (UserScore.total_score) for every user."
+    help = (
+        "Recompute the cached Cinephilia Score (UserScore.total_score) for every user."
+    )
 
     def handle(self, *args, **options):
         User = get_user_model()
-        idx = catalog_index()   # shared catalog snapshot — computed once
+        idx = catalog_index()  # shared catalog snapshot — computed once
         count = 0
         for user in User.objects.all().iterator():
             seen = _seen_ids(user)
             t = user_totals(user, idx, seen)
             UserScore.objects.update_or_create(
-                user=user, defaults={"total_score": _dec(t["score"])},
+                user=user,
+                defaults={"total_score": _dec(t["score"])},
             )
             count += 1
         self.stdout.write(self.style.SUCCESS(f"Recomputed {count} user score(s)."))

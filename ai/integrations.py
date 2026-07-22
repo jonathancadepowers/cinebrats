@@ -7,6 +7,7 @@ a ``to_llm`` and a ``from_llm`` ``LLMLog`` — so the full pipeline's audit trai
 starts here. SDKs are imported lazily so the app boots even if one isn't
 installed.
 """
+
 import secrets
 
 # Generous cap: reasoning models may spend tokens thinking before the tiny echo.
@@ -31,8 +32,14 @@ def _trim(text, limit=300):
     return text if len(text) <= limit else text[:limit] + "…"
 
 
-def call_and_log(orchestration, llm, prompt_text,
-                 max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT, web_tools=False):
+def call_and_log(
+    orchestration,
+    llm,
+    prompt_text,
+    max_tokens=_TEST_MAX_TOKENS,
+    timeout=_TEST_TIMEOUT,
+    web_tools=False,
+):
     """Send ``prompt_text`` to ``llm``, recording a ``to_llm`` then a ``from_llm``
     LLMLog on ``orchestration``. Returns ``(text, meta)``. On a provider error,
     logs the error as the ``from_llm`` leg and re-raises so the caller can mark
@@ -43,24 +50,39 @@ def call_and_log(orchestration, llm, prompt_text,
     from .models import LLMLog
 
     sent = LLMLog.objects.create(
-        orchestration=orchestration, llm=llm,
-        direction=LLMLog.Direction.TO_LLM, body=prompt_text,
+        orchestration=orchestration,
+        llm=llm,
+        direction=LLMLog.Direction.TO_LLM,
+        body=prompt_text,
     )
     try:
-        text, meta = _dispatch(llm, prompt_text, max_tokens=max_tokens, timeout=timeout, web_tools=web_tools)
+        text, meta = _dispatch(
+            llm,
+            prompt_text,
+            max_tokens=max_tokens,
+            timeout=timeout,
+            web_tools=web_tools,
+        )
     except Exception as exc:
         LLMLog.objects.create(
-            orchestration=orchestration, llm=llm,
-            direction=LLMLog.Direction.FROM_LLM, related=sent,
-            body=f"{type(exc).__name__}: {_trim(str(exc))}", status="error",
+            orchestration=orchestration,
+            llm=llm,
+            direction=LLMLog.Direction.FROM_LLM,
+            related=sent,
+            body=f"{type(exc).__name__}: {_trim(str(exc))}",
+            status="error",
         )
         raise
     LLMLog.objects.create(
-        orchestration=orchestration, llm=llm,
-        direction=LLMLog.Direction.FROM_LLM, related=sent,
+        orchestration=orchestration,
+        llm=llm,
+        direction=LLMLog.Direction.FROM_LLM,
+        related=sent,
         body=_web_activity_header(meta.get("tool_activity")) + (text or ""),
-        input_tokens=meta.get("input_tokens"), output_tokens=meta.get("output_tokens"),
-        stop_reason=meta.get("stop_reason") or "", status="ok",
+        input_tokens=meta.get("input_tokens"),
+        output_tokens=meta.get("output_tokens"),
+        stop_reason=meta.get("stop_reason") or "",
+        status="ok",
     )
     return text, meta
 
@@ -104,8 +126,12 @@ def test_llm(llm):
     except Exception as exc:
         detail = f"{type(exc).__name__}: {_trim(str(exc))}"
         LLMLog.objects.create(
-            orchestration=orch, llm=llm, direction=LLMLog.Direction.FROM_LLM,
-            related=sent, body=detail, status="error",
+            orchestration=orch,
+            llm=llm,
+            direction=LLMLog.Direction.FROM_LLM,
+            related=sent,
+            body=detail,
+            status="error",
         )
         orch.status = Orchestration.Status.FAILED
         orch.error = detail
@@ -115,8 +141,11 @@ def test_llm(llm):
     text = (text or "").strip()
     result = "ok" if code in text else ("warn" if text else "empty")
     LLMLog.objects.create(
-        orchestration=orch, llm=llm, direction=LLMLog.Direction.FROM_LLM,
-        related=sent, body=text,
+        orchestration=orch,
+        llm=llm,
+        direction=LLMLog.Direction.FROM_LLM,
+        related=sent,
+        body=text,
         input_tokens=meta.get("input_tokens"),
         output_tokens=meta.get("output_tokens"),
         status=result,
@@ -126,11 +155,17 @@ def test_llm(llm):
     if result == "ok":
         orch.status = Orchestration.Status.COMPLETED
         orch.save()
-        return ("ok", f"Success — {label} responded with the expected confirmation code.")
+        return (
+            "ok",
+            f"Success — {label} responded with the expected confirmation code.",
+        )
     if result == "warn":
         orch.status = Orchestration.Status.COMPLETED
         orch.save()
-        return ("warn", f"Connected to {label}, but the reply didn't contain the test code. Got: {text[:200]}")
+        return (
+            "warn",
+            f"Connected to {label}, but the reply didn't contain the test code. Got: {text[:200]}",
+        )
     orch.status = Orchestration.Status.FAILED
     orch.error = "Empty response."
     orch.save()
@@ -147,7 +182,9 @@ _ANTHROPIC_WEB_TOOLS = [
 _MAX_PAUSE_CONTINUATIONS = 6
 
 
-def _dispatch(llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT, web_tools=False):
+def _dispatch(
+    llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT, web_tools=False
+):
     if llm.platform == llm.Platform.ANTHROPIC:
         return _call_anthropic(llm, prompt, max_tokens, timeout, web_tools)
     if llm.platform == llm.Platform.OPENAI:
@@ -157,7 +194,9 @@ def _dispatch(llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT, w
     raise ValueError(f"Unknown platform: {llm.platform}")
 
 
-def _call_anthropic(llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT, web_tools=False):
+def _call_anthropic(
+    llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT, web_tools=False
+):
     import anthropic
 
     client = anthropic.Anthropic(api_key=llm.api_key, timeout=timeout)
@@ -172,7 +211,10 @@ def _call_anthropic(llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIME
 
     for _ in range(_MAX_PAUSE_CONTINUATIONS):
         resp = client.messages.create(
-            model=llm.model, max_tokens=max_tokens, messages=messages, **kwargs,
+            model=llm.model,
+            max_tokens=max_tokens,
+            messages=messages,
+            **kwargs,
         )
         for block in resp.content:
             bt = getattr(block, "type", "")
@@ -198,13 +240,17 @@ def _call_anthropic(llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIME
         break
 
     meta = {
-        "input_tokens": input_tokens, "output_tokens": output_tokens,
-        "stop_reason": stop_reason, "tool_activity": activity,
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "stop_reason": stop_reason,
+        "tool_activity": activity,
     }
     return "".join(text_parts), meta
 
 
-def _call_openai(llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT, web_tools=False):
+def _call_openai(
+    llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT, web_tools=False
+):
     from openai import OpenAI
 
     client = OpenAI(api_key=llm.api_key, timeout=timeout)
@@ -258,7 +304,9 @@ def _call_openai(llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT
     return text, meta
 
 
-def _call_google(llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT, web_tools=False):
+def _call_google(
+    llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT, web_tools=False
+):
     from google import genai
 
     # google-genai sets output limits via a config object; keep the call simple
@@ -272,7 +320,9 @@ def _call_google(llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT
         meta = {
             "input_tokens": u.prompt_token_count,
             "output_tokens": u.candidates_token_count,
-            "stop_reason": str(resp.candidates[0].finish_reason) if resp.candidates else "",
+            "stop_reason": str(resp.candidates[0].finish_reason)
+            if resp.candidates
+            else "",
         }
     except Exception:
         pass

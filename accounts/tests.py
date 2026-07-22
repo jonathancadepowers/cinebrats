@@ -1,14 +1,19 @@
 """Access-control rules (LoginRequiredMiddleware + staff gate on /admin).
 
-  * Homepage and any user's public profile: open to everyone.
-  * Every other page: login required (anonymous → redirected to the homepage).
-  * /admin: staff only (signed-in non-staff → redirected to /canon, no error).
+* Homepage and any user's public profile: open to everyone.
+* Every other page: login required (anonymous → redirected to the homepage).
+* /admin: staff only (signed-in non-staff → redirected to /canon, no error).
 """
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
-LOCMEM = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-                      "LOCATION": "access-tests"}}
+LOCMEM = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "access-tests",
+    }
+}
 
 
 @override_settings(CACHES=LOCMEM)
@@ -17,8 +22,9 @@ class AccessControlTests(TestCase):
         User = get_user_model()
         self.member = User.objects.create_user(email="member@x.com", password="x")
         self.other = User.objects.create_user(email="other@x.com", password="x")
-        self.staff = User.objects.create_user(email="staff@x.com", password="x",
-                                              is_staff=True)
+        self.staff = User.objects.create_user(
+            email="staff@x.com", password="x", is_staff=True
+        )
 
     # --- anonymous ----------------------------------------------------------
     def test_anon_homepage_ok(self):
@@ -26,7 +32,9 @@ class AccessControlTests(TestCase):
 
     def test_anon_any_profile_ok(self):
         # another user's profile is public, like the homepage
-        self.assertEqual(self.client.get(f"/{self.member.profile_slug}/").status_code, 200)
+        self.assertEqual(
+            self.client.get(f"/{self.member.profile_slug}/").status_code, 200
+        )
 
     def test_anon_protected_pages_redirect_home(self):
         for path in ("/canon/", "/logger/", "/settings/", "/guide/", "/home/"):
@@ -42,14 +50,19 @@ class AccessControlTests(TestCase):
     # --- signed-in non-staff member ----------------------------------------
     def test_member_can_reach_own_areas(self):
         self.client.force_login(self.member)
-        for path in ("/canon/", "/logger/", "/settings/",
-                     f"/{self.member.profile_slug}/"):
+        for path in (
+            "/canon/",
+            "/logger/",
+            "/settings/",
+            f"/{self.member.profile_slug}/",
+        ):
             self.assertEqual(self.client.get(path).status_code, 200, path)
 
     def test_member_can_view_other_profile(self):
         self.client.force_login(self.member)
         self.assertEqual(
-            self.client.get(f"/{self.other.profile_slug}/").status_code, 200)
+            self.client.get(f"/{self.other.profile_slug}/").status_code, 200
+        )
 
     def test_member_admin_redirects_to_canon(self):
         self.client.force_login(self.member)

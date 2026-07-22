@@ -1,0 +1,7 @@
+# Developer tooling (linting, formatting, security, template lint).
+# NOT installed in production — Heroku uses requirements.txt only.
+# Install locally with:  pip install -r requirements-dev.txt
+ruff==0.15.22
+pip-audit==2.9.0
+djlint==1.36.4
+pre-commit==4.3.0

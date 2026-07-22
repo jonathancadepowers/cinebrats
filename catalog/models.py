@@ -63,6 +63,7 @@ class Collection(models.Model):
         # art yet. Idempotent: once stored, never regenerated.
         if self.slug and not self.icon_svg:
             from .mosaic import generate
+
             self.icon_svg = generate(self.slug)
         super().save(*args, **kwargs)
 
@@ -76,7 +77,9 @@ class Collection(models.Model):
             ),
             # At most one spine collection across the whole catalog.
             models.UniqueConstraint(
-                fields=["is_spine"], condition=models.Q(is_spine=True), name="single_spine_collection"
+                fields=["is_spine"],
+                condition=models.Q(is_spine=True),
+                name="single_spine_collection",
             ),
         ]
 

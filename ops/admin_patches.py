@@ -9,6 +9,7 @@ The pk becomes the first column, but the original first column stays the
 clickable link (the id is shown as plain text), so existing navigation is
 unchanged. Call ``apply()`` from an ``AppConfig.ready()``.
 """
+
 from django.contrib import admin
 
 _orig_get_list_display = admin.ModelAdmin.get_list_display

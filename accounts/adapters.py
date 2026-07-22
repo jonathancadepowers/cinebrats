@@ -14,7 +14,10 @@ class AccountAdapter(DefaultAccountAdapter):
     def get_login_redirect_url(self, request):
         """A user still in onboarding step 1 always lands on the Logger."""
         user = getattr(request, "user", None)
-        if getattr(user, "is_authenticated", False) and getattr(user, "onboarding_state", None) == 1:
+        if (
+            getattr(user, "is_authenticated", False)
+            and getattr(user, "onboarding_state", None) == 1
+        ):
             return reverse("logger")
         return super().get_login_redirect_url(request)
 

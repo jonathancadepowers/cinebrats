@@ -20,7 +20,14 @@ class CollectionAdmin(admin.ModelAdmin):
 
 @admin.register(Film)
 class FilmAdmin(admin.ModelAdmin):
-    list_display = ("title", "director", "country", "release_date", "tmdb_id", "tmdb_synced_at")
+    list_display = (
+        "title",
+        "director",
+        "country",
+        "release_date",
+        "tmdb_id",
+        "tmdb_synced_at",
+    )
     list_filter = ("country",)
     search_fields = ("title", "alternate_title", "director", "country", "tmdb_id")
     date_hierarchy = "release_date"

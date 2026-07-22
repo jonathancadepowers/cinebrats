@@ -6,6 +6,7 @@ Reports any divergence. With ``--fix`` it repairs the cache to the live score an
 appends a ``reconcile`` ledger event closing the gap, so history stays complete.
 This is the backstop for the concurrency window described in CLAUDE.md → Scoring.
 """
+
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -24,13 +25,22 @@ def _dec(x):
 
 
 class Command(BaseCommand):
-    help = "Check Σ ledger deltas == live score == UserScore per user; --fix heals drift."
+    help = (
+        "Check Σ ledger deltas == live score == UserScore per user; --fix heals drift."
+    )
 
     def add_arguments(self, parser):
-        parser.add_argument("--fix", action="store_true",
-                            help="Repair the cache and append a reconcile event for drifted users.")
-        parser.add_argument("--tolerance", type=float, default=0.0005,
-                            help="Max allowed |difference| before flagging (default 0.0005).")
+        parser.add_argument(
+            "--fix",
+            action="store_true",
+            help="Repair the cache and append a reconcile event for drifted users.",
+        )
+        parser.add_argument(
+            "--tolerance",
+            type=float,
+            default=0.0005,
+            help="Max allowed |difference| before flagging (default 0.0005).",
+        )
 
     def handle(self, *args, **options):
         User = get_user_model()
@@ -43,8 +53,10 @@ class Command(BaseCommand):
             checked += 1
             live = _dec(user_totals(user, idx, _seen_ids(user))["score"])
             ledger = _dec(
-                ScoreEventItem.objects.filter(user=user)
-                .aggregate(s=Sum("points_delta"))["s"] or 0
+                ScoreEventItem.objects.filter(user=user).aggregate(
+                    s=Sum("points_delta")
+                )["s"]
+                or 0
             )
             try:
                 cache = _dec(user.score.total_score)
@@ -64,15 +76,22 @@ class Command(BaseCommand):
             if fix:
                 with transaction.atomic():
                     UserScore.objects.update_or_create(
-                        user=user, defaults={"total_score": live})
+                        user=user, defaults={"total_score": live}
+                    )
                     gap = live - ledger
                     if abs(gap) > tol:
                         ev = ScoreEvent.objects.create(
-                            kind=ScoreEvent.Kind.RECONCILE, actor=None,
-                            detail={"reason": "reconciliation sweep"})
+                            kind=ScoreEvent.Kind.RECONCILE,
+                            actor=None,
+                            detail={"reason": "reconciliation sweep"},
+                        )
                         ScoreEventItem.objects.create(
-                            event=ev, user=user, points_delta=gap,
-                            total_after=live, created_at=ev.created_at)
+                            event=ev,
+                            user=user,
+                            points_delta=gap,
+                            total_after=live,
+                            created_at=ev.created_at,
+                        )
 
         style = self.style.SUCCESS if drifted == 0 else self.style.WARNING
         note = " (repaired)" if fix and drifted else ""

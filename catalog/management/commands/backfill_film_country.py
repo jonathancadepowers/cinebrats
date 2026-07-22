@@ -18,12 +18,18 @@ class Command(BaseCommand):
         updated = 0
         for film in Film.objects.all().order_by("release_date"):
             data = tmdb.get_movie(film.tmdb_id)
-            countries = [c["name"] for c in data.get("production_countries", []) if c.get("name")]
+            countries = [
+                c["name"] for c in data.get("production_countries", []) if c.get("name")
+            ]
             country = ", ".join(countries) or None
             if film.country != country:
                 film.country = country
                 film.save(update_fields=["country"])
                 updated += 1
-            self.stdout.write(f"{film.title} ({film.release_date.year}) — {country or '???'}")
+            self.stdout.write(
+                f"{film.title} ({film.release_date.year}) — {country or '???'}"
+            )
             time.sleep(0.1)
-        self.stdout.write(self.style.SUCCESS(f"Backfilled country for {updated} film(s)."))
+        self.stdout.write(
+            self.style.SUCCESS(f"Backfilled country for {updated} film(s).")
+        )

@@ -7,64 +7,92 @@ app_name = "siteadmin"
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("users/", views.users_list, name="users_list"),
-    path("users/<int:pk>/toggle-active/", views.user_toggle_active, name="user_toggle_active"),
+    path(
+        "users/<int:pk>/toggle-active/",
+        views.user_toggle_active,
+        name="user_toggle_active",
+    ),
     path("users/<int:pk>/delete/", views.user_delete, name="user_delete"),
-
-    path("profile-questions/", views.profile_questions_list, name="profile_questions_list"),
-    path("profile-questions/new/", views.profile_question_form, name="profile_question_create"),
-    path("profile-questions/<int:pk>/", views.profile_question_form, name="profile_question_edit"),
-    path("profile-questions/<int:pk>/delete/", views.profile_question_delete, name="profile_question_delete"),
-
+    path(
+        "profile-questions/",
+        views.profile_questions_list,
+        name="profile_questions_list",
+    ),
+    path(
+        "profile-questions/new/",
+        views.profile_question_form,
+        name="profile_question_create",
+    ),
+    path(
+        "profile-questions/<int:pk>/",
+        views.profile_question_form,
+        name="profile_question_edit",
+    ),
+    path(
+        "profile-questions/<int:pk>/delete/",
+        views.profile_question_delete,
+        name="profile_question_delete",
+    ),
     path("lenses/", views.lenses_list, name="lenses_list"),
     path("lenses/new/", views.lens_form, name="lens_create"),
     path("lenses/<int:pk>/", views.lens_form, name="lens_edit"),
     path("lenses/<int:pk>/delete/", views.lens_delete, name="lens_delete"),
-
     path("collections/", views.collections_list, name="collections_list"),
     path("collections/new/", views.collection_new, name="collection_create"),
-    path("collections/build/<int:pk>/", views.collection_build, name="collection_build"),
-    path("collections/build/<int:pk>/status/", views.collection_build_status, name="collection_build_status"),
+    path(
+        "collections/build/<int:pk>/", views.collection_build, name="collection_build"
+    ),
+    path(
+        "collections/build/<int:pk>/status/",
+        views.collection_build_status,
+        name="collection_build_status",
+    ),
     path("collections/<int:pk>/", views.collection_form, name="collection_edit"),
-    path("collections/<int:pk>/delete/", views.collection_delete, name="collection_delete"),
-
+    path(
+        "collections/<int:pk>/delete/",
+        views.collection_delete,
+        name="collection_delete",
+    ),
     path("films/", views.films_list, name="films_list"),
     path("films/add/", views.film_add, name="film_add"),
     path("films/sync/", views.film_sync, name="film_sync"),
     path("films/<int:pk>/refresh/", views.film_refresh, name="film_refresh"),
     path("films/<int:pk>/delete/", views.film_delete, name="film_delete"),
-    path("films/<int:pk>/collections/", views.film_collections, name="film_collections"),
-    path("films/<int:pk>/collections/add/", views.film_collection_add, name="film_collection_add"),
-    path("films/<int:pk>/collections/remove/", views.film_collection_remove, name="film_collection_remove"),
-
+    path(
+        "films/<int:pk>/collections/", views.film_collections, name="film_collections"
+    ),
+    path(
+        "films/<int:pk>/collections/add/",
+        views.film_collection_add,
+        name="film_collection_add",
+    ),
+    path(
+        "films/<int:pk>/collections/remove/",
+        views.film_collection_remove,
+        name="film_collection_remove",
+    ),
     path("llms/", views.llms_list, name="llms_list"),
     path("llms/new/", views.llm_form, name="llm_create"),
     path("llms/<int:pk>/", views.llm_form, name="llm_edit"),
     path("llms/<int:pk>/test/", views.llm_test, name="llm_test"),
     path("llms/<int:pk>/delete/", views.llm_delete, name="llm_delete"),
-
     path("prompts/", views.prompts_list, name="prompts_list"),
     path("prompts/new/", views.prompt_form, name="prompt_create"),
     path("prompts/<int:pk>/", views.prompt_form, name="prompt_edit"),
     path("prompts/<int:pk>/delete/", views.prompt_delete, name="prompt_delete"),
-
     path("exchanges/", views.exchanges_list, name="exchanges_list"),
     path("exchanges/<int:pk>/", views.exchange_detail, name="exchange_detail"),
-
     path("scoring/", views.scoring_weights, name="scoring_weights"),
-
     path("jobs/", views.jobs_list, name="jobs_list"),
     path("jobs/<str:name>/run/", views.job_run, name="job_run"),
-
     path("settings/", views.settings_list, name="settings_list"),
     path("settings/new/", views.setting_form, name="setting_create"),
     path("settings/<int:pk>/", views.setting_form, name="setting_edit"),
     path("settings/<int:pk>/delete/", views.setting_delete, name="setting_delete"),
-
     path("banners/", views.hero_images_list, name="hero_images_list"),
     path("banners/new/", views.hero_image_form, name="hero_image_create"),
     path("banners/<int:pk>/", views.hero_image_form, name="hero_image_edit"),
     path("banners/<int:pk>/delete/", views.hero_image_delete, name="hero_image_delete"),
-
     path("guide/", views.faqs_list, name="faqs_list"),
     path("guide/new/", views.faq_form, name="faq_create"),
     path("guide/<int:pk>/", views.faq_form, name="faq_edit"),

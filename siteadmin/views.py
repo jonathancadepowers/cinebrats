@@ -1,12 +1,15 @@
 """Staff-only admin console (separate from Django's built-in admin and from the
 public site). Bootstrap UI, sidebar layout."""
+
 from datetime import timedelta
 from functools import wraps
+from io import StringIO
 
 from allauth.socialaccount.models import SocialAccount
 from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.core.management import call_command, get_commands, load_command_class
 from django.core.paginator import Paginator
 from django.db.models import Count, ProtectedError, Q
 from django.http import JsonResponse
@@ -19,11 +22,12 @@ from ai.lenses import LENSES
 from ai.models import LLM, Orchestration, Prompt
 from catalog import tmdb
 from catalog.models import Collection, CollectionFilm, Film, HeroImage, Lens
-from ops.models import Faq, Setting
+from ops.models import Faq, Log, Setting
 from scoring.models import ScoringWeightsVersion
 from scoring.scoring import catalog_stats, example_values
 
 User = get_user_model()
+
 
 # Console access is limited to staff accounts. Anonymous users are sent to the
 # homepage (sign-in); a signed-in non-staff user is redirected to their /canon
@@ -36,6 +40,7 @@ def staff_required(view):
         if not (request.user.is_active and request.user.is_staff):
             return redirect("canon")
         return view(request, *args, **kwargs)
+
     return _wrapped
 
 
@@ -51,6 +56,7 @@ def dashboard(request):
 
 
 # ---------------------------------------------------------------- Users --------
+
 
 @staff_required
 def users_list(request):
@@ -95,6 +101,7 @@ def user_delete(request, pk):
 
 # ----------------------------------------------------- Profile questions -------
 
+
 class ProfileQuestionForm(forms.ModelForm):
     class Meta:
         model = ProfileQuestion
@@ -107,9 +114,8 @@ class ProfileQuestionForm(forms.ModelForm):
 
 @staff_required
 def profile_questions_list(request):
-    questions = (
-        ProfileQuestion.objects.annotate(nanswers=Count("answers"))
-        .order_by("type", "question")
+    questions = ProfileQuestion.objects.annotate(nanswers=Count("answers")).order_by(
+        "type", "question"
     )
     return render(
         request, "siteadmin/profile_questions_list.html", {"questions": questions}
@@ -140,12 +146,13 @@ def profile_question_form(request, pk=None):
 def profile_question_delete(request, pk):
     obj = get_object_or_404(ProfileQuestion, pk=pk)
     label = obj.question
-    obj.delete()   # cascades any user answers to this question
+    obj.delete()  # cascades any user answers to this question
     messages.success(request, f"Deleted question “{label}.”")
     return redirect("siteadmin:profile_questions_list")
 
 
 # --------------------------------------------------------------- Lenses --------
+
 
 class LensForm(forms.ModelForm):
     class Meta:
@@ -171,7 +178,9 @@ def lens_form(request, pk=None):
         form = LensForm(request.POST, instance=obj)
         if form.is_valid():
             saved = form.save()
-            messages.success(request, f"{'Saved' if pk else 'Created'} lens “{saved.name}.”")
+            messages.success(
+                request, f"{'Saved' if pk else 'Created'} lens “{saved.name}.”"
+            )
             return redirect("siteadmin:lenses_list")
         messages.error(request, "Please fix the errors below.")
     else:
@@ -197,19 +206,29 @@ def lens_delete(request, pk):
 
 # ----------------------------------------------------------- Collections -------
 
+
 class CollectionForm(forms.ModelForm):
     class Meta:
         model = Collection
         # Direct properties only. A Collection connects to exactly one Lens
         # (required FK, single-select) — never zero, never many. Its child
         # film memberships are managed elsewhere.
-        fields = ["lens", "name", "slug", "description", "short_description", "is_spine"]
+        fields = [
+            "lens",
+            "name",
+            "slug",
+            "description",
+            "short_description",
+            "is_spine",
+        ]
         widgets = {
             "lens": forms.Select(attrs={"class": "form-select"}),
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "slug": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 5}),
-            "short_description": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+            "short_description": forms.Textarea(
+                attrs={"class": "form-control", "rows": 2}
+            ),
             "is_spine": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
         labels = {
@@ -242,6 +261,7 @@ class CollectionForm(forms.ModelForm):
 @staff_required
 def collections_list(request):
     from ai.pipeline import reap_stalled_builds
+
     # Clear out any builds whose worker thread died so they don't linger as
     # "Processing" rows forever.
     reap_stalled_builds()
@@ -287,18 +307,25 @@ class CollectionBuildForm(forms.Form):
     carries every lens's inputs (namespaced ``<slug>__<key>``); the template
     reveals only the selected lens's group; clean() enforces that lens's
     required fields; values_for_lens() returns the pipeline's values dict."""
-    lens = forms.ChoiceField(widget=forms.Select(attrs={"class": "form-select", "id": "id_lens"}))
+
+    lens = forms.ChoiceField(
+        widget=forms.Select(attrs={"class": "form-select", "id": "id_lens"})
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        names = {l.slug: l.name for l in Lens.objects.filter(slug__in=LENSES.keys())}
+        names = {
+            lens.slug: lens.name for lens in Lens.objects.filter(slug__in=LENSES.keys())
+        }
         self.fields["lens"].choices = [("", "— Choose a Lens —")] + [
             (slug, names.get(slug, slug.title())) for slug in LENSES if slug in names
         ]
         for slug, cfg in LENSES.items():
             for f in cfg["fields"]:
                 self.fields[f"{slug}__{f['key']}"] = forms.CharField(
-                    required=False, label=f["label"], widget=self._widget(slug, f),
+                    required=False,
+                    label=f["label"],
+                    widget=self._widget(slug, f),
                     initial=f.get("default"),
                 )
 
@@ -321,7 +348,10 @@ class CollectionBuildForm(forms.Form):
             self.add_error("lens", "This lens can't be built yet.")
         if cfg:
             for f in cfg["fields"]:
-                if f["required"] and not (cleaned.get(f"{slug}__{f['key']}") or "").strip():
+                if (
+                    f["required"]
+                    and not (cleaned.get(f"{slug}__{f['key']}") or "").strip()
+                ):
                     self.add_error(f"{slug}__{f['key']}", "This field is required.")
         return cleaned
 
@@ -362,8 +392,11 @@ def collection_new(request):
         messages.error(request, "Please fix the errors below.")
     else:
         form = CollectionBuildForm()
-    return render(request, "siteadmin/collection_new.html",
-                  {"form": form, "field_groups": _collection_build_groups(form)})
+    return render(
+        request,
+        "siteadmin/collection_new.html",
+        {"form": form, "field_groups": _collection_build_groups(form)},
+    )
 
 
 @staff_required
@@ -371,6 +404,7 @@ def collection_build(request, pk):
     """The live build page. While running, it polls collection_build_status and
     renders progress; once terminal it renders the summary or the error."""
     from ai.pipeline import reap_stalled_builds
+
     reap_stalled_builds(pk=pk)
     orch = get_object_or_404(Orchestration, pk=pk)
     terminal = orch.status in (
@@ -378,17 +412,22 @@ def collection_build(request, pk):
         Orchestration.Status.FAILED,
         Orchestration.Status.REJECTED,
     )
-    return render(request, "siteadmin/collection_build.html", {
-        "orch": orch,
-        "terminal": terminal,
-        "result": orch.result or {},
-    })
+    return render(
+        request,
+        "siteadmin/collection_build.html",
+        {
+            "orch": orch,
+            "terminal": terminal,
+            "result": orch.result or {},
+        },
+    )
 
 
 @staff_required
 def collection_build_status(request, pk):
     """JSON poll endpoint for the build page."""
     from ai.pipeline import reap_stalled_builds
+
     # Self-heal: if this build's worker thread died (process restart mid-run), the
     # poll is what notices — reap it so the page stops spinning and shows why.
     reap_stalled_builds(pk=pk)
@@ -398,13 +437,15 @@ def collection_build_status(request, pk):
         Orchestration.Status.FAILED,
         Orchestration.Status.REJECTED,
     )
-    return JsonResponse({
-        "terminal": terminal,
-        "status": orch.status,
-        "status_display": orch.get_status_display(),
-        "progress": orch.progress or [],
-        "error": orch.error,
-    })
+    return JsonResponse(
+        {
+            "terminal": terminal,
+            "status": orch.status,
+            "status_display": orch.get_status_display(),
+            "progress": orch.progress or [],
+            "error": orch.error,
+        }
+    )
 
 
 @staff_required
@@ -421,9 +462,7 @@ def collection_form(request, pk=None):
         messages.error(request, "Please fix the errors below.")
     else:
         form = CollectionForm(instance=obj)
-    return render(
-        request, "siteadmin/collection_form.html", {"form": form, "obj": obj}
-    )
+    return render(request, "siteadmin/collection_form.html", {"form": form, "obj": obj})
 
 
 @staff_required
@@ -432,6 +471,7 @@ def collection_delete(request, pk):
     obj = get_object_or_404(Collection, pk=pk)
     name = obj.name
     from scoring.mutations import delete_collection
+
     delete_collection(obj, actor=request.user)
     messages.success(request, f"Deleted collection “{name}.”")
     return redirect("siteadmin:collections_list")
@@ -484,17 +524,20 @@ def film_add(request):
                 tmdb_id__in=[r.get("id") for r in raw if r.get("id")]
             ).values_list("tmdb_id", flat=True)
         )
-        for r in raw:
-            results.append({
+        results.extend(
+            {
                 "tmdb_id": r.get("id"),
                 "title": r.get("title") or r.get("original_title") or "",
                 "year": (r.get("release_date") or "")[:4],
                 "poster_url": (
                     f"https://image.tmdb.org/t/p/w92{r.get('poster_path')}"
-                    if r.get("poster_path") else ""
+                    if r.get("poster_path")
+                    else ""
                 ),
                 "in_db": r.get("id") in existing,
-            })
+            }
+            for r in raw
+        )
     return render(
         request, "siteadmin/film_add.html", {"q": q, "results": results, "error": error}
     )
@@ -562,20 +605,22 @@ def film_collections(request, pk):
         .exclude(pk__in=in_ids)
         .order_by("lens__name", "name")
     )
-    return JsonResponse({
-        "film_title": film.title,
-        "memberships": [
-            {
-                "id": m.collection_id,
-                "name": m.collection.name,
-                "lens": m.collection.lens.name,
-            }
-            for m in memberships
-        ],
-        "available": [
-            {"id": c.pk, "name": c.name, "lens": c.lens.name} for c in available
-        ],
-    })
+    return JsonResponse(
+        {
+            "film_title": film.title,
+            "memberships": [
+                {
+                    "id": m.collection_id,
+                    "name": m.collection.name,
+                    "lens": m.collection.lens.name,
+                }
+                for m in memberships
+            ],
+            "available": [
+                {"id": c.pk, "name": c.name, "lens": c.lens.name} for c in available
+            ],
+        }
+    )
 
 
 @staff_required
@@ -584,6 +629,7 @@ def film_collection_add(request, pk):
     film = get_object_or_404(Film, pk=pk)
     col = get_object_or_404(Collection, pk=request.POST.get("collection"))
     from scoring.mutations import add_membership
+
     add_membership(col, film, actor=request.user)
     return JsonResponse({"ok": True})
 
@@ -594,6 +640,7 @@ def film_collection_remove(request, pk):
     film = get_object_or_404(Film, pk=pk)
     col = get_object_or_404(Collection, pk=request.POST.get("collection"))
     from scoring.mutations import remove_membership
+
     remove_membership(col, film, actor=request.user)
     return JsonResponse({"ok": True})
 
@@ -601,6 +648,7 @@ def film_collection_remove(request, pk):
 # ------------------------------------------------------------------ LLMs --------
 # The models we call in the AI pipeline — one row per platform, looked up by
 # platform. Editing `model` here upgrades that step with no code change.
+
 
 class LLMForm(forms.ModelForm):
     class Meta:
@@ -700,6 +748,7 @@ def llm_delete(request, pk):
 # Editable LLM prompts — no prompt text is hardcoded in source; the pipeline
 # loads them by name at runtime.
 
+
 class PromptForm(forms.ModelForm):
     class Meta:
         model = Prompt
@@ -735,7 +784,9 @@ class PromptForm(forms.ModelForm):
 
 @staff_required
 def prompts_list(request):
-    prompts = Prompt.objects.select_related("primary_llm", "secondary_llm").order_by("name")
+    prompts = Prompt.objects.select_related("primary_llm", "secondary_llm").order_by(
+        "name"
+    )
     return render(request, "siteadmin/prompts_list.html", {"prompts": prompts})
 
 
@@ -821,20 +872,34 @@ def exchange_detail(request, pk):
 
 # ── Scoring weights ──────────────────────────────────────────────────────────
 _WEIGHT_FIELDS = [
-    "base_z", "movement_weight", "list_weight", "spine_premium",
-    "completion_auteur", "completion_movement", "completion_list", "completion_spine",
+    "base_z",
+    "movement_weight",
+    "list_weight",
+    "spine_premium",
+    "completion_auteur",
+    "completion_movement",
+    "completion_list",
+    "completion_spine",
 ]
 
 
 class ScoringWeightsForm(forms.ModelForm):
     class Meta:
         model = ScoringWeightsVersion
-        fields = _WEIGHT_FIELDS + ["note"]
+        fields = [*_WEIGHT_FIELDS, "note"]
         widgets = {
-            **{f: forms.NumberInput(attrs={"class": "form-control", "step": "any", "min": "0"})
-               for f in _WEIGHT_FIELDS},
-            "note": forms.TextInput(attrs={"class": "form-control",
-                                           "placeholder": "why this recalibration (optional)"}),
+            **{
+                f: forms.NumberInput(
+                    attrs={"class": "form-control", "step": "any", "min": "0"}
+                )
+                for f in _WEIGHT_FIELDS
+            },
+            "note": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "why this recalibration (optional)",
+                }
+            ),
         }
 
 
@@ -845,22 +910,31 @@ def scoring_weights(request):
     ledger via the service layer. Shows a live ceiling/example preview."""
     current = ScoringWeightsVersion.current()
     if request.method == "POST":
-        form = ScoringWeightsForm(request.POST)   # a new version, not an edit
+        form = ScoringWeightsForm(request.POST)  # a new version, not an edit
         if form.is_valid():
             from scoring.mutations import apply_weights
+
             apply_weights(form.cleaned_data, actor=request.user)
-            messages.success(request, "New weights version saved — scores recalibrated.")
+            messages.success(
+                request, "New weights version saved — scores recalibrated."
+            )
             return redirect("siteadmin:scoring_weights")
         messages.error(request, "Please fix the errors below.")
     else:
-        form = ScoringWeightsForm(initial={f: getattr(current, f) for f in _WEIGHT_FIELDS})
+        form = ScoringWeightsForm(
+            initial={f: getattr(current, f) for f in _WEIGHT_FIELDS}
+        )
 
     stats = catalog_stats()
-    return render(request, "siteadmin/scoring_weights.html", {
-        "form": form,
-        "stats": stats,
-        "example": example_values(),
-    })
+    return render(
+        request,
+        "siteadmin/scoring_weights.html",
+        {
+            "form": form,
+            "stats": stats,
+            "example": example_values(),
+        },
+    )
 
 
 # ── General settings (key/value) ─────────────────────────────────────────────
@@ -869,12 +943,14 @@ class SettingForm(forms.ModelForm):
         model = Setting
         fields = ["key", "value"]
         widgets = {
-            "key": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. canon_hero_titles"}),
+            "key": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g. canon_hero_titles"}
+            ),
             "value": forms.Textarea(attrs={"class": "form-control", "rows": 6}),
         }
         help_texts = {
             "value": "Free text. For a multi-value key, add one value per line. Leading "
-                     "and trailing white spaces are stripped.",
+            "and trailing white spaces are stripped.",
         }
 
 
@@ -891,7 +967,9 @@ def setting_form(request, pk=None):
         form = SettingForm(request.POST, instance=obj)
         if form.is_valid():
             saved = form.save()
-            messages.success(request, f"{'Saved' if pk else 'Created'} setting “{saved.key}.”")
+            messages.success(
+                request, f"{'Saved' if pk else 'Created'} setting “{saved.key}.”"
+            )
             return redirect("siteadmin:settings_list")
         messages.error(request, "Please fix the errors below.")
     else:
@@ -915,12 +993,6 @@ def setting_delete(request, pk):
 # management command shows up here automatically; Django/third-party commands
 # (migrate, flush, …) are never listed. Each run is captured and logged to
 # ops.Log so the page can show a "last run" per job.
-
-from io import StringIO
-
-from django.core.management import call_command, get_commands, load_command_class
-
-from ops.models import Log
 
 # Only surface commands defined by these (project) apps.
 _JOB_APPS = {"accounts", "catalog", "scoring", "ops", "ai", "siteadmin"}
@@ -992,8 +1064,10 @@ class HeroImageForm(forms.ModelForm):
                 attrs={"class": "form-control", "accept": "image/*"}
             ),
             "credit": forms.TextInput(
-                attrs={"class": "form-control",
-                       "placeholder": "The Cabinet of Dr. Caligari · 1920"}
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "The Cabinet of Dr. Caligari · 1920",
+                }
             ),
             "alt": forms.TextInput(attrs={"class": "form-control"}),
             "focus": forms.TextInput(
@@ -1056,8 +1130,11 @@ class FaqForm(forms.ModelForm):
             "question": forms.TextInput(attrs={"class": "form-control"}),
             "order": forms.NumberInput(attrs={"class": "form-control"}),
             "icon": forms.Textarea(
-                attrs={"class": "form-control font-monospace", "rows": 4,
-                       "placeholder": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" …>…</svg>"}
+                attrs={
+                    "class": "form-control font-monospace",
+                    "rows": 4,
+                    "placeholder": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" …>…</svg>',
+                }
             ),
             "answer": forms.Textarea(
                 attrs={"class": "form-control font-monospace", "rows": 24}

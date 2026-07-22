@@ -8,6 +8,14 @@ urlpatterns = [
     path("lenses/<int:pk>/edit/", views.LensUpdate.as_view(), name="lens_edit"),
     path("lenses/<int:pk>/delete/", views.LensDelete.as_view(), name="lens_delete"),
     path("collections/add/", views.CollectionCreate.as_view(), name="collection_add"),
-    path("collections/<int:pk>/edit/", views.CollectionUpdate.as_view(), name="collection_edit"),
-    path("collections/<int:pk>/delete/", views.CollectionDelete.as_view(), name="collection_delete"),
+    path(
+        "collections/<int:pk>/edit/",
+        views.CollectionUpdate.as_view(),
+        name="collection_edit",
+    ),
+    path(
+        "collections/<int:pk>/delete/",
+        views.CollectionDelete.as_view(),
+        name="collection_delete",
+    ),
 ]

@@ -15,6 +15,7 @@ editable in the admin console, where a change inserts a new version) — this
 module reads the *current* version live, so the score re-tunes the moment a new
 version lands. Only the formula's *shape* is fixed here.
 """
+
 from collections import defaultdict
 from math import sqrt
 from types import SimpleNamespace
@@ -22,6 +23,7 @@ from types import SimpleNamespace
 from django.core.cache import cache
 
 from catalog.models import Collection, CollectionFilm, Film
+
 from .models import CanonVersion, ScoringWeightsVersion
 
 # The shared per-film value index is identical for every user and changes only on
@@ -31,8 +33,14 @@ from .models import CanonVersion, ScoringWeightsVersion
 _CANON_INDEX_TTL = 60 * 60 * 12  # 12h
 
 _WEIGHT_FIELDS = (
-    "base_z", "movement_weight", "list_weight", "spine_premium",
-    "completion_auteur", "completion_movement", "completion_list", "completion_spine",
+    "base_z",
+    "movement_weight",
+    "list_weight",
+    "spine_premium",
+    "completion_auteur",
+    "completion_movement",
+    "completion_list",
+    "completion_spine",
 )
 
 
@@ -74,13 +82,25 @@ def catalog_index():
     wv = ScoringWeightsVersion.current()
     # A picklable snapshot (not the model instance) so the whole index caches
     # cleanly; attribute access (w.base_z, w.completion_spine, …) is preserved.
-    w = SimpleNamespace(**{f: getattr(wv, f) for f in _WEIGHT_FIELDS},
-                        version_id=wv.pk)
+    w = SimpleNamespace(**{f: getattr(wv, f) for f in _WEIGHT_FIELDS}, version_id=wv.pk)
     rows = CollectionFilm.objects.values_list(
-        "film_id", "collection_id", "collection__lens__slug", "collection__is_spine",
+        "film_id",
+        "collection_id",
+        "collection__lens__slug",
+        "collection__is_spine",
     )
-    mov, lst, spine, centrality = defaultdict(int), defaultdict(int), defaultdict(bool), defaultdict(int)
-    coll_size, coll_lens, coll_spine, coll_films = defaultdict(int), {}, {}, defaultdict(set)
+    mov, lst, spine, centrality = (
+        defaultdict(int),
+        defaultdict(int),
+        defaultdict(bool),
+        defaultdict(int),
+    )
+    coll_size, coll_lens, coll_spine, coll_films = (
+        defaultdict(int),
+        {},
+        {},
+        defaultdict(set),
+    )
     for fid, cid, slug, is_spine in rows:
         centrality[fid] += 1
         coll_size[cid] += 1
@@ -96,8 +116,10 @@ def catalog_index():
 
     film_ids = set(Film.objects.values_list("id", flat=True))
     value = {
-        fid: w.base_z + w.movement_weight * sqrt(mov[fid])
-        + w.list_weight * sqrt(lst[fid]) + (w.spine_premium if spine[fid] else 0.0)
+        fid: w.base_z
+        + w.movement_weight * sqrt(mov[fid])
+        + w.list_weight * sqrt(lst[fid])
+        + (w.spine_premium if spine[fid] else 0.0)
         for fid in film_ids
     }
     max_score = sum(value.values()) + sum(
@@ -105,14 +127,21 @@ def catalog_index():
         for cid in coll_size
     )
     return {
-        "weights": w, "value": value, "centrality": centrality, "film_ids": film_ids,
-        "coll_size": coll_size, "coll_lens": coll_lens, "coll_spine": coll_spine,
-        "coll_films": coll_films, "max_score": max_score,
+        "weights": w,
+        "value": value,
+        "centrality": centrality,
+        "film_ids": film_ids,
+        "coll_size": coll_size,
+        "coll_lens": coll_lens,
+        "coll_spine": coll_spine,
+        "coll_films": coll_films,
+        "max_score": max_score,
     }
 
 
 def _seen_ids(user):
     from accounts.models import UserFilm
+
     return set(UserFilm.objects.filter(user=user).values_list("film_id", flat=True))
 
 
@@ -127,8 +156,10 @@ def user_totals(user, idx=None, seen=None):
     completion_points = 0.0
     completed = 0
     for cid, size in idx["coll_size"].items():
-        if size and idx["coll_films"][cid] <= seen:      # every real film seen
-            completion_points += _completion_weight(w, idx["coll_lens"][cid], idx["coll_spine"][cid]) * sqrt(size)
+        if size and idx["coll_films"][cid] <= seen:  # every real film seen
+            completion_points += _completion_weight(
+                w, idx["coll_lens"][cid], idx["coll_spine"][cid]
+            ) * sqrt(size)
             completed += 1
 
     total = film_points + completion_points
@@ -157,7 +188,9 @@ def collection_worth(idx, cid):
     if not films:
         return 0.0
     fp = sum(idx["value"].get(fid, w.base_z) for fid in films)
-    cb = _completion_weight(w, idx["coll_lens"].get(cid, ""), idx["coll_spine"].get(cid, False)) * sqrt(len(films))
+    cb = _completion_weight(
+        w, idx["coll_lens"].get(cid, ""), idx["coll_spine"].get(cid, False)
+    ) * sqrt(len(films))
     return fp + cb
 
 
@@ -171,7 +204,9 @@ def points_to_finish(idx, cid, seen):
     if not unseen:
         return 0.0
     gain = sum(idx["value"].get(fid, w.base_z) for fid in unseen)
-    gain += _completion_weight(w, idx["coll_lens"].get(cid, ""), idx["coll_spine"].get(cid, False)) * sqrt(len(films))
+    gain += _completion_weight(
+        w, idx["coll_lens"].get(cid, ""), idx["coll_spine"].get(cid, False)
+    ) * sqrt(len(films))
     return gain
 
 
@@ -179,14 +214,17 @@ def goal_progress(user, seen=None):
     """Percent of films across the user's goal Collections they've seen ("—" when
     no goals). Real memberships only."""
     from accounts.models import Goal
+
     seen = seen if seen is not None else _seen_ids(user)
-    goal_col_ids = set(Goal.objects.filter(user=user).values_list("collection_id", flat=True))
+    goal_col_ids = set(
+        Goal.objects.filter(user=user).values_list("collection_id", flat=True)
+    )
     if not goal_col_ids:
         return "—"
     goal_film_ids = set(
-        CollectionFilm.objects.filter(
-            collection_id__in=goal_col_ids
-        ).values_list("film_id", flat=True)
+        CollectionFilm.objects.filter(collection_id__in=goal_col_ids).values_list(
+            "film_id", flat=True
+        )
     )
     if not goal_film_ids:
         return "0%"
@@ -201,8 +239,11 @@ def user_score(user):
 
 # Fallback ladder if the "cinephilia_tiers" Setting is missing/empty.
 _DEFAULT_TIER_LADDER = [
-    (2, "Encyclopedic"), (10, "Devout"), (25, "Well-Versed"),
-    (50, "Conversant"), (100, "Curious"),
+    (2, "Encyclopedic"),
+    (10, "Devout"),
+    (25, "Well-Versed"),
+    (50, "Conversant"),
+    (100, "Curious"),
 ]
 
 
@@ -258,9 +299,7 @@ def percentile_and_tier(user, score=None):
     top_pct = max(1, 100 - ahead_pct)
     # exact "top fraction" (at-or-above / total) drives the tier cutoff match
     exact_top = 100.0 * (total - below) / total
-    tier_label = next(
-        (label for pct, label in tier_ladder() if exact_top <= pct), None
-    )
+    tier_label = next((label for pct, label in tier_ladder() if exact_top <= pct), None)
     return top_pct, ahead_pct, tier_label
 
 
@@ -304,7 +343,11 @@ def example_values():
     def size(c):
         return c.memberships.count() if c else 0
 
-    docs = Collection.objects.filter(lens__slug="lists", is_spine=False).order_by("id").first()
+    docs = (
+        Collection.objects.filter(lens__slug="lists", is_spine=False)
+        .order_by("id")
+        .first()
+    )
     spine_col = Collection.objects.filter(is_spine=True).first()
     docs_size = size(docs) or 25
     spine_size = size(spine_col) or 100
@@ -312,7 +355,9 @@ def example_values():
     return {
         # per-film values (synthetic shapes matching the named example films)
         "ordinary": fmt(w.base_z),
-        "movement_spine": fmt(w.base_z + w.movement_weight + w.list_weight + w.spine_premium),
+        "movement_spine": fmt(
+            w.base_z + w.movement_weight + w.list_weight + w.spine_premium
+        ),
         "two_lists_spine": fmt(w.base_z + w.list_weight * sqrt(2) + w.spine_premium),
         # completion bonuses at real collection sizes
         "docs_size": docs_size,

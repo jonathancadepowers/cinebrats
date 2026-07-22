@@ -19,6 +19,7 @@ The current score stays a pure function of state; this layer keeps the ledger an
 cache in lockstep with it. If they ever diverge, the live compute wins and
 ``recompute_scores`` / ``reconcile_ledger`` repair the derived tables.
 """
+
 from decimal import Decimal
 from math import sqrt
 
@@ -26,14 +27,19 @@ from django.db import connection, transaction
 
 from accounts.models import UserFilm
 from catalog.models import Collection, CollectionFilm
+
 from .models import (
-    CanonVersion, ScoreEvent, ScoreEventItem, ScoringWeightsVersion, UserScore,
+    CanonVersion,
+    ScoreEvent,
+    ScoreEventItem,
+    ScoringWeightsVersion,
+    UserScore,
 )
 from .scoring import (
     _completion_weight,
+    bump_canon_version,
     catalog_index,
     get_canon_index,
-    bump_canon_version,
     user_totals,
 )
 
@@ -53,6 +59,7 @@ def _dec(x):
 # race. Both sides take the canon lock FIRST (before any per-user lock) so the
 # lock order is always canon → user, which can't deadlock.
 
+
 def _lock_canon(mode):
     CanonVersion.objects.get_or_create(id=1)
     table = CanonVersion._meta.db_table
@@ -61,6 +68,7 @@ def _lock_canon(mode):
 
 
 # --- low-level per-user ledger + cache writes (caller holds the transaction) ---
+
 
 def _seen_ids(user_id):
     return set(
@@ -90,8 +98,10 @@ def _lock_prior_total(user_id):
 
 def _append_item(event, user_id, delta, total_after):
     ScoreEventItem.objects.create(
-        event=event, user_id=user_id,
-        points_delta=_dec(delta), total_after=_dec(total_after),
+        event=event,
+        user_id=user_id,
+        points_delta=_dec(delta),
+        total_after=_dec(total_after),
         created_at=event.created_at,
     )
 
@@ -103,23 +113,26 @@ def _set_total(row, total):
 
 # --- user actions (synchronous) ------------------------------------------------
 
+
 @transaction.atomic
 def log_film(user, film, rating):
     """Mark ``film`` seen for ``user`` at ``rating``. Emits a ``film_logged``
     event plus a separate ``collection_completed`` event for any collection this
     finishes. Re-logging an already-seen film only updates the rating (no score
     event). Returns the list of ScoreEvents written."""
-    _lock_canon("SHARE")   # before the per-user lock (canon → user order)
+    _lock_canon("SHARE")  # before the per-user lock (canon → user order)
     row, prior = _lock_prior_total(user.pk)
     idx = get_canon_index()
     seen_before = _seen_ids(user.pk)
     completed_before = set(_completed_bonuses(idx, seen_before))
 
     _, created = UserFilm.objects.update_or_create(
-        user=user, film=film, defaults={"rating": rating},
+        user=user,
+        film=film,
+        defaults={"rating": rating},
     )
     if not created:
-        return []   # rating-only change — not a score event
+        return []  # rating-only change — not a score event
 
     seen_after = seen_before | {film.id}
     completed_after = _completed_bonuses(idx, seen_after)
@@ -129,7 +142,9 @@ def log_film(user, film, rating):
     film_value = idx["value"].get(film.id, idx["weights"].base_z)
     running += film_value
     ev = ScoreEvent.objects.create(
-        kind=ScoreEvent.Kind.FILM_LOGGED, actor=user, film=film,
+        kind=ScoreEvent.Kind.FILM_LOGGED,
+        actor=user,
+        film=film,
         weights_version_id=idx["weights"].version_id,
         detail={"film": film.title, "value": round(film_value, 4)},
     )
@@ -141,7 +156,9 @@ def log_film(user, film, rating):
         running += bonus
         col = Collection.objects.filter(pk=cid).first()
         ev = ScoreEvent.objects.create(
-            kind=ScoreEvent.Kind.COLLECTION_COMPLETED, actor=user, collection_id=cid,
+            kind=ScoreEvent.Kind.COLLECTION_COMPLETED,
+            actor=user,
+            collection_id=cid,
             weights_version_id=idx["weights"].version_id,
             detail={"collection": col.name if col else "", "bonus": round(bonus, 4)},
         )
@@ -162,7 +179,7 @@ def unlog_film(user, film):
     idx = get_canon_index()
     seen_before = _seen_ids(user.pk)
     if film.id not in seen_before:
-        return []   # wasn't seen — nothing to do
+        return []  # wasn't seen — nothing to do
 
     completed_before = _completed_bonuses(idx, seen_before)
     UserFilm.objects.filter(user=user, film=film).delete()
@@ -175,7 +192,9 @@ def unlog_film(user, film):
     film_value = idx["value"].get(film.id, idx["weights"].base_z)
     running -= film_value
     ev = ScoreEvent.objects.create(
-        kind=ScoreEvent.Kind.FILM_UNLOGGED, actor=user, film=film,
+        kind=ScoreEvent.Kind.FILM_UNLOGGED,
+        actor=user,
+        film=film,
         weights_version_id=idx["weights"].version_id,
         detail={"film": film.title, "value": round(film_value, 4)},
     )
@@ -187,7 +206,9 @@ def unlog_film(user, film):
         running -= bonus
         col = Collection.objects.filter(pk=cid).first()
         ev = ScoreEvent.objects.create(
-            kind=ScoreEvent.Kind.COLLECTION_UNCOMPLETED, actor=user, collection_id=cid,
+            kind=ScoreEvent.Kind.COLLECTION_UNCOMPLETED,
+            actor=user,
+            collection_id=cid,
             weights_version_id=idx["weights"].version_id,
             detail={"collection": col.name if col else "", "bonus": round(bonus, 4)},
         )
@@ -199,6 +220,7 @@ def unlog_film(user, film):
 
 
 # --- editorial changes (fan out, self-correcting deltas) -----------------------
+
 
 def _fan_out(event, idx, candidate_user_ids):
     """For each candidate user, recompute their correct total under ``idx`` and
@@ -222,8 +244,9 @@ def user_totals_score(user_id, idx, seen):
     """A user's correct total under ``idx`` (float). Thin wrapper so fan-out
     doesn't need a User instance."""
     from django.contrib.auth import get_user_model
+
     User = get_user_model()
-    user = User(pk=user_id)   # user_totals only needs .pk-scoped queries via seen
+    user = User(pk=user_id)  # user_totals only needs .pk-scoped queries via seen
     return user_totals(user, idx, seen)["score"]
 
 
@@ -232,18 +255,23 @@ def add_membership(collection, film, actor=None):
     """Add ``film`` to ``collection`` (editorial). Raises the film's value for
     everyone who's seen it and re-scores completion for the collection. One
     ``membership_added`` event + a fan-out item per affected user."""
-    _lock_canon("UPDATE")   # serialize against in-flight logs
+    _lock_canon("UPDATE")  # serialize against in-flight logs
     CollectionFilm.objects.get_or_create(collection=collection, film=film)
     bump_canon_version()
-    idx = catalog_index()   # fresh (uncached) — reflects the new membership
+    idx = catalog_index()  # fresh (uncached) — reflects the new membership
     after_film_ids = list(
-        CollectionFilm.objects.filter(collection=collection).values_list("film_id", flat=True)
+        CollectionFilm.objects.filter(collection=collection).values_list(
+            "film_id", flat=True
+        )
     )
-    candidates = UserFilm.objects.filter(
-        film_id__in=after_film_ids
-    ).values_list("user_id", flat=True)
+    candidates = UserFilm.objects.filter(film_id__in=after_film_ids).values_list(
+        "user_id", flat=True
+    )
     event = ScoreEvent.objects.create(
-        kind=ScoreEvent.Kind.MEMBERSHIP_ADDED, actor=actor, film=film, collection=collection,
+        kind=ScoreEvent.Kind.MEMBERSHIP_ADDED,
+        actor=actor,
+        film=film,
+        collection=collection,
         weights_version_id=idx["weights"].version_id,
         detail={"film": film.title, "collection": collection.name},
     )
@@ -257,16 +285,21 @@ def remove_membership(collection, film, actor=None):
     film's value for seen-users and can complete the collection for near-finishers."""
     _lock_canon("UPDATE")
     before_film_ids = list(
-        CollectionFilm.objects.filter(collection=collection).values_list("film_id", flat=True)
+        CollectionFilm.objects.filter(collection=collection).values_list(
+            "film_id", flat=True
+        )
     )
     CollectionFilm.objects.filter(collection=collection, film=film).delete()
     bump_canon_version()
     idx = catalog_index()
-    candidates = UserFilm.objects.filter(
-        film_id__in=before_film_ids
-    ).values_list("user_id", flat=True)
+    candidates = UserFilm.objects.filter(film_id__in=before_film_ids).values_list(
+        "user_id", flat=True
+    )
     event = ScoreEvent.objects.create(
-        kind=ScoreEvent.Kind.MEMBERSHIP_REMOVED, actor=actor, film=film, collection=collection,
+        kind=ScoreEvent.Kind.MEMBERSHIP_REMOVED,
+        actor=actor,
+        film=film,
+        collection=collection,
         weights_version_id=idx["weights"].version_id,
         detail={"film": film.title, "collection": collection.name},
     )
@@ -280,7 +313,9 @@ def delete_collection(collection, actor=None):
     who'd seen any of its films (values drop; completers lose the bonus)."""
     _lock_canon("UPDATE")
     film_ids = list(
-        CollectionFilm.objects.filter(collection=collection).values_list("film_id", flat=True)
+        CollectionFilm.objects.filter(collection=collection).values_list(
+            "film_id", flat=True
+        )
     )
     name = collection.name
     candidates = list(
@@ -291,7 +326,8 @@ def delete_collection(collection, actor=None):
     bump_canon_version()
     idx = catalog_index()
     event = ScoreEvent.objects.create(
-        kind=ScoreEvent.Kind.COLLECTION_DELETED, actor=actor,
+        kind=ScoreEvent.Kind.COLLECTION_DELETED,
+        actor=actor,
         weights_version_id=idx["weights"].version_id,
         detail={"collection": name},
     )
@@ -307,13 +343,19 @@ def sync_collection_created(collection, actor=None):
     event to everyone who'd seen any of its films."""
     _lock_canon("UPDATE")
     film_ids = list(
-        CollectionFilm.objects.filter(collection=collection).values_list("film_id", flat=True)
+        CollectionFilm.objects.filter(collection=collection).values_list(
+            "film_id", flat=True
+        )
     )
     bump_canon_version()
     idx = catalog_index()
-    candidates = UserFilm.objects.filter(film_id__in=film_ids).values_list("user_id", flat=True)
+    candidates = UserFilm.objects.filter(film_id__in=film_ids).values_list(
+        "user_id", flat=True
+    )
     event = ScoreEvent.objects.create(
-        kind=ScoreEvent.Kind.MEMBERSHIP_ADDED, actor=actor, collection=collection,
+        kind=ScoreEvent.Kind.MEMBERSHIP_ADDED,
+        actor=actor,
+        collection=collection,
         weights_version_id=idx["weights"].version_id,
         detail={"collection": collection.name, "created": True, "films": len(film_ids)},
     )
@@ -335,7 +377,8 @@ def apply_weights(weights_dict, actor=None):
     idx = catalog_index()
     candidates = UserFilm.objects.values_list("user_id", flat=True).distinct()
     event = ScoreEvent.objects.create(
-        kind=ScoreEvent.Kind.WEIGHTS_CHANGED, actor=actor,
+        kind=ScoreEvent.Kind.WEIGHTS_CHANGED,
+        actor=actor,
         weights_version=version,
         detail={"note": version.note},
     )

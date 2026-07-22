@@ -5,6 +5,7 @@ newest first, paginated, and formats each row for display. Names come from the
 event's snapshotted ``detail`` (so they survive a later film/collection delete),
 falling back to the live FK.
 """
+
 from decimal import Decimal
 
 from django.urls import reverse
@@ -15,8 +16,10 @@ PER_PAGE = 20
 
 # kinds the *site* did to the user (vs. things the user did) — for styling.
 _EDITORIAL = {
-    ScoreEvent.Kind.MEMBERSHIP_ADDED, ScoreEvent.Kind.MEMBERSHIP_REMOVED,
-    ScoreEvent.Kind.COLLECTION_DELETED, ScoreEvent.Kind.WEIGHTS_CHANGED,
+    ScoreEvent.Kind.MEMBERSHIP_ADDED,
+    ScoreEvent.Kind.MEMBERSHIP_REMOVED,
+    ScoreEvent.Kind.COLLECTION_DELETED,
+    ScoreEvent.Kind.WEIGHTS_CHANGED,
     ScoreEvent.Kind.RECONCILE,
 }
 
@@ -24,21 +27,36 @@ _EDITORIAL = {
 def _label(ev):
     d = ev.detail or {}
     film = d.get("film") or (ev.film.title if ev.film_id and ev.film else "")
-    coll = d.get("collection") or (ev.collection.name if ev.collection_id and ev.collection else "")
+    coll = d.get("collection") or (
+        ev.collection.name if ev.collection_id and ev.collection else ""
+    )
     K = ScoreEvent.Kind
     return {
-        K.FILM_LOGGED: film or "A film",   # icon carries "logged"; don't repeat it
+        K.FILM_LOGGED: film or "A film",  # icon carries "logged"; don't repeat it
         K.FILM_UNLOGGED: f"Unlogged {film}" if film else "Unlogged a film",
-        K.COLLECTION_COMPLETED: f"Completed {coll}" if coll else "Completed a collection",
-        K.COLLECTION_UNCOMPLETED: f"Un-completed {coll}" if coll else "Un-completed a collection",
+        K.COLLECTION_COMPLETED: f"Completed {coll}"
+        if coll
+        else "Completed a collection",
+        K.COLLECTION_UNCOMPLETED: f"Un-completed {coll}"
+        if coll
+        else "Un-completed a collection",
         K.MEMBERSHIP_ADDED: (
-            f"“{coll}” added to the canon" if d.get("created")
-            else (f"{film} added to “{coll}”" if film and coll else "A film was added to a collection")
+            f"“{coll}” added to the canon"
+            if d.get("created")
+            else (
+                f"{film} added to “{coll}”"
+                if film and coll
+                else "A film was added to a collection"
+            )
         ),
         K.MEMBERSHIP_REMOVED: (
-            f"{film} removed from “{coll}”" if film and coll else "A film was removed from a collection"
+            f"{film} removed from “{coll}”"
+            if film and coll
+            else "A film was removed from a collection"
         ),
-        K.COLLECTION_DELETED: f"“{coll}” was removed" if coll else "A collection was removed",
+        K.COLLECTION_DELETED: f"“{coll}” was removed"
+        if coll
+        else "A collection was removed",
         K.WEIGHTS_CHANGED: "Scoring was recalibrated",
         K.RECONCILE: "Score adjustment",
     }.get(ev.kind, ev.get_kind_display())
@@ -78,7 +96,7 @@ def _node(kind):
         return "milestone"
     if kind == K.COLLECTION_UNCOMPLETED:
         return "loss"
-    return "log"   # film_logged AND film_unlogged use the neutral node
+    return "log"  # film_logged AND film_unlogged use the neutral node
 
 
 def _subject_link(ev):
@@ -88,19 +106,28 @@ def _subject_link(ev):
     d = ev.detail or {}
     k, K = ev.kind, ScoreEvent.Kind
     film_subject = k in (K.FILM_LOGGED, K.FILM_UNLOGGED, K.MEMBERSHIP_REMOVED) or (
-        k == K.MEMBERSHIP_ADDED and not d.get("created"))
-    coll_subject = k in (K.COLLECTION_COMPLETED, K.COLLECTION_UNCOMPLETED,
-                         K.COLLECTION_DELETED) or (
-        k == K.MEMBERSHIP_ADDED and d.get("created"))
+        k == K.MEMBERSHIP_ADDED and not d.get("created")
+    )
+    coll_subject = k in (
+        K.COLLECTION_COMPLETED,
+        K.COLLECTION_UNCOMPLETED,
+        K.COLLECTION_DELETED,
+    ) or (k == K.MEMBERSHIP_ADDED and d.get("created"))
     if film_subject:
         title = d.get("film") or (ev.film.title if ev.film_id and ev.film else "")
         url = ev.film.tmdb_url if (ev.film_id and ev.film) else ""
         return title, url, True
     if coll_subject:
-        title = d.get("collection") or (ev.collection.name if ev.collection_id and ev.collection else "")
-        url = f"{reverse('canon')}#{ev.collection.slug}" if (ev.collection_id and ev.collection) else ""
+        title = d.get("collection") or (
+            ev.collection.name if ev.collection_id and ev.collection else ""
+        )
+        url = (
+            f"{reverse('canon')}#{ev.collection.slug}"
+            if (ev.collection_id and ev.collection)
+            else ""
+        )
         return title, url, False
-    return "", "", False   # weights_changed, reconcile
+    return "", "", False  # weights_changed, reconcile
 
 
 def _row_display(kind, items):
@@ -124,9 +151,9 @@ def user_timeline(user, page=1, per_page=PER_PAGE):
     """
     page = max(1, int(page or 1))
     items = list(
-        user.score_timeline
-        .select_related("event", "event__film", "event__collection")
-        .order_by("-created_at", "-id")
+        user.score_timeline.select_related(
+            "event", "event__film", "event__collection"
+        ).order_by("-created_at", "-id")
     )
     # bucket by (day, KIND) so each row is one action (one verb); newest-first
     # iteration keeps day-groups contiguous and orders them by their latest event.
@@ -142,23 +169,25 @@ def user_timeline(user, page=1, per_page=PER_PAGE):
     for date_, kind in order:
         its = buckets[(date_, kind)]
         delta = sum((it.points_delta for it in its), Decimal("0"))
-        newest, oldest = its[0], its[-1]   # its[0] = most recent event of the group
+        newest, oldest = its[0], its[-1]  # its[0] = most recent event of the group
         new_score = float(newest.total_after)
         beg_score = float(oldest.total_after) - float(oldest.points_delta)
         verb, item_links, more_count, more_titles = _row_display(kind, its)
-        rows.append({
-            "icon": _icon(kind),
-            "node": _node(kind),
-            "verb": verb,
-            "items": item_links,
-            "more_count": more_count,
-            "more_titles": more_titles,
-            "beg": f"{beg_score:.2f}",
-            "new": f"{new_score:.2f}",
-            "when": date_,
-            "positive": delta >= 0,
-            "count": len(its),
-        })
+        rows.append(
+            {
+                "icon": _icon(kind),
+                "node": _node(kind),
+                "verb": verb,
+                "items": item_links,
+                "more_count": more_count,
+                "more_titles": more_titles,
+                "beg": f"{beg_score:.2f}",
+                "new": f"{new_score:.2f}",
+                "when": date_,
+                "positive": delta >= 0,
+                "count": len(its),
+            }
+        )
 
     start = (page - 1) * per_page
-    return rows[start:start + per_page], len(rows) > start + per_page
+    return rows[start : start + per_page], len(rows) > start + per_page

@@ -10,6 +10,7 @@ and isolated. Weights are pinned to all-1s so expected values are clean:
     value(f) = 1 + √(movements) + √(lists) + (1 if on spine)
     completion bonus(size) = 1·√size
 """
+
 import random
 import threading
 from datetime import date
@@ -28,13 +29,21 @@ from accounts.models import UserFilm
 from catalog.models import Collection, CollectionFilm, Film, Lens
 from scoring import mutations
 from scoring.models import (
-    CanonVersion, ScoreEvent, ScoreEventItem, ScoringWeightsVersion, UserScore,
+    CanonVersion,
+    ScoreEvent,
+    ScoreEventItem,
+    ScoringWeightsVersion,
+    UserScore,
 )
 from scoring.scoring import catalog_index, get_canon_index, user_totals
 from scoring.timeline import user_timeline
 
-LOCMEM = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-                      "LOCATION": "scoring-tests"}}
+LOCMEM = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "scoring-tests",
+    }
+}
 TOL = 1e-3
 
 
@@ -47,27 +56,42 @@ class CanonMixin:
         self._slug = 0
         ScoringWeightsVersion.objects.all().delete()
         self.w = ScoringWeightsVersion.objects.create(
-            base_z=1, movement_weight=1, list_weight=1, spine_premium=1,
-            completion_auteur=1, completion_movement=1, completion_list=1,
-            completion_spine=1, effective_at=timezone.now(),
+            base_z=1,
+            movement_weight=1,
+            list_weight=1,
+            spine_premium=1,
+            completion_auteur=1,
+            completion_movement=1,
+            completion_list=1,
+            completion_spine=1,
+            effective_at=timezone.now(),
         )
         CanonVersion.bump()
         self.movements, _ = Lens.objects.get_or_create(
-            slug="movements", defaults={"name": "Movements", "description": "x"})
+            slug="movements", defaults={"name": "Movements", "description": "x"}
+        )
         self.lists, _ = Lens.objects.get_or_create(
-            slug="lists", defaults={"name": "Lists", "description": "x"})
+            slug="lists", defaults={"name": "Lists", "description": "x"}
+        )
 
     def film(self, title="Film"):
         self._tmdb += 1
         return Film.objects.create(
-            tmdb_id=self._tmdb, title=title, release_date=date(2000, 1, 1),
-            tmdb_synced_at=timezone.now())
+            tmdb_id=self._tmdb,
+            title=title,
+            release_date=date(2000, 1, 1),
+            tmdb_synced_at=timezone.now(),
+        )
 
     def collection(self, lens=None, name="Coll", is_spine=False):
         self._slug += 1
         return Collection.objects.create(
-            lens=lens or self.movements, name=f"{name} {self._slug}",
-            slug=f"c-{self._slug}", description="x", is_spine=is_spine)
+            lens=lens or self.movements,
+            name=f"{name} {self._slug}",
+            slug=f"c-{self._slug}",
+            description="x",
+            is_spine=is_spine,
+        )
 
     def add(self, col, film):
         """Direct membership create (test setup — bypasses the service layer)."""
@@ -84,13 +108,19 @@ class CanonMixin:
         return float(UserScore.objects.get(pk=u.pk).total_score)
 
     def ledger_sum(self, u):
-        return float(ScoreEventItem.objects.filter(user=u)
-                     .aggregate(s=Sum("points_delta"))["s"] or 0)
+        return float(
+            ScoreEventItem.objects.filter(user=u).aggregate(s=Sum("points_delta"))["s"]
+            or 0
+        )
 
     def assert_invariant(self, u, msg=""):
         live = self.live(u)
-        self.assertAlmostEqual(self.cache_total(u), live, delta=TOL, msg=f"cache!=live {msg}")
-        self.assertAlmostEqual(self.ledger_sum(u), live, delta=TOL, msg=f"ledger!=live {msg}")
+        self.assertAlmostEqual(
+            self.cache_total(u), live, delta=TOL, msg=f"cache!=live {msg}"
+        )
+        self.assertAlmostEqual(
+            self.ledger_sum(u), live, delta=TOL, msg=f"ledger!=live {msg}"
+        )
 
 
 @override_settings(CACHES=LOCMEM)
@@ -104,7 +134,7 @@ class EngineTests(CanonMixin, TestCase):
         self.add(m, f)
         CanonVersion.bump()
         idx = catalog_index()
-        self.assertAlmostEqual(idx["value"][f.id], 2.0, delta=TOL)   # 1 + √1
+        self.assertAlmostEqual(idx["value"][f.id], 2.0, delta=TOL)  # 1 + √1
 
     def test_spine_and_multi_list(self):
         spine = self.collection(self.lists, is_spine=True)
@@ -115,7 +145,7 @@ class EngineTests(CanonMixin, TestCase):
         CanonVersion.bump()
         idx = catalog_index()
         # 1 + list√2 + spine(1) = 1 + 1.4142 + 1
-        self.assertAlmostEqual(idx["value"][f.id], 1 + 2 ** 0.5 + 1, delta=TOL)
+        self.assertAlmostEqual(idx["value"][f.id], 1 + 2**0.5 + 1, delta=TOL)
 
     def test_completion_bonus_scales_with_size(self):
         m = self.collection(self.movements)
@@ -140,8 +170,8 @@ class IndexCacheTests(CanonMixin, TestCase):
         f = self.film()
         i1 = get_canon_index()
         base = i1["max_score"]
-        self.add(m, f)                       # editorial-ish change, no bump yet
-        self.assertEqual(get_canon_index()["max_score"], base)   # still cached
+        self.add(m, f)  # editorial-ish change, no bump yet
+        self.assertEqual(get_canon_index()["max_score"], base)  # still cached
         mutations.bump_canon_version()
         self.assertNotEqual(get_canon_index()["max_score"], base)  # recomputed
 
@@ -167,25 +197,31 @@ class ServiceTests(CanonMixin, TestCase):
     def test_relog_is_rating_only(self):
         mutations.log_film(self.u, self.f1, Decimal("0.8"))
         evs = mutations.log_film(self.u, self.f1, Decimal("0.2"))
-        self.assertEqual(evs, [])   # no new score event
-        self.assertEqual(UserFilm.objects.get(user=self.u, film=self.f1).rating, Decimal("0.20"))
+        self.assertEqual(evs, [])  # no new score event
+        self.assertEqual(
+            UserFilm.objects.get(user=self.u, film=self.f1).rating, Decimal("0.20")
+        )
 
     def test_log_that_completes_emits_two_events(self):
         mutations.log_film(self.u, self.f1, Decimal("0.5"))
         evs = mutations.log_film(self.u, self.f2, Decimal("0.5"))
-        self.assertEqual([e.kind for e in evs],
-                         [ScoreEvent.Kind.FILM_LOGGED, ScoreEvent.Kind.COLLECTION_COMPLETED])
+        self.assertEqual(
+            [e.kind for e in evs],
+            [ScoreEvent.Kind.FILM_LOGGED, ScoreEvent.Kind.COLLECTION_COMPLETED],
+        )
         # 2 + 2 + √2 completion
-        self.assertAlmostEqual(self.live(self.u), 4 + 2 ** 0.5, delta=TOL)
+        self.assertAlmostEqual(self.live(self.u), 4 + 2**0.5, delta=TOL)
         self.assert_invariant(self.u)
 
     def test_unlog_uncompletes(self):
         mutations.log_film(self.u, self.f1, Decimal("0.5"))
         mutations.log_film(self.u, self.f2, Decimal("0.5"))
         evs = mutations.unlog_film(self.u, self.f2)
-        self.assertEqual([e.kind for e in evs],
-                         [ScoreEvent.Kind.FILM_UNLOGGED, ScoreEvent.Kind.COLLECTION_UNCOMPLETED])
-        self.assertAlmostEqual(self.live(self.u), 2.0, delta=TOL)   # only f1 left
+        self.assertEqual(
+            [e.kind for e in evs],
+            [ScoreEvent.Kind.FILM_UNLOGGED, ScoreEvent.Kind.COLLECTION_UNCOMPLETED],
+        )
+        self.assertAlmostEqual(self.live(self.u), 2.0, delta=TOL)  # only f1 left
         self.assert_invariant(self.u)
 
     def test_unlog_unseen_is_noop(self):
@@ -194,51 +230,67 @@ class ServiceTests(CanonMixin, TestCase):
     def test_editorial_add_fans_out_to_seen_users_only(self):
         seen_user = self.user("seen@x.com")
         other = self.user("other@x.com")
-        mutations.log_film(seen_user, self.f1, Decimal("0.5"))   # saw f1 (value 2)
-        mutations.log_film(other, self.f2, Decimal("0.5"))       # saw f2, not f1
-        m2 = self.collection(self.movements, "Mvt2")             # add f1 to a 2nd movement
+        mutations.log_film(seen_user, self.f1, Decimal("0.5"))  # saw f1 (value 2)
+        mutations.log_film(other, self.f2, Decimal("0.5"))  # saw f2, not f1
+        m2 = self.collection(self.movements, "Mvt2")  # add f1 to a 2nd movement
         f_other = self.film("pad")
-        self.add(m2, f_other)                                    # so m2 isn't completed by f1 alone
+        self.add(m2, f_other)  # so m2 isn't completed by f1 alone
         v0 = CanonVersion.get().version
         ev = mutations.add_membership(m2, self.f1, actor=None)
         self.assertEqual(ev.kind, ScoreEvent.Kind.MEMBERSHIP_ADDED)
-        self.assertGreater(CanonVersion.get().version, v0)       # canon bumped
-        affected = set(ScoreEventItem.objects.filter(event=ev).values_list("user_id", flat=True))
+        self.assertGreater(CanonVersion.get().version, v0)  # canon bumped
+        affected = set(
+            ScoreEventItem.objects.filter(event=ev).values_list("user_id", flat=True)
+        )
         self.assertIn(seen_user.pk, affected)
-        self.assertNotIn(other.pk, affected)                     # didn't see f1
+        self.assertNotIn(other.pk, affected)  # didn't see f1
         # f1 now in 2 movements: value 1+√2; seen_user delta = √2 - 1 ≈ 0.414
         item = ScoreEventItem.objects.get(event=ev, user=seen_user)
-        self.assertAlmostEqual(float(item.points_delta), 2 ** 0.5 - 1, delta=TOL)
+        self.assertAlmostEqual(float(item.points_delta), 2**0.5 - 1, delta=TOL)
         self.assert_invariant(seen_user)
         self.assert_invariant(other)
 
     def test_editorial_remove(self):
         u = self.user("r@x.com")
-        mutations.log_film(u, self.f1, Decimal("0.5"))   # value 2 (f1 in m)
+        mutations.log_film(u, self.f1, Decimal("0.5"))  # value 2 (f1 in m)
         ev = mutations.remove_membership(self.m, self.f1, actor=None)
         self.assertEqual(ev.kind, ScoreEvent.Kind.MEMBERSHIP_REMOVED)
-        self.assertAlmostEqual(self.live(u), 1.0, delta=TOL)   # f1 now in 0 collections
+        self.assertAlmostEqual(self.live(u), 1.0, delta=TOL)  # f1 now in 0 collections
         self.assert_invariant(u)
 
     def test_delete_collection(self):
         u = self.user("d@x.com")
         mutations.log_film(u, self.f1, Decimal("0.5"))
-        mutations.log_film(u, self.f2, Decimal("0.5"))   # completes m
+        mutations.log_film(u, self.f2, Decimal("0.5"))  # completes m
         ev = mutations.delete_collection(self.m, actor=None)
         self.assertEqual(ev.kind, ScoreEvent.Kind.COLLECTION_DELETED)
-        self.assertAlmostEqual(self.live(u), 2.0, delta=TOL)   # 2 films now worth 1 each, no bonus
+        self.assertAlmostEqual(
+            self.live(u), 2.0, delta=TOL
+        )  # 2 films now worth 1 each, no bonus
         self.assert_invariant(u)
 
     def test_weights_change_recalibrates_and_logs_event(self):
         u = self.user("w@x.com")
-        mutations.log_film(u, self.f1, Decimal("0.5"))   # value 2
-        wd = {f: getattr(self.w, f) for f in (
-            "base_z", "movement_weight", "list_weight", "spine_premium",
-            "completion_auteur", "completion_movement", "completion_list", "completion_spine")}
-        wd["base_z"] = 2.0   # bump base → f1 value becomes 2+√1 = 3
+        mutations.log_film(u, self.f1, Decimal("0.5"))  # value 2
+        wd = {
+            f: getattr(self.w, f)
+            for f in (
+                "base_z",
+                "movement_weight",
+                "list_weight",
+                "spine_premium",
+                "completion_auteur",
+                "completion_movement",
+                "completion_list",
+                "completion_spine",
+            )
+        }
+        wd["base_z"] = 2.0  # bump base → f1 value becomes 2+√1 = 3
         ev = mutations.apply_weights(wd, actor=None)
         self.assertEqual(ev.kind, ScoreEvent.Kind.WEIGHTS_CHANGED)
-        self.assertEqual(ScoringWeightsVersion.objects.count(), 2)   # new version, old kept
+        self.assertEqual(
+            ScoringWeightsVersion.objects.count(), 2
+        )  # new version, old kept
         self.assertAlmostEqual(self.live(u), 3.0, delta=TOL)
         self.assert_invariant(u)
 
@@ -250,10 +302,12 @@ class InvariantFuzzTests(CanonMixin, TestCase):
 
     def test_random_sequence_keeps_invariant(self):
         rng = random.Random(42)
-        cols = [self.collection(self.movements if i % 2 else self.lists, f"C{i}")
-                for i in range(3)]
+        cols = [
+            self.collection(self.movements if i % 2 else self.lists, f"C{i}")
+            for i in range(3)
+        ]
         films = [self.film(f"F{i}") for i in range(8)]
-        for f in films:                       # scatter memberships
+        for f in films:  # scatter memberships
             for c in rng.sample(cols, rng.randint(1, 3)):
                 self.add(c, f)
         CanonVersion.bump()
@@ -273,7 +327,7 @@ class InvariantFuzzTests(CanonMixin, TestCase):
                     mutations.add_membership(c, f, actor=None)
                 else:
                     mutations.remove_membership(c, f, actor=None)
-            except Exception:  # noqa: BLE001 — skip degenerate ops
+            except Exception:
                 pass
 
         for u in users:
@@ -313,7 +367,8 @@ class CommandTests(CanonMixin, TestCase):
         n_before = ScoreEvent.objects.filter(kind=ScoreEvent.Kind.RECONCILE).count()
         call_command("reconcile_ledger", "--fix", stdout=StringIO())
         self.assertGreater(
-            ScoreEvent.objects.filter(kind=ScoreEvent.Kind.RECONCILE).count(), n_before)
+            ScoreEvent.objects.filter(kind=ScoreEvent.Kind.RECONCILE).count(), n_before
+        )
         self.assertAlmostEqual(self.ledger_sum(self.u), self.live(self.u), delta=TOL)
 
 
@@ -331,45 +386,49 @@ class TimelineTests(CanonMixin, TestCase):
     def test_groups_same_day_by_type(self):
         # two film logs + a completion, same day -> one film group + one collection group
         mutations.log_film(self.u, self.f1, Decimal("0.5"))
-        mutations.log_film(self.u, self.f2, Decimal("0.5"))   # completes Mvt
+        mutations.log_film(self.u, self.f2, Decimal("0.5"))  # completes Mvt
         rows, has_more = user_timeline(self.u, page=1)
         self.assertFalse(has_more)
-        self.assertEqual(len(rows), 2)                         # collapsed, not 3
+        self.assertEqual(len(rows), 2)  # collapsed, not 3
         by_icon = {r["icon"]: r for r in rows}
         film = by_icon["film"]
         self.assertEqual(film["count"], 2)
         self.assertEqual(film["verb"], "Watched")
         titles = {it["title"] for it in film["items"]}
         self.assertEqual(titles, {"Persona", "Solaris"})
-        self.assertTrue(all("themoviedb.org" in it["url"] for it in film["items"]))  # TMDB links
+        self.assertTrue(
+            all("themoviedb.org" in it["url"] for it in film["items"])
+        )  # TMDB links
         col = by_icon["collection"]
         self.assertEqual(col["verb"], "Completed")
         self.assertEqual(col["items"][0]["title"], self.m.name)
-        self.assertIn(f"/canon/#{self.m.slug}", col["items"][0]["url"])              # /canon link
+        self.assertIn(f"/canon/#{self.m.slug}", col["items"][0]["url"])  # /canon link
         self.assertFalse(col["items"][0]["external"])
-        self.assertEqual(rows[0]["icon"], "collection")        # completion is newest
+        self.assertEqual(rows[0]["icon"], "collection")  # completion is newest
 
     def test_single_film_verb_and_link(self):
         mutations.log_film(self.u, self.f1, Decimal("0.5"))
         rows, _ = user_timeline(self.u, page=1)
         self.assertEqual(rows[0]["verb"], "Watched")
         self.assertEqual(rows[0]["items"][0]["title"], "Persona")
-        self.assertTrue(rows[0]["items"][0]["external"])       # opens TMDB in a new tab
+        self.assertTrue(rows[0]["items"][0]["external"])  # opens TMDB in a new tab
         self.assertEqual(rows[0]["beg"], "0.00")
         self.assertEqual(rows[0]["new"], "2.00")
 
     def test_more_than_three_summarized(self):
         for i in range(5):
             mutations.log_film(self.u, self.film(f"M{i}"), Decimal("0.5"))
-        row = [r for r in user_timeline(self.u, 1)[0] if r["icon"] == "film"][0]
+        row = next(r for r in user_timeline(self.u, 1)[0] if r["icon"] == "film")
         self.assertEqual(row["count"], 5)
-        self.assertEqual(len(row["items"]), 3)                 # first 3 shown as links
-        self.assertEqual(row["more_count"], 2)                 # 2 more
+        self.assertEqual(len(row["items"]), 3)  # first 3 shown as links
+        self.assertEqual(row["more_count"], 2)  # 2 more
         self.assertTrue(row["more_titles"])
 
     def test_pagination_across_days(self):
         from datetime import timedelta
+
         from scoring.models import ScoreEvent, ScoreEventItem
+
         for i in range(25):
             mutations.log_film(self.u, self.film(f"P{i}"), Decimal("0.5"))
         # backdate each event to a distinct day so grouping yields 25 rows
@@ -386,6 +445,7 @@ class TimelineTests(CanonMixin, TestCase):
 
     def test_endpoint_returns_json(self):
         from django.test import Client
+
         mutations.log_film(self.u, self.f1, Decimal("0.5"))
         r = Client().get(f"/timeline/{self.u.profile_slug}/?page=1")
         self.assertEqual(r.status_code, 200)
@@ -403,8 +463,8 @@ class ConcurrencyTests(CanonMixin, TransactionTestCase):
         self._canon()
         m = self.collection(self.movements, "Mvt")
         pad = self.film("pad")
-        self.add(m, pad)               # so m isn't trivially completed
-        shared = self.film("shared")   # the film everyone logs AND that gets re-scored
+        self.add(m, pad)  # so m isn't trivially completed
+        shared = self.film("shared")  # the film everyone logs AND that gets re-scored
         self.add(m, shared)
         CanonVersion.bump()
         users = [self.user(f"c{i}@x.com") for i in range(8)]

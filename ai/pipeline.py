@@ -12,6 +12,7 @@ thread dies if the web process restarts mid-run — acceptable while this is a
 staff-only, low-volume admin action. Graduating to Django-Q2/RQ later is a
 drop-in swap at ``start_collection_build_async``.
 """
+
 import json
 import re
 import threading
@@ -52,7 +53,9 @@ _NON_TERMINAL_STATUSES = (
     Orchestration.Status.RESOLVING_FILMS,
 )
 
-_STATUS_RE = re.compile(r"\[\[\s*STATUS:\s*(PROCEED|INSUFFICIENT)\s*\]\]", re.IGNORECASE)
+_STATUS_RE = re.compile(
+    r"\[\[\s*STATUS:\s*(PROCEED|INSUFFICIENT)\s*\]\]", re.IGNORECASE
+)
 _PROGRESS_LOCK = threading.Lock()
 
 # The ordered steps shown in the build UI.
@@ -67,6 +70,7 @@ STEPS = [
 
 # ---------------------------------------------------------------- entry --------
 
+
 def start_collection_build_async(lens, values):
     """Create the Orchestration and kick off the build in a background thread.
     ``values`` is the per-lens field dict (keys per ``LENSES``; "name" is the
@@ -78,7 +82,10 @@ def start_collection_build_async(lens, values):
         lens=lens,
         description=f"{name} — {context}" if context else (name or "Untitled"),
         status=Orchestration.Status.PENDING,
-        progress=[{"key": k, "label": lbl, "state": "pending", "detail": ""} for k, lbl in STEPS],
+        progress=[
+            {"key": k, "label": lbl, "state": "pending", "detail": ""}
+            for k, lbl in STEPS
+        ],
     )
 
     def _spawn():
@@ -94,13 +101,14 @@ def start_collection_build_async(lens, values):
 
 # ---------------------------------------------------------- thread wrapper -----
 
+
 def _run_build(orch_pk, lens_pk, values):
     close_old_connections()
     try:
         orch = Orchestration.objects.get(pk=orch_pk)
         lens = Lens.objects.get(pk=lens_pk)
         _build(orch, lens, values)
-    except Exception as exc:  # noqa: BLE001 — last-resort guard for the whole run
+    except Exception as exc:
         try:
             orch = Orchestration.objects.get(pk=orch_pk)
             _fail(orch, f"Unexpected error: {type(exc).__name__}: {_trim(str(exc))}")
@@ -111,6 +119,7 @@ def _run_build(orch_pk, lens_pk, values):
 
 
 # ----------------------------------------------------------------- stages ------
+
 
 def _build(orch, lens, values):
     cfg = LENSES.get(lens.slug)
@@ -128,7 +137,9 @@ def _build(orch, lens, values):
     curator_a, curator_b = curation.primary_llm, curation.secondary_llm
     synth_llm = synthesis.primary_llm
     if not (curator_a and curator_b):
-        return _fail(orch, f"{family}_curation needs two curators (primary + secondary LLM).")
+        return _fail(
+            orch, f"{family}_curation needs two curators (primary + secondary LLM)."
+        )
     if not synth_llm:
         return _fail(orch, f"{family}_synthesis has no primary LLM set.")
 
@@ -136,8 +147,20 @@ def _build(orch, lens, values):
 
     # ---- Stage 1: two curators, in parallel ----
     _set_status(orch, Orchestration.Status.CURATING)
-    _set_step(orch, "curate_a", "running", detail=f"Curating with {_llm_label(curator_a)}…", label=f"First curator — {_llm_label(curator_a)}")
-    _set_step(orch, "curate_b", "running", detail=f"Curating with {_llm_label(curator_b)}…", label=f"Second curator — {_llm_label(curator_b)}")
+    _set_step(
+        orch,
+        "curate_a",
+        "running",
+        detail=f"Curating with {_llm_label(curator_a)}…",
+        label=f"First curator — {_llm_label(curator_a)}",
+    )
+    _set_step(
+        orch,
+        "curate_b",
+        "running",
+        detail=f"Curating with {_llm_label(curator_b)}…",
+        label=f"Second curator — {_llm_label(curator_b)}",
+    )
 
     results = {}
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -149,75 +172,147 @@ def _build(orch, lens, values):
             key = futs[fut]
             try:
                 reply, status, reason, stop = fut.result()
-                results[key] = {"reply": reply, "status": status, "reason": reason, "stop": stop}
+                results[key] = {
+                    "reply": reply,
+                    "status": status,
+                    "reason": reason,
+                    "stop": stop,
+                }
                 if status == "insufficient":
-                    _set_step(orch, key, "error", detail=f"Reported not enough info: {reason}")
+                    _set_step(
+                        orch, key, "error", detail=f"Reported not enough info: {reason}"
+                    )
                 elif stop in _TRUNCATED_STOPS:
-                    _set_step(orch, key, "error", detail="Response was cut off at the token limit.")
+                    _set_step(
+                        orch,
+                        key,
+                        "error",
+                        detail="Response was cut off at the token limit.",
+                    )
                 else:
                     _set_step(orch, key, "done", detail="Proposal received.")
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 results[key] = {"error": f"{type(exc).__name__}: {_trim(str(exc))}"}
                 _set_step(orch, key, "error", detail=results[key]["error"])
 
     names = {"curate_a": "first", "curate_b": "second"}
     errored = [k for k, v in results.items() if v.get("error")]
     if errored:
-        detail = "; ".join(f"{names[k]} curator — {results[k]['error']}" for k in errored)
-        return _fail(orch, f"A curator failed and the two-way synthesis can't proceed. {detail}")
+        detail = "; ".join(
+            f"{names[k]} curator — {results[k]['error']}" for k in errored
+        )
+        return _fail(
+            orch, f"A curator failed and the two-way synthesis can't proceed. {detail}"
+        )
 
     truncated = [k for k, v in results.items() if v.get("stop") in _TRUNCATED_STOPS]
     if truncated:
         who = " and ".join(names[k] for k in truncated)
-        return _fail(orch, f"The {who} curator's response was cut off at the token limit before it finished — its proposal is incomplete. Raise the curation token cap and try again.")
+        return _fail(
+            orch,
+            f"The {who} curator's response was cut off at the token limit before it finished — its proposal is incomplete. Raise the curation token cap and try again.",
+        )
 
     def _usable(v):
-        return v.get("status") == "proceed" or (v.get("status") is None and (v.get("reply") or "").strip())
+        return v.get("status") == "proceed" or (
+            v.get("status") is None and (v.get("reply") or "").strip()
+        )
 
     if not all(_usable(v) for v in results.values()):
-        reasons = [v.get("reason") for v in results.values() if v.get("status") == "insufficient" and v.get("reason")]
-        why = "; ".join(reasons) if reasons else "the description wasn't enough to build a real collection from"
+        reasons = [
+            v.get("reason")
+            for v in results.values()
+            if v.get("status") == "insufficient" and v.get("reason")
+        ]
+        why = (
+            "; ".join(reasons)
+            if reasons
+            else "the description wasn't enough to build a real collection from"
+        )
         return _reject(orch, why)
 
     # ---- Stage 2: synthesis (returns structured JSON: fields + film list) ----
     _set_status(orch, Orchestration.Status.SYNTHESIZING)
-    _set_step(orch, "synthesize", "running", detail=f"Reconciling both proposals with {_llm_label(synth_llm)}…", label=f"Synthesis — {_llm_label(synth_llm)}")
+    _set_step(
+        orch,
+        "synthesize",
+        "running",
+        detail=f"Reconciling both proposals with {_llm_label(synth_llm)}…",
+        label=f"Synthesis — {_llm_label(synth_llm)}",
+    )
 
     synth_text = _fill_prompt(synthesis.body, lens, values)
-    synth_text = synth_text.replace("{{ATTEMPT_A}}", _strip_status(results["curate_a"]["reply"]))
-    synth_text = synth_text.replace("{{ATTEMPT_B}}", _strip_status(results["curate_b"]["reply"]))
+    synth_text = synth_text.replace(
+        "{{ATTEMPT_A}}", _strip_status(results["curate_a"]["reply"])
+    )
+    synth_text = synth_text.replace(
+        "{{ATTEMPT_B}}", _strip_status(results["curate_b"]["reply"])
+    )
     try:
-        raw, _meta = call_and_log(orch, synth_llm, synth_text, max_tokens=_SYNTHESIS_MAX_TOKENS, timeout=_SYNTHESIS_TIMEOUT)
-    except Exception as exc:  # noqa: BLE001
-        _set_step(orch, "synthesize", "error", detail=f"{type(exc).__name__}: {_trim(str(exc))}")
+        raw, _meta = call_and_log(
+            orch,
+            synth_llm,
+            synth_text,
+            max_tokens=_SYNTHESIS_MAX_TOKENS,
+            timeout=_SYNTHESIS_TIMEOUT,
+        )
+    except Exception as exc:
+        _set_step(
+            orch,
+            "synthesize",
+            "error",
+            detail=f"{type(exc).__name__}: {_trim(str(exc))}",
+        )
         return _fail(orch, f"Synthesis failed: {type(exc).__name__}: {_trim(str(exc))}")
     try:
         synth = _parse_synthesis(raw)
-    except Exception as exc:  # noqa: BLE001
-        _set_step(orch, "synthesize", "error", detail=f"Malformed result: {_trim(str(exc))}")
-        return _fail(orch, f"Synthesis didn't return the expected structured result: {_trim(str(exc))}")
-    _set_step(orch, "synthesize", "done", detail=f"Write-up + {len(synth['films'])}-film selection produced.")
+    except Exception as exc:
+        _set_step(
+            orch, "synthesize", "error", detail=f"Malformed result: {_trim(str(exc))}"
+        )
+        return _fail(
+            orch,
+            f"Synthesis didn't return the expected structured result: {_trim(str(exc))}",
+        )
+    _set_step(
+        orch,
+        "synthesize",
+        "done",
+        detail=f"Write-up + {len(synth['films'])}-film selection produced.",
+    )
 
     # ---- Stage 3: resolve the film list against TMDB ----
     _set_status(orch, Orchestration.Status.RESOLVING_FILMS)
     wanted = synth["films"]
-    _set_step(orch, "resolve", "running", detail=f"Matching {len(wanted)} films to TMDB…")
+    _set_step(
+        orch, "resolve", "running", detail=f"Matching {len(wanted)} films to TMDB…"
+    )
 
     resolved, unresolved = [], []
     for i, fw in enumerate(wanted, 1):
         year = fw.get("year")
         label = fw["title"] + (f" ({year})" if year else "")
-        _set_step(orch, "resolve", "running", detail=f"Matching film {i} of {len(wanted)}: {label}")
+        _set_step(
+            orch,
+            "resolve",
+            "running",
+            detail=f"Matching film {i} of {len(wanted)}: {label}",
+        )
         try:
             film, created = _resolve_film(fw)
-        except Exception:  # noqa: BLE001 — a single bad film shouldn't kill the run
+        except Exception:
             film, created = None, False
         if film:
             resolved.append((film, created, fw.get("justification")))
         else:
             unresolved.append(fw)
     tail = f", {len(unresolved)} couldn't be matched" if unresolved else ""
-    _set_step(orch, "resolve", "done", detail=f"{len(resolved)} of {len(wanted)} films resolved{tail}.")
+    _set_step(
+        orch,
+        "resolve",
+        "done",
+        detail=f"{len(resolved)} of {len(wanted)} films resolved{tail}.",
+    )
 
     # ---- Stage 4: create the collection ----
     _set_step(orch, "create", "running", detail="Saving the collection and its films…")
@@ -227,26 +322,35 @@ def _build(orch, lens, values):
             # mosaic from the slug (see catalog.mosaic). sources is [] for
             # Movements; other lenses' synthesis prompts will populate it.
             collection = Collection.objects.create(
-                lens=lens, name=name, slug=_unique_slug(lens, name),
+                lens=lens,
+                name=name,
+                slug=_unique_slug(lens, name),
                 description=synth["description"],
                 short_description=synth["short_description"],
                 sources=synth["sources"],
             )
             for film, _created, just in resolved:
                 CollectionFilm.objects.get_or_create(
-                    collection=collection, film=film,
+                    collection=collection,
+                    film=film,
                     defaults={"justification": just or None},
                 )
-    except Exception as exc:  # noqa: BLE001
-        _set_step(orch, "create", "error", detail=f"{type(exc).__name__}: {_trim(str(exc))}")
-        return _fail(orch, f"Couldn't save the collection: {type(exc).__name__}: {_trim(str(exc))}")
+    except Exception as exc:
+        _set_step(
+            orch, "create", "error", detail=f"{type(exc).__name__}: {_trim(str(exc))}"
+        )
+        return _fail(
+            orch,
+            f"Couldn't save the collection: {type(exc).__name__}: {_trim(str(exc))}",
+        )
 
     # Record the scoring/ledger impact (bumps canon, fans out to affected users).
     # Non-fatal: a stale score is repairable via recompute; don't fail the build.
     try:
         from scoring.mutations import sync_collection_created
+
         sync_collection_created(collection, actor=None)
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
 
     orch.collection = collection
@@ -255,21 +359,31 @@ def _build(orch, lens, values):
         "collection_name": collection.name,
         "films": [
             {
-                "film_id": f.pk, "title": f.title,
+                "film_id": f.pk,
+                "title": f.title,
                 "year": f.release_date.year if f.release_date else None,
-                "tmdb_id": f.tmdb_id, "created": created,
+                "tmdb_id": f.tmdb_id,
+                "created": created,
             }
             for f, created, _just in resolved
         ],
-        "unresolved": [{"title": fw["title"], "year": fw.get("year")} for fw in unresolved],
+        "unresolved": [
+            {"title": fw["title"], "year": fw.get("year")} for fw in unresolved
+        ],
     }
     orch.status = Orchestration.Status.COMPLETED
-    _set_step(orch, "create", "done", detail=f"Collection created with {len(resolved)} film(s).")
+    _set_step(
+        orch,
+        "create",
+        "done",
+        detail=f"Collection created with {len(resolved)} film(s).",
+    )
     orch.save(update_fields=["collection", "result", "status", "updated_at"])
     return orch
 
 
 # ---------------------------------------------------------- worker + helpers ---
+
 
 def _curate_one(orch_pk, llm_pk, prompt_text):
     """Runs in a pool thread: one curator call. Returns (reply, status, reason).
@@ -279,8 +393,12 @@ def _curate_one(orch_pk, llm_pk, prompt_text):
         orch = Orchestration.objects.get(pk=orch_pk)
         llm = LLM.objects.get(pk=llm_pk)
         reply, meta = call_and_log(
-            orch, llm, prompt_text,
-            max_tokens=_CURATION_MAX_TOKENS, timeout=_CURATION_TIMEOUT, web_tools=True,
+            orch,
+            llm,
+            prompt_text,
+            max_tokens=_CURATION_MAX_TOKENS,
+            timeout=_CURATION_TIMEOUT,
+            web_tools=True,
         )
         status, reason = _parse_status(reply)
         return reply, status, reason, (meta.get("stop_reason") or "")
@@ -293,27 +411,48 @@ def _parse_synthesis(raw):
     ValueError on anything unusable so the caller can fail the run cleanly."""
     obj = _parse_json_object(raw)
     if obj.get("error"):
-        raise ValueError(f"synthesis flagged an incomplete input: {_trim(str(obj['error']))}")
+        raise ValueError(
+            f"synthesis flagged an incomplete input: {_trim(str(obj['error']))}"
+        )
 
     short = str(obj.get("short_description") or "").strip()[:150]
     desc = _clean_description_html(str(obj.get("description") or "").strip())
     films = []
     for d in obj.get("films") or []:
         if isinstance(d, dict) and d.get("title"):
-            films.append({
-                "title": str(d["title"]).strip(),
-                "year": _int_or_none(d.get("year")),
-                "justification": str(d["justification"]).strip() if d.get("justification") else None,
-            })
+            films.append(
+                {
+                    "title": str(d["title"]).strip(),
+                    "year": _int_or_none(d.get("year")),
+                    "justification": str(d["justification"]).strip()
+                    if d.get("justification")
+                    else None,
+                }
+            )
     sources = []
     for s in obj.get("sources") or []:
         if isinstance(s, dict) and s.get("name"):
-            sources.append({"name": str(s["name"]).strip(), "url": str(s.get("url") or "").strip()})
+            sources.append(
+                {"name": str(s["name"]).strip(), "url": str(s.get("url") or "").strip()}
+            )
 
-    missing = [n for n, v in (("description", desc), ("short_description", short), ("films", films)) if not v]
+    missing = [
+        n
+        for n, v in (
+            ("description", desc),
+            ("short_description", short),
+            ("films", films),
+        )
+        if not v
+    ]
     if missing:
         raise ValueError("missing " + ", ".join(missing))
-    return {"short_description": short, "description": desc, "films": films, "sources": sources}
+    return {
+        "short_description": short,
+        "description": desc,
+        "films": films,
+        "sources": sources,
+    }
 
 
 def _resolve_film(fw):
@@ -324,7 +463,9 @@ def _resolve_film(fw):
         hits = tmdb.search_movie(fw["title"])  # relax the year filter
     if not hits:
         return None, False
-    return tmdb.sync_film(hits[0]["id"])  # raises TMDBError if no release date → caught upstream
+    return tmdb.sync_film(
+        hits[0]["id"]
+    )  # raises TMDBError if no release date → caught upstream
 
 
 def _unique_slug(lens, name):
@@ -345,7 +486,9 @@ def _fill_prompt(body, lens, values):
     for f in LENSES[lens.slug]["fields"]:
         if f.get("placeholder"):
             body = body.replace(f["placeholder"], values.get(f["key"], ""))
-    body = body.replace("{{OPTIONAL_INSTRUCTIONS}}", _instructions_block(values.get("instructions", "")))
+    body = body.replace(
+        "{{OPTIONAL_INSTRUCTIONS}}", _instructions_block(values.get("instructions", ""))
+    )
     return body
 
 
@@ -353,8 +496,10 @@ def _instructions_block(text):
     text = (text or "").strip()
     if not text:
         return ""
-    return ("\n\nAdditional instructions from the editor — honor these where they "
-            "apply, but never at the expense of the criteria above:\n" + text)
+    return (
+        "\n\nAdditional instructions from the editor — honor these where they "
+        "apply, but never at the expense of the criteria above:\n" + text
+    )
 
 
 def _llm_label(llm):
@@ -367,7 +512,7 @@ def _parse_status(text):
         return None, ""
     if m.group(1).upper() == "PROCEED":
         return "proceed", ""
-    tail = (text[m.end():]).strip()
+    tail = (text[m.end() :]).strip()
     return "insufficient", (tail.splitlines()[0].strip(" —-:.") if tail else "")
 
 
@@ -375,7 +520,7 @@ def _strip_status(reply):
     m = _STATUS_RE.search(reply or "")
     if not m:
         return (reply or "").strip()
-    after = reply[m.end():].lstrip("\n").strip()
+    after = reply[m.end() :].lstrip("\n").strip()
     return after or (reply or "").strip()
 
 
@@ -407,10 +552,19 @@ def _int_or_none(v):
 # event handlers, neutralizes dangerous href schemes, and forces every link to
 # open in a new tab with noopener. For stronger guarantees, add bleach/nh3.
 _A_TAG_RE = re.compile(r"<a\b([^>]*)>", re.IGNORECASE)
-_SCRIPTISH_RE = re.compile(r"<\s*(script|style|iframe|object|embed)\b.*?<\s*/\s*\1\s*>", re.IGNORECASE | re.DOTALL)
-_ON_ATTR_RE = re.compile(r"""\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.IGNORECASE)
-_BAD_HREF_RE = re.compile(r"""(href\s*=\s*['"]?)\s*(?:javascript|data|vbscript):""", re.IGNORECASE)
-_A_TARGET_RE = re.compile(r"""\s*\btarget\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.IGNORECASE)
+_SCRIPTISH_RE = re.compile(
+    r"<\s*(script|style|iframe|object|embed)\b.*?<\s*/\s*\1\s*>",
+    re.IGNORECASE | re.DOTALL,
+)
+_ON_ATTR_RE = re.compile(
+    r"""\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.IGNORECASE
+)
+_BAD_HREF_RE = re.compile(
+    r"""(href\s*=\s*['"]?)\s*(?:javascript|data|vbscript):""", re.IGNORECASE
+)
+_A_TARGET_RE = re.compile(
+    r"""\s*\btarget\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.IGNORECASE
+)
 _A_REL_RE = re.compile(r"""\s*\brel\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.IGNORECASE)
 
 
@@ -429,6 +583,7 @@ def _clean_description_html(html):
 
 
 # ------------------------------------------------------- progress + terminal ---
+
 
 def _set_status(orch, status):
     orch.status = status
@@ -489,7 +644,7 @@ def reap_stalled_builds(pk=None):
 
     reaped = 0
     for orch in qs:
-        for s in (orch.progress or []):
+        for s in orch.progress or []:
             if s.get("state") == "running":
                 s["state"] = "error"
                 s["detail"] = "Interrupted — the server restarted mid-build."

@@ -9,6 +9,7 @@ Ciphertext is non-deterministic (Fernet embeds a timestamp + IV), so these
 fields can't be filtered or looked up by value — which is exactly right for
 secrets like API keys, where you only ever read the whole value to use it.
 """
+
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -20,8 +21,8 @@ def _fernet():
     if not key:
         raise ImproperlyConfigured(
             "FIELD_ENCRYPTION_KEY is not set — generate one with "
-            "`python -c \"from cryptography.fernet import Fernet; "
-            "print(Fernet.generate_key().decode())\"` and put it in .env "
+            '`python -c "from cryptography.fernet import Fernet; '
+            'print(Fernet.generate_key().decode())"` and put it in .env '
             "(and the Heroku config vars in prod)."
         )
     return Fernet(key.encode() if isinstance(key, str) else key)

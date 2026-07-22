@@ -8,23 +8,56 @@ from .models import Goal, ProfileAnswer, ProfileQuestion, User, UserFilm
 class CustomUserAdmin(UserAdmin):
     # Email-keyed user (no username): rework the default UserAdmin accordingly.
     list_display = ("email", "first_name", "last_name", "onboarding_state", "is_staff")
-    list_filter = ("is_staff", "is_superuser", "is_active", "groups", "onboarding_state")
+    list_filter = (
+        "is_staff",
+        "is_superuser",
+        "is_active",
+        "groups",
+        "onboarding_state",
+    )
     search_fields = ("email", "first_name", "last_name")
     ordering = ("email",)
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         ("Personal info", {"fields": ("first_name", "last_name")}),
-        ("Profile", {"fields": (
-            "profile_slug", "profile_header", "goals_enabled", "onboarding_state",
-            "fav_films",
-        )}),
-        ("About Me", {"fields": (
-            "birth_year", "country", "region",
-            "twitter_handle", "letterboxd_username", "imdb_id", "website_url",
-        )}),
-        ("Permissions", {"fields": (
-            "is_active", "is_staff", "is_superuser", "groups", "user_permissions",
-        )}),
+        (
+            "Profile",
+            {
+                "fields": (
+                    "profile_slug",
+                    "profile_header",
+                    "goals_enabled",
+                    "onboarding_state",
+                    "fav_films",
+                )
+            },
+        ),
+        (
+            "About Me",
+            {
+                "fields": (
+                    "birth_year",
+                    "country",
+                    "region",
+                    "twitter_handle",
+                    "letterboxd_username",
+                    "imdb_id",
+                    "website_url",
+                )
+            },
+        ),
+        (
+            "Permissions",
+            {
+                "fields": (
+                    "is_active",
+                    "is_staff",
+                    "is_superuser",
+                    "groups",
+                    "user_permissions",
+                )
+            },
+        ),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
     )
     add_fieldsets = (

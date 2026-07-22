@@ -47,7 +47,9 @@ class Setting(models.Model):
         # Normalize on every write (console form, Django admin, or code): strip
         # each line's leading/trailing whitespace and trim blank ends, so stored
         # values — single- or multi-value — are always clean.
-        self.value = "\n".join(ln.strip() for ln in (self.value or "").splitlines()).strip()
+        self.value = "\n".join(
+            ln.strip() for ln in (self.value or "").splitlines()
+        ).strip()
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -68,6 +70,7 @@ class Setting(models.Model):
         """A random line from the pool at ``key``; ``default`` if the pool is
         empty. Picking happens per call, so callers get a fresh choice per load."""
         import random
+
         pool = cls.lines(key)
         return random.choice(pool) if pool else default
 

@@ -78,7 +78,7 @@ def person_imdb_id(tmdb_person_id):
     if hit is not None:
         return hit
     try:
-        imdb = (_get(f"/person/{tmdb_person_id}/external_ids").get("imdb_id") or "")
+        imdb = _get(f"/person/{tmdb_person_id}/external_ids").get("imdb_id") or ""
     except TMDBError:
         return ""
     cache.set(key, imdb)
@@ -93,7 +93,9 @@ def _trim_movie(data):
     poster_path = data.get("poster_path")
     tmdb_id = data.get("id")
     crew = (data.get("credits") or {}).get("crew", [])
-    directors = [c["name"] for c in crew if c.get("job") == "Director" and c.get("name")]
+    directors = [
+        c["name"] for c in crew if c.get("job") == "Director" and c.get("name")
+    ]
     director = directors[0] if directors else ""
     return {
         "tmdb_id": tmdb_id,
@@ -145,10 +147,14 @@ def sync_film(tmdb_id):
     data = _get(f"/movie/{tmdb_id}", append_to_response="credits,external_ids")
     release_date = (data.get("release_date") or "").strip()
     if not release_date:
-        raise TMDBError(f"TMDB movie {tmdb_id} has no release_date — refusing to ingest.")
+        raise TMDBError(
+            f"TMDB movie {tmdb_id} has no release_date — refusing to ingest."
+        )
     crew = data.get("credits", {}).get("crew", [])
     directors = [c["name"] for c in crew if c.get("job") == "Director"]
-    countries = [c["name"] for c in data.get("production_countries", []) if c.get("name")]
+    countries = [
+        c["name"] for c in data.get("production_countries", []) if c.get("name")
+    ]
     wikidata_id = (data.get("external_ids", {}).get("wikidata_id") or "").strip()
     rt_slug = wikidata.rotten_tomatoes_slug(wikidata_id)
     film, created = Film.objects.update_or_create(

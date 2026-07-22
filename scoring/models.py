@@ -11,6 +11,7 @@
 ``CanonVersion`` is a cache-freshness stamp for the shared per-film value index
 (see ``scoring.scoring.get_canon_index``); it is not part of the score math.
 """
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -32,35 +33,49 @@ class ScoringWeightsVersion(models.Model):
     effective_at = models.DateTimeField(default=timezone.now, db_index=True)
     created_at = models.DateTimeField(default=timezone.now)
     activated_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True,
-        on_delete=models.SET_NULL, related_name="+",
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
     )
     note = models.CharField(max_length=200, blank=True, default="")
 
     # ── Per-film value ──
     base_z = models.FloatField(
-        default=1.0, verbose_name="Base (per film seen)",
-        help_text="Points for seeing any catalog film — the unit everything else is measured against.")
+        default=1.0,
+        verbose_name="Base (per film seen)",
+        help_text="Points for seeing any catalog film — the unit everything else is measured against.",
+    )
     movement_weight = models.FloatField(
-        default=0.25, verbose_name="Movement membership",
-        help_text="Added per Movement a film belongs to, times the square root of the count.")
+        default=0.25,
+        verbose_name="Movement membership",
+        help_text="Added per Movement a film belongs to, times the square root of the count.",
+    )
     list_weight = models.FloatField(
-        default=0.5, verbose_name="List membership",
-        help_text="Added per List a film belongs to, times the square root of the count.")
+        default=0.5,
+        verbose_name="List membership",
+        help_text="Added per List a film belongs to, times the square root of the count.",
+    )
     spine_premium = models.FloatField(
-        default=1.5, verbose_name="Spine premium",
-        help_text="Flat bonus added on top when a film is on the single spine list.")
+        default=1.5,
+        verbose_name="Spine premium",
+        help_text="Flat bonus added on top when a film is on the single spine list.",
+    )
 
     # ── Completion bonus (× √ collection size) ──
     completion_auteur = models.FloatField(
-        default=0.79, verbose_name="Completion — Auteur",
-        help_text="Bonus weight for fully completing an Auteur collection (× √size).")
+        default=0.79,
+        verbose_name="Completion — Auteur",
+        help_text="Bonus weight for fully completing an Auteur collection (× √size).",
+    )
     completion_movement = models.FloatField(
-        default=0.99, verbose_name="Completion — Movement")
-    completion_list = models.FloatField(
-        default=1.19, verbose_name="Completion — List")
+        default=0.99, verbose_name="Completion — Movement"
+    )
+    completion_list = models.FloatField(default=1.19, verbose_name="Completion — List")
     completion_spine = models.FloatField(
-        default=2.37, verbose_name="Completion — Spine")
+        default=2.37, verbose_name="Completion — Spine"
+    )
 
     class Meta:
         ordering = ["-effective_at", "-id"]
@@ -160,20 +175,32 @@ class ScoreEvent(models.Model):
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
     kind = models.CharField(max_length=32, choices=Kind.choices)
     actor = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True,
-        on_delete=models.SET_NULL, related_name="+",
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
     )
     film = models.ForeignKey(
-        "catalog.Film", null=True, blank=True,
-        on_delete=models.SET_NULL, related_name="+",
+        "catalog.Film",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
     )
     collection = models.ForeignKey(
-        "catalog.Collection", null=True, blank=True,
-        on_delete=models.SET_NULL, related_name="+",
+        "catalog.Collection",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
     )
     weights_version = models.ForeignKey(
-        ScoringWeightsVersion, null=True, blank=True,
-        on_delete=models.SET_NULL, related_name="+",
+        ScoringWeightsVersion,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
     )
     detail = models.JSONField(default=dict, blank=True)
 
@@ -197,7 +224,9 @@ class ScoreEventItem(models.Model):
         ScoreEvent, on_delete=models.CASCADE, related_name="items"
     )
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="score_timeline"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="score_timeline",
     )
     points_delta = models.DecimalField(max_digits=12, decimal_places=4, default=0)
     total_after = models.DecimalField(max_digits=12, decimal_places=4, default=0)
