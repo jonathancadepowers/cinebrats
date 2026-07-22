@@ -3,18 +3,60 @@
 
 {% block head %}
 <style>
-  .set{max-width:760px}
-  .set-head{margin-bottom:clamp(1.8rem,4vw,2.8rem)}
+  .set{max-width:none}
+  .set-head{margin-bottom:1.5rem}
   .set-title{font-size:clamp(2.2rem,6vw,3.4rem);font-weight:800;line-height:1.02;
     letter-spacing:-.02em;margin:0;color:var(--ink)}
 
   /* setting cards — same box language as the rest of the site */
   .set-cards{display:flex;flex-direction:column;gap:1.2rem}
+  /* one form spanning several cards — lays its cards out like .set-cards so it
+     drops seamlessly into that column, with a single Save button at the end */
+  .set-multi{display:flex;flex-direction:column;gap:1.2rem}
+  /* persistent floating Save — fixed bottom-right, scrolls with the viewport
+     (bottom-left is reserved for toasts). Submits #profile-form via form=. */
+  .set-fab{position:fixed;right:1.6rem;bottom:1.6rem;z-index:80;
+    width:56px;height:56px;border-radius:50%;
+    display:inline-flex;align-items:center;justify-content:center;
+    background:var(--ink);color:var(--canvas);border:1px solid var(--ink);
+    cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.24);
+    transition:opacity .15s,transform .15s,box-shadow .15s}
+  .set-fab:hover{opacity:.92;transform:translateY(-2px);box-shadow:0 10px 26px rgba(0,0,0,.28)}
+  .set-fab:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(28,110,98,.4),0 8px 22px rgba(0,0,0,.24)}
+  .set-fab svg{width:22px;height:22px}
+  @media (max-width:520px){.set-fab{right:1.1rem;bottom:1.1rem;width:52px;height:52px}}
   .setcard{border:1px solid var(--faint);border-radius:8px;background:var(--panel);
     padding:clamp(1.3rem,3vw,1.9rem)}
-  .setcard__h{font-size:1.1rem;font-weight:700;letter-spacing:-.01em;color:var(--ink);margin:0}
+  .setcard__h{display:flex;align-items:center;gap:.55rem;
+    font-size:1.1rem;font-weight:700;letter-spacing:-.01em;color:var(--ink);margin:0}
+  .setcard__icon{flex:none;width:1.15em;height:1.15em;color:var(--ink-2);opacity:.85}
   .setcard__desc{margin:.4rem 0 0;font-size:.9rem;line-height:1.5;color:var(--ink-2)}
+  .setcard__desc a{color:var(--ink);text-decoration:underline;text-underline-offset:2px;
+    text-decoration-color:var(--faint);transition:text-decoration-color .15s}
+  .setcard__desc a:hover{text-decoration-color:var(--ink)}
   .setcard__body{margin-top:1.3rem}
+
+  /* subsections within a card — stacked, split by a hairline */
+  .set-subs{display:flex;flex-direction:column}
+  .set-sub{padding:1.5rem 0}
+  .set-sub:first-child{padding-top:0}
+  .set-sub:last-child{padding-bottom:0}
+  .set-sub + .set-sub{border-top:1px solid var(--faint)}
+  .set-sub__h{margin:0;font-family:var(--mono);font-size:.66rem;font-weight:600;
+    text-transform:uppercase;letter-spacing:.15em;color:var(--ink-2)}
+  .set-sub__desc{margin:.5rem 0 1rem;font-size:.86rem;line-height:1.5;color:var(--ink-2)}
+  .set-sub__h + .set-form{margin-top:.9rem}
+
+  /* settings table — one row per setting (name + description | control) */
+  .set-table{width:100%;border-collapse:collapse}
+  .set-table td{padding:1.1rem 0;vertical-align:middle;border-top:1px solid var(--faint)}
+  .set-table tr:first-child td{border-top:0;padding-top:0}
+  .set-table tr:last-child td{padding-bottom:0}
+  .set-table__label{padding-right:1.5rem}
+  .set-table__name{font-size:.95rem;font-weight:600;color:var(--ink)}
+  .set-table__desc{margin-top:.2rem;font-size:.84rem;line-height:1.45;color:var(--ink-2)}
+  .set-table__control{text-align:right;white-space:nowrap;width:1%}
+  .set-table__control .set-input{min-width:5rem}
 
   /* forms */
   .set-form{display:flex;flex-direction:column;gap:1rem}
@@ -28,14 +70,6 @@
     background:var(--canvas);color:var(--ink);transition:border-color .15s}
   .set-input:focus{outline:none;border-color:var(--accent)}
   .set-count{align-self:flex-end;font-family:var(--mono);font-size:.62rem;color:var(--ink-2)}
-  .aesthetic-count{margin-top:.4rem;text-align:right;font-family:var(--mono);font-size:.62rem;
-    letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
-  .aesthetic-count.is-full{color:var(--accent)}
-  .set-actions{display:flex;align-items:center;gap:1rem}
-  .set-save{font-family:var(--mono);font-size:.66rem;font-weight:600;text-transform:uppercase;
-    letter-spacing:.1em;color:var(--canvas);background:var(--ink);border:1px solid var(--ink);
-    border-radius:6px;padding:.6rem 1.1rem;cursor:pointer;transition:opacity .15s}
-  .set-save:hover{opacity:.88}
   select.set-input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23888'%3E%3Cpath d='M4.5 6l3.5 3.5L11.5 6z'/%3E%3C/svg%3E");
     background-repeat:no-repeat;background-position:right .7rem center;background-size:14px;padding-right:2rem}
 
@@ -89,17 +123,23 @@
 {% block content %}
 <section class="set">
   <header class="set-head">
-    <span class="pagetag">Account</span>
-    <h1 class="set-title">Settings</h1>
+    <span class="pagetag">Settings</span>
+    <h1 class="set-title">Gears &amp; Switches</h1>
   </header>
 
   <div class="set-cards">
 
     {# ---- Social logins ---- #}
     <section class="setcard">
-      <h2 class="setcard__h">Social logins</h2>
-      <p class="setcard__desc">The accounts you use to sign in to CineBrats. Add a
-        second so you can always get in, no matter which one you reach for.</p>
+      <h2 class="setcard__h">
+        <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+        </svg>
+        My Connected Accounts
+      </h2>
+      <p class="setcard__desc">The accounts I use to sign in to CineBrats.</p>
       <div class="setcard__body">
         <div class="social-list">
           {% for s in social_rows %}
@@ -117,251 +157,204 @@
           </div>
           {% endfor %}
         </div>
-        {% if single_login %}
-        <p class="social-note">You're signed in with a single provider. Adding a
-          second is a good backup in case you lose access to the first.</p>
-        {% endif %}
       </div>
     </section>
 
-    {# ---- Name ---- #}
-    <section class="setcard">
-      <h2 class="setcard__h">Your name</h2>
-      <p class="setcard__desc">Shown on your public profile.</p>
-      <div class="setcard__body">
-        <form class="set-form" method="post" action="{% url 'account_settings' %}">
-          {% csrf_token %}
-          <input type="hidden" name="form" value="name">
-          <div class="set-grid">
-            <div class="set-field">
-              <label class="set-flabel" for="id_first_name">First name</label>
-              <input class="set-input" id="id_first_name" name="first_name" type="text"
-                     maxlength="150" value="{{ user.first_name }}">
-            </div>
-            <div class="set-field">
-              <label class="set-flabel" for="id_last_name">Last name</label>
-              <input class="set-input" id="id_last_name" name="last_name" type="text"
-                     maxlength="150" value="{{ user.last_name }}">
-            </div>
-          </div>
-          <div class="set-actions"><button class="set-save" type="submit">Save name</button></div>
-        </form>
-      </div>
-    </section>
+    {# Profile (name + details + questions + header): one form, one Save button. #}
+    <form class="set-multi" id="profile-form" method="post" action="{% url 'account_settings' %}">
+      {% csrf_token %}
+      <input type="hidden" name="form" value="profile">
 
-    {# ---- About Me ---- #}
-    <section class="setcard">
-      <h2 class="setcard__h">About Me</h2>
-      <p class="setcard__desc">The details shown in the “About Me” box on your profile.
-        Everything here is optional.</p>
-      <div class="setcard__body">
-        <form class="set-form" method="post" action="{% url 'account_settings' %}">
-          {% csrf_token %}
-          <input type="hidden" name="form" value="about">
-          <div class="set-grid">
-            <div class="set-field">
-              <label class="set-flabel" for="id_birth_year">Birth year</label>
-              <input class="set-input" id="id_birth_year" name="birth_year" type="number"
-                     inputmode="numeric" min="{{ birth_year_min }}" max="{{ birth_year_max }}"
-                     value="{{ user.birth_year|default_if_none:'' }}" placeholder="e.g. 1983">
-            </div>
-            <div class="set-field">
-              <label class="set-flabel" for="id_country">Country</label>
-              <select class="set-input" id="id_country" name="country">
-                <option value="">—</option>
-                {% for code, name in countries %}
-                <option value="{{ code }}" {% if code == current_country %}selected{% endif %}>{{ name }}</option>
-                {% endfor %}
-              </select>
-            </div>
-          </div>
-          <div class="set-field">
-            <label class="set-flabel" for="id_region">State / Province / Region</label>
-            <input class="set-input" id="id_region" name="region" type="text" maxlength="100"
-                   value="{{ user.region }}" placeholder="e.g. Texas">
-          </div>
-          <div class="set-grid">
-            <div class="set-field">
-              <label class="set-flabel" for="id_twitter">Twitter / X</label>
-              <input class="set-input" id="id_twitter" name="twitter" type="text"
-                     value="{{ user.twitter_handle }}" placeholder="handle or profile URL">
-            </div>
-            <div class="set-field">
-              <label class="set-flabel" for="id_letterboxd">Letterboxd</label>
-              <input class="set-input" id="id_letterboxd" name="letterboxd" type="text"
-                     value="{{ user.letterboxd_username }}" placeholder="username or profile URL">
-            </div>
-          </div>
-          <div class="set-field ac" data-person-ac>
-            <label class="set-flabel" for="id_imdb">IMDb credits page</label>
-            <input class="set-input" id="id_imdb" name="imdb" type="text" autocomplete="off"
-                   value="{{ user.imdb_id }}"
-                   placeholder="Only if you have personal IMDB credits (above or below the line). Search your name..."
-                   data-person-input>
-            <div class="ac-menu" data-person-menu hidden></div>
-            <span class="ac-hint" data-person-hint></span>
-          </div>
-          <div class="set-field">
-            <label class="set-flabel" for="id_website">Personal website</label>
-            <input class="set-input" id="id_website" name="website" type="text"
-                   value="{{ user.website_url }}" placeholder="https://your-site.com">
-          </div>
-          <div class="set-actions"><button class="set-save" type="submit">Save About Me</button></div>
-        </form>
-      </div>
-    </section>
+      {# -- CineBrats Profile -- #}
+      <section class="setcard">
+        <h2 class="setcard__h">
+          <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+          </svg>
+          CineBrats Profile
+        </h2>
+        <p class="setcard__desc">My <a href="{% url 'my_profile' %}">profile</a> is public.
+          Share as much (or as little) as I like.</p>
+        <div class="setcard__body set-subs">
 
-    {# ---- Profile questions ---- #}
-    <section class="setcard">
-      <h2 class="setcard__h">Profile questions</h2>
-      <p class="setcard__desc">Pick up to two questions to answer on your profile.
-        Film answers are chosen from a search; leave a slot on “None” to skip it.</p>
-      <div class="setcard__body">
-        <form class="set-form" method="post" action="{% url 'account_settings' %}">
-          {% csrf_token %}
-          <input type="hidden" name="form" value="questions">
-          {% for slot in answer_slots %}
-          <div class="qslot" data-qslot>
-            <div class="set-field">
-              <label class="set-flabel">Question {{ forloop.counter }}</label>
-              <select class="set-input" name="q{{ forloop.counter }}_question" data-q-select>
-                <option value="">— None —</option>
-                {% for q in profile_questions %}
-                <option value="{{ q.id }}" data-type="{{ q.type }}" {% if q.id == slot.question_id %}selected{% endif %}>{{ q.question }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="set-field">
-              <label class="set-flabel">Answer</label>
-              <input class="set-input" type="text" name="q{{ forloop.counter }}_text" maxlength="120"
-                     value="{{ slot.text }}" placeholder="Your answer" data-q-text
-                     {% if slot.type == 'film' %}hidden{% endif %}>
-              <div class="ac" data-q-film {% if slot.type != 'film' %}hidden{% endif %}>
-                <input class="set-input" type="text" autocomplete="off" placeholder="Search a film…"
-                       value="{{ slot.film_title }}" data-q-film-input>
-                <input type="hidden" name="q{{ forloop.counter }}_tmdb_id"
-                       value="{{ slot.tmdb_id }}" data-q-tmdb>
-                <div class="ac-menu" data-q-film-menu hidden></div>
+          {# name #}
+          <div class="set-sub">
+            <div class="set-form">
+              <div class="set-grid">
+                <div class="set-field">
+                  <label class="set-flabel" for="id_first_name">First name</label>
+                  <input class="set-input" id="id_first_name" name="first_name" type="text"
+                         maxlength="150" value="{{ user.first_name }}">
+                </div>
+                <div class="set-field">
+                  <label class="set-flabel" for="id_last_name">Last name</label>
+                  <input class="set-input" id="id_last_name" name="last_name" type="text"
+                         maxlength="150" value="{{ user.last_name }}">
+                </div>
               </div>
             </div>
           </div>
-          {% endfor %}
-          <div class="set-actions"><button class="set-save" type="submit">Save questions</button></div>
-        </form>
-      </div>
-    </section>
 
-    {# ---- Profile header ---- #}
-    <section class="setcard">
-      <h2 class="setcard__h">Profile header</h2>
-      <p class="setcard__desc">The large headline at the top of your profile page.
-        Leave it blank to use the default, “{{ profile_header_default }}.”</p>
-      <div class="setcard__body">
-        <form class="set-form" method="post" action="{% url 'account_settings' %}">
-          {% csrf_token %}
-          <input type="hidden" name="form" value="header">
-          <div class="set-field">
-            <input class="set-input" id="id_profile_header" name="profile_header" type="text"
-                   maxlength="{{ profile_header_max }}" value="{{ user.profile_header }}"
-                   placeholder="{{ profile_header_default }}" data-header-input>
-            <span class="set-count" data-header-count>0 / {{ profile_header_max }}</span>
+          {# details #}
+          <div class="set-sub">
+            <h3 class="set-sub__h">Details</h3>
+            <div class="set-form">
+              <div class="set-grid">
+                <div class="set-field">
+                  <label class="set-flabel" for="id_birth_year">Birth year</label>
+                  <input class="set-input" id="id_birth_year" name="birth_year" type="number"
+                         inputmode="numeric" min="{{ birth_year_min }}" max="{{ birth_year_max }}"
+                         value="{{ user.birth_year|default_if_none:'' }}" placeholder="e.g. 1983">
+                </div>
+                <div class="set-field">
+                  <label class="set-flabel" for="id_country">Country</label>
+                  <select class="set-input" id="id_country" name="country">
+                    <option value="">—</option>
+                    {% for code, name in countries %}
+                    <option value="{{ code }}" {% if code == current_country %}selected{% endif %}>{{ name }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+              <div class="set-field">
+                <label class="set-flabel" for="id_region">State / Province / Region</label>
+                <input class="set-input" id="id_region" name="region" type="text" maxlength="100"
+                       value="{{ user.region }}" placeholder="e.g. Texas">
+              </div>
+              <div class="set-grid">
+                <div class="set-field">
+                  <label class="set-flabel" for="id_twitter">Twitter / X</label>
+                  <input class="set-input" id="id_twitter" name="twitter" type="text"
+                         value="{{ user.twitter_handle }}" placeholder="Handle or profile URL">
+                </div>
+                <div class="set-field">
+                  <label class="set-flabel" for="id_letterboxd">Letterboxd</label>
+                  <input class="set-input" id="id_letterboxd" name="letterboxd" type="text"
+                         value="{{ user.letterboxd_username }}" placeholder="username or profile URL">
+                </div>
+              </div>
+              <div class="set-field ac" data-person-ac>
+                <label class="set-flabel" for="id_imdb">IMDb credits page</label>
+                <input class="set-input" id="id_imdb" name="imdb" type="text" autocomplete="off"
+                       value="{{ user.imdb_id }}"
+                       placeholder="Only if I have personal IMDB credits (above or below the line). Search my name..."
+                       data-person-input>
+                <div class="ac-menu" data-person-menu hidden></div>
+                <span class="ac-hint" data-person-hint></span>
+              </div>
+              <div class="set-field">
+                <label class="set-flabel" for="id_website">Personal website</label>
+                <input class="set-input" id="id_website" name="website" type="text"
+                       value="{{ user.website_url }}" placeholder="https://my-site.com">
+              </div>
+            </div>
           </div>
-          <div class="set-actions"><button class="set-save" type="submit">Save header</button></div>
-        </form>
-      </div>
-    </section>
 
-    {# ---- Goals ---- #}
-    <section class="setcard">
-      <h2 class="setcard__h">Goals</h2>
-      <p class="setcard__desc">Goals let you commit to completing Collections and
-        track your progress. Turn them off to hide all goals across CineBrats.</p>
-      <div class="setcard__body">
-        <form method="post" action="{% url 'account_settings' %}" id="goals-form">
-          {% csrf_token %}
-          <input type="hidden" name="form" value="goals">
-          <label class="set-toggle">
-            <input type="checkbox" name="goals_enabled" {% if user.goals_enabled %}checked{% endif %}
-                   onchange="document.getElementById('goals-form').submit()">
-            <span class="set-toggle__track"></span>
-            <span class="set-toggle__text">Goals are {% if user.goals_enabled %}on{% else %}off{% endif %}</span>
-          </label>
-        </form>
-      </div>
-    </section>
-
-    {# ---- Cinematic Aesthetic ---- #}
-    <section class="setcard">
-      <h2 class="setcard__h">Cinematic Aesthetic</h2>
-      <p class="setcard__desc">The write-up in the “My Cinematic Aesthetic” box on your
-        profile. In <strong>auto</strong> mode it's written for you from your Top Ten and
-        rewritten whenever you change it. Turn auto off to edit the text yourself; turning
-        it back on regenerates from your current Top Ten.</p>
-      <div class="setcard__body">
-        <form method="post" action="{% url 'account_settings' %}" id="aesthetic-form">
-          {% csrf_token %}
-          <input type="hidden" name="form" value="aesthetic">
-          <label class="set-toggle">
-            <input type="checkbox" name="aesthetic_auto" id="aesthetic-auto" {% if user.cinematic_aesthetic_auto %}checked{% endif %}>
-            <span class="set-toggle__track"></span>
-            <span class="set-toggle__text">Auto-generate from my Top Ten</span>
-          </label>
-          <label class="set-field" style="margin-top:1.1rem">
-            <span class="set-flabel">Your aesthetic</span>
-            <textarea name="cinematic_aesthetic" id="aesthetic-text" class="set-input" rows="4"
-                      placeholder="Written from your Top Ten in auto mode.">{{ user.cinematic_aesthetic }}</textarea>
-          </label>
-          <div id="aesthetic-count" class="aesthetic-count">40 words left</div>
-          <div class="set-actions">
-            <button class="set-save" type="submit">Save</button>
+          {# profile questions #}
+          <div class="set-sub">
+            <h3 class="set-sub__h">Profile questions</h3>
+            <p class="set-sub__desc">Pick two questions/answers to display on my profile.</p>
+            <div class="set-form">
+              {% for slot in answer_slots %}
+              <div class="qslot" data-qslot>
+                <div class="set-field">
+                  <label class="set-flabel">Question {{ forloop.counter }}</label>
+                  <select class="set-input" name="q{{ forloop.counter }}_question" data-q-select>
+                    <option value="">— None —</option>
+                    {% for q in profile_questions %}
+                    <option value="{{ q.id }}" data-type="{{ q.type }}" {% if q.id == slot.question_id %}selected{% endif %}>{{ q.question }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="set-field">
+                  <label class="set-flabel">My answer</label>
+                  <input class="set-input" type="text" name="q{{ forloop.counter }}_text" maxlength="120"
+                         value="{{ slot.text }}" placeholder="My answer" data-q-text
+                         {% if slot.type == 'film' %}hidden{% endif %}>
+                  <div class="ac" data-q-film {% if slot.type != 'film' %}hidden{% endif %}>
+                    <input class="set-input" type="text" autocomplete="off" placeholder="Search a film…"
+                           value="{{ slot.film_title }}" data-q-film-input>
+                    <input type="hidden" name="q{{ forloop.counter }}_tmdb_id"
+                           value="{{ slot.tmdb_id }}" data-q-tmdb>
+                    <div class="ac-menu" data-q-film-menu hidden></div>
+                  </div>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
           </div>
-        </form>
-      </div>
-    </section>
-    <script>
-      (function(){
-        var cb = document.getElementById('aesthetic-auto');
-        var ta = document.getElementById('aesthetic-text');
-        var counter = document.getElementById('aesthetic-count');
-        var LIMIT = 40;
-        if (!cb || !ta) return;
-        function words(s){ var t = s.trim(); return t ? t.split(/\s+/).length : 0; }
-        function enforce(){
-          var parts = ta.value.trim().split(/\s+/).filter(Boolean);
-          if (parts.length > LIMIT){ ta.value = parts.slice(0, LIMIT).join(' '); }
-          var left = Math.max(0, LIMIT - words(ta.value));
-          if (counter){
-            counter.textContent = left + (left === 1 ? ' word left' : ' words left');
-            counter.classList.toggle('is-full', left === 0);
-          }
-        }
-        function sync(){ ta.disabled = cb.checked; ta.style.opacity = cb.checked ? .55 : 1; }
-        cb.addEventListener('change', sync); sync();
-        ta.addEventListener('input', enforce); enforce();
-      })();
-    </script>
 
+          {# profile header #}
+          <div class="set-sub">
+            <h3 class="set-sub__h">Profile header</h3>
+            <p class="set-sub__desc">The large headline at the top of my profile page.
+              Leave it blank to use the default text.</p>
+            <div class="set-form">
+              <div class="set-field">
+                <input class="set-input" id="id_profile_header" name="profile_header" type="text"
+                       maxlength="{{ profile_header_max }}" value="{{ user.profile_header }}"
+                       placeholder="{{ profile_header_default }}" data-header-input>
+                <span class="set-count" data-header-count>0 / {{ profile_header_max }}</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </form>
+
+    {# ---- Nit Picky Stuff: instant-save toggles (Goals + Onboarding) ---- #}
     <section class="setcard">
-      <h2 class="setcard__h">Onboarding</h2>
-      <p class="setcard__desc">The new-member onboarding progress state (0–3).
-        Set it back to 0 to see the onboarding flow from the start.</p>
+      <h2 class="setcard__h">
+        <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+          <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+          <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/>
+          <line x1="17" y1="16" x2="23" y2="16"/>
+        </svg>
+        Nit Picky Stuff
+      </h2>
       <div class="setcard__body">
-        <form method="post" action="{% url 'account_settings' %}" id="onboarding-form">
-          {% csrf_token %}
-          <input type="hidden" name="form" value="onboarding">
-          <label class="set-field">
-            <span class="set-flabel">Onboarding state</span>
-            <select name="onboarding_state" class="set-input"
-                    onchange="document.getElementById('onboarding-form').submit()">
-              {% for s in "012345" %}<option value="{{ s }}" {% if user.onboarding_state|stringformat:"s" == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
-            </select>
-          </label>
-        </form>
+        <table class="set-table">
+          <tbody>
+            {# goals (instant toggle — auto-saves) #}
+            <tr>
+              <td class="set-table__label">
+                <div class="set-table__name">Goals</div>
+                <div class="set-table__desc">Commit to completing Collections and track my
+                  progress. Turn them off to hide all goals across CineBrats.</div>
+              </td>
+              <td class="set-table__control">
+                <form method="post" action="{% url 'account_settings' %}" id="goals-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="form" value="goals">
+                  <label class="set-toggle">
+                    <input type="checkbox" name="goals_enabled" {% if user.goals_enabled %}checked{% endif %}
+                           onchange="document.getElementById('goals-form').submit()">
+                    <span class="set-toggle__track"></span>
+                  </label>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
-
 
   </div>
+
+  {# persistent floating Save — follows the viewport, submits the profile form #}
+  <button class="set-fab" type="submit" form="profile-form" aria-label="Save settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+      <polyline points="17 21 17 13 7 13 7 21"/>
+      <polyline points="7 3 7 8 15 8"/>
+    </svg>
+  </button>
 </section>
 {% endblock %}
 

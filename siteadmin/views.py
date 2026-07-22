@@ -1,12 +1,12 @@
 """Staff-only admin console (separate from Django's built-in admin and from the
 public site). Bootstrap UI, sidebar layout."""
 from datetime import timedelta
+from functools import wraps
 
 from allauth.socialaccount.models import SocialAccount
 from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.contrib.auth.decorators import user_passes_test
 from django.core.paginator import Paginator
 from django.db.models import Count, ProtectedError, Q
 from django.http import JsonResponse
@@ -18,17 +18,25 @@ from accounts.models import ProfileQuestion
 from ai.lenses import LENSES
 from ai.models import LLM, Orchestration, Prompt
 from catalog import tmdb
-from catalog.models import Collection, CollectionFilm, Film, Lens
-from ops.models import Setting
+from catalog.models import Collection, CollectionFilm, Film, HeroImage, Lens
+from ops.models import Faq, Setting
 from scoring.models import ScoringWeightsVersion
 from scoring.scoring import catalog_stats, example_values
 
 User = get_user_model()
 
-# Console access is limited to staff accounts; everyone else is bounced home.
-staff_required = user_passes_test(
-    lambda u: u.is_active and u.is_staff, login_url="/"
-)
+# Console access is limited to staff accounts. Anonymous users are sent to the
+# homepage (sign-in); a signed-in non-staff user is redirected to their /canon
+# with no error (per the access rules).
+def staff_required(view):
+    @wraps(view)
+    def _wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect("/")
+        if not (request.user.is_active and request.user.is_staff):
+            return redirect("canon")
+        return view(request, *args, **kwargs)
+    return _wrapped
 
 
 @staff_required
@@ -968,3 +976,120 @@ def job_run(request, name):
     return JsonResponse(
         {"ok": ok, "output": output, "error": err, "duration": duration}
     )
+
+
+# ------------------------------------------------------- Homepage banners ------
+# Admin-uploaded hero images for the marketing homepage (catalog.HeroImage).
+# Each active row joins the built-in HERO_MEDIA stills in the random rotation.
+
+
+class HeroImageForm(forms.ModelForm):
+    class Meta:
+        model = HeroImage
+        fields = ["image", "credit", "alt", "focus", "is_active"]
+        widgets = {
+            "image": forms.ClearableFileInput(
+                attrs={"class": "form-control", "accept": "image/*"}
+            ),
+            "credit": forms.TextInput(
+                attrs={"class": "form-control",
+                       "placeholder": "The Cabinet of Dr. Caligari · 1920"}
+            ),
+            "alt": forms.TextInput(attrs={"class": "form-control"}),
+            "focus": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "50% 50%"}
+            ),
+            "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # On edit, keep the existing file when none is re-uploaded.
+        if self.instance and self.instance.pk:
+            self.fields["image"].required = False
+
+
+@staff_required
+def hero_images_list(request):
+    images = HeroImage.objects.all()
+    return render(request, "siteadmin/hero_images_list.html", {"images": images})
+
+
+@staff_required
+def hero_image_form(request, pk=None):
+    obj = get_object_or_404(HeroImage, pk=pk) if pk else None
+    if request.method == "POST":
+        form = HeroImageForm(request.POST, request.FILES, instance=obj)
+        if form.is_valid():
+            saved = form.save()
+            messages.success(
+                request, f"{'Saved' if pk else 'Uploaded'} banner “{saved}.”"
+            )
+            return redirect("siteadmin:hero_images_list")
+        messages.error(request, "Please fix the errors below.")
+    else:
+        form = HeroImageForm(instance=obj)
+    return render(request, "siteadmin/hero_image_form.html", {"form": form, "obj": obj})
+
+
+@staff_required
+@require_POST
+def hero_image_delete(request, pk):
+    obj = get_object_or_404(HeroImage, pk=pk)
+    label = str(obj)
+    obj.image.delete(save=False)  # drop the file from storage, then the row
+    obj.delete()
+    messages.success(request, f"Deleted banner “{label}.”")
+    return redirect("siteadmin:hero_images_list")
+
+
+# ------------------------------------------------------------------ Guide -------
+# CRUD over the public /guide FAQ entries (ops.Faq). ``answer`` is Markdown (with
+# some inline HTML and live {{token}} substitutions rendered by FaqListView).
+
+
+class FaqForm(forms.ModelForm):
+    class Meta:
+        model = Faq
+        fields = ["question", "order", "icon", "answer"]
+        widgets = {
+            "question": forms.TextInput(attrs={"class": "form-control"}),
+            "order": forms.NumberInput(attrs={"class": "form-control"}),
+            "icon": forms.Textarea(
+                attrs={"class": "form-control font-monospace", "rows": 4,
+                       "placeholder": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" …>…</svg>"}
+            ),
+            "answer": forms.Textarea(
+                attrs={"class": "form-control font-monospace", "rows": 24}
+            ),
+        }
+
+
+@staff_required
+def faqs_list(request):
+    faqs = Faq.objects.order_by("order", "id")
+    return render(request, "siteadmin/faqs_list.html", {"faqs": faqs})
+
+
+@staff_required
+def faq_form(request, pk=None):
+    obj = get_object_or_404(Faq, pk=pk) if pk else None
+    if request.method == "POST":
+        form = FaqForm(request.POST, instance=obj)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f"{'Saved' if pk else 'Created'} guide question.")
+            return redirect("siteadmin:faqs_list")
+        messages.error(request, "Please fix the errors below.")
+    else:
+        form = FaqForm(instance=obj)
+    return render(request, "siteadmin/faq_form.html", {"form": form, "obj": obj})
+
+
+@staff_required
+@require_POST
+def faq_delete(request, pk):
+    obj = get_object_or_404(Faq, pk=pk)
+    obj.delete()
+    messages.success(request, "Deleted guide question.")
+    return redirect("siteadmin:faqs_list")

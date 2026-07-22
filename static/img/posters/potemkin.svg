@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice">
+  <!-- Battleship Potemkin (1925): the Odessa Steps as three bold descending
+       bars, with a single red star — Soviet montage in flat constructivist form. -->
+  <rect width="100" height="150" fill="#e6dcc4"/>
+  <g fill="#191410">
+    <polygon points="0,150 0,138 100,86 100,98"/>
+    <polygon points="0,124 0,112 100,60 100,72"/>
+    <polygon points="0,98 0,86 100,34 100,46"/>
+  </g>
+  <path d="M74 15 l3.6 7.4 8.1 1.2 -5.9 5.7 1.4 8.1 -7.2 -3.8 -7.2 3.8 1.4 -8.1 -5.9 -5.7 8.1 -1.2 Z" fill="#9e1b1b"/>
+</svg>

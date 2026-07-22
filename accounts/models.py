@@ -43,7 +43,7 @@ MAX_FAV_FILMS = 10
 # profile_slug (the route would shadow the user's public page). Kept in sync
 # with cinebrats/urls.py single-segment paths.
 RESERVED_SLUGS = {
-    "admin", "accounts", "canon", "logger", "home", "faq", "lab", "settings",
+    "admin", "accounts", "canon", "logger", "home", "faq", "guide", "lab", "settings",
     "profile", "nav", "deco", "border", "goals", "films", "static", "media",
     "timeline",
 }
@@ -104,13 +104,6 @@ class User(AbstractUser):
     # live (with a short server-side cache) at display time, never persisted as
     # metadata here. Capped at MAX_FAV_FILMS in application code.
     fav_films = models.JSONField(default=list, blank=True)
-    # A short critic-shorthand description of the user's taste ("My Cinematic
-    # Aesthetic"), articulated by an LLM from the user's Top Ten (fav_films).
-    cinematic_aesthetic = models.TextField(blank=True, default="")
-    # When True, the aesthetic is auto-generated (and regenerated) from the Top
-    # Ten. Editing the text on /settings flips this to False (manual mode); the
-    # user can toggle it back on, which regenerates immediately.
-    cinematic_aesthetic_auto = models.BooleanField(default=True)
     # The big header on the user's profile page. Empty → the default
     # "A Record of My Cinephilia" is shown. Length-capped to stay a headline.
     profile_header = models.CharField(max_length=60, blank=True, default="")

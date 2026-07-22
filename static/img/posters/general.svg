@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice">
+  <!-- The General (1926): a pared-down steam locomotive in silhouette with a
+       single puff of smoke — Keaton's warm, deadpan machine age. -->
+  <rect width="100" height="150" fill="#c8a86e"/>
+  <circle cx="35" cy="47" r="6.5" fill="#ece0c4"/>
+  <circle cx="28" cy="38" r="4.5" fill="#ece0c4"/>
+  <g fill="#1d150b">
+    <rect x="22" y="84" width="46" height="22" rx="4"/>
+    <rect x="58" y="72" width="18" height="14" rx="2"/>
+    <polygon points="30,84 28,58 40,58 38,84"/>
+    <polygon points="27,58 41,58 43,52 25,52"/>
+    <polygon points="16,106 22,96 22,106"/>
+    <circle cx="34" cy="110" r="7"/>
+    <circle cx="55" cy="110" r="8.5"/>
+  </g>
+</svg>

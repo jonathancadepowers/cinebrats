@@ -79,6 +79,9 @@ class Faq(models.Model):
     question = models.TextField()
     answer = models.TextField()
     order = models.PositiveIntegerField(default=0)  # lower = higher on the page
+    # Optional inline SVG shown before the question on /guide. Staff-authored
+    # markup (rendered |safe), same trust model as the HTML in ``answer``.
+    icon = models.TextField(blank=True, default="")
 
     class Meta:
         ordering = ["order", "id"]

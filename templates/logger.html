@@ -24,7 +24,11 @@
   .lg-pool__label{font-family:var(--mono);font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;
     color:var(--ink-2);margin:0 0 1.2rem}
   .lg-pool__row{display:flex;gap:1.05rem;width:100%;align-items:flex-start;flex:1 1 auto}
-  .lg-slot{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:.6rem}
+  /* Slots are a FIXED width — one fifth of the row (5 posters + 4 × 1.05rem gaps)
+     — so posters stay the same size no matter how few films are in the deck; the
+     row left-aligns and the box height never changes. */
+  .lg-slot{flex:0 0 calc((100% - 4.2rem) / 5);max-width:calc((100% - 4.2rem) / 5);
+    min-width:0;display:flex;flex-direction:column;align-items:center;gap:.6rem}
   .lg-slot--enter{animation:lgFade .55s ease both}
   .lg-slot--leave{animation:lgLeave .34s ease both}
   @keyframes lgFade{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
@@ -236,7 +240,7 @@
 
 <div class="lg-hero">
   <span class="pagetag">Logger</span>
-  <h1 class="lg-hero__title">Log &amp; Rate Your Film Consumption</h1>
+  <h1 class="lg-hero__title">Log &amp; Rate My Film Consumption</h1>
 </div>
 
 <div class="logger">
@@ -258,7 +262,7 @@
     </div>
     {% endif %}
     <div class="lg-info__pane" data-pane="idle">
-      <p class="lg-info__lead" data-lead><svg class="lg-point" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zm-4.5-6.5H5.707l2.147-2.146a.5.5 0 1 0-.708-.708l-3 3a.5.5 0 0 0 0 .708l3 3a.5.5 0 0 0 .708-.708L5.707 8.5H11.5a.5.5 0 0 0 0-1"/></svg>{% if user.onboarding_state == 2 %}Keep logging films until you get bored. Then, head over to <a class="lg-lead-link" href="/canon/?goals=open">Canon</a> and <em>set your goals</em>.{% else %}Drag a film onto the scale below. The location you drop it defines your <em>personal rating</em>.{% endif %}</p>
+      <p class="lg-info__lead" data-lead><svg class="lg-point" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zm-4.5-6.5H5.707l2.147-2.146a.5.5 0 1 0-.708-.708l-3 3a.5.5 0 0 0 0 .708l3 3a.5.5 0 0 0 .708-.708L5.707 8.5H11.5a.5.5 0 0 0 0-1"/></svg>{% if user.onboarding_state == 2 %}Keep logging films until you get bored. Then, head over to <a class="lg-lead-link" href="/canon/?goals=open">Canon</a> and <em>set my goals</em>.{% else %}Drag a film onto the scale below. The location you drop it defines my <em>personal rating</em>.{% endif %}</p>
       {% if user.onboarding_state != 1 %}
       <div class="lg-filter">
         <span class="lg-filter__lbl" id="lg-dd-lbl">Show films from:</span>
@@ -293,7 +297,7 @@
       </div>
     </div>
     <div class="lg-info__pane" data-pane="confirm" hidden>
-      <p class="lg-confirm__msg">You logged <b data-c-title></b> with a <b data-c-rating></b>. Your <b class="lg-confirm__k">Cinephilia Score</b> increased by <b data-c-delta></b>.</p>
+      <p class="lg-confirm__msg">I logged <b data-c-title></b> with a <b data-c-rating></b>. My <b class="lg-confirm__k">Cinephilia Score</b> increased by <b data-c-delta></b>.</p>
       <button type="button" class="lg-undo" data-undo>Undo</button>
     </div>
   </section>
@@ -331,8 +335,8 @@
   </section>
 
   <!-- 4 · every film the user has logged, most-recent first -->
-  <section class="lg-logged" aria-label="Films you've logged">
-    <p class="lg-logged__label">Films You've Logged:</p>
+  <section class="lg-logged" aria-label="Films I've logged">
+    <p class="lg-logged__label">Films I've Logged:</p>
     <div class="lg-logged__list" data-logged>
       {% for f in logged_films %}<span class="lg-logged__item" data-lid="{{ f.film_id }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster_url }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}" role="button" tabindex="0">{{ f.title }}</span>{% endfor %}
     </div>
@@ -733,9 +737,9 @@
     onbRender();                       // strip already reflects the live count (green/done at 10)
     centerBelowStrip();                // strip height may have shifted; re-center below it
     var lead = document.querySelector('[data-lead]');
-    if (lead) lead.innerHTML = ARROW_SVG + 'Keep logging films until you get bored. Then, head over to <a class="lg-lead-link" href="/canon/?goals=open">Canon</a> and <em>set your goals</em>.';
+    if (lead) lead.innerHTML = ARROW_SVG + 'Keep logging films until you get bored. Then, head over to <a class="lg-lead-link" href="/canon/?goals=open">Canon</a> and <em>set my goals</em>.';
     var tb = document.querySelector('[data-onb-toast-body]');
-    if (tb) tb.innerHTML = '<b>Set your goals.</b> On <a class="cb-onb-toast__link" href="/canon/?goals=open">Canon</a>, define what film Collections you want to complete.';
+    if (tb) tb.innerHTML = '<b>Set my goals.</b> On <a class="cb-onb-toast__link" href="/canon/?goals=open">Canon</a>, define what film Collections I want to complete.';
     var toast = document.querySelector('[data-onb-toast]');
     if (toast){ toast.classList.remove('is-on'); void toast.offsetWidth; toast.classList.add('is-on'); }
   }
@@ -744,9 +748,9 @@
     onbRender();                       // strip reverts to the amber "rank 10" look (< 10)
     centerBelowStrip();
     var lead = document.querySelector('[data-lead]');
-    if (lead) lead.innerHTML = ARROW_SVG + 'Drag a film onto the scale below. The location you drop it defines your <em>personal rating</em>.';
+    if (lead) lead.innerHTML = ARROW_SVG + 'Drag a film onto the scale below. The location you drop it defines my <em>personal rating</em>.';
     var tb = document.querySelector('[data-onb-toast-body]');
-    if (tb) tb.innerHTML = '<b>Welcome to CineBrats.</b> Start by ranking the films you\'ve already seen. For now, rank at least 10.';
+    if (tb) tb.innerHTML = '<b>Welcome to CineBrats.</b> Start by ranking the films I\'ve already seen. For now, rank at least 10.';
     var toast = document.querySelector('[data-onb-toast]');
     if (toast){ toast.classList.remove('is-on'); void toast.offsetWidth; toast.classList.add('is-on'); }
   }

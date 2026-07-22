@@ -59,4 +59,14 @@ urlpatterns = [
     path("settings/new/", views.setting_form, name="setting_create"),
     path("settings/<int:pk>/", views.setting_form, name="setting_edit"),
     path("settings/<int:pk>/delete/", views.setting_delete, name="setting_delete"),
+
+    path("banners/", views.hero_images_list, name="hero_images_list"),
+    path("banners/new/", views.hero_image_form, name="hero_image_create"),
+    path("banners/<int:pk>/", views.hero_image_form, name="hero_image_edit"),
+    path("banners/<int:pk>/delete/", views.hero_image_delete, name="hero_image_delete"),
+
+    path("guide/", views.faqs_list, name="faqs_list"),
+    path("guide/new/", views.faq_form, name="faq_create"),
+    path("guide/<int:pk>/", views.faq_form, name="faq_edit"),
+    path("guide/<int:pk>/delete/", views.faq_delete, name="faq_delete"),
 ]

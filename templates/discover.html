@@ -15,7 +15,7 @@
 
   /* canon-wide stats box, split into two labeled groups */
   .statbox{display:flex;flex-direction:column;gap:2rem;
-    border:1px solid var(--faint);border-radius:7px;padding:1.5rem 1.3rem;margin-top:1.8rem}
+    border:1px solid var(--faint);border-radius:7px;padding:1.5rem 1.3rem;margin-top:1.5rem}
   /* everything on one row, never wrapping; scrolls horizontally if truly too narrow */
   .statbox__stats{display:flex;flex-wrap:nowrap;align-items:stretch;gap:1.4rem 2.4rem;overflow-x:auto}
   .statgroup{display:flex;flex-direction:column;align-items:flex-start;gap:1.1rem;flex:0 0 auto}
@@ -564,7 +564,7 @@
 {% endblock %}
 
 {% block content %}
-  <span class="tag">Canon</span>
+  <span class="pagetag">Canon</span>
   <h1 class="disco__title">{{ disco_title }}</h1>
 
   <div class="statbox">
@@ -583,9 +583,9 @@
       <div class="statgroup">
         <div class="statgroup__label statgroup__label--you">My Numbers vs. Canon</div>
         <dl class="facts">
-          <div class="fact fact--you" data-tip="Collections where you've seen every film."><dt>Collections Completed</dt><dd data-num="collections_completed">{{ collections_completed }}</dd></div>
-          <div class="fact fact--you" data-tip="Canon films you've logged as seen."><dt>Films Seen</dt><dd data-num="seen_count">{{ seen_count }}</dd></div>
-          <div class="fact fact--you" data-tip="Canon films you haven't seen yet."><dt>Films Not Seen</dt><dd data-num="not_seen">{{ not_yet_seen }}</dd></div>
+          <div class="fact fact--you" data-tip="Collections where I've seen every film."><dt>Collections Completed</dt><dd data-num="collections_completed">{{ collections_completed }}</dd></div>
+          <div class="fact fact--you" data-tip="Canon films I've logged as seen."><dt>Films Seen</dt><dd data-num="seen_count">{{ seen_count }}</dd></div>
+          <div class="fact fact--you" data-tip="Canon films I haven't seen yet."><dt>Films Not Seen</dt><dd data-num="not_seen">{{ not_yet_seen }}</dd></div>
         </dl>
       </div>
       {% endif %}
@@ -630,14 +630,14 @@
                 <svg viewBox="0 0 100 12" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="0" y="9.5" textLength="100" lengthAdjust="spacingAndGlyphs">REMOVE GOAL</text></svg>
               </button>
             </div>
-            <p class="goalfilm__prose">You've completed <b>{{ col.coll_pct }}%</b> of the <span class="goalfilm__coll">{{ col.coll_name }}</span> Collection. Watch <a class="goalfilm__open" role="button" tabindex="0">{{ col.title }}</a> to progress your goal.</p>
+            <p class="goalfilm__prose">I've completed <b>{{ col.coll_pct }}%</b> of the <span class="goalfilm__coll">{{ col.coll_name }}</span> Collection. Watch <a class="goalfilm__open" role="button" tabindex="0">{{ col.title }}</a> to progress my goal.</p>
           </div>
         </div>
         {% elif col.filled %}
         <div class="goalfilm goalfilm--done">
           <div class="goalfilm__row">
             <div class="goalfilm__donebody">
-              <p class="goalfilm__prose">You've completed the <span class="goalfilm__coll">{{ col.coll_name }}</span> Collection. <a data-goal-remove="{{ col.id }}" role="button" tabindex="0" aria-label="Remove {{ col.coll_name }} from goals">Remove this goal</a> and add a new one.</p>
+              <p class="goalfilm__prose">I've completed the <span class="goalfilm__coll">{{ col.coll_name }}</span> Collection. <a data-goal-remove="{{ col.id }}" role="button" tabindex="0" aria-label="Remove {{ col.coll_name }} from goals">Remove this goal</a> and add a new one.</p>
               <span class="goalfilm__earned">{{ col.earned }} points earned</span>
             </div>
           </div>
@@ -671,7 +671,7 @@
     <summary class="lensdef__row">
       <h2 class="lensdef__title" style="background:{{ L.color }};color:{{ L.title_color }}">{{ L.name }}</h2>
       <span class="lensdef__body">{{ L.desc }}</span>
-      <span class="lensmeter" data-tip="You've watched {{ L.n_seen }} of {{ L.n_films }} films in this Lens.">
+      <span class="lensmeter" data-tip="I've watched {{ L.n_seen }} of {{ L.n_films }} films in this Lens.">
         <span class="lensmeter__track"><span class="lensmeter__fill" style="width:{{ L.pct_num }}%"></span></span>
         <span class="lensmeter__marker" style="left:{{ L.pct_num }}%"><span class="lensmeter__mpct">{{ L.pct_label }}</span></span>
       </span>
@@ -721,7 +721,7 @@
     <summary class="lensdef__row">
       <h2 class="lensdef__title" style="background:#5b6570;color:var(--canvas)">All Films</h2>
       <span class="lensdef__body">Every film across the entire CineBrats canon — {{ all_films_count }} in all, organized by decade.</span>
-      <span class="lensmeter" data-tip="You've watched {{ seen_count }} of {{ all_films_count }} films in the canon.">
+      <span class="lensmeter" data-tip="I've watched {{ seen_count }} of {{ all_films_count }} films in the canon.">
         <span class="lensmeter__track"><span class="lensmeter__fill" style="width:{% widthratio seen_count all_films_count 100 %}%"></span></span>
         <span class="lensmeter__marker" style="left:{% widthratio seen_count all_films_count 100 %}%"><span class="lensmeter__mpct">{% widthratio seen_count all_films_count 100 %}%</span></span>
       </span>
@@ -823,8 +823,8 @@
         <div class="logfold" data-logfold>
           <div class="logfold__inner">
             <div class="logfold__pad">
-              <p class="logfold__help">How did you react to this film?</p>
-              <div class="rateslider" data-rateslider aria-label="Your resonance rating"
+              <p class="logfold__help">How did I react to this film?</p>
+              <div class="rateslider" data-rateslider aria-label="My resonance rating"
                    data-avg="{{ rating_avg|default_if_none:'' }}" data-avg-n="{{ rating_count }}">
                 <div class="rateslider__scale">
                   <div class="rateslider__track" data-track>
@@ -943,7 +943,9 @@
     var lens = coll.closest('details.lensdef');
     if (lens) lens.open = true;
     coll.open = true;
-    coll.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // Top-align (not center) so the section title shows; scroll-padding-top on
+    // <html> keeps it below the fixed topbar.
+    coll.scrollIntoView({ behavior: 'smooth', block: 'start' });
     coll.classList.remove('coll--flash');
     void coll.offsetWidth;                 // restart the animation if re-triggered
     coll.classList.add('coll--flash');
@@ -1167,7 +1169,7 @@ window.CBToast = (function(){
     if (!logBtn) return;
     logBtn.classList.toggle('is-seen', !!seen);
     logBtn.innerHTML = (seen ? CHECK_SVG + 'Seen' : PLUS_SVG + 'Log it');
-    logBtn.title = seen ? 'Seen — click to change your rating' : 'Log this film as seen';
+    logBtn.title = seen ? 'Seen — click to change my rating' : 'Log this film as seen';
   }
   function resetFold(){
     closeFold();
@@ -1260,7 +1262,7 @@ window.CBToast = (function(){
             applyUnlogUpdates(j);
             if (window.CBrefreshGoals) window.CBrefreshGoals();   // film may return as a rec
             bumpScore(j.score, j.pct);
-            window.CBToast('Unlogged ', curTitle, ' — removed from your seen films.', 'remove');
+            window.CBToast('Unlogged ', curTitle, ' — removed from my seen films.', 'remove');
             close();
           } else { unlogBtn.disabled = false; }
         })
@@ -1408,17 +1410,17 @@ window.CBToast = (function(){
       if (d.poster){ var img = el('img'); img.src = d.poster; img.alt = ''; img.loading = 'lazy'; poster.appendChild(img); }
       side.appendChild(poster); side.appendChild(rm);
       var link = el('a', 'goalfilm__open'); link.setAttribute('role', 'button'); link.setAttribute('tabindex', '0'); link.textContent = d.title || '';
-      prose.appendChild(document.createTextNode("You've completed "));
+      prose.appendChild(document.createTextNode("I've completed "));
       var b = el('b'); b.textContent = pr.pct + '%'; prose.appendChild(b);
       prose.appendChild(document.createTextNode(' of the ')); prose.appendChild(coll);
       prose.appendChild(document.createTextNode(' Collection. Watch ')); prose.appendChild(link);
-      prose.appendChild(document.createTextNode(' to progress your goal.'));
+      prose.appendChild(document.createTextNode(' to progress my goal.'));
       row.appendChild(side); row.appendChild(prose); film.appendChild(row); col.appendChild(film);
     } else {
       // every film seen — Collection complete: no poster, prose with an inline
       // "Remove this goal" link (delegated to the same goal-remove handler)
       var doneFilm = el('div', 'goalfilm goalfilm--done');
-      prose.appendChild(document.createTextNode("You've completed the "));
+      prose.appendChild(document.createTextNode("I've completed the "));
       prose.appendChild(coll);
       prose.appendChild(document.createTextNode(' Collection. '));
       var rmLink = el('a'); rmLink.setAttribute('data-goal-remove', id);
@@ -1458,7 +1460,7 @@ window.CBToast = (function(){
     var set = goalIds().length, rem = MAX - set;
     if (descEl){
       if (set === 0){
-        descEl.innerHTML = 'You have not yet set any goals. A goal declares your intention to complete a collection.';
+        descEl.innerHTML = 'I have not yet set any goals. A goal declares my intention to complete a collection.';
       } else {
         // Films watched across the set goals (union; recs films already exclude
         // honorable mentions). Recomputed live off tile seen-state.
@@ -1467,14 +1469,14 @@ window.CBToast = (function(){
           (((recs[id] && recs[id].films)) || []).forEach(function(fid){ union[fid] = true; });
         });
         Object.keys(union).forEach(function(fid){ gTotal++; if (isSeen(fid)) gSeen++; });
-        var scope = (set === 1) ? 'within your goal' : 'across your goals';
-        var progress = " You've watched <strong>" + gSeen + '</strong> of <strong>' + gTotal + '</strong> films ' + scope + '.';
+        var scope = (set === 1) ? 'within my goal' : 'across my goals';
+        var progress = " I've watched <strong>" + gSeen + '</strong> of <strong>' + gTotal + '</strong> films ' + scope + '.';
         var base;
         if (set >= MAX){
-          base = "You've set <span class=\"goals__num\">" + numWord(set) + '</span> goals.';
+          base = "I've set <span class=\"goals__num\">" + numWord(set) + '</span> goals.';
         } else {
-          base = "You've set <span class=\"goals__num\">" + numWord(set) + '</span> goal'
-            + (set === 1 ? '' : 's') + ". You can set <span class=\"goals__num\">" + numWord(rem) + '</span> more.';
+          base = "I've set <span class=\"goals__num\">" + numWord(set) + '</span> goal'
+            + (set === 1 ? '' : 's') + ". I can set <span class=\"goals__num\">" + numWord(rem) + '</span> more.';
         }
         descEl.innerHTML = base + progress;
       }
@@ -1511,7 +1513,7 @@ window.CBToast = (function(){
       .then(function(j){
         busy = false;
         if (!j || !j.ok){
-          if (j && j.error === 'limit') toast('You can hold ' + MAX + ' goals at once. Remove one first.', '', '', 'remove');
+          if (j && j.error === 'limit') toast('I can hold ' + MAX + ' goals at once. Remove one first.', '', '', 'remove');
           return;
         }
         var b = cardFor(id);
@@ -1527,12 +1529,12 @@ window.CBToast = (function(){
         // onboarding: reaching the goal cap advances to state 3 — swap the guidance toast live
         if (j.onboarding_state === 3){
           var otb = document.querySelector('[data-onb-toast-body]');
-          if (otb) otb.innerHTML = 'View your public <a class="cb-onb-toast__link" href="{% url 'my_profile' %}">CineBrats profile</a>. Share it when you\'re ready.';
+          if (otb) otb.innerHTML = 'View my public <a class="cb-onb-toast__link" href="{% url 'my_profile' %}">CineBrats profile</a>. Share it when I\'m ready.';
           var ot = document.querySelector('[data-onb-toast]');
           if (ot){ ot.classList.remove('is-on'); void ot.offsetWidth; ot.classList.add('is-on'); }
         }
         toast(j.in_goals ? 'Added ' : 'Removed ', nameOf(id),
-              j.in_goals ? ' to your goals.' : ' from your goals.', j.in_goals ? 'add' : 'remove');
+              j.in_goals ? ' to my goals.' : ' from my goals.', j.in_goals ? 'add' : 'remove');
       })
       .catch(function(){ busy = false; });
   }

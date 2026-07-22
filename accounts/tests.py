@@ -1,3 +1,63 @@
-from django.test import TestCase
+"""Access-control rules (LoginRequiredMiddleware + staff gate on /admin).
 
-# Create your tests here.
+  * Homepage and any user's public profile: open to everyone.
+  * Every other page: login required (anonymous → redirected to the homepage).
+  * /admin: staff only (signed-in non-staff → redirected to /canon, no error).
+"""
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+
+LOCMEM = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+                      "LOCATION": "access-tests"}}
+
+
+@override_settings(CACHES=LOCMEM)
+class AccessControlTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.member = User.objects.create_user(email="member@x.com", password="x")
+        self.other = User.objects.create_user(email="other@x.com", password="x")
+        self.staff = User.objects.create_user(email="staff@x.com", password="x",
+                                              is_staff=True)
+
+    # --- anonymous ----------------------------------------------------------
+    def test_anon_homepage_ok(self):
+        self.assertEqual(self.client.get("/").status_code, 200)
+
+    def test_anon_any_profile_ok(self):
+        # another user's profile is public, like the homepage
+        self.assertEqual(self.client.get(f"/{self.member.profile_slug}/").status_code, 200)
+
+    def test_anon_protected_pages_redirect_home(self):
+        for path in ("/canon/", "/logger/", "/settings/", "/guide/", "/home/"):
+            r = self.client.get(path)
+            self.assertEqual(r.status_code, 302, path)
+            self.assertEqual(r.headers["Location"], "/", path)
+
+    def test_anon_admin_redirects_home(self):
+        r = self.client.get("/admin/")
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r.headers["Location"], "/")
+
+    # --- signed-in non-staff member ----------------------------------------
+    def test_member_can_reach_own_areas(self):
+        self.client.force_login(self.member)
+        for path in ("/canon/", "/logger/", "/settings/",
+                     f"/{self.member.profile_slug}/"):
+            self.assertEqual(self.client.get(path).status_code, 200, path)
+
+    def test_member_can_view_other_profile(self):
+        self.client.force_login(self.member)
+        self.assertEqual(
+            self.client.get(f"/{self.other.profile_slug}/").status_code, 200)
+
+    def test_member_admin_redirects_to_canon(self):
+        self.client.force_login(self.member)
+        r = self.client.get("/admin/")
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r.headers["Location"], "/canon/")
+
+    # --- staff --------------------------------------------------------------
+    def test_staff_can_reach_admin(self):
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get("/admin/").status_code, 200)

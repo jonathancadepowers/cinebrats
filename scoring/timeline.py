@@ -5,6 +5,10 @@ newest first, paginated, and formats each row for display. Names come from the
 event's snapshotted ``detail`` (so they survive a later film/collection delete),
 falling back to the live FK.
 """
+from decimal import Decimal
+
+from django.urls import reverse
+
 from .models import ScoreEvent
 
 PER_PAGE = 20
@@ -23,7 +27,7 @@ def _label(ev):
     coll = d.get("collection") or (ev.collection.name if ev.collection_id and ev.collection else "")
     K = ScoreEvent.Kind
     return {
-        K.FILM_LOGGED: f"Logged {film}" if film else "Logged a film",
+        K.FILM_LOGGED: film or "A film",   # icon carries "logged"; don't repeat it
         K.FILM_UNLOGGED: f"Unlogged {film}" if film else "Unlogged a film",
         K.COLLECTION_COMPLETED: f"Completed {coll}" if coll else "Completed a collection",
         K.COLLECTION_UNCOMPLETED: f"Un-completed {coll}" if coll else "Un-completed a collection",
@@ -40,29 +44,121 @@ def _label(ev):
     }.get(ev.kind, ev.get_kind_display())
 
 
+# Verb prefix per event kind — the row reads "Verb: title · title …".
+_VERB = {
+    ScoreEvent.Kind.FILM_LOGGED: "Watched",
+    ScoreEvent.Kind.FILM_UNLOGGED: "Unwatched",
+    ScoreEvent.Kind.COLLECTION_COMPLETED: "Completed",
+    ScoreEvent.Kind.COLLECTION_UNCOMPLETED: "Uncompleted",
+    ScoreEvent.Kind.MEMBERSHIP_ADDED: "Added",
+    ScoreEvent.Kind.MEMBERSHIP_REMOVED: "Removed",
+    ScoreEvent.Kind.COLLECTION_DELETED: "Removed",
+    ScoreEvent.Kind.WEIGHTS_CHANGED: "Recalibrated",
+    ScoreEvent.Kind.RECONCILE: "Adjusted",
+}
+
+
+def _icon(kind):
+    """Icon group (type) for the row's chip."""
+    K = ScoreEvent.Kind
+    if kind in (K.FILM_LOGGED, K.FILM_UNLOGGED):
+        return "film"
+    if kind in (K.COLLECTION_COMPLETED, K.COLLECTION_UNCOMPLETED):
+        return "collection"
+    return "editorial"
+
+
+def _node(kind):
+    """Spine node style: milestone (completion), loss (user reversal), editorial
+    (site change), or a plain log."""
+    K = ScoreEvent.Kind
+    if kind in _EDITORIAL:
+        return "editorial"
+    if kind == K.COLLECTION_COMPLETED:
+        return "milestone"
+    if kind == K.COLLECTION_UNCOMPLETED:
+        return "loss"
+    return "log"   # film_logged AND film_unlogged use the neutral node
+
+
+def _subject_link(ev):
+    """``(title, url, external)`` for the event's subject. Films link to TMDB
+    (external); collections link to their expanded box on /canon (internal).
+    Title is snapshotted (survives deletion); url is "" if the target is gone."""
+    d = ev.detail or {}
+    k, K = ev.kind, ScoreEvent.Kind
+    film_subject = k in (K.FILM_LOGGED, K.FILM_UNLOGGED, K.MEMBERSHIP_REMOVED) or (
+        k == K.MEMBERSHIP_ADDED and not d.get("created"))
+    coll_subject = k in (K.COLLECTION_COMPLETED, K.COLLECTION_UNCOMPLETED,
+                         K.COLLECTION_DELETED) or (
+        k == K.MEMBERSHIP_ADDED and d.get("created"))
+    if film_subject:
+        title = d.get("film") or (ev.film.title if ev.film_id and ev.film else "")
+        url = ev.film.tmdb_url if (ev.film_id and ev.film) else ""
+        return title, url, True
+    if coll_subject:
+        title = d.get("collection") or (ev.collection.name if ev.collection_id and ev.collection else "")
+        url = f"{reverse('canon')}#{ev.collection.slug}" if (ev.collection_id and ev.collection) else ""
+        return title, url, False
+    return "", "", False   # weights_changed, reconcile
+
+
+def _row_display(kind, items):
+    """(verb, shown_items, more_count, more_titles). ``shown_items`` is the first
+    3 subjects as ``{title, url, external}`` (each a link); the rest go into the
+    "and N more" tooltip (plain text). Verb-only for weights/reconcile."""
+    verb = _VERB.get(kind, "")
+    subjects = [s for s in (_subject_link(it.event) for it in items) if s[0]]
+    shown = [{"title": t, "url": u, "external": x} for t, u, x in subjects[:3]]
+    rest = subjects[3:]
+    return verb, shown, len(rest), " · ".join(t for t, _, _ in rest)
+
+
 def user_timeline(user, page=1, per_page=PER_PAGE):
-    """Return ``(rows, has_more)`` for the user's timeline page (newest first).
-    Each row: ``{kind, label, delta, total, when, is_editorial, positive}``."""
+    """Return ``(rows, has_more)`` — the timeline, **grouped by day + type**
+    (all same-day events of one type collapse into a single row), newest first.
+    Each row: ``{icon, node, label, delta, total, when, positive, count}``.
+
+    Grouping is done in Python over the full ledger (a few columns), so a heavy
+    day collapses to one row instead of dozens.
+    """
     page = max(1, int(page or 1))
-    start = (page - 1) * per_page
-    qs = (
+    items = list(
         user.score_timeline
         .select_related("event", "event__film", "event__collection")
         .order_by("-created_at", "-id")
     )
-    items = list(qs[start:start + per_page + 1])   # +1 to detect "has more"
-    has_more = len(items) > per_page
+    # bucket by (day, KIND) so each row is one action (one verb); newest-first
+    # iteration keeps day-groups contiguous and orders them by their latest event.
+    order, buckets = [], {}
+    for it in items:
+        key = (it.created_at.date(), it.event.kind)
+        if key not in buckets:
+            buckets[key] = []
+            order.append(key)
+        buckets[key].append(it)
+
     rows = []
-    for it in items[:per_page]:
-        ev = it.event
-        delta = it.points_delta
+    for date_, kind in order:
+        its = buckets[(date_, kind)]
+        delta = sum((it.points_delta for it in its), Decimal("0"))
+        newest, oldest = its[0], its[-1]   # its[0] = most recent event of the group
+        new_score = float(newest.total_after)
+        beg_score = float(oldest.total_after) - float(oldest.points_delta)
+        verb, item_links, more_count, more_titles = _row_display(kind, its)
         rows.append({
-            "kind": ev.kind,
-            "label": _label(ev),
-            "delta": f"{delta:+.2f}",
-            "total": f"{it.total_after:.2f}",
-            "when": it.created_at,
-            "is_editorial": ev.kind in _EDITORIAL,
+            "icon": _icon(kind),
+            "node": _node(kind),
+            "verb": verb,
+            "items": item_links,
+            "more_count": more_count,
+            "more_titles": more_titles,
+            "beg": f"{beg_score:.2f}",
+            "new": f"{new_score:.2f}",
+            "when": date_,
             "positive": delta >= 0,
+            "count": len(its),
         })
-    return rows, has_more
+
+    start = (page - 1) * per_page
+    return rows[start:start + per_page], len(rows) > start + per_page

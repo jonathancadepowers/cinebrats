@@ -140,13 +140,9 @@ def favorites_set(request):
         return JsonResponse({"ok": False, "error": "unresolved"}, status=404)
     slots[pos - 1] = tmdb_id
     _fav_save(request.user, slots)
-    complete = _top_ten_complete(request.user)
     return JsonResponse({
         "ok": True, "position": pos, "film": basics,
-        "top_ten_complete": complete,
-        # regenerate the cinematic aesthetic whenever a complete Top Ten changes
-        # (and only while the user is in auto mode)
-        "aesthetic_should_regenerate": complete and request.user.cinematic_aesthetic_auto,
+        "top_ten_complete": _top_ten_complete(request.user),
     })
 
 
@@ -167,31 +163,6 @@ def favorites_clear(request):
         "ok": True, "position": pos,
         "top_ten_complete": _top_ten_complete(request.user),
     })
-
-
-@login_required
-@require_POST
-def aesthetic_generate(request):
-    """Regenerate the current user's Cinematic Aesthetic from their Top Ten via
-    Anthropic and store it. Called by the profile after a complete-Top-Ten change
-    (the client shows a "Generating…" state while this runs). Owner-only, auto-
-    mode only — a manual aesthetic is never overwritten here."""
-    from ai.aesthetic import generate_aesthetic_text
-
-    user = request.user
-    if not user.cinematic_aesthetic_auto:
-        return JsonResponse({"ok": False, "error": "manual"}, status=400)
-    if not _top_ten_complete(user):
-        return JsonResponse({"ok": False, "error": "incomplete"}, status=400)
-    try:
-        text = generate_aesthetic_text(user)
-    except Exception:
-        return JsonResponse({"ok": False, "error": "failed"}, status=502)
-    if not text:
-        return JsonResponse({"ok": False, "error": "empty"}, status=502)
-    user.cinematic_aesthetic = text
-    user.save(update_fields=["cinematic_aesthetic"])
-    return JsonResponse({"ok": True, "aesthetic": text})
 
 
 # --- IMDb autocomplete (settings) ------------------------------------------
@@ -466,15 +437,6 @@ class ProfileView(TemplateView):
             "canon_film_count": stats["film_count"],        # total films in the canon
             "collections_completed": completed,
             "collection_count": stats["collection_count"],  # total collections
-            "cinematic_aesthetic": profile.cinematic_aesthetic,
-            # aesthetic box state: show the placeholder when there's no text, or
-            # (in auto mode) while the Top Ten isn't complete yet.
-            "aesthetic_auto": profile.cinematic_aesthetic_auto,
-            "aesthetic_top_ten_complete": _top_ten_complete(profile),
-            "aesthetic_placeholder": (
-                not profile.cinematic_aesthetic
-                or (profile.cinematic_aesthetic_auto and not _top_ten_complete(profile))
-            ),
             "goal_columns": goal_columns,
             "completed_collections": completed_collections,
             # for the shared film modal's "my avg rating" marker
@@ -562,9 +524,11 @@ def _normalize_imdb(v):
     return m.group(1).lower() if m else v
 
 
-def _save_about(request, user):
+def _save_about(request, user, silent=False):
     """Validate + persist the About Me fields. Rejects the whole submission (no
-    partial save) and flashes each problem if anything is invalid."""
+    partial save) and flashes each problem if anything is invalid. Returns True
+    on success, False if validation failed. ``silent`` suppresses the success
+    flash (for the unified save, which flashes once for the whole page)."""
     errors = []
     # Birth year (optional). Lower bound + minimum-age ceiling.
     by_raw = (request.POST.get("birth_year") or "").strip()
@@ -622,17 +586,20 @@ def _save_about(request, user):
     if errors:
         for e in errors:
             messages.error(request, e)
-        return
+        return False
     user.save(update_fields=[
         "birth_year", "country", "region",
         "twitter_handle", "letterboxd_username", "imdb_id", "website_url",
     ])
-    messages.success(request, "About Me updated.")
+    if not silent:
+        messages.success(request, "About Me updated.")
+    return True
 
 
-def _save_questions(request, user):
+def _save_questions(request, user, silent=False):
     """Replace the user's chosen profile questions (≤2) from two slot inputs.
-    Skips empty/incomplete slots and silently drops a duplicate question."""
+    Skips empty/incomplete slots and silently drops a duplicate question.
+    ``silent`` suppresses the success flash (for the unified page save)."""
     slots, chosen = [], set()
     for i in (1, 2):
         qid = (request.POST.get(f"q{i}_question") or "").strip()
@@ -664,7 +631,8 @@ def _save_questions(request, user):
         ProfileAnswer.objects.create(
             user=user, question=q, answer_text=text, answer_tmdb_id=tmdb
         )
-    messages.success(request, "Profile questions updated.")
+    if not silent:
+        messages.success(request, "Profile questions updated.")
 
 
 @login_required(login_url="/")
@@ -674,18 +642,22 @@ def account_settings(request):
     user = request.user
     if request.method == "POST":
         which = request.POST.get("form")
-        if which == "name":
+        if which == "profile":
+            # One Save button covers name + About Me details + profile questions
+            # + profile header. Each part persists its own fields; a single
+            # success flash stands in for the whole page (About Me flashes its
+            # own errors and, when invalid, suppresses the success below).
             user.first_name = request.POST.get("first_name", "").strip()[:150]
             user.last_name = request.POST.get("last_name", "").strip()[:150]
-            user.save(update_fields=["first_name", "last_name"])
-            messages.success(request, "Name updated.")
-        elif which == "header":
             field = user._meta.get_field("profile_header")
             user.profile_header = request.POST.get("profile_header", "").strip()[
                 : field.max_length
             ]
-            user.save(update_fields=["profile_header"])
-            messages.success(request, "Profile header updated.")
+            user.save(update_fields=["first_name", "last_name", "profile_header"])
+            about_ok = _save_about(request, user, silent=True)
+            _save_questions(request, user, silent=True)
+            if about_ok:
+                messages.success(request, "Settings saved.")
         elif which == "goals":
             user.goals_enabled = request.POST.get("goals_enabled") == "on"
             user.save(update_fields=["goals_enabled"])
@@ -693,50 +665,6 @@ def account_settings(request):
                 request,
                 "Goals enabled." if user.goals_enabled else "Goals disabled.",
             )
-        elif which == "onboarding":
-            try:
-                state = int(request.POST.get("onboarding_state", ""))
-            except (TypeError, ValueError):
-                state = None
-            if state in (0, 1, 2, 3, 4, 5):
-                user.onboarding_state = state
-                user.save(update_fields=["onboarding_state"])
-                messages.success(request, f"Onboarding state set to {state}.")
-            else:
-                messages.error(request, "Invalid onboarding state.")
-        elif which == "aesthetic":
-            auto = request.POST.get("aesthetic_auto") == "on"
-            if auto:
-                # turn auto ON and regenerate now from the Top Ten (if complete)
-                user.cinematic_aesthetic_auto = True
-                if _top_ten_complete(user):
-                    from ai.aesthetic import generate_aesthetic_text
-                    try:
-                        user.cinematic_aesthetic = generate_aesthetic_text(user)
-                        user.save(update_fields=["cinematic_aesthetic",
-                                                 "cinematic_aesthetic_auto"])
-                        messages.success(request, "Auto-generation on — your aesthetic "
-                                         "was regenerated from your Top Ten.")
-                    except Exception:
-                        user.save(update_fields=["cinematic_aesthetic_auto"])
-                        messages.error(request, "Auto-generation on, but the write-up "
-                                       "couldn't be generated just now.")
-                else:
-                    user.save(update_fields=["cinematic_aesthetic_auto"])
-                    messages.success(request, "Auto-generation on. Complete your Top "
-                                     "Ten to generate your aesthetic.")
-            else:
-                # manual: save the edited text and stop auto-regenerating
-                user.cinematic_aesthetic = request.POST.get(
-                    "cinematic_aesthetic", "").strip()
-                user.cinematic_aesthetic_auto = False
-                user.save(update_fields=["cinematic_aesthetic",
-                                         "cinematic_aesthetic_auto"])
-                messages.success(request, "Cinematic aesthetic saved (manual mode).")
-        elif which == "about":
-            _save_about(request, user)
-        elif which == "questions":
-            _save_questions(request, user)
         return redirect("account_settings")
 
     connected = {sa.provider: sa for sa in SocialAccount.objects.filter(user=user)}

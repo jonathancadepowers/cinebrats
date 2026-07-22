@@ -1,0 +1,47 @@
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase
+
+from ops.models import Faq
+
+U = get_user_model()
+
+
+class GuideAdminTests(TestCase):
+    """Staff CRUD over the public /guide FAQ entries."""
+
+    def setUp(self):
+        self.staff = U.objects.create_user(email="s@example.com", password="x")
+        self.staff.is_staff = True
+        self.staff.is_active = True
+        self.staff.save()
+        self.c = Client()
+        self.c.force_login(self.staff)
+
+    def test_list_create_edit_delete(self):
+        # list
+        self.assertEqual(self.c.get("/admin/guide/").status_code, 200)
+        # create
+        r = self.c.post("/admin/guide/new/", {
+            "question": "What is a test?", "order": 5, "answer": "A **test** answer.",
+        })
+        self.assertRedirects(r, "/admin/guide/")
+        faq = Faq.objects.get(question="What is a test?")
+        self.assertEqual(faq.order, 5)
+        # edit
+        r = self.c.post(f"/admin/guide/{faq.pk}/", {
+            "question": "What is a test?", "order": 2, "answer": "Edited answer.",
+        })
+        self.assertRedirects(r, "/admin/guide/")
+        faq.refresh_from_db()
+        self.assertEqual(faq.order, 2)
+        self.assertEqual(faq.answer, "Edited answer.")
+        # delete
+        r = self.c.post(f"/admin/guide/{faq.pk}/delete/")
+        self.assertRedirects(r, "/admin/guide/")
+        self.assertFalse(Faq.objects.filter(pk=faq.pk).exists())
+
+    def test_guide_requires_staff(self):
+        member = U.objects.create_user(email="m@example.com", password="x")
+        c = Client()
+        c.force_login(member)
+        self.assertEqual(c.get("/admin/guide/").status_code, 302)  # redirected away

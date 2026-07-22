@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice">
+  <!-- Nosferatu (1922): the stark silhouette of Count Orlok — bald head,
+       pointed ears, hunched shoulders — rising from a dim, cold ground. -->
+  <rect width="100" height="150" fill="#3b4541"/>
+  <g fill="#100e0c">
+    <path d="M28 150 V116 a22 22 0 0 1 44 0 V150 Z"/>
+    <ellipse cx="50" cy="94" rx="11.5" ry="13.5"/>
+    <polygon points="39.5,88 42.5,76 46,90"/>
+    <polygon points="60.5,88 57.5,76 54,90"/>
+  </g>
+</svg>

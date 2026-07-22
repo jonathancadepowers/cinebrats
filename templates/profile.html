@@ -12,7 +12,7 @@
      shaded aesthetic box on the right */
   /* stretch: the aesthetic box grows to match the left block's height, so its
      bottom edge lines up with the bottom of the goal-tile captions */
-  .prof__top{margin:3rem 0 0;display:grid;
+  .prof__top{margin:1.5rem 0 0;display:grid;
     /* Metrics keep their width (63% minus the old gap); the box is the flexible
        track, so tightening the gap widens the box without shrinking the metric
        columns to its left. */
@@ -24,8 +24,11 @@
   /* two rows of three metrics; a vertical rule between columns (not before
      the first column of a row), a comfortable gap between the two rows */
   .prof__metrics{display:grid;grid-template-columns:repeat(3,1fr);row-gap:1.7rem}
-  .metric{padding:0 clamp(.7rem,1.4vw,1.1rem);display:flex;flex-direction:column;gap:.55rem;min-width:0}
+  .metric{position:relative;padding:0 clamp(.7rem,1.4vw,1.1rem);display:flex;flex-direction:column;gap:.55rem;min-width:0}
   .metric{border-left:1px solid var(--faint)}
+  /* each metric value wears a subtle dotted underline that is its tooltip target */
+  .metric__v{border-bottom:1px dotted var(--faint);padding-bottom:1px;outline:none}
+  .metric__v:hover,.metric__v:focus-visible{border-bottom-color:var(--ink-2)}
   .metric:nth-child(3n+1){border-left:0;padding-left:0}
   .metric__num{display:flex;align-items:baseline;gap:.4rem;line-height:1;
     font-size:clamp(1.7rem,3.3vw,2.3rem);font-weight:800;
@@ -43,18 +46,18 @@
   .metric__label{font-family:var(--mono);font-size:.64rem;
     font-weight:500;text-transform:uppercase;letter-spacing:.15em;color:var(--ink-2)}
 
-  /* "My Cinematic Aesthetic" — a subtly gray-shaded callout box; content
-     top-left aligned. The box is absolutely filled inside its wrapper so it
-     doesn't drive the row height — the row collapses to the (shorter) metrics
-     column height and the box matches it exactly, scrolling any overflow. */
+  /* "About Me" box — a subtly gray-shaded callout, absolutely filled inside its
+     wrapper so it doesn't drive the row height: the row collapses to the metrics
+     column height and the box matches it exactly. (Class names kept from the box's
+     earlier life.) */
   .aesthetic-wrap{position:relative;min-height:0}
   .aesthetic{position:absolute;inset:0;overflow:hidden;
-    padding:1.4rem 1.4rem;border-radius:8px;background:#e6e5e2;
+    padding:1.5rem 1.4rem;border-radius:8px;background:#e6e5e2;
     border:1px solid rgba(26,23,18,.13);display:flex;flex-direction:column;
     justify-content:flex-start;align-items:flex-start;gap:.55rem}
   .aesthetic__label{display:inline-flex;align-items:center;gap:.5em;
-    font-family:var(--mono);font-size:.62rem;font-weight:600;
-    text-transform:uppercase;letter-spacing:.15em;color:var(--ink-2)}
+    font-family:var(--mono);font-size:.58rem;font-weight:600;
+    text-transform:uppercase;letter-spacing:.16em;color:var(--ink-2)}
   .aesthetic__labelicon{flex:none;width:1.05em;height:1.05em;opacity:.9}
   /* About Me — mock profile card. Identity rows are inline (label left,
      value right); the three taste rows are stacked with an italic answer. */
@@ -85,28 +88,8 @@
   .about__qv a{color:inherit;text-decoration:underline;text-underline-offset:2px;
     text-decoration-color:rgba(26,23,18,.35)}
   .about__qv a:hover{text-decoration-color:var(--ink)}
-  .about__hint{font-size:.85rem;color:var(--ink-2)}
+  .about__hint{font-size:.85rem;color:var(--ink-2);white-space:nowrap}
   .about__hint a{color:inherit;text-decoration:underline;text-underline-offset:2px}
-  /* the body owns the scroll so the box's own padding stays a permanent
-     gap — overflowing text clips above the bottom padding. A bottom fade
-     mask dissolves the last partial line so nothing is cut mid-word. */
-  .aesthetic__body{flex:1 1 auto;min-height:0;align-self:stretch;overflow-y:auto;
-    font-size:.86rem;line-height:1.5;color:var(--ink);letter-spacing:.005em;
-    -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 1.5rem),transparent);
-    mask-image:linear-gradient(to bottom,#000 calc(100% - 1.5rem),transparent)}
-  /* placeholder: italic, softened. generating: italic, accent red. */
-  .aesthetic__body--soft{font-style:italic;color:var(--ink-2)}
-  .aesthetic__body--gen{font-style:italic;color:var(--accent)}
-  .aesthetic__genicon{display:inline-block;width:.9em;height:.9em;vertical-align:-.1em;
-    margin-right:.35em;color:currentColor;animation:aesthPulse 1.4s ease-in-out infinite}
-  /* static sparkle before the placeholder copy */
-  .aesthetic__phicon{display:inline-block;width:.9em;height:.9em;vertical-align:-.1em;
-    margin-right:.4em;color:currentColor}
-  .aesthetic__body a{color:inherit;text-decoration:underline;text-underline-offset:2px;
-    text-decoration-color:rgba(26,23,18,.35)}
-  .aesthetic__body a:hover{color:var(--accent)}
-  @keyframes aesthPulse{0%,100%{opacity:.45}50%{opacity:1}}
-  @media (prefers-reduced-motion:reduce){.aesthetic__genicon{animation:none}}
   @media (max-width:640px){
     /* stacked: the box flows normally again (no fixed height) */
     .aesthetic{position:static;overflow:visible}
@@ -156,8 +139,13 @@
 
   /* favorite films — a ranked two-column list (light bordered box, matches
      the "My Goals" card; dotted page texture shows through) */
-  .favbox{margin-top:1.7rem;border:1px solid var(--faint);border-left:3px solid var(--ink);
+  .favbox{position:relative;margin-top:1.7rem;border:1px solid var(--faint);border-left:3px solid var(--ink);
     border-radius:7px;padding:1.5rem 1.3rem}
+  /* subtle info icon, top-right of each section box; explains the box on hover */
+  .box-info{position:absolute;top:.85rem;right:.95rem;z-index:2;line-height:0;
+    color:var(--ink-2);opacity:.4;outline:none}
+  .box-info:hover,.box-info:focus-visible{opacity:.9}
+  .box-info svg{width:14px;height:14px;display:block}
   /* black chip, matching the "My Numbers vs. CineBrats Canon" chip on /canon */
   .favbox__head{display:inline-flex;align-items:center;gap:.42rem;margin:0;font-family:var(--mono);font-weight:600;
     text-transform:uppercase;letter-spacing:.16em;line-height:1;font-size:.58rem;
@@ -293,38 +281,51 @@
   .prof-empty a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--accent);
     transition:color .15s}
   .prof-empty a:hover{color:var(--accent)}
-  .aesthetic__body--empty{color:var(--ink-2)}
 
   /* TMDB attribution (required whenever TMDB content is shown) */
   .tmdb-attr{margin-top:1.4rem;display:flex;align-items:center;gap:.7rem;
     font-family:var(--mono);font-size:.62rem;line-height:1.5;color:var(--ink-2);max-width:640px}
   .tmdb-attr__logo{flex:0 0 auto;height:14px;width:auto;opacity:.85}
 
-  /* Score timeline (ledger) */
-  .tl{list-style:none;margin:0;padding:0}
-  .tl__row{display:grid;grid-template-columns:6.5rem minmax(0,1fr) auto 4.5rem;
-    gap:1rem;align-items:baseline;padding:.6rem 0;border-bottom:1px solid var(--faint)}
-  .tl__row:last-of-type{border-bottom:0}
-  .tl__when{font-family:var(--mono);font-size:.62rem;text-transform:uppercase;
-    letter-spacing:.06em;color:var(--ink-2);white-space:nowrap}
-  .tl__label{font-size:.92rem;color:var(--ink);overflow-wrap:anywhere}
-  .tl__row--ed .tl__label{font-style:italic;color:var(--ink-2)}
-  .tl__delta{font-family:var(--mono);font-size:.82rem;text-align:right;white-space:nowrap}
-  .tl__delta--pos{color:#1c6e62}
-  .tl__delta--neg{color:var(--accent)}
-  .tl__total{font-family:var(--mono);font-size:.82rem;color:var(--ink-2);
-    text-align:right;white-space:nowrap}
-  .tl__more{margin-top:1.1rem;font-family:var(--mono);font-size:.66rem;font-weight:600;
+  /* Timeline — narrative spine */
+  .spine{list-style:none;margin:1.4rem 0 0;padding:0;position:relative}
+  .spine::before{content:"";position:absolute;left:11px;top:11px;bottom:11px;width:2px;
+    margin-left:-1px;background:var(--faint)}
+  .spine__row{position:relative;padding:0 0 1.25rem 2.5rem}
+  .spine__row:last-of-type{padding-bottom:0}
+  .spine__node{position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;
+    background:var(--canvas);border:1px solid var(--faint);box-sizing:border-box;
+    display:flex;align-items:center;justify-content:center;color:var(--ink-2)}
+  .spine__node svg{width:11px;height:11px;display:block}
+  .spine__row--log .spine__node{color:var(--ink)}
+  .spine__row--loss .spine__node{border-color:var(--accent);color:var(--accent)}
+  .spine__row--editorial .spine__label{font-style:italic;color:var(--ink-2)}
+  .spine__row--milestone .spine__node{width:24px;height:24px;left:-1px;top:-1px;
+    background:var(--accent);border-color:var(--accent);color:var(--canvas);
+    box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent)}
+  .spine__row--milestone .spine__node svg{width:12px;height:12px}
+  .spine__top{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+  .spine__label{font-size:.95rem;color:var(--ink);overflow-wrap:anywhere}
+  .spine__row--milestone .spine__label{font-weight:600}
+  .spine__label a{color:inherit;text-decoration:underline;text-underline-offset:2px;
+    text-decoration-color:rgba(26,23,18,.32)}
+  .spine__label a:hover{text-decoration-color:var(--ink)}
+  .spine__amt{white-space:nowrap;font-family:var(--mono);font-size:.8rem;color:var(--ink-2)}
+  .spine__arw{margin:0 .1rem}
+  .spine__new.is-pos{color:#1c6e62}
+  .spine__new.is-neg{color:var(--accent)}
+  .spine__more{text-decoration:underline dotted;text-underline-offset:2px;
+    text-decoration-color:var(--faint);color:var(--ink-2);outline:none}
+  .spine__more:hover,.spine__more:focus-visible{text-decoration-color:var(--ink-2)}
+  .spine__sub{margin-top:.18rem;font-family:var(--mono);font-size:.6rem;
+    text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+
+  .tl__more{margin-top:1.3rem;font-family:var(--mono);font-size:.66rem;font-weight:600;
     text-transform:uppercase;letter-spacing:.1em;color:var(--ink);background:none;
     border:1px solid var(--ink-2);border-radius:6px;padding:.5rem .95rem;cursor:pointer;
     transition:background .15s,color .15s}
   .tl__more:hover{background:var(--ink);color:var(--canvas)}
   .tl__more:disabled{opacity:.5;cursor:default}
-  @media (max-width:600px){
-    .tl__row{grid-template-columns:minmax(0,1fr) auto}
-    .tl__when{grid-column:1/-1;order:-1}
-    .tl__total{display:none}
-  }
 </style>
 {% include 'partials/_film_modal_css.html' %}
 {% endblock %}
@@ -334,38 +335,38 @@
   <span class="pagetag">{{ display_name }}</span>
   <h1 class="prof__name">{{ profile_header }}</h1>
 
-  <div class="prof__top">
+  <div class="prof__top" id="live-top">
     <div class="prof__left">
       <div class="prof__metrics">
         {# Row 1 — standing · score · % of max #}
-        <div class="metric metric--tier" data-tip="Your standing among all CineBrats members, by Cinephilia Score.">
+        <div class="metric metric--tier">
           {% if tier_label %}
-          <div class="metric__tier">{{ tier_label }}</div>
+          <div class="metric__tier"><span class="metric__v" data-tip="{% if is_owner %}My standing among all CineBrats members, by Cinephilia Score.{% else %}Standing among all CineBrats members, by Cinephilia Score.{% endif %}" tabindex="0">{{ tier_label }}</span></div>
           <div class="metric__label">Top {{ tier_top_pct }}% &middot; Ahead of {{ tier_ahead_pct }}%</div>
           {% else %}
-          <div class="metric__tier metric__tier--none">&mdash;</div>
+          <div class="metric__tier metric__tier--none"><span class="metric__v" data-tip="{% if is_owner %}My standing among all CineBrats members, by Cinephilia Score.{% else %}Standing among all CineBrats members, by Cinephilia Score.{% endif %}" tabindex="0">&mdash;</span></div>
           <div class="metric__label">Standing</div>
           {% endif %}
         </div>
         <div class="metric metric--score">
-          <div class="metric__num">{{ score }}</div>
+          <div class="metric__num"><span class="metric__v" data-tip="{% if is_owner %}My total Cinephilia Score — the weighted measure of the canon I've seen.{% else %}Total Cinephilia Score — the weighted measure of the canon seen.{% endif %}" tabindex="0">{{ score }}</span></div>
           <div class="metric__label">My Cinephilia Score</div>
         </div>
         <div class="metric">
-          <div class="metric__num">{{ pct }}%</div>
+          <div class="metric__num"><span class="metric__v" data-tip="{% if is_owner %}My score as a share of the maximum possible from the entire canon.{% else %}Score as a share of the maximum possible from the entire canon.{% endif %}" tabindex="0">{{ pct }}%</span></div>
           <div class="metric__label">% of Max Score Achieved</div>
         </div>
         {# Row 2 — films · collections · avg rating #}
         <div class="metric">
-          <div class="metric__num">{{ films_count }}<span class="metric__of">of {{ canon_film_count }}</span></div>
+          <div class="metric__num"><span class="metric__v" data-tip="{% if is_owner %}How many canon films I've logged, out of the total.{% else %}How many canon films logged, out of the total.{% endif %}" tabindex="0">{{ films_count }}</span><span class="metric__of">of {{ canon_film_count }}</span></div>
           <div class="metric__label">Films I've Seen</div>
         </div>
         <div class="metric">
-          <div class="metric__num">{{ collections_completed }}<span class="metric__of">of {{ collection_count }}</span></div>
+          <div class="metric__num"><span class="metric__v" data-tip="{% if is_owner %}Collections where I've seen every film.{% else %}Collections where every film has been seen.{% endif %}" tabindex="0">{{ collections_completed }}</span><span class="metric__of">of {{ collection_count }}</span></div>
           <div class="metric__label">Collections Completed</div>
         </div>
         <div class="metric">
-          <div class="metric__num">{% if rating_avg %}{{ rating_avg }}<span class="metric__of">of 1.00</span>{% else %}—{% endif %}</div>
+          <div class="metric__num">{% if rating_avg %}<span class="metric__v" data-tip="{% if is_owner %}My average resonance rating across the films I've logged.{% else %}Average resonance rating across all films logged.{% endif %}" tabindex="0">{{ rating_avg }}</span><span class="metric__of">of 1.00</span>{% else %}<span class="metric__v" data-tip="{% if is_owner %}My average resonance rating across the films I've logged.{% else %}Average resonance rating across all films logged.{% endif %}" tabindex="0">—</span>{% endif %}</div>
           <div class="metric__label">Average Film Rating</div>
         </div>
       </div>
@@ -419,6 +420,7 @@
   <section class="favs">
     <div class="favbox">
       <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.283.95l-3.523 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/></svg>My Top Ten</p>
+      <span class="box-info" data-tip="{% if is_owner %}My ten all-time favorite films, ranked.{% else %}Ten all-time favorite films, ranked.{% endif %}" tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
       <ol class="toplist">
         {% for s in fav_slots %}
         <li class="topitem">
@@ -457,9 +459,12 @@
     {% endcomment %}
   </section>
 
+  {# live-updating region — re-renders after a log/unlog (metrics/about live in #live-top). #}
+  <div id="live-rest">
   <section class="favs">
     <div class="favbox">
       <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z"/></svg>Collections Completed</p>
+      <span class="box-info" data-tip="{% if is_owner %}Collections where I've seen every film — each earns a completion bonus.{% else %}Collections where every film has been seen — each earns a completion bonus.{% endif %}" tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
       {% if completed_collections %}
       <ul class="donelist">
         {% for c in completed_collections %}
@@ -493,6 +498,7 @@
   <section class="favs">
     <div class="favbox">
       <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="M8 13A5 5 0 1 1 8 3a5 5 0 0 1 0 10m0 1A6 6 0 1 0 8 2a6 6 0 0 0 0 12"/><path d="M8 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6m0 1a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/><path d="M9.5 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0"/></svg>My Goals</p>
+      <span class="box-info" data-tip="{% if is_owner %}Collections I've committed to completing.{% else %}Collections committed to completing.{% endif %}" tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
       <section class="goaltiles">
         <div class="goaltiles__grid">
           {% for col in goal_columns %}
@@ -532,6 +538,7 @@
   <section class="favs">
     <div class="favbox">
       <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/></svg>All Films Watched</p>
+      <span class="box-info" data-tip="{% if is_owner %}Every film I've logged, grouped by how much it resonated.{% else %}Every film logged, grouped by how much it resonated.{% endif %}" tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
       {% if watched_groups %}
       {% for g in watched_groups %}
       <div class="watchgroup">
@@ -564,14 +571,19 @@
   {% if timeline_rows %}
   <section class="favs">
     <div class="favbox">
-      <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0"/></svg>Score Timeline</p>
-      <ol class="tl" data-timeline data-slug="{{ handle }}">
+      <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0"/></svg>Timeline</p>
+      <span class="box-info" data-tip="{% if is_owner %}How my Cinephilia Score was built — every scoring event, newest first.{% else %}How this Cinephilia Score was built — every scoring event, newest first.{% endif %}" tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
+      <ol class="spine" data-timeline data-slug="{{ handle }}">
         {% for r in timeline_rows %}
-        <li class="tl__row{% if r.is_editorial %} tl__row--ed{% endif %}">
-          <span class="tl__when">{{ r.when|date:"M j, Y" }}</span>
-          <span class="tl__label">{{ r.label }}</span>
-          <span class="tl__delta {% if r.positive %}tl__delta--pos{% else %}tl__delta--neg{% endif %}">{{ r.delta }}</span>
-          <span class="tl__total">{{ r.total }}</span>
+        <li class="spine__row spine__row--{{ r.node }}">
+          <span class="spine__node" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor">{% include 'partials/_tl_icon.html' with icon=r.icon %}</svg></span>
+          <div class="spine__body">
+            <div class="spine__top">
+              <span class="spine__label">{{ r.verb }}{% if r.items %}: {% for it in r.items %}{% if not forloop.first %} · {% endif %}{% if it.url %}<a href="{{ it.url }}"{% if it.external %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}{% endfor %}{% endif %}{% if r.more_count %} <span class="spine__more" data-tip="{{ r.more_titles }}" tabindex="0">and {{ r.more_count }} more</span>{% endif %}</span>
+              <span class="spine__amt"><span class="spine__beg">{{ r.beg }}</span> <span class="spine__arw">&rarr;</span> <span class="spine__new {% if r.positive %}is-pos{% else %}is-neg{% endif %}">{{ r.new }}</span></span>
+            </div>
+            <div class="spine__sub">{{ r.when|date:"M j, Y" }}</div>
+          </div>
         </li>
         {% endfor %}
       </ol>
@@ -581,6 +593,7 @@
     </div>
   </section>
   {% endif %}
+  </div>{# /#live-rest #}
 </section>
 
 {# shared film modal (same component as /canon) + toast host for CBToast #}
@@ -611,13 +624,20 @@
 {% include 'partials/_film_modal_js.html' %}
 
 <script>
-  // Score timeline "Load more" — appends the next page from the JSON endpoint.
+  // Score timeline "Load more" — delegated so a swapped-in button (after the
+  // profile updates live) keeps working.
   (function(){
-    var box = document.querySelector('[data-timeline]');
-    var btn = document.querySelector('[data-tl-more]');
-    if(!box || !btn) return;
-    var slug = box.getAttribute('data-slug');
-    btn.addEventListener('click', function(){
+    var ICONS = {
+      film: '<path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/>',
+      collection: '<path d="M2.5.5A.5.5 0 0 1 3 0h10a.5.5 0 0 1 .5.5c0 .538-.012 1.05-.034 1.536a3 3 0 1 1-1.133 5.89c-.79 1.865-1.878 2.777-2.833 3.011v2.173l1.425.356c.194.048.377.135.537.255L13.3 15.1a.5.5 0 0 1-.3.9H3a.5.5 0 0 1-.3-.9l1.838-1.379c.16-.12.343-.207.537-.255L6.5 13.11v-2.173c-.955-.234-2.043-1.146-2.833-3.012a3 3 0 1 1-1.132-5.89A33 33 0 0 1 2.5.5m.099 2.54a2 2 0 0 0 .72 3.935c-.333-1.05-.588-2.346-.72-3.935m10.083 3.935a2 2 0 0 0 .72-3.935c-.133 1.59-.388 2.885-.72 3.935"/>',
+      editorial: '<path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325"/>'
+    };
+    document.addEventListener('click', function(e){
+      var btn = e.target.closest && e.target.closest('[data-tl-more]');
+      if(!btn || btn.disabled) return;
+      var box = document.querySelector('[data-timeline]');
+      if(!box) return;
+      var slug = box.getAttribute('data-slug');
       var next = parseInt(btn.getAttribute('data-page'), 10) + 1;
       btn.disabled = true;
       fetch('/timeline/' + encodeURIComponent(slug) + '/?page=' + next,
@@ -626,17 +646,41 @@
         .then(function(j){
           (j.rows || []).forEach(function(r){
             var li = document.createElement('li');
-            li.className = 'tl__row' + (r.is_editorial ? ' tl__row--ed' : '');
-            li.innerHTML = '<span class="tl__when"></span>'
-              + '<span class="tl__label"></span>'
-              + '<span class="tl__delta ' + (r.positive ? 'tl__delta--pos' : 'tl__delta--neg') + '"></span>'
-              + '<span class="tl__total"></span>';
-            li.querySelector('.tl__when').textContent = r.when;
-            li.querySelector('.tl__label').textContent = r.label;
-            li.querySelector('.tl__delta').textContent = r.delta;
-            li.querySelector('.tl__total').textContent = r.total;
+            li.className = 'spine__row spine__row--' + r.node;
+            li.innerHTML = '<span class="spine__node" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor">' + (ICONS[r.icon] || ICONS.editorial) + '</svg></span>'
+              + '<div class="spine__body"><div class="spine__top">'
+              + '<span class="spine__label"></span>'
+              + '<span class="spine__amt"><span class="spine__beg"></span> <span class="spine__arw">→</span> <span class="spine__new ' + (r.positive ? 'is-pos' : 'is-neg') + '"></span></span>'
+              + '</div><div class="spine__sub"></div></div>';
+            var labelEl = li.querySelector('.spine__label');
+            labelEl.appendChild(document.createTextNode(r.verb));
+            (r.items || []).forEach(function(it, i){
+              labelEl.appendChild(document.createTextNode(i === 0 ? ': ' : ' · '));
+              if(it.url){
+                var a = document.createElement('a');
+                a.href = it.url;
+                if(it.external){ a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+                a.textContent = it.title;
+                labelEl.appendChild(a);
+              } else {
+                labelEl.appendChild(document.createTextNode(it.title));
+              }
+            });
+            if(r.more_count){
+              var more = document.createElement('span');
+              more.className = 'spine__more';
+              more.setAttribute('tabindex', '0');
+              more.setAttribute('data-tip', r.more_titles);
+              more.textContent = 'and ' + r.more_count + ' more';
+              labelEl.appendChild(document.createTextNode(' '));
+              labelEl.appendChild(more);
+            }
+            li.querySelector('.spine__beg').textContent = r.beg;
+            li.querySelector('.spine__new').textContent = r.new;
+            li.querySelector('.spine__sub').textContent = r.when;
             box.appendChild(li);
           });
+          if(window.CBTip){ window.CBTip.refresh(); }   // wire tooltips on new "and N more"
           btn.setAttribute('data-page', j.page);
           if(j.has_more){ btn.disabled = false; } else { btn.remove(); }
         })
@@ -646,6 +690,34 @@
 </script>
 
 {% if is_owner %}
+<script>
+// Live-update the owner's own profile after a log/unlog (no page refresh): re-fetch
+// the page and swap the two dynamic regions. Metrics, standing, timeline, All Films,
+// Collections Completed and My Goals all re-render from the server. Interactive bits
+// (film tiles, Top Ten editor, timeline "load more") are delegated, so they keep
+// working on the swapped-in HTML; tooltips are re-wired via CBTip.refresh.
+(function(){
+  var pending = false;
+  function refresh(){
+    if (pending) return; pending = true;
+    fetch(window.location.pathname, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function(r){ return r.text(); })
+      .then(function(html){
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        ['live-top', 'live-rest'].forEach(function(id){
+          var fresh = doc.getElementById(id), live = document.getElementById(id);
+          if (fresh && live) live.innerHTML = fresh.innerHTML;
+        });
+        if (window.CBTip) window.CBTip.refresh();
+      })
+      .catch(function(){})
+      .then(function(){ pending = false; });
+  }
+  document.addEventListener('cb:film-logged', refresh);
+  document.addEventListener('cb:film-unlogged', refresh);
+})();
+</script>
+
 <script>
 // Top Ten editor: click a row -> modal -> search TMDB -> set that one slot.
 // Same film can't land in two slots (enforced server-side; flagged in results).
@@ -729,26 +801,7 @@
         return;
       }
       fillRow(curBtn, j.film); close();
-      if (j.aesthetic_should_regenerate) aRegenerate();   // complete Top Ten changed
     });
-  }
-
-  // ---- Cinematic Aesthetic: regenerate from the Top Ten (auto mode) ----------
-  var aBody = document.querySelector('[data-aesthetic-body]');
-  var A_GEN_ICON = '<svg class="aesthetic__genicon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.657 6.247c.11-.33.576-.33.686 0l.645 1.937a2.89 2.89 0 0 0 1.829 1.828l1.936.645c.33.11.33.576 0 .686l-1.937.645a2.89 2.89 0 0 0-1.828 1.829l-.645 1.936a.361.361 0 0 1-.686 0l-.645-1.937a2.89 2.89 0 0 0-1.828-1.828l-1.937-.645a.361.361 0 0 1 0-.686l1.937-.645a2.89 2.89 0 0 0 1.828-1.828l.645-1.937zM3.794 1.148a.217.217 0 0 1 .412 0l.387 1.162c.173.518.579.924 1.097 1.097l1.162.387a.217.217 0 0 1 0 .412l-1.162.387A1.73 1.73 0 0 0 4.593 5.68l-.387 1.162a.217.217 0 0 1-.412 0L3.407 5.68a1.73 1.73 0 0 0-1.097-1.097L1.148 4.196a.217.217 0 0 1 0-.412l1.162-.387A1.73 1.73 0 0 0 3.407 2.31l.387-1.162zM10.863.099a.145.145 0 0 1 .274 0l.258.774c.115.346.386.617.732.732l.774.258a.145.145 0 0 1 0 .274l-.774.258a1.16 1.16 0 0 0-.732.732l-.258.774a.145.145 0 0 1-.274 0l-.258-.774a1.16 1.16 0 0 0-.732-.732L9.1 2.147a.145.145 0 0 1 0-.274l.774-.258c.346-.115.617-.386.732-.732L10.863.1z"/></svg>';
-  function aRegenerate(){
-    if (!aBody || aBody.getAttribute('data-aesthetic-auto') !== '1') return;
-    var prevHTML = aBody.innerHTML, prevClass = aBody.className;
-    aBody.classList.remove('aesthetic__body--soft');
-    aBody.classList.add('aesthetic__body--gen');            // italic, red
-    aBody.innerHTML = A_GEN_ICON + 'Generating Your Cinematic Aesthetic…';
-    function revert(){ aBody.className = prevClass; aBody.innerHTML = prevHTML; }
-    post('/aesthetic/generate/', {}).then(function(j){
-      if (j && j.ok && j.aesthetic){
-        aBody.classList.remove('aesthetic__body--gen', 'aesthetic__body--soft');
-        aBody.textContent = j.aesthetic;
-      } else { revert(); }
-    }).catch(revert);
   }
 
   document.addEventListener('click', function(e){

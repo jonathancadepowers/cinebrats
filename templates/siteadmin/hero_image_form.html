@@ -1,0 +1,70 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}{% if obj %}Edit banner{% else %}Upload banner{% endif %} · CineBrats Admin{% endblock %}
+{% block heading %}{% if obj %}Edit banner{% else %}Upload banner{% endif %}{% endblock %}
+{% block nav_hero %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:hero_images_list' %}" class="text-decoration-none">Homepage Banners</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% if obj %}{{ obj.credit|default:"Edit" }}{% else %}Upload{% endif %}</li>
+    </ol>
+  </nav>
+
+  <div class="row">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+          <form method="post" enctype="multipart/form-data"
+                action="{% if obj %}{% url 'siteadmin:hero_image_edit' obj.pk %}{% else %}{% url 'siteadmin:hero_image_create' %}{% endif %}">
+            {% csrf_token %}
+
+            {% if obj %}
+            <div class="mb-3">
+              <label class="form-label">Current image</label>
+              <div><img src="{{ obj.image.url }}" alt="{{ obj.alt|default:obj.credit }}"
+                   style="max-width:100%;height:200px;object-fit:cover;object-position:{{ obj.focus }};border-radius:6px;background:#111"></div>
+            </div>
+            {% endif %}
+
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.image.id_for_label }}">Image{% if not obj %} <span class="text-danger">*</span>{% endif %}</label>
+              {{ form.image }}
+              {% for e in form.image.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.credit.id_for_label }}">Credit</label>
+              {{ form.credit }}
+              {% for e in form.credit.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.alt.id_for_label }}">Alt text</label>
+              {{ form.alt }}
+              {% for e in form.alt.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div class="row align-items-center">
+              <div class="col-md-6 mb-3">
+                <label class="form-label" for="{{ form.focus.id_for_label }}">Focus</label>
+                {{ form.focus }}
+                {% for e in form.focus.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6 mb-3">
+                <div class="form-check mt-4">
+                  {{ form.is_active }}
+                  <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Active</label>
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">{% if obj %}Save changes{% else %}Upload banner{% endif %}</button>
+            <a href="{% url 'siteadmin:hero_images_list' %}" class="btn btn-link text-secondary">Cancel</a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

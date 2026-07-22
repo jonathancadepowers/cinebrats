@@ -1,3 +1,62 @@
-from django.test import TestCase
+import io
+import tempfile
 
-# Create your tests here.
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, TestCase, override_settings
+from PIL import Image
+
+from catalog.models import HeroImage
+from catalog.views import HomeView
+
+U = get_user_model()
+
+
+def _png():
+    """A tiny in-memory PNG for upload tests."""
+    buf = io.BytesIO()
+    Image.new("RGB", (120, 68), (40, 30, 20)).save(buf, "PNG")
+    buf.seek(0)
+    return SimpleUploadedFile("smoke.png", buf.read(), content_type="image/png")
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class HeroBannerTests(TestCase):
+    """Admin-uploaded homepage banners join the built-in HERO_MEDIA rotation."""
+
+    def setUp(self):
+        self.staff = U.objects.create_user(email="s@example.com", password="x")
+        self.staff.is_staff = True
+        self.staff.is_active = True
+        self.staff.save()
+
+    def test_upload_enters_rotation_and_homepage_renders(self):
+        c = Client()
+        c.force_login(self.staff)
+        r = c.post("/admin/banners/new/", {
+            "image": _png(), "credit": "Smoke · 2026",
+            "alt": "smoke", "focus": "40% 40%", "is_active": "on",
+        })
+        self.assertRedirects(r, "/admin/banners/")
+        obj = HeroImage.objects.get(credit="Smoke · 2026")
+        self.assertTrue(obj.image.storage.exists(obj.image.name))
+
+        cands = HomeView()._hero_candidates()
+        self.assertEqual(len(cands), 3)  # 2 built-in + 1 uploaded
+        self.assertTrue(any(x["url"] == obj.image.url for x in cands))
+
+        # public homepage renders for an anonymous visitor
+        self.assertEqual(Client().get("/").status_code, 200)
+        # list page shows the uploaded banner
+        self.assertContains(c.get("/admin/banners/"), "Smoke · 2026")
+
+    def test_inactive_banner_excluded_from_rotation(self):
+        HeroImage.objects.create(image=_png(), credit="Hidden", is_active=False)
+        self.assertEqual(len(HomeView()._hero_candidates()), 2)  # built-ins only
+
+    def test_banner_console_requires_staff(self):
+        member = U.objects.create_user(email="m@example.com", password="x")
+        c = Client()
+        c.force_login(member)
+        # non-staff is redirected away from the console (per access rules)
+        self.assertEqual(c.get("/admin/banners/").status_code, 302)

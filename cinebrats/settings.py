@@ -136,6 +136,9 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # allauth: manages the social-login session state
     'allauth.account.middleware.AccountMiddleware',
+    # default-deny: every page requires login except the homepage and public
+    # profiles (must sit after AuthenticationMiddleware).
+    'ops.middleware.LoginRequiredMiddleware',
 ]
 
 # Dev only: stop browsers caching HTML so template/inline-CSS edits show up on a
@@ -253,6 +256,14 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 # no static file server). Non-manifest compressed storage: a stray {% static %}
 # reference degrades to a 404 rather than hard-failing the whole page.
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# User-uploaded media (e.g. admin-uploaded homepage banner images). Served by
+# Django's static() helper in dev; /media/ is public (see LoginRequiredMiddleware).
+# NOTE: on Heroku the dyno filesystem is ephemeral — uploads survive within a
+# dyno's life but are wiped on every deploy/restart. For durable prod storage,
+# move MEDIA to cloud object storage (S3/Cloudinary via django-storages).
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 STORAGES = {
     'default': {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',

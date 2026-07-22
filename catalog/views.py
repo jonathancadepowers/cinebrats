@@ -14,6 +14,7 @@ from django.db import transaction
 from django.db.models import Avg, Count, Prefetch, ProtectedError, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.templatetags.static import static
 from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
 from django.utils.safestring import mark_safe
@@ -33,13 +34,15 @@ from scoring.scoring import (
 )
 
 from .forms import CollectionForm, LensForm
-from .models import Collection, CollectionFilm, Film, Lens
+from .models import Collection, CollectionFilm, Film, HeroImage, Lens
 
 SETTINGS_URL = reverse_lazy("settings_overview")
 
 
-# Rotating hero media for the landing page's left frame. Each entry is a
-# public-domain film still or clip; one is picked at random per page load.
+# Rotating hero media for the landing page's left frame. These are the built-in,
+# committed public-domain stills/clips (referenced as static files). Admins can
+# upload more via the staff console (catalog.HeroImage); both sources are merged
+# into one rotation and one is picked at random per page load — see HomeView.
 HERO_MEDIA = [
     {
         "kind": "image",
@@ -58,6 +61,18 @@ HERO_MEDIA = [
 ]
 
 
+# Canonical public-domain films (pre-1929) for the homepage modal's phase-1
+# deck. Rendered as stylized cards, not photographic posters — TMDB imagery may
+# not be shown on public pages, and these titles are safely in the public domain.
+PD_FILMS = [
+    {"title": "The Cabinet of Dr. Caligari", "year": 1920, "poster": "img/posters/caligari.svg"},
+    {"title": "Nosferatu", "year": 1922, "poster": "img/posters/nosferatu.svg"},
+    {"title": "Battleship Potemkin", "year": 1925, "poster": "img/posters/potemkin.svg"},
+    {"title": "The General", "year": 1926, "poster": "img/posters/general.svg"},
+    {"title": "Metropolis", "year": 1927, "poster": "img/posters/metropolis.svg"},
+]
+
+
 class HomeView(TemplateView):
     """Public marketing landing. Signed-in members are sent to /home."""
 
@@ -68,9 +83,33 @@ class HomeView(TemplateView):
             return redirect("canon")
         return super().dispatch(request, *args, **kwargs)
 
+    def _hero_candidates(self):
+        """Built-in stills/clips (static) plus active admin-uploaded banners
+        (media), each normalized to a ready-to-render dict with a resolved
+        ``url`` so the template needs no {% static %} / media branching."""
+        out = [
+            {
+                "kind": m["kind"],
+                "url": static(m["src"]),
+                "credit": m["credit"],
+                "alt": m["alt"],
+                "focus": m["focus"],
+            }
+            for m in HERO_MEDIA
+        ]
+        for h in HeroImage.objects.filter(is_active=True):
+            out.append({
+                "kind": "image",
+                "url": h.image.url,
+                "credit": h.credit,
+                "alt": h.alt or h.credit,
+                "focus": h.focus or "50% 50%",
+            })
+        return out
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx["hero"] = random.choice(HERO_MEDIA)
+        ctx["hero"] = random.choice(self._hero_candidates())
         reel = []
         for f in Film.objects.prefetch_related("memberships__collection"):
             names = [m.collection.name for m in f.memberships.all()]
@@ -80,6 +119,16 @@ class HomeView(TemplateView):
                 "c": random.choice(names) if names else "",
             })
         ctx["reel_films"] = reel
+        # Public-domain films for the modal's phase-1 deck. TMDB imagery is barred
+        # on public marketing pages by its license, so these render as stylized
+        # poster cards (title + year only), never hotlinked art.
+        ctx["pitch_films"] = PD_FILMS
+        # Collections (name + lens slug) for the modal's second animation phase —
+        # they fill the panel as color-by-lens tiles. Consumed by JS via json_script.
+        ctx["pitch_collections"] = [
+            {"name": c.name, "lens": c.lens.slug if c.lens_id else ""}
+            for c in Collection.objects.select_related("lens").all()[:80]
+        ]
         return ctx
 
 
@@ -394,7 +443,7 @@ class DiscoverView(TemplateView):
                 return f'<span class="goals__num">{_num_word(n)}</span>'
             if set_n == 0:
                 goals_desc = mark_safe(
-                    "You have not yet set any goals. A goal declares your "
+                    "I have not yet set any goals. A goal declares my "
                     "intention to complete a collection."
                 )
             else:
@@ -402,14 +451,14 @@ class DiscoverView(TemplateView):
                 # excluded, per goal_film_ids above).
                 goal_total = len(goal_film_ids)
                 goal_seen = len(goal_film_ids & seen_ids)
-                scope = "within your goal" if set_n == 1 else "across your goals"
-                progress = f" You've watched <strong>{goal_seen}</strong> of <strong>{goal_total}</strong> films {scope}."
+                scope = "within my goal" if set_n == 1 else "across my goals"
+                progress = f" I've watched <strong>{goal_seen}</strong> of <strong>{goal_total}</strong> films {scope}."
                 if set_n >= MAX_GOALS:
-                    goals_desc = mark_safe(f"You've set {_num_chip(set_n)} goals." + progress)
+                    goals_desc = mark_safe(f"I've set {_num_chip(set_n)} goals." + progress)
                 else:
                     goals_desc = mark_safe(
-                        f"You've set {_num_chip(set_n)} goal{'' if set_n == 1 else 's'}. "
-                        f"You can set {_num_chip(rem_n)} more." + progress
+                        f"I've set {_num_chip(set_n)} goal{'' if set_n == 1 else 's'}. "
+                        f"I can set {_num_chip(rem_n)} more." + progress
                     )
 
         lens_blocks = []

@@ -14,12 +14,14 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import TemplateView
 
 from accounts.views import (
-    MemberHomeView, ProfileView, account_settings, aesthetic_generate,
+    MemberHomeView, ProfileView, account_settings,
     favorites_clear, favorites_search, favorites_set, my_profile,
     onboarding_dismiss, person_imdb, person_search, profile_timeline,
 )
@@ -42,13 +44,12 @@ urlpatterns = [
     path('favorites/search/', favorites_search, name='favorites_search'),
     path('favorites/set/', favorites_set, name='favorites_set'),
     path('favorites/clear/', favorites_clear, name='favorites_clear'),
-    path('aesthetic/generate/', aesthetic_generate, name='aesthetic_generate'),
     path('settings/person-search/', person_search, name='person_search'),
     path('settings/person-imdb/', person_imdb, name='person_imdb'),
     path('goals/<int:collection_id>/toggle/', toggle_goal, name='toggle_goal'),
     path('films/<int:film_id>/log/', log_film, name='log_film'),
     path('films/<int:film_id>/unlog/', unlog_film, name='unlog_film'),
-    path('faq/', FaqListView.as_view(), name='faq'),
+    path('guide/', FaqListView.as_view(), name='guide'),
     path('lab/', LabView.as_view(), name='lab'),
     path('nav/<slug:pattern>/', NavDemoView.as_view()),
     path('deco/<slug:deco>/', DecoDemoView.as_view()),
@@ -83,3 +84,10 @@ urlpatterns = [
     # .RESERVED_SLUGS) are never auto-assigned, so a user can't claim one.
     path('<slug:slug>/', ProfileView.as_view(), name='profile'),
 ]
+
+# Serve user-uploaded media in development. In production media should live on
+# cloud object storage (see MEDIA settings note); this dev helper is a no-op
+# when DEBUG is off. Media paths are multi-segment, so they never collide with
+# the single-segment /<slug>/ profile catch-all above.
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

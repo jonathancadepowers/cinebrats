@@ -72,9 +72,16 @@ window.CBToast = (function(){
     fm.hidden = false;
     if (el.panel) el.panel.scrollTop = 0;
   }
-  document.querySelectorAll('[data-film]').forEach(function(t){
-    t.addEventListener('click', function(){ open(t); });
-    t.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); open(t); } });
+  // Delegated so dynamically re-rendered tiles (e.g. the profile updating live
+  // after a log/unlog) keep opening the modal without re-binding.
+  document.addEventListener('click', function(e){
+    var t = e.target.closest && e.target.closest('[data-film]'); if (!t) return;
+    open(t);
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var t = e.target.closest && e.target.closest('[data-film]'); if (!t) return;
+    e.preventDefault(); open(t);
   });
   // My Goals: the poster + title open the same film modal, reading data from
   // the parent .goalfilm. Delegated so re-rendered columns keep working.
@@ -151,7 +158,7 @@ window.CBToast = (function(){
     if (!logBtn) return;
     logBtn.classList.toggle('is-seen', !!seen);
     logBtn.innerHTML = (seen ? CHECK_SVG + 'Seen' : PLUS_SVG + 'Log it');
-    logBtn.title = seen ? 'Seen — click to change your rating' : 'Log this film as seen';
+    logBtn.title = seen ? 'Seen — click to change my rating' : 'Log this film as seen';
   }
   function resetFold(){
     closeFold();
@@ -242,7 +249,7 @@ window.CBToast = (function(){
             if (window.CBrefreshGoals) window.CBrefreshGoals();   // film may return as a rec
             bumpScore(j.score, j.pct);
             document.dispatchEvent(new CustomEvent('cb:film-unlogged', { detail: { filmId: curFilmId, resp: j } }));
-            window.CBToast('Unlogged ', curTitle, ' — removed from your seen films.', 'remove');
+            window.CBToast('Unlogged ', curTitle, ' — removed from my seen films.', 'remove');
             close();
           } else { unlogBtn.disabled = false; }
         })

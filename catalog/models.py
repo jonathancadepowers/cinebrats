@@ -191,3 +191,30 @@ class CollectionFilm(models.Model):
 
     def __str__(self):
         return f"{self.film} in {self.collection}"
+
+
+class HeroImage(models.Model):
+    """An admin-uploaded banner image for the marketing homepage's hero frame.
+
+    Uploaded through the staff console; each active row joins the built-in
+    ``HERO_MEDIA`` stills in the random per-load rotation. Only the image is
+    required — ``credit``/``alt`` are optional editorial/accessibility text and
+    ``focus`` is the CSS ``object-position`` used to frame the crop.
+    """
+
+    image = models.ImageField(upload_to="hero/")
+    # Overlaid credit line, e.g. "The Cabinet of Dr. Caligari · 1920".
+    credit = models.CharField(max_length=200, blank=True, default="")
+    # Alt text for screen readers (falls back to the credit when blank).
+    alt = models.CharField(max_length=300, blank=True, default="")
+    # CSS object-position for framing (e.g. "32% 26%"); centered by default.
+    focus = models.CharField(max_length=20, default="50% 50%")
+    # Inactive rows stay uploaded but drop out of the homepage rotation.
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.credit or self.image.name

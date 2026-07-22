@@ -328,20 +328,55 @@ class TimelineTests(CanonMixin, TestCase):
         CanonVersion.bump()
         self.u = self.user("t@x.com")
 
-    def test_orders_newest_first_and_labels(self):
+    def test_groups_same_day_by_type(self):
+        # two film logs + a completion, same day -> one film group + one collection group
         mutations.log_film(self.u, self.f1, Decimal("0.5"))
         mutations.log_film(self.u, self.f2, Decimal("0.5"))   # completes Mvt
         rows, has_more = user_timeline(self.u, page=1)
         self.assertFalse(has_more)
-        labels = [r["label"] for r in rows]
-        self.assertTrue(labels[0].startswith("Completed"))     # newest = completion
-        self.assertIn("Logged Solaris", labels)
-        self.assertIn("Logged Persona", labels)
-        self.assertTrue(all("delta" in r and "total" in r for r in rows))
+        self.assertEqual(len(rows), 2)                         # collapsed, not 3
+        by_icon = {r["icon"]: r for r in rows}
+        film = by_icon["film"]
+        self.assertEqual(film["count"], 2)
+        self.assertEqual(film["verb"], "Watched")
+        titles = {it["title"] for it in film["items"]}
+        self.assertEqual(titles, {"Persona", "Solaris"})
+        self.assertTrue(all("themoviedb.org" in it["url"] for it in film["items"]))  # TMDB links
+        col = by_icon["collection"]
+        self.assertEqual(col["verb"], "Completed")
+        self.assertEqual(col["items"][0]["title"], self.m.name)
+        self.assertIn(f"/canon/#{self.m.slug}", col["items"][0]["url"])              # /canon link
+        self.assertFalse(col["items"][0]["external"])
+        self.assertEqual(rows[0]["icon"], "collection")        # completion is newest
 
-    def test_pagination(self):
+    def test_single_film_verb_and_link(self):
+        mutations.log_film(self.u, self.f1, Decimal("0.5"))
+        rows, _ = user_timeline(self.u, page=1)
+        self.assertEqual(rows[0]["verb"], "Watched")
+        self.assertEqual(rows[0]["items"][0]["title"], "Persona")
+        self.assertTrue(rows[0]["items"][0]["external"])       # opens TMDB in a new tab
+        self.assertEqual(rows[0]["beg"], "0.00")
+        self.assertEqual(rows[0]["new"], "2.00")
+
+    def test_more_than_three_summarized(self):
+        for i in range(5):
+            mutations.log_film(self.u, self.film(f"M{i}"), Decimal("0.5"))
+        row = [r for r in user_timeline(self.u, 1)[0] if r["icon"] == "film"][0]
+        self.assertEqual(row["count"], 5)
+        self.assertEqual(len(row["items"]), 3)                 # first 3 shown as links
+        self.assertEqual(row["more_count"], 2)                 # 2 more
+        self.assertTrue(row["more_titles"])
+
+    def test_pagination_across_days(self):
+        from datetime import timedelta
+        from scoring.models import ScoreEvent, ScoreEventItem
         for i in range(25):
             mutations.log_film(self.u, self.film(f"P{i}"), Decimal("0.5"))
+        # backdate each event to a distinct day so grouping yields 25 rows
+        for i, it in enumerate(self.u.score_timeline.order_by("id")):
+            d = timezone.now() - timedelta(days=i)
+            ScoreEventItem.objects.filter(pk=it.pk).update(created_at=d)
+            ScoreEvent.objects.filter(pk=it.event_id).update(created_at=d)
         rows1, more1 = user_timeline(self.u, page=1)
         self.assertEqual(len(rows1), 20)
         self.assertTrue(more1)

@@ -5,7 +5,7 @@
 {% block head %}
 <style>
   /* ---- FAQ page — CineBrats visual vocabulary, inside base.html's .wrap ---- */
-  .faq-head{margin-bottom:clamp(2rem,4vw,3.2rem)}
+  .faq-head{margin-bottom:1.5rem}
   .faq-head .tag{display:inline-block;background:var(--accent);color:var(--canvas);
     font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.16em;
     text-transform:uppercase;padding:calc(.32rem - 2px) calc(.52rem - 2px);
@@ -24,6 +24,10 @@
     line-height:1.35;color:var(--ink)}
   .faq__q::-webkit-details-marker{display:none}
   .faq:not([open]) .faq__q:hover{color:var(--accent)}
+  /* icon (optional) sits on the same row, right before the question text */
+  .faq__head{display:flex;align-items:center;gap:.75rem;min-width:0}
+  .faq__icon{flex:0 0 auto;display:inline-flex;color:var(--ink-2)}
+  .faq__icon svg{width:19px;height:19px;display:block}
   .faq__chev{margin-left:auto;flex:0 0 auto;width:15px;height:15px;stroke:var(--ink-2);
     stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
   .faq[open] .faq__chev{transform:rotate(180deg)}
@@ -53,6 +57,30 @@
     padding:1.05rem 1.15rem;margin:1.3rem 0}
   .faq__a pre code{background:none;border:0;padding:0;font-size:.8rem;line-height:1.55;
     white-space:pre;color:rgba(244,239,230,.92)}
+
+  /* stylized Lens → Collection → Film tree (replaces the old ASCII diagram) */
+  .faq__a .cbtree{margin:1.4rem 0;padding:1.25rem 1.35rem;background:var(--panel);
+    border:1px solid var(--faint);border-radius:8px;overflow-x:auto}
+  .faq__a .cbtree__root{font-family:var(--mono);font-size:.64rem;font-weight:600;
+    letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2);margin:0 0 .35rem}
+  .faq__a .cbtree ul{list-style:none;margin:0;padding-left:1.1rem;position:relative}
+  .faq__a .cbtree li{position:relative;padding:.16rem 0 .16rem .9rem;
+    font-family:var(--mono);font-size:.82rem;line-height:1.45;color:var(--ink);white-space:nowrap}
+  .faq__a .cbtree li::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1px solid var(--faint)}
+  .faq__a .cbtree li:last-child::before{bottom:auto;height:.95em}
+  .faq__a .cbtree li::after{content:"";position:absolute;left:0;top:.95em;width:.55rem;border-top:1px solid var(--faint)}
+  .faq__a .cbtree .cbt-name{font-weight:600}
+  .faq__a .cbtree .cbt-name::before{content:"";display:inline-block;width:.5em;height:.5em;border-radius:2px;
+    margin-right:.5em;vertical-align:.03em;background:var(--lens,var(--ink-2))}
+  .faq__a .cbtree .cbt-lens--mov{--lens:#9e1b1b}
+  .faq__a .cbtree .cbt-lens--aut{--lens:#1c6e62}
+  .faq__a .cbtree .cbt-lens--lst{--lens:#b98d33}
+  .faq__a .cbtree .cbt-q{color:var(--ink-2)}
+  .faq__a .cbtree .cbt-coll{font-weight:600}
+  .faq__a .cbtree .cbt-spine{font-weight:400;font-size:.86em;color:var(--ink-2)}
+  .faq__a .cbtree .cbt-film{color:var(--ink-2)}
+  .faq__a .cbtree .cbt-yr{opacity:.72}
+  .faq__a .cbtree .cbt-mk{color:var(--accent);margin-left:.1em}
 
   /* scoring formula callout */
   .faq__a .formula{margin:1.4rem 0;padding:1.4rem 1rem;text-align:center;overflow-x:auto;
@@ -89,7 +117,7 @@
 
 {% block content %}
   <header class="faq-head">
-    <span class="tag">FAQ</span>
+    <span class="pagetag">Guide</span>
     <h1 class="faq-title">Frequently Asked Questions</h1>
   </header>
 
@@ -97,7 +125,7 @@
     {% for faq in faqs %}
       <details class="faq">
         <summary class="faq__q">
-          {{ faq.question }}
+          <span class="faq__head">{% if faq.icon %}<span class="faq__icon" aria-hidden="true">{{ faq.icon|safe }}</span>{% endif %}<span class="faq__text">{{ faq.question }}</span></span>
           <svg class="faq__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
         </summary>
         <div class="faq__a">{{ faq.answer|markdown }}</div>

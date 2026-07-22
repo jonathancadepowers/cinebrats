@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Collection, CollectionFilm, Film, Lens
+from .models import Collection, CollectionFilm, Film, HeroImage, Lens
 
 
 @admin.register(Lens)
@@ -32,3 +32,10 @@ class CollectionFilmAdmin(admin.ModelAdmin):
     list_filter = ("collection__lens",)
     search_fields = ("film__title", "collection__name")
     autocomplete_fields = ("collection", "film")
+
+
+@admin.register(HeroImage)
+class HeroImageAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "is_active", "focus", "created_at")
+    list_filter = ("is_active",)
+    search_fields = ("credit", "alt")

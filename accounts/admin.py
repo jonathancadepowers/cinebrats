@@ -16,7 +16,7 @@ class CustomUserAdmin(UserAdmin):
         ("Personal info", {"fields": ("first_name", "last_name")}),
         ("Profile", {"fields": (
             "profile_slug", "profile_header", "goals_enabled", "onboarding_state",
-            "fav_films", "cinematic_aesthetic",
+            "fav_films",
         )}),
         ("About Me", {"fields": (
             "birth_year", "country", "region",

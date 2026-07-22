@@ -48,6 +48,9 @@
     hr.rule{height:0;border:0;border-top:var(--rule);margin:2.6rem 0}
 
     /* ---- top bar: one solid black connector across the whole top, frozen ---- */
+    /* Fixed topbar overlaps in-page anchor targets; offset every hash jump
+       (e.g. /canon#<collection>) so the section title lands below the bar. */
+    html{scroll-padding-top:5.5rem}
     .topbar{position:fixed;top:0;left:0;right:0;z-index:40;background:#000;
       display:flex;align-items:center;justify-content:space-between;gap:1rem;
       padding:1rem clamp(1.1rem,3vw,2rem)}
@@ -163,7 +166,7 @@
         {% block topnav %}
           <a href="/logger/"{% if request.path == '/logger/' %} class="nav-active"{% endif %}>Logger</a>
           <a href="/canon/" id="nav-canon"{% if request.path == '/canon/' %} class="nav-active"{% endif %}>Canon</a>
-          <a href="/faq/"{% if request.path == '/faq/' %} class="nav-active"{% endif %}>Guide</a>
+          <a href="/guide/"{% if request.path == '/guide/' %} class="nav-active"{% endif %}>Guide</a>
         {% endblock %}
       </nav>
     </div>
@@ -172,8 +175,8 @@
     <div class="topbar__right">
       <div class="scoremeta">
         <span class="scorelabel">My Cinephilia<br>Score:</span>
-        <a class="scoreband" href="{% url 'my_profile' %}" aria-label="View your profile">
-          <span class="val" data-tip="Every film/collection you complete increases your score. Not all are equal.">{{ user_score }}</span><span class="pct" data-tip="Your percentage of the max possible score.">{{ user_pct }}</span>
+        <a class="scoreband" href="{% url 'my_profile' %}" aria-label="View my profile">
+          <span class="val" data-tip="Every film/collection I complete increases my score. Not all are equal.">{{ user_score }}</span><span class="pct" data-tip="My percentage of the max possible score.">{{ user_pct }}</span>
         </a>
       </div>
       <details class="menu">

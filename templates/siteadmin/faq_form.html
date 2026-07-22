@@ -1,0 +1,66 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}{% if obj %}Edit question{% else %}New question{% endif %} · CineBrats Admin{% endblock %}
+{% block heading %}{% if obj %}Edit guide question{% else %}New guide question{% endif %}{% endblock %}
+{% block nav_guide %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:faqs_list' %}" class="text-decoration-none">Guide</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% if obj %}Edit{% else %}New{% endif %}</li>
+    </ol>
+  </nav>
+
+  <div class="row">
+    <div class="col-lg-11">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+          <form method="post" action="{% if obj %}{% url 'siteadmin:faq_edit' obj.pk %}{% else %}{% url 'siteadmin:faq_create' %}{% endif %}">
+            {% csrf_token %}
+            <div class="row">
+              <div class="col-md-10 mb-3">
+                <label class="form-label" for="{{ form.question.id_for_label }}">Question</label>
+                {{ form.question }}
+                {% for e in form.question.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+              </div>
+              <div class="col-md-2 mb-3">
+                <label class="form-label" for="{{ form.order.id_for_label }}">Order</label>
+                {{ form.order }}
+                {% for e in form.order.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.icon.id_for_label }}">Icon <span class="text-secondary fw-normal">— inline SVG, shown before the question</span></label>
+              <div class="d-flex gap-2 align-items-start">
+                <div class="flex-grow-1">{{ form.icon }}</div>
+                <span id="iconPreview" class="border rounded d-inline-flex align-items-center justify-content-center text-body" style="width:44px;height:44px;flex:0 0 auto">{{ obj.icon|safe }}</span>
+              </div>
+              {% for e in form.icon.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-4">
+              <label class="form-label" for="{{ form.answer.id_for_label }}">Answer <span class="text-secondary fw-normal">— Markdown</span></label>
+              {{ form.answer }}
+              {% for e in form.answer.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <button type="submit" class="btn btn-primary">{% if obj %}Save changes{% else %}Create question{% endif %}</button>
+            <a href="{% url 'siteadmin:faqs_list' %}" class="btn btn-link text-secondary">Cancel</a>
+            {% if obj %}<a href="/guide/" target="_blank" class="btn btn-link text-secondary ms-auto float-end">View live <i class="bi bi-box-arrow-up-right small"></i></a>{% endif %}
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<style>#iconPreview svg{width:22px;height:22px}</style>
+<script>
+  (function(){
+    var ta = document.getElementById('{{ form.icon.id_for_label }}');
+    var pv = document.getElementById('iconPreview');
+    if (!ta || !pv) return;
+    ta.addEventListener('input', function(){ pv.innerHTML = ta.value; });
+  })();
+</script>
+{% endblock %}
