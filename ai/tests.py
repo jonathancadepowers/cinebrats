@@ -1,17 +1,148 @@
-"""Tests for the ``ai`` app's management commands."""
+"""Tests for the ``ai`` app: the deploy-gate command and the manual List flow."""
 
 from datetime import timedelta
 from io import StringIO
+from unittest import mock
 
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
 
+from ai import pipeline
 from ai.models import Orchestration
-from ai.pipeline import _MAX_BUILD_IDLE
+from ai.pipeline import _MAX_BUILD_IDLE, MANUAL_STEPS
+from catalog.models import Collection, CollectionFilm
+from tests.factories import FilmFactory, LensFactory
 
 CLEAR = "No active collection builds"
+
+
+def _lists_lens():
+    return LensFactory(slug="lists", name="Lists")
+
+
+def _synth(films):
+    return {
+        "short_description": "Short.",
+        "description": "<p>Body</p>",
+        "films": films,
+        "sources": [{"name": "BFI", "url": "https://example.test/bfi"}],
+    }
+
+
+def _manual_orch(lens):
+    return Orchestration.objects.create(
+        kind=Orchestration.Kind.COLLECTION_BUILD,
+        lens=lens,
+        description="x",
+        status=Orchestration.Status.PENDING,
+        progress=[
+            {"key": k, "label": lbl, "state": "pending", "detail": ""}
+            for k, lbl in MANUAL_STEPS
+        ],
+    )
+
+
+@pytest.mark.django_db
+class TestManualListParsing:
+    def test_parse_happy(self):
+        raw = (
+            '{"name":"Noir 101","short_description":"s","description":"<p>d</p>",'
+            '"films":[{"title":"Double Indemnity","year":1944,"justification":"j"}],'
+            '"sources":[{"name":"BFI","url":"https://x.test"}]}'
+        )
+        name, synth = pipeline.parse_manual_list_json(raw)
+        assert name == "Noir 101"
+        assert synth["films"][0]["title"] == "Double Indemnity"
+        assert synth["films"][0]["year"] == 1944
+
+    def test_parse_strips_code_fence(self):
+        raw = '```json\n{"name":"N","short_description":"s","description":"d","films":[{"title":"T","year":1960}]}\n```'
+        name, synth = pipeline.parse_manual_list_json(raw)
+        assert name == "N" and len(synth["films"]) == 1
+
+    def test_parse_rejects_missing_name(self):
+        raw = '{"short_description":"s","description":"d","films":[{"title":"T"}]}'
+        with pytest.raises(ValueError, match="name"):
+            pipeline.parse_manual_list_json(raw)
+
+    def test_parse_rejects_missing_films(self):
+        raw = '{"name":"N","short_description":"s","description":"d","films":[]}'
+        with pytest.raises(ValueError, match="films"):
+            pipeline.parse_manual_list_json(raw)
+
+    def test_parse_rejects_non_json(self):
+        with pytest.raises(ValueError):
+            pipeline.parse_manual_list_json("not json at all")
+
+
+@pytest.mark.django_db
+class TestManualPromptBuild:
+    def test_fills_placeholders_and_keeps_attempt_markers(self):
+        lens = _lists_lens()
+        vals = {
+            "name": "Great Noirs",
+            "film_count": "12",
+            "definition": "The essential noirs.",
+            "sources": "- BFI: https://x.test",
+        }
+        cur, syn = pipeline.build_manual_prompts(lens, vals)
+        assert "Great Noirs" in cur and "12" in cur
+        assert "{{LIST_NAME}}" not in cur and "{{FILM_COUNT}}" not in cur
+        # Synthesis keeps the paste markers for the human to fill by hand.
+        assert "{{ATTEMPT_A}}" in syn and "{{ATTEMPT_B}}" in syn
+
+    def test_missing_prompts_raise(self):
+        lens = _lists_lens()
+        pipeline.Prompt.objects.filter(name__startswith="lists_manual").delete()
+        with pytest.raises(pipeline.Prompt.DoesNotExist):
+            pipeline.build_manual_prompts(lens, {"name": "X"})
+
+
+@pytest.mark.django_db
+class TestResolveAndCreate:
+    def test_builds_collection_from_resolved_films(self):
+        lens = _lists_lens()
+        film = FilmFactory()
+        orch = _manual_orch(lens)
+        synth = _synth(
+            [{"title": "Double Indemnity", "year": 1944, "justification": "j"}]
+        )
+        with mock.patch("ai.pipeline._resolve_film", return_value=(film, True)):
+            pipeline._resolve_and_create(orch, lens, "Noir 101", synth)
+        orch.refresh_from_db()
+        assert orch.status == Orchestration.Status.COMPLETED
+        coll = Collection.objects.get(name="Noir 101")
+        assert coll.lens == lens
+        cf = CollectionFilm.objects.get(collection=coll, film=film)
+        assert cf.justification == "j"
+        assert orch.result["collection_id"] == coll.pk
+        assert orch.result["unresolved"] == []
+
+    def test_unresolved_film_is_recorded_not_fatal(self):
+        lens = _lists_lens()
+        orch = _manual_orch(lens)
+        synth = _synth([{"title": "Ghost Film", "year": 1901, "justification": "j"}])
+        with mock.patch("ai.pipeline._resolve_film", return_value=(None, False)):
+            pipeline._resolve_and_create(orch, lens, "Empty List", synth)
+        orch.refresh_from_db()
+        assert orch.status == Orchestration.Status.COMPLETED
+        coll = Collection.objects.get(name="Empty List")
+        assert CollectionFilm.objects.filter(collection=coll).count() == 0
+        assert orch.result["unresolved"] == [{"title": "Ghost Film", "year": 1901}]
+
+
+@pytest.mark.django_db
+class TestStartManualIngest:
+    def test_creates_orch_with_manual_steps(self):
+        lens = _lists_lens()
+        synth = _synth([{"title": "T", "year": 1960, "justification": None}])
+        orch = pipeline.start_manual_ingest_async(lens, "My List", synth)
+        assert orch.kind == Orchestration.Kind.COLLECTION_BUILD
+        assert [s["key"] for s in orch.progress] == [k for k, _ in MANUAL_STEPS]
+        assert "curate_a" not in {s["key"] for s in orch.progress}
+        assert orch.lens == lens
 
 
 def _make(status, *, updated=None, kind=Orchestration.Kind.COLLECTION_BUILD):

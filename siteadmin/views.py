@@ -311,6 +311,15 @@ class CollectionBuildForm(forms.Form):
     lens = forms.ChoiceField(
         widget=forms.Select(attrs={"class": "form-select", "id": "id_lens"})
     )
+    # List-only: skip the in-app AI build and hand back copy-paste prompts +
+    # a JSON upload instead (the manual builder). Rendered inside the List group.
+    manual = forms.BooleanField(
+        required=False,
+        label="Construct this list manually",
+        widget=forms.CheckboxInput(
+            attrs={"class": "form-check-input", "id": "id_manual"}
+        ),
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -387,7 +396,31 @@ def collection_new(request):
         form = CollectionBuildForm(request.POST)
         if form.is_valid():
             lens = Lens.objects.get(slug=form.cleaned_data["lens"])
-            orch = pipeline.start_collection_build_async(lens, form.values_for_lens())
+            values = form.values_for_lens()
+            # Manual List path: don't run the AI pipeline — hand back the two
+            # copy-paste prompts (curation + synthesis) and a JSON upload.
+            if form.cleaned_data["lens"] == "lists" and form.cleaned_data.get("manual"):
+                try:
+                    curation_prompt, synthesis_prompt = pipeline.build_manual_prompts(
+                        lens, values
+                    )
+                except Prompt.DoesNotExist:
+                    messages.error(
+                        request,
+                        "The manual List prompts aren't configured "
+                        "(lists_manual_curation / lists_manual_synthesis).",
+                    )
+                    return redirect("siteadmin:collection_create")
+                return render(
+                    request,
+                    "siteadmin/collection_manual.html",
+                    {
+                        "list_name": values.get("name", ""),
+                        "curation_prompt": curation_prompt,
+                        "synthesis_prompt": synthesis_prompt,
+                    },
+                )
+            orch = pipeline.start_collection_build_async(lens, values)
             return redirect("siteadmin:collection_build", pk=orch.pk)
         messages.error(request, "Please fix the errors below.")
     else:
@@ -397,6 +430,33 @@ def collection_new(request):
         "siteadmin/collection_new.html",
         {"form": form, "field_groups": _collection_build_groups(form)},
     )
+
+
+@staff_required
+@require_POST
+def collection_manual_ingest(request):
+    """Ingest an uploaded manual-List JSON file: parse + validate, then kick off
+    the async resolve+create (reusing the automated build/summary UI)."""
+    from ai import pipeline
+
+    upload = request.FILES.get("json_file")
+    if not upload:
+        messages.error(request, "Choose a .json file to upload.")
+        return redirect("siteadmin:collection_create")
+    try:
+        raw = upload.read().decode("utf-8")
+    except (UnicodeDecodeError, ValueError):
+        messages.error(request, "That file isn't valid UTF-8 text.")
+        return redirect("siteadmin:collection_create")
+    try:
+        name, synth = pipeline.parse_manual_list_json(raw)
+    except Exception as exc:
+        messages.error(request, f"That JSON couldn't be used — {exc}")
+        return redirect("siteadmin:collection_create")
+    lens = Lens.objects.get(slug="lists")
+    orch = pipeline.start_manual_ingest_async(lens, name, synth)
+    messages.success(request, f"Building “{name}” from your upload…")
+    return redirect("siteadmin:collection_build", pk=orch.pk)
 
 
 @staff_required
@@ -773,9 +833,10 @@ class PromptForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # primary is required in the UI even though the DB column is nullable.
-        self.fields["primary_llm"].required = True
-        self.fields["primary_llm"].empty_label = "— Choose an LLM —"
+        # Both LLMs are optional: pipeline prompts attach one or two, but the
+        # manual-List prompts (run by hand outside the app) attach none.
+        self.fields["primary_llm"].required = False
+        self.fields["primary_llm"].empty_label = "— None —"
         self.fields["secondary_llm"].required = False
         self.fields["secondary_llm"].empty_label = "— None —"
 

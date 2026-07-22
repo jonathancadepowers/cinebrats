@@ -1,0 +1,102 @@
+"""The manual List builder: the New-Collection checkbox routes to the copy-paste
+prompt page, and the JSON upload parses + dispatches an async build."""
+
+import json
+from unittest import mock
+
+import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+
+from ai.models import Orchestration
+from tests.factories import LensFactory
+
+INGEST = "siteadmin:collection_manual_ingest"
+NEW = "siteadmin:collection_create"
+
+
+def _valid_json_bytes(name="Noir 101"):
+    return json.dumps(
+        {
+            "name": name,
+            "short_description": "The essential noirs.",
+            "description": "<p>Body</p>",
+            "films": [
+                {"title": "Double Indemnity", "year": 1944, "justification": "j"}
+            ],
+            "sources": [{"name": "BFI", "url": "https://x.test"}],
+        }
+    ).encode("utf-8")
+
+
+@pytest.mark.django_db
+class TestManualCheckboxRouting:
+    def test_manual_list_renders_prompts_without_building(self, staff_client):
+        LensFactory(slug="lists", name="Lists")
+        resp = staff_client.post(
+            reverse(NEW),
+            {
+                "lens": "lists",
+                "lists__name": "Great Noirs",
+                "lists__film_count": "12",
+                "lists__definition": "The essential noirs.",
+                "lists__sources": "- BFI: https://x.test",
+                "manual": "on",
+            },
+        )
+        assert resp.status_code == 200
+        body = resp.content.decode()
+        assert "Prompt 1" in body and "Prompt 2" in body
+        assert "Great Noirs" in body  # placeholder was filled
+        # Crucially, no AI build was kicked off.
+        assert not Orchestration.objects.exists()
+
+
+@pytest.mark.django_db
+class TestManualIngest:
+    def test_valid_upload_starts_async_build(self, staff_client):
+        LensFactory(slug="lists", name="Lists")
+        upload = SimpleUploadedFile(
+            "list.json", _valid_json_bytes(), content_type="application/json"
+        )
+        fake = mock.Mock(pk=777)
+        with mock.patch(
+            "ai.pipeline.start_manual_ingest_async", return_value=fake
+        ) as start:
+            resp = staff_client.post(reverse(INGEST), {"json_file": upload})
+        assert resp.status_code == 302
+        assert "/collections/build/777/" in resp.url
+        start.assert_called_once()
+        # (lens, name, synth) — the name was parsed from the uploaded file.
+        assert start.call_args.args[1] == "Noir 101"
+
+    def test_missing_file_errors_out(self, staff_client):
+        resp = staff_client.post(reverse(INGEST), {})
+        assert resp.status_code == 302
+        assert reverse(NEW) in resp.url
+
+    def test_malformed_json_does_not_build(self, staff_client):
+        upload = SimpleUploadedFile(
+            "bad.json", b"not json at all", content_type="application/json"
+        )
+        with mock.patch("ai.pipeline.start_manual_ingest_async") as start:
+            resp = staff_client.post(reverse(INGEST), {"json_file": upload})
+        assert resp.status_code == 302
+        start.assert_not_called()
+
+    def test_missing_name_key_does_not_build(self, staff_client):
+        bad = json.dumps({"films": [{"title": "T"}]}).encode("utf-8")
+        upload = SimpleUploadedFile("nn.json", bad, content_type="application/json")
+        with mock.patch("ai.pipeline.start_manual_ingest_async") as start:
+            resp = staff_client.post(reverse(INGEST), {"json_file": upload})
+        assert resp.status_code == 302
+        start.assert_not_called()
+
+    def test_ingest_requires_staff(self, member_client):
+        upload = SimpleUploadedFile(
+            "list.json", _valid_json_bytes(), content_type="application/json"
+        )
+        resp = member_client.post(reverse(INGEST), {"json_file": upload})
+        # non-staff is redirected away (not a 2xx / not a build redirect)
+        assert resp.status_code == 302
+        assert "/collections/build/" not in resp.url

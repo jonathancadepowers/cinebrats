@@ -1,0 +1,93 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Manual List builder · CineBrats Admin{% endblock %}
+{% block heading %}Build a List manually{% endblock %}
+{% block nav_collections %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:collections_list' %}" class="text-decoration-none">Collections</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:collection_create' %}" class="text-decoration-none">New</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Manual</li>
+    </ol>
+  </nav>
+
+  <div class="row">
+    <div class="col-lg-9">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+          <h2 class="h5 mb-2">{{ list_name }}</h2>
+          <p class="text-secondary mb-0">
+            Run these two prompts yourself in a capable chat model (one with live web search + fetch),
+            then upload the JSON the synthesis step produces.
+          </p>
+          <ol class="text-secondary small mt-3 mb-0">
+            <li><strong>Curation</strong> — run Prompt&nbsp;1 in <em>two</em> separate models (e.g. Claude and GPT). Each does its own research, in batches, and hands back a list.</li>
+            <li><strong>Synthesis</strong> — paste both curation outputs into Prompt&nbsp;2 (where it says <code>{% templatetag openvariable %}ATTEMPT_A{% templatetag closevariable %}</code> / <code>{% templatetag openvariable %}ATTEMPT_B{% templatetag closevariable %}</code>) and run it once. It reconciles them into a downloadable <code>.json</code>.</li>
+            <li><strong>Upload</strong> — drop that <code>.json</code> below. The app resolves each film against TMDB and builds the collection.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white d-flex align-items-center justify-content-between">
+          <span class="fw-semibold">Prompt 1 — Curation <span class="text-secondary fw-normal">(run in two models)</span></span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-copy-target="curation-prompt">Copy</button>
+        </div>
+        <div class="card-body">
+          <textarea id="curation-prompt" class="form-control font-monospace" rows="12" readonly>{{ curation_prompt }}</textarea>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white d-flex align-items-center justify-content-between">
+          <span class="fw-semibold">Prompt 2 — Synthesis <span class="text-secondary fw-normal">(paste both curation outputs, run once)</span></span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-copy-target="synthesis-prompt">Copy</button>
+        </div>
+        <div class="card-body">
+          <textarea id="synthesis-prompt" class="form-control font-monospace" rows="12" readonly>{{ synthesis_prompt }}</textarea>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold">Upload the finished JSON</div>
+        <div class="card-body">
+          <form method="post" action="{% url 'siteadmin:collection_manual_ingest' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="mb-3">
+              <input type="file" name="json_file" accept=".json,application/json" class="form-control" required>
+              <div class="form-text">The file the synthesis step produced. On upload the build runs in the background — you'll land on the live progress page.</div>
+            </div>
+            <button type="submit" class="btn btn-primary">Upload &amp; build collection</button>
+            <a href="{% url 'siteadmin:collections_list' %}" class="btn btn-link text-secondary">Cancel</a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  document.querySelectorAll("[data-copy-target]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var ta = document.getElementById(btn.getAttribute("data-copy-target"));
+      if (!ta) return;
+      var done = function () {
+        var old = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(function () { btn.textContent = old; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ta.value).then(done).catch(function () {
+          ta.focus(); ta.select(); document.execCommand("copy"); done();
+        });
+      } else {
+        ta.focus(); ta.select(); document.execCommand("copy"); done();
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

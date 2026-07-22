@@ -74,6 +74,13 @@ STEPS = [
     ("create", "Building collection"),
 ]
 
+# The manual List flow does curation + synthesis by hand in a chat LLM and
+# uploads the finished JSON — so only the last two steps run in-app.
+MANUAL_STEPS = [
+    ("resolve", "Resolving films"),
+    ("create", "Building collection"),
+]
+
 
 # ---------------------------------------------------------------- entry --------
 
@@ -106,7 +113,52 @@ def start_collection_build_async(lens, values):
     return orch
 
 
+def start_manual_ingest_async(lens, name, synth):
+    """Manual List flow: curation + synthesis were done by hand in a chat LLM and
+    the admin uploaded the finished JSON. We only resolve the films and create
+    the collection — but do it in a background thread anyway, because a
+    ~250-film TMDB resolution would blow the request timeout. Reuses the same
+    Orchestration + build-progress/summary UI as the automated build.
+    ``name`` is the collection name; ``synth`` is the parsed payload."""
+    orch = Orchestration.objects.create(
+        kind=Orchestration.Kind.COLLECTION_BUILD,
+        lens=lens,
+        description=f"{name} (manual)",
+        status=Orchestration.Status.PENDING,
+        progress=[
+            {"key": k, "label": lbl, "state": "pending", "detail": ""}
+            for k, lbl in MANUAL_STEPS
+        ],
+    )
+
+    def _spawn():
+        threading.Thread(
+            target=_run_manual_ingest,
+            args=(orch.pk, lens.pk, name, synth),
+            daemon=True,
+        ).start()
+
+    transaction.on_commit(_spawn)
+    return orch
+
+
 # ---------------------------------------------------------- thread wrapper -----
+
+
+def _run_manual_ingest(orch_pk, lens_pk, name, synth):
+    close_old_connections()
+    try:
+        orch = Orchestration.objects.get(pk=orch_pk)
+        lens = Lens.objects.get(pk=lens_pk)
+        _resolve_and_create(orch, lens, name, synth)
+    except Exception as exc:
+        try:
+            orch = Orchestration.objects.get(pk=orch_pk)
+            _fail(orch, f"Unexpected error: {type(exc).__name__}: {_trim(str(exc))}")
+        except Exception:
+            pass
+    finally:
+        connection.close()
 
 
 def _run_build(orch_pk, lens_pk, values):
@@ -288,6 +340,16 @@ def _build(orch, lens, values):
         detail=f"Write-up + {len(synth['films'])}-film selection produced.",
     )
 
+    return _resolve_and_create(orch, lens, name, synth)
+
+
+def _resolve_and_create(orch, lens, name, synth):
+    """Resolve ``synth['films']`` against TMDB and create the Collection + its
+    memberships, then finish the run. Shared by the automated build (``_build``,
+    right after synthesis) and the manual JSON-upload ingest
+    (``_run_manual_ingest``). Assumes ``orch.progress`` carries the 'resolve' and
+    'create' steps. ``synth`` is the parsed payload
+    (short_description / description / films / sources)."""
     # ---- Stage 3: resolve the film list against TMDB ----
     _set_status(orch, Orchestration.Status.RESOLVING_FILMS)
     wanted = synth["films"]
@@ -460,6 +522,37 @@ def _parse_synthesis(raw):
         "films": films,
         "sources": sources,
     }
+
+
+# ------------------------------------------------------------- manual flow -----
+
+
+def build_manual_prompts(lens, values):
+    """Return ``(curation_text, synthesis_text)`` for the manual List flow, each
+    filled with the form ``values`` (name / film_count / definition / sources).
+    The synthesis body keeps its ``{{ATTEMPT_A}}`` / ``{{ATTEMPT_B}}`` markers —
+    the admin pastes the two curation outputs there by hand. Raises
+    ``Prompt.DoesNotExist`` if the manual prompts aren't seeded."""
+    curation = Prompt.objects.get(name="lists_manual_curation")
+    synthesis = Prompt.objects.get(name="lists_manual_synthesis")
+    return (
+        _fill_prompt(curation.body, lens, values),
+        _fill_prompt(synthesis.body, lens, values),
+    )
+
+
+def parse_manual_list_json(raw):
+    """Parse an uploaded manual-List JSON file into ``(name, synth)``. Reuses the
+    exact same validation as the automated synthesis leg (``_parse_synthesis``),
+    plus a required top-level ``name`` (the automated flow gets the name from the
+    form; the manual file is self-contained). Raises ``ValueError`` on anything
+    unusable so the caller can surface a clean message."""
+    obj = _parse_json_object(raw)
+    name = str(obj.get("name") or "").strip()
+    if not name:
+        raise ValueError('the JSON is missing a top-level "name".')
+    synth = _parse_synthesis(raw)
+    return name, synth
 
 
 def _resolve_film(fw):

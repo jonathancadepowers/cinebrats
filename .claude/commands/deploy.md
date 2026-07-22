@@ -21,7 +21,6 @@ stage is green** (or explicitly advisory). End with the per-stage report.
 ## Arguments
 
 Parse `$ARGUMENTS`:
-- `--yes` / `-y` → skip the pre-deploy confirmation gate (Stage 6). Otherwise the gate is **mandatory**.
 - `--skip-heroku` → run everything through the GitHub push, then stop (no Heroku deploy). Useful for a checkpoint without shipping.
 - Any remaining text → use verbatim as the **git commit message**. If none is given, write a concise, accurate Conventional-Commits-style message from the actual diff.
 
@@ -97,13 +96,13 @@ Gate: push to `origin` succeeds.
 
 If `--skip-heroku` was passed, **stop here** and go to the report (mark Heroku/Health as “skipped”).
 
-## Stage 5 — (reserved for the confirmation gate below)
+## Stage 5 — (reserved)
 
-## Stage 6 — Deploy to Heroku (gated) + verify live
+## Stage 6 — Deploy to Heroku + verify live
 
-**Confirmation gate (unless `--yes`):** present a compact pre-flight — target app + URL, branch, commit SHA + subject, `--stat` of what's shipping, and the reminder that the release phase will run migrations — then ask the user to confirm **GO / NO-GO**. Proceed only on an explicit affirmative. On NO-GO, stop and report (GitHub push already done is fine).
+**No confirmation prompt.** The user has delegated the go/no-go decision — do **not** ask GO/NO-GO. Print a compact pre-flight for transparency (target app + URL, branch, commit SHA + subject, `--stat` of what's shipping, and the reminder that the release phase will run migrations), then **proceed automatically** — *unless* an earlier stage surfaced a blocking problem you couldn't resolve (rule 1/3), in which case stop and report instead of pushing. This is the one irreversible step, so still exercise judgment: if anything looks genuinely unsafe to ship, hold and surface it rather than pushing.
 
-On GO:
+Then:
 
 1. **Deploy:** `git push heroku <current-branch>:main`. Stream/inspect the output. The **release phase runs migrations**; watch for a failed release or build error.
    - Build/release failure → read the Heroku output + `heroku logs -a cinebrats -n 100`, fix the cause (rule 1/3), re-commit if needed, and redeploy. If it can't be fixed confidently, stop and surface it.

@@ -40,6 +40,11 @@ urlpatterns = [
     path("collections/", views.collections_list, name="collections_list"),
     path("collections/new/", views.collection_new, name="collection_create"),
     path(
+        "collections/manual/ingest/",
+        views.collection_manual_ingest,
+        name="collection_manual_ingest",
+    ),
+    path(
         "collections/build/<int:pk>/", views.collection_build, name="collection_build"
     ),
     path(
