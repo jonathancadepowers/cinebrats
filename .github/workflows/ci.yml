@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Nightly (07:00 UTC) — the slow, reported jobs (mutation battery).
+    - cron: "0 7 * * *"
+
+env:
+  # CI-only throwaway values (never real secrets). Tests mock TMDB, so no API
+  # key is needed. FIELD_ENCRYPTION_KEY is a valid Fernet key for test data only.
+  SECRET_KEY: ci-insecure-test-key
+  DEBUG: "True"
+  DATABASE_NAME: cinebrats_db
+  DATABASE_USER: cinebrats_user
+  DATABASE_PASSWORD: cinebrats
+  DATABASE_HOST: localhost
+  DATABASE_PORT: "5432"
+  FIELD_ENCRYPTION_KEY: Y2luZWJyYXRzLWNpLXRlc3Qta2V5LTAxMjM0NTY3ODk=
+
+jobs:
+  test:
+    # Skip the fast job on the nightly schedule tick (mutation job covers it).
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cinebrats_user
+          POSTGRES_PASSWORD: cinebrats
+          POSTGRES_DB: cinebrats_db
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cinebrats_user"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Migrations are up to date
+        run: python manage.py makemigrations --check --dry-run
+      - name: No-assertion guard
+        run: python scripts/check_test_assertions.py
+      - name: Tests + coverage gate
+        run: pytest --cov --cov-report=term-missing
+
+  mutation:
+    # Nightly only — the mutation battery is slow (many test runs).
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cinebrats_user
+          POSTGRES_PASSWORD: cinebrats
+          POSTGRES_DB: cinebrats_db
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cinebrats_user"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+      - name: Mutation battery (scoring crown jewel)
+        run: python scripts/mutation_battery.py

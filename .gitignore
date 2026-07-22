@@ -29,6 +29,15 @@ local_settings.py
 # Environment variables
 .env
 
+# Test / tooling artifacts
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.hypothesis/
+mutants/
+.ruff_cache/
+
 # Editors / OS
 .idea/
 .vscode/

@@ -54,9 +54,9 @@ score = Σ √(membership_count)   over every film the user has SEEN
 - **Editorial change** → only **adding/removing a film in a Collection** (a `collection_films` change) moves scores; a new empty Lens or Collection is a no-op until films are involved. A `collection_films` change ripples to **every user who has seen that film** (their √membership_count rises) and may flip Collection completion → recompute the **affected users in a background job** (signal on `CollectionFilm` enqueues it). Async is safe because the score is additive (a stale score is only ever too low, never inflated). Background = a management command / cron to start; a real task queue (e.g. Celery) only later if needed.
 - **Full "recompute everyone" management command** = the safety net and source-of-truth repair. Run after bulk edits, on suspected drift, or whenever the formula constants change. Makes the cache trustworthy — it can always be regenerated exactly from the live tables.
 
-**Deferred:** the event-sourced ledger (`score_events` / `score_event_items`) for the 0→current score *timeline* is NOT built yet — it's the only thing un-computable from current state, but it's heavy and the formula constants (completion-bonus size, ~75/25 film/bonus split) are still unresolved, so materializing history under numbers that will change is premature. Build it when the timeline UI is built and the formula is tuned. `canon_stats` (global max for "% of canon") likewise deferred.
+**Built since:** the event-sourced ledger (`ScoreEvent` / `ScoreEventItem`) and the profile **timeline** that reads it (`scoring/timeline.py` + the `/timeline/<slug>/` endpoint) are now built. **Still deferred:** a materialized `canon_stats` table for the global max — the ceiling ("% of max") is computed live from the canon index instead, which is cheap enough.
 
-**Status:** `scoring.UserScore` table built (`user` PK 1:1; `total_score`, `film_points`, `bonus_points`, `films_count`, `collections_completed`, `updated_at`). `films_count` = raw total of ALL films seen (collection-agnostic) — a tally, NOT a score component. The recompute logic, `UserFilm`/`CollectionFilm` signals, background job, and recompute-everyone management command are NOT built yet — that's application code, pending.
+**Status — BUILT and tested:** `scoring.UserScore` cache table (`user` PK 1:1; `total_score`, `film_points`, `bonus_points`, `films_count`, `collections_completed`, `updated_at`; `films_count` = raw total of ALL films seen, a tally, NOT a score component); the **service layer** `scoring/mutations.py` — the single write path (log/unlog + editorial add/remove/delete-collection + weights change) that, in one transaction, recomputes the affected `UserScore` row(s) and appends the ledger; and the **`recompute_scores`** (full rebuild) + **`reconcile_ledger`** (drift detection/repair) management commands. Recompute is driven by **explicit service-layer calls from the write-path views** (`log_film`/`unlog_film` call `scoring.mutations`), **not** DB signals. Editorial fan-out is currently **synchronous** (inline in the request); a real async queue stays deferred until a change must ripple immediately.
 
 ## Public URL design (for browse views — NOT built yet)
 
@@ -114,7 +114,24 @@ Generalizes across all five Lenses (Genre/Movement/Period/Auteur/List). Renderin
 
 - Register every new model in the Django admin by default (in the app's `admin.py`).
 - Ordering/sorting is a presentation-layer concern — do not store display-order columns in the DB.
-- Apps: `catalog` (canon: lenses, collections, films, collection_films) — DONE; `accounts` (users, user_films, goals) — DONE; `scoring` (user_scores) — table built, logic pending; ledger/canon_stats deferred.
+- Apps: `catalog` (canon: lenses, collections, films, collection_films) — DONE; `accounts` (users, user_films, goals) — DONE; `scoring` (user_scores cache + `mutations.py` service layer + `ScoreEvent`/`ScoreEventItem` ledger + `timeline.py` + `recompute_scores`/`reconcile_ledger` commands) — DONE; `canon_stats` deferred (max computed live).
+
+## Testing, linting & deployment
+
+- **Test runner: pytest + pytest-django** (config in `pyproject.toml` `[tool.pytest.ini_options]`). Run with the venv: `./.venv/bin/pytest`. Dev tooling is pinned in `requirements-dev.txt` (never installed in prod).
+- **Isolation is enforced:** the suite blocks real network (`pytest-socket`; only the DB/localhost are allowed, so an unmocked TMDB/allauth call fails loud), and time is frozen where needed (`time-machine`). Mock external services (TMDB) at the boundary — the client's single chokepoint is `catalog.tmdb._get`.
+- **Data via factories** (`tests/factories.py`, factory_boy) — prefer these over hand-built fixtures. Shared fixtures (roles, pre-authed clients, `frozen_time`) live in the top-level `conftest.py`.
+- **Test layout:** cross-cutting suites in `tests/` (access-control matrix, endpoints, TMDB contract, admin CRUD, migrations); per-app `tests.py`; the scoring crown jewel also has `scoring/test_properties.py` (Hypothesis invariants). The design/rationale is `docs/testing-strategy.md`.
+- **Scoring is the crown jewel** — it gets the deepest testing (example + property + concurrency + mutation). When you touch scoring, add/extend tests to match.
+- **Regression discipline:** every bug fix opens with a test that fails on the buggy code, then goes green with the fix.
+- **Quality gates (all wired into CI, `.github/workflows/ci.yml`):**
+  - Lint/format: **Ruff** (`ruff check .` + `ruff format --check .`); templates: **djLint** (`--profile=django`). Config + the security per-file-ignores live in `pyproject.toml`.
+  - Security/complexity: **Qlty** (`qlty check --all` — bandit, osv-scanner, trivy, trufflehog, radarlint) + **pip-audit**. Qlty's bandit ignores mirror ruff's reviewed per-file security-ignores (`.qlty/qlty.toml`) so it surfaces only new/real findings — keep the two in sync.
+  - **Branch coverage gate** (`fail_under` in `[tool.coverage.report]`) — a floor that can't drop; raise it as breadth grows. Coverage is a floor, not the goal — **mutation testing is the truth** (`scripts/mutation_battery.py`, run nightly in CI).
+  - **No-assertion guard** (`scripts/check_test_assertions.py`) — fails a test that asserts nothing.
+  - **`makemigrations --check`** — no un-generated migrations may land.
+  - **Never weaken a gate to go green** (don't lower `fail_under`, blanket-`# noqa`, skip tests, or delete assertions); suppress only with a specific, justified, narrowly-scoped ignore.
+- **Deploy: run `/deploy`** (`.claude/commands/deploy.md`) — the staged local→prod pipeline (static analysis → tests → CLAUDE.md sync → commit + push to GitHub → gated Heroku deploy → live health check → per-stage report). Prod is **Heroku app `cinebrats`**; deploys push `main`; the release phase auto-runs migrations. **Commit messages and code comments must never mention "Claude", "Anthropic", or "AI"** (global rule).
 
 ## UI conventions
 

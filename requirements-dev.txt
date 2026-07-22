@@ -5,3 +5,12 @@ ruff==0.15.22
 pip-audit==2.9.0
 djlint==1.36.4
 pre-commit==4.3.0
+# test suite (Phase 1)
+factory_boy==3.3.3
+pytest-cov==7.1.0
+pytest-socket==0.8.0
+time-machine==3.2.0
+# property-based invariants (Phase 2). Mutation testing is driven by the
+# self-contained scripts/mutation_battery.py — no extra runtime dependency.
+hypothesis==6.158.1
+django-test-migrations==1.4.0

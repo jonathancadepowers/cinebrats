@@ -89,3 +89,49 @@ drivers = [
 
 [[plugin]]
 name = "trufflehog"
+
+# --- Bandit ↔ ruff consistency -------------------------------------------------
+# qlty's bandit doesn't share ruff's per-file security-ignores (pyproject.toml
+# [tool.ruff.lint.per-file-ignores]), so it re-flags patterns already reviewed
+# and deliberately allowed. These blocks mirror those exact decisions so bandit
+# surfaces only NEW/real security issues. trufflehog (secrets) + osv/trivy (deps)
+# stay fully enforced.
+[[ignore]]
+# Asserts + throwaway test credentials are correct in tests (ruff S101/S105/S106/S110).
+rules = ["bandit:B101", "bandit:B105", "bandit:B106", "bandit:B110"]
+file_patterns = ["**/tests.py", "**/test_*.py", "**/*_test.py", "**/conftest.py"]
+
+[[ignore]]
+# random is used for presentation only (hero rotation, reel/poster shuffle) — ruff S311.
+rules = ["bandit:B311"]
+file_patterns = ["**/*.py"]
+
+[[ignore]]
+# In-progress AI pipeline uses best-effort try/except — ruff S110 for ai/**.
+rules = ["bandit:B110"]
+file_patterns = ["ai/**"]
+
+[[ignore]]
+# Trusted first-party https fetches — ruff S310.
+rules = ["bandit:B310"]
+file_patterns = ["catalog/tmdb.py", "catalog/wikidata.py"]
+
+[[ignore]]
+# mark_safe only on internally-built strings / rendered Markdown — ruff S308.
+rules = ["bandit:B308", "bandit:B703"]
+file_patterns = ["catalog/views.py", "ops/templatetags/cb_markdown.py"]
+
+[[ignore]]
+# SELECT ... FOR SHARE/UPDATE lock: table from _meta, mode is an internal literal — ruff S608.
+rules = ["bandit:B608"]
+file_patterns = ["scoring/mutations.py"]
+
+[[ignore]]
+# Dev-only tools run a fixed internal command — ruff S603/S607.
+rules = ["bandit:B404", "bandit:B603", "bandit:B607"]
+file_patterns = ["scripts/*.py"]
+
+[[ignore]]
+# settings reads secrets/DSNs from the environment — ruff S105/S106.
+rules = ["bandit:B105", "bandit:B106"]
+file_patterns = ["cinebrats/settings.py"]

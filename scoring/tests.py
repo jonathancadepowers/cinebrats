@@ -159,6 +159,20 @@ class EngineTests(CanonMixin, TestCase):
         # 4 films each value 2 (in 1 movement) + completion √4 = 8 + 2 = 10
         self.assertAlmostEqual(self.live(u), 10.0, delta=TOL)
 
+    def test_spine_completion_uses_the_spine_bonus(self):
+        # The spine lens has its own (largest) completion weight; complete a spine
+        # collection and check the bonus lands — a case the movement tests miss.
+        spine = self.collection(self.lists, is_spine=True)
+        fs = [self.film() for _ in range(2)]
+        for f in fs:
+            self.add(spine, f)
+        CanonVersion.bump()
+        u = self.user("s@x.com")
+        for f in fs:
+            mutations.log_film(u, f, Decimal("0.5"))
+        # each film: 1 + list√1 + spine(1) = 3 → two films = 6; + spine completion √2
+        self.assertAlmostEqual(self.live(u), 6 + 2**0.5, delta=TOL)
+
 
 @override_settings(CACHES=LOCMEM)
 class IndexCacheTests(CanonMixin, TestCase):

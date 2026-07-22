@@ -53,6 +53,8 @@ ignore = [
 "ops/templatetags/cb_markdown.py" = ["S308"]
 # SELECT ... FOR SHARE/UPDATE row lock: table from _meta, mode is an internal literal — no user input.
 "scoring/mutations.py" = ["S608"]
+# Dev-only tools run a fixed, internal command (no untrusted input).
+"scripts/*.py" = ["S603", "S607"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["accounts", "ai", "catalog", "cinebrats", "ops", "scoring", "siteadmin"]
@@ -71,3 +73,48 @@ max_line_length = 240
 # dimensions (H021/H006), and per-page meta description/keywords (H030/H031).
 # Keeps the useful ones: alt text (H013), orphan/empty tags, stray blank lines.
 ignore = "T002,T003,D018,H006,H021,H023,H030,H031"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "cinebrats.settings"
+python_files = ["tests.py", "test_*.py", "*_tests.py"]
+# --disable-socket blocks real network; DB (127.0.0.1) + localhost are allowed so
+# the test Postgres still connects but any external call (TMDB, allauth) fails loud.
+# --reuse-db keeps the test DB between runs for speed (use --create-db after migrations).
+addopts = "--strict-markers --strict-config -ra --disable-socket --allow-hosts=127.0.0.1,::1,localhost --reuse-db"
+markers = [
+    "unit: pure logic, no database",
+    "slow: excluded from the fast path",
+]
+norecursedirs = [".venv", "staticfiles", "static", ".git", ".qlty", "node_modules", "docs", "mutants", ".hypothesis"]
+
+[tool.coverage.run]
+branch = true
+source = ["accounts", "ai", "catalog", "cinebrats", "ops", "scoring", "siteadmin"]
+omit = [
+    "*/migrations/*",
+    "*/tests.py",
+    "*/test_*.py",
+    "tests/*",
+    "conftest.py",
+    "*/apps.py",
+    "*/admin.py",
+    "manage.py",
+    "cinebrats/wsgi.py",
+    "cinebrats/asgi.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+# A floor, not a goal (see docs/testing-strategy.md §5-B): a coverage gate so a
+# PR can't *drop* coverage. Raise it as breadth grows; mutation score (the
+# battery) is the truth about whether the covered lines are actually asserted on.
+fail_under = 55
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "def __str__",
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+]
