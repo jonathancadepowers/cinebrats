@@ -302,8 +302,10 @@
     </aside>
   </main>
 
-  {# "What is CineBrats?" — opened by the "Cinephilia Score" word in the hero.
-     Rendered in the app's own /canon aesthetic; the stage animates the core loop. #}
+  {% comment %}
+  "What is CineBrats?" — opened by the "Cinephilia Score" word in the hero.
+  Rendered in the app's own /canon aesthetic; the stage animates the core loop.
+  {% endcomment %}
   <div class="pitch" id="pitch" role="dialog" aria-modal="true" aria-labelledby="pitch-title" aria-hidden="true">
     <div class="pitch__card">
       <button type="button" class="pitch__close" data-close-pitch aria-label="Close">&times;</button>
@@ -601,10 +603,12 @@
   })();
   </script>
 
-  {# Render (and thereby consume) any queued flash message — e.g. "You have signed
-     out." lands here via ACCOUNT_LOGOUT_REDIRECT_URL='/'. Without this the message
-     leaks onto the next page and doubles up with other toasts. Self-contained
-     styles since this standalone page doesn't extend base.html. #}
+  {% comment %}
+  Render (and thereby consume) any queued flash message — e.g. "You have signed
+  out." lands here via ACCOUNT_LOGOUT_REDIRECT_URL='/'. Without this the message
+  leaks onto the next page and doubles up with other toasts. Self-contained
+  styles since this standalone page doesn't extend base.html.
+  {% endcomment %}
   <style>
     .toast{position:fixed;left:1.4rem;bottom:1.4rem;z-index:90;width:270px;max-width:calc(100vw - 2.8rem);
       display:flex;align-items:flex-start;gap:.6rem;background:#1a1712;color:#ecebe8;

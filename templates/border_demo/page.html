@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Border · {{ style_name }}{% endblock %}
 
-{# Throwaway comparison page: override the single --frame token so the video
-   panel, the vertical divider, and the account line all show this style. #}
+{% comment %}
+Throwaway comparison page: override the single --frame token so the video
+panel, the vertical divider, and the account line all show this style.
+{% endcomment %}
 {% block head %}<style>:root{ {{ frame_css|safe }} }</style>{% endblock %}
 
 {% block content %}
