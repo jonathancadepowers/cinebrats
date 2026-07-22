@@ -388,12 +388,17 @@
     function build() {
       track.appendChild(set);
       // Drop any line too long to fit the gutter — it would otherwise be
-      // clipped at the edge. (When the reel is hidden, widths are 0, so this
-      // is a no-op.)
+      // clipped at the edge. Only prune when we actually have a width: if the
+      // reel is hidden (display:none on narrow screens) or the layout hasn't
+      // settled yet, clientWidth is 0 — and because each nowrap line still has
+      // a nonzero scrollWidth, pruning then would delete EVERY line and leave
+      // the reel blank (the intermittent "empty reel" bug). So skip it.
       const avail = track.parentNode.clientWidth;
-      Array.prototype.slice.call(set.children).forEach(function (line) {
-        if (line.scrollWidth - avail > 1) line.remove();
-      });
+      if (avail > 0) {
+        Array.prototype.slice.call(set.children).forEach(function (line) {
+          if (line.scrollWidth - avail > 1) line.remove();
+        });
+      }
       // Re-stripe the survivors so the bold/plain alternation stays even.
       Array.prototype.slice.call(set.children).forEach(function (line, k) {
         line.classList.toggle("bold", k % 2 === 1);
@@ -401,11 +406,17 @@
       track.appendChild(set.cloneNode(true));  // seamless -50% loop
     }
 
-    // Measure after the webfont loads so widths are accurate.
+    // Build after the webfont loads AND a layout frame has run, so the gutter
+    // width is measured accurately. document.fonts.ready can resolve before the
+    // flex layout settles (esp. when the font is cached), so two rAFs guarantee
+    // a completed layout pass before we measure.
+    function schedule() {
+      requestAnimationFrame(function () { requestAnimationFrame(build); });
+    }
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(build);
+      document.fonts.ready.then(schedule);
     } else {
-      build();
+      schedule();
     }
   })();
   </script>

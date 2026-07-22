@@ -25,6 +25,31 @@
           </tr>
         </thead>
         <tbody>
+          {# Built-in stills/clips shipped with the app — always in rotation, read-only #}
+          {% for b in builtins %}
+          <tr class="table-light">
+            <td>
+              {% if b.kind == "video" %}
+                <video src="{{ b.url }}" muted preload="metadata"
+                       style="width:150px;height:84px;object-fit:cover;object-position:{{ b.focus }};border-radius:4px;background:#111"></video>
+              {% else %}
+                <img src="{{ b.url }}" alt="{{ b.alt|default:b.credit }}"
+                     style="width:150px;height:84px;object-fit:cover;object-position:{{ b.focus }};border-radius:4px;background:#111">
+              {% endif %}
+            </td>
+            <td>
+              <span class="fw-semibold">{{ b.credit }}</span>
+              {% if b.alt %}<div class="small text-secondary">{{ b.alt|truncatechars:70 }}</div>{% endif %}
+            </td>
+            <td class="small text-secondary"><code>{{ b.focus }}</code></td>
+            <td>
+              <span class="badge text-bg-dark">Built-in</span>
+              <span class="badge text-bg-success">Active</span>
+            </td>
+            <td class="text-end"><span class="small text-secondary">Read-only</span></td>
+          </tr>
+          {% endfor %}
+          {# Admin-uploaded banners — full CRUD #}
           {% for img in images %}
           <tr>
             <td>
@@ -47,9 +72,10 @@
               </div>
             </td>
           </tr>
-          {% empty %}
-          <tr><td colspan="5" class="text-center text-secondary py-4">No uploaded banners yet. <a href="{% url 'siteadmin:hero_image_create' %}">Upload one.</a> The homepage still rotates through the built-in stills.</td></tr>
           {% endfor %}
+          {% if not images %}
+          <tr><td colspan="5" class="text-center text-secondary py-4">No uploaded banners yet — <a href="{% url 'siteadmin:hero_image_create' %}">upload one</a> to add to the built-in stills above.</td></tr>
+          {% endif %}
         </tbody>
       </table>
     </div>

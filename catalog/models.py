@@ -5,12 +5,14 @@ from django.utils import timezone
 
 
 class Lens(models.Model):
-    """A top-level category — one of the five fixed ways to ask about a film.
+    """A top-level category — one of the fixed ways to ask about a film.
 
-    The set of Lenses (Genres, Movements, Periods, Auteurs, Lists) is fixed
-    editorially, not enforced in the schema. Code references a Lens by ``slug``,
-    never by a hard-coded id. ``description`` holds the formal definition plus
-    the user-facing question (e.g. "What kind is it?").
+    The set of Lenses (Movements, Auteurs, Lists) is fixed editorially, not
+    enforced in the schema. (Genres and Periods were retired — some lookup dicts
+    in ``catalog/views.py`` still carry harmless ``genres``/``periods`` keys that
+    simply go unused.) Code references a Lens by ``slug``, never by a hard-coded
+    id. ``description`` holds the formal definition plus the user-facing question
+    (e.g. "Who made it?").
     """
 
     name = models.TextField(unique=True)
@@ -28,8 +30,8 @@ class Collection(models.Model):
     """An individual instance within a Lens (e.g. "Giallo", "French New Wave").
 
     Belongs to exactly one Lens. ``name`` and ``slug`` are unique *within* a
-    Lens, so topics may recur across Lenses (a Genre and a List can share a
-    name). URLs are Lens-scoped, e.g. /genres/giallo/.
+    Lens, so topics may recur across Lenses (a Movement and a List can share a
+    name). URLs are Lens-scoped, e.g. /movements/french-new-wave/.
     """
 
     lens = models.ForeignKey(

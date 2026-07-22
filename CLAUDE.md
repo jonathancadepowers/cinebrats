@@ -60,9 +60,9 @@ score = Σ √(membership_count)   over every film the user has SEEN
 
 ## Public URL design (for browse views — NOT built yet)
 
-- **Locked structure:** `/lens/<lens_slug>/` for a Lens page, `/lens/<lens_slug>/<collection_slug>/` for a Collection page. E.g. `/lens/movements/`, `/lens/movements/french-new-wave/`, `/lens/genres/giallo/`.
+- **Locked structure:** `/lens/<lens_slug>/` for a Lens page, `/lens/<lens_slug>/<collection_slug>/` for a Collection page. E.g. `/lens/movements/`, `/lens/movements/french-new-wave/`, `/lens/auteurs/agnes-varda/`.
 - The `/lens/` prefix namespaces these so lens slugs never collide with top-level routes (`/admin/`, `/settings/`, etc.).
-- **Both segments are required** because collection slugs are unique only *within* a Lens, not globally — the lens slug is the disambiguator (a Genre `noir` and a List `noir` can coexist). Do NOT use a single-segment `/lens/<collection_slug>/` form; it's ambiguous.
+- **Both segments are required** because collection slugs are unique only *within* a Lens, not globally — the lens slug is the disambiguator (a Movement `noir` and a List `noir` can coexist). Do NOT use a single-segment `/lens/<collection_slug>/` form; it's ambiguous.
 - Lens slug is globally unique; collection slug is unique per Lens (see Authentication/data-model notes). Not yet routed — the `/settings/` CRUD currently uses integer PKs, not slugs.
 
 ## Editorial voice
@@ -95,7 +95,9 @@ The Collection `description` stays a **single freeform field** (no schema change
 3. **Significance** — *why it matters.* Legacy, influence, what mastering it means.
 4. **Links** — curated external references (each a URL + display text), 0..n. Optional.
 
-Generalizes across all five Lenses (Genre/Movement/Period/Auteur/List). Rendering of the sections/links within the field is a presentation concern, TBD.
+Generalizes across all three Lenses (Movement/Auteur/List). Rendering of the sections/links within the field is a presentation concern, TBD.
+
+> **Lens taxonomy note:** the canon uses **three** Lenses — **Movements, Auteurs, Lists**. Genres and Periods were part of an earlier five-lens design and have been **retired**. The `catalog/0002_seed_lenses` migration still seeds all five, so a fresh `migrate` (e.g. after a DB reset) re-creates Genres and Periods — delete them again, or add a migration that drops them, to keep the set at three. Some `catalog/views.py` order/color dicts still list `genres`/`periods` keys; they're harmless unused fallbacks.
 
 ## Curation guidelines
 
@@ -110,11 +112,19 @@ Generalizes across all five Lenses (Genre/Movement/Period/Auteur/List). Renderin
 - **Celery is deferred.** It needs a broker (Redis add-on) + always-on worker dyno(s) — real cost/complexity. Adopt only for genuine *triggered async* work (run-now-off-the-request, retries, fan-out), never for periodic batch jobs. Before Celery, prefer lighter queues (Django-Q2 can use the Postgres DB as its broker — no Redis; or RQ).
 - **Current/planned jobs:** TMDB cache refresh (planned), score recompute on editorial change (starts as a command; graduates to a queue only if it must ripple immediately). (A YouTube-liveness job existed but was removed — collection videos will use a parameterized YouTube search link at UI time, like films.)
 
+## AI collection pipeline (`ai` app)
+
+- **What it is:** an admin-triggered agentic builder that creates a Collection + its Films from a prompt — two curators (Claude + GPT) → a synthesizer (Gemini) → validation → TMDB film resolution. Built and wired.
+- **Execution:** runs **in-process on Python threads** (`ThreadPoolExecutor` in `ai/pipeline.py`), NOT Celery/broker/worker dyno (consistent with the Celery-deferred stance above). Progress is written to `ai.Orchestration` and polled by the admin; `reap_stalled_builds` marks builds killed by a dyno restart as failed. Works on the single always-on web dyno.
+- **Config lives in the DB, seeded by migration** `ai/0011_seed_pipeline_config` (+ `pipeline_seed.json`): the 3 `LLM` rows (one per platform) and the prompts. Prompts are loaded by **name** at runtime (`<family>_curation` / `<family>_synthesis` for families `movement`/`auteurs`/`lists`, plus `collection_validation`) — no prompt text is hardcoded. Seeding makes the config reproducible and **survives a DB reset** (a wipe previously left prod empty because nothing was seeded).
+- **Secrets:** `LLM.api_key` is Fernet-encrypted at rest (`ai/fields.py`), keyed by **`FIELD_ENCRYPTION_KEY`** — a required Heroku/`.env` config var; any encrypted-field access raises without it. API keys are **entered per-environment in `/admin → LLMs`**, never committed (the seed migration leaves them blank).
+- **`TMDB_API_KEY`** (env var) powers the film-resolution stage.
+
 ## Conventions established so far
 
 - Register every new model in the Django admin by default (in the app's `admin.py`).
 - Ordering/sorting is a presentation-layer concern — do not store display-order columns in the DB.
-- Apps: `catalog` (canon: lenses, collections, films, collection_films) — DONE; `accounts` (users, user_films, goals) — DONE; `scoring` (user_scores cache + `mutations.py` service layer + `ScoreEvent`/`ScoreEventItem` ledger + `timeline.py` + `recompute_scores`/`reconcile_ledger` commands) — DONE; `canon_stats` deferred (max computed live).
+- Apps: `catalog` (canon: lenses, collections, films, collection_films) — DONE; `accounts` (users, user_films, goals) — DONE; `scoring` (user_scores cache + `mutations.py` service layer + `ScoreEvent`/`ScoreEventItem` ledger + `timeline.py` + `recompute_scores`/`reconcile_ledger` commands) — DONE; `ai` (agentic collection-build pipeline — see its section above) — DONE; `siteadmin` (staff console) — DONE; `ops` (settings/faq/middleware) — DONE; `canon_stats` deferred (max computed live).
 
 ## Testing, linting & deployment
 

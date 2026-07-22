@@ -1085,8 +1085,29 @@ class HeroImageForm(forms.ModelForm):
 
 @staff_required
 def hero_images_list(request):
+    from django.templatetags.static import static
+
+    from catalog.views import HERO_MEDIA
+
     images = HeroImage.objects.all()
-    return render(request, "siteadmin/hero_images_list.html", {"images": images})
+    # The built-in stills/clips shipped as static files — shown read-only so the
+    # console reflects everything actually in the homepage rotation, not just the
+    # DB-uploaded banners.
+    builtins = [
+        {
+            "kind": m["kind"],
+            "url": static(m["src"]),
+            "credit": m["credit"],
+            "alt": m["alt"],
+            "focus": m["focus"],
+        }
+        for m in HERO_MEDIA
+    ]
+    return render(
+        request,
+        "siteadmin/hero_images_list.html",
+        {"images": images, "builtins": builtins},
+    )
 
 
 @staff_required
