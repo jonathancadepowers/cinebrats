@@ -22,7 +22,7 @@
           {% for o in page %}
           <tr role="button" style="cursor:pointer" onclick="location.href='{% url 'siteadmin:exchange_detail' o.pk %}'">
             <td class="small text-nowrap">
-              {{ o.created_at|date:"M j, Y" }}<span class="text-secondary"> · {{ o.created_at|date:"g:i A" }}</span>
+              <time datetime="{{ o.created_at|date:'c' }}" data-localtime="date">{{ o.created_at|date:"M j, Y" }}</time><span class="text-secondary"> · <time datetime="{{ o.created_at|date:'c' }}" data-localtime="time">{{ o.created_at|date:"g:i A" }}</time></span>
             </td>
             <td>
               {% if o.kind == "connectivity_test" %}<span class="badge text-bg-light border">Test</span>

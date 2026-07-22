@@ -477,7 +477,7 @@
             <div class="donemeta">
               <span>{{ c.lens }}</span>
               <span class="donemeta__sep">·</span>
-              <span>Completed {{ c.date|date:"M j, Y" }}</span>
+              <span>Completed <time datetime="{{ c.date|date:'c' }}" data-localtime="date">{{ c.date|date:"M j, Y" }}</time></span>
             </div>
           </div>
           <div class="donestats">

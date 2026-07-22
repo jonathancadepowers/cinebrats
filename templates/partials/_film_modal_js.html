@@ -167,19 +167,6 @@ window.CBToast = (function(){
     // preset the slider to the existing rating when the film is already logged
     setValue((curSeen && !isNaN(curRating)) ? curRating : 0.5);
   }
-  // Update the top-bar Cinephilia Score in place, and flash it ONLY if the
-  // value actually changed (a rating update leaves the score untouched).
-  function bumpScore(score, pct){
-    // prefer the shared slot-machine roll (base.html) when present
-    if (window.CBScore){ window.CBScore.roll(score, pct); return; }
-    var v = document.querySelector('.scoreband .val'), band = document.querySelector('.scoreband');
-    if (!v || score == null) return;
-    var label = score + ' points';
-    var changed = v.textContent !== label;
-    v.textContent = label;
-    if (changed && band){ band.classList.remove('is-bump'); void band.offsetWidth; band.classList.add('is-bump');
-      setTimeout(function(){ band.classList.remove('is-bump'); }, 1900); }
-  }
   // A Collection is "complete" once every film is seen: swap its seen/unseen
   // pair for the single green "I've Completed this Collection" pill (and back).
   function syncComplete(card){
@@ -247,7 +234,7 @@ window.CBToast = (function(){
             });
             applyUnlogUpdates(j);
             if (window.CBrefreshGoals) window.CBrefreshGoals();   // film may return as a rec
-            bumpScore(j.score, j.pct);
+            // score feedback (glow, no fireworks) handled centrally by base.html
             document.dispatchEvent(new CustomEvent('cb:film-unlogged', { detail: { filmId: curFilmId, resp: j } }));
             window.CBToast('Unlogged ', curTitle, ' — removed from my seen films.', 'remove');
             close();
@@ -311,7 +298,7 @@ window.CBToast = (function(){
             });
             applyLogUpdates(j);          // seen tiles + counts + statbox numbers
             if (window.CBrefreshGoals) window.CBrefreshGoals();   // re-evaluate goal recs
-            bumpScore(j.score, j.pct);   // live-update + flash the top-bar score
+            // score feedback (glow + fireworks, score rose) handled centrally by base.html
             document.dispatchEvent(new CustomEvent('cb:film-logged', { detail: { filmId: curFilmId, rating: rating.toFixed(2), resp: j } }));
             saveBtn.disabled = false; saveBtn.textContent = SAVE_LABEL;
             close();   // dismiss the whole film modal back to the page

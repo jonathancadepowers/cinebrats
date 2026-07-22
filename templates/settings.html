@@ -146,7 +146,7 @@
           <div class="social-row">
             <div>
               <div class="social-row__name">{{ s.label }}</div>
-              {% if s.connected %}<div class="social-row__detail">{{ s.detail }}{% if s.since %} · since {{ s.since|date:"M j, Y" }}{% endif %}</div>{% endif %}
+              {% if s.connected %}<div class="social-row__detail">{{ s.detail }}{% if s.since %} · since <time datetime="{{ s.since|date:'c' }}" data-localtime="date">{{ s.since|date:"M j, Y" }}</time>{% endif %}</div>{% endif %}
             </div>
             <div class="social-row__spacer"></div>
             {% if s.connected %}

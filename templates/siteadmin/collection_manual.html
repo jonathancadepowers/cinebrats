@@ -54,6 +54,7 @@
         <div class="card-body">
           <form method="post" action="{% url 'siteadmin:collection_manual_ingest' %}" enctype="multipart/form-data">
             {% csrf_token %}
+            <input type="hidden" name="max_films" value="{{ film_count }}">
             <div class="mb-3">
               <input type="file" name="json_file" accept=".json,application/json" class="form-control" required>
               <div class="form-text">The file the synthesis step produced. On upload the build runs in the background — you'll land on the live progress page.</div>

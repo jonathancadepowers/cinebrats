@@ -1,0 +1,34 @@
+{% comment %}Rewrites every <time data-localtime="KEY"> to the viewer's browser-local timezone. The server renders a UTC fallback as the element's text (shown if JS is off or fails); this script replaces it. The datetime attribute is ISO-8601 UTC (Django |date:'c'). KEY picks the format: date | datetime | datetime-sec | datetime24 | time. Included app-wide from base.html and siteadmin/base.html.{% endcomment %}
+<script>
+(function () {
+  function fmt(iso, key) {
+    var d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return null;
+    var parts = [];
+    if (key !== "time") {
+      var dopts = { month: "short", day: "numeric" };
+      if (key !== "datetime-sec") dopts.year = "numeric";  // this variant omits year
+      parts.push(new Intl.DateTimeFormat(undefined, dopts).format(d));
+    }
+    if (key !== "date") {
+      var topts = { minute: "2-digit", hour12: key !== "datetime24" };
+      topts.hour = key === "datetime24" ? "2-digit" : "numeric";
+      if (key === "datetime-sec") topts.second = "2-digit";
+      parts.push(new Intl.DateTimeFormat(undefined, topts).format(d));
+    }
+    return parts.join(" · ");  // " · "
+  }
+  function run() {
+    var els = document.querySelectorAll("time[data-localtime]");
+    for (var i = 0; i < els.length; i++) {
+      var out = fmt(els[i].getAttribute("datetime"), els[i].getAttribute("data-localtime"));
+      if (out) els[i].textContent = out;
+    }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", run);
+  } else {
+    run();
+  }
+})();
+</script>

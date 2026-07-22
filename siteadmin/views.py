@@ -4,6 +4,7 @@ public site). Bootstrap UI, sidebar layout."""
 from datetime import timedelta
 from functools import wraps
 from io import StringIO
+from itertools import groupby
 
 from allauth.socialaccount.models import SocialAccount
 from django import forms
@@ -265,11 +266,16 @@ def collections_list(request):
     # Clear out any builds whose worker thread died so they don't linger as
     # "Processing" rows forever.
     reap_stalled_builds()
-    collections = (
+    collections = list(
         Collection.objects.select_related("lens")
         .annotate(nfilm=Count("memberships"))
         .order_by("lens__name", "name")
     )
+    # Grouped by Lens for the list view (a section header per lens).
+    collection_groups = [
+        {"lens": lens_name, "items": list(items)}
+        for lens_name, items in groupby(collections, key=lambda c: c.lens.name)
+    ]
     # In-progress AI builds have no Collection row yet — surface them as
     # "Processing" rows that link back to their (otherwise ephemeral) build page.
     in_progress = (
@@ -298,7 +304,11 @@ def collections_list(request):
     return render(
         request,
         "siteadmin/collections_list.html",
-        {"collections": collections, "builds": builds},
+        {
+            "collections": collections,
+            "collection_groups": collection_groups,
+            "builds": builds,
+        },
     )
 
 
@@ -362,6 +372,21 @@ class CollectionBuildForm(forms.Form):
                     and not (cleaned.get(f"{slug}__{f['key']}") or "").strip()
                 ):
                     self.add_error(f"{slug}__{f['key']}", "This field is required.")
+            # Duplicate-name guard for Movements/Auteurs: don't create a second
+            # collection with the same name in the same lens (a Movement and a
+            # List may still share a name — those are disambiguated by lens).
+            if slug in ("movements", "auteurs"):
+                name = (cleaned.get(f"{slug}__name") or "").strip()
+                if (
+                    name
+                    and Collection.objects.filter(
+                        lens__slug=slug, name__iexact=name
+                    ).exists()
+                ):
+                    self.add_error(
+                        f"{slug}__name",
+                        f"A {slug[:-1]} named “{name}” already exists.",
+                    )
         return cleaned
 
     def values_for_lens(self):
@@ -416,6 +441,7 @@ def collection_new(request):
                     "siteadmin/collection_manual.html",
                     {
                         "list_name": values.get("name", ""),
+                        "film_count": values.get("film_count", ""),
                         "curation_prompt": curation_prompt,
                         "synthesis_prompt": synthesis_prompt,
                     },
@@ -452,6 +478,16 @@ def collection_manual_ingest(request):
         name, synth = pipeline.parse_manual_list_json(raw)
     except Exception as exc:
         messages.error(request, f"That JSON couldn't be used — {exc}")
+        return redirect("siteadmin:collection_create")
+    # Refuse a list that came back bigger than the target the editor asked for
+    # (the target is carried through as a hidden field on the builder page).
+    cap = request.POST.get("max_films", "").strip()
+    if cap.isdigit() and len(synth["films"]) > int(cap):
+        messages.error(
+            request,
+            f"The uploaded list has {len(synth['films'])} films but the target was "
+            f"{cap}. Trim it to {cap} or fewer and re-upload.",
+        )
         return redirect("siteadmin:collection_create")
     lens = Lens.objects.get(slug="lists")
     orch = pipeline.start_manual_ingest_async(lens, name, synth)

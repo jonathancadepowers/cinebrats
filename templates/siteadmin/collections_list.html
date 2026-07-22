@@ -38,7 +38,11 @@
             <td class="text-end"><a href="{% url 'siteadmin:collection_build' b.pk %}" class="btn btn-sm btn-outline-secondary">View</a></td>
           </tr>
           {% endfor %}
-          {% for c in collections %}
+          {% for g in collection_groups %}
+          <tr class="table-light">
+            <th colspan="6" class="small text-secondary text-uppercase py-1" style="letter-spacing:.09em">{{ g.lens }} <span class="fw-normal">· {{ g.items|length }}</span></th>
+          </tr>
+          {% for c in g.items %}
           <tr>
             <td><a href="{% url 'siteadmin:collection_edit' c.pk %}" class="text-decoration-none fw-semibold">{{ c.name }}</a></td>
             <td><span class="badge text-bg-light border">{{ c.lens.name }}</span></td>
@@ -54,6 +58,7 @@
               </div>
             </td>
           </tr>
+          {% endfor %}
           {% endfor %}
           {% if not collections and not builds %}
           <tr><td colspan="6" class="text-center text-secondary py-4">No collections yet.</td></tr>

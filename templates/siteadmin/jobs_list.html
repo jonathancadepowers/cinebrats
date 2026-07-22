@@ -4,12 +4,6 @@
 {% block nav_jobs %}active{% endblock %}
 
 {% block content %}
-  <p class="text-secondary" style="max-width:54rem">
-    Run a maintenance job on demand. Its output is captured below and recorded in the
-    log. Quick jobs finish in a moment; a long one holds the button until it's done.
-    Jobs here are the project's own management commands — a new one appears automatically.
-  </p>
-
   <div class="d-flex flex-column gap-3" style="max-width:62rem">
     {% for job in jobs %}
     <div class="card border-0 shadow-sm" data-job="{{ job.name }}">
@@ -23,7 +17,7 @@
             {% if job.help %}<p class="text-secondary small mb-2 mt-2">{{ job.help }}</p>{% endif %}
             <div class="small text-secondary" data-job-last>
               {% if job.last_run %}
-                Last run {{ job.last_run.created_at|date:"M j, Y · H:i" }} UTC ·
+                Last run <time datetime="{{ job.last_run.created_at|date:'c' }}" data-localtime="datetime24">{{ job.last_run.created_at|date:"M j, Y · H:i" }}</time> ·
                 <span class="fw-semibold {% if job.last_run.result == 'success' %}text-success{% else %}text-danger{% endif %}">{{ job.last_run.get_result_display }}</span>
               {% else %}
                 <span class="text-body-tertiary">Never run</span>

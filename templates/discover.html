@@ -593,26 +593,12 @@
       </div>
       {% endif %}
     </div>
-
-    <div class="spectrum">
-      <div class="spec-row brackets">
-        {% for g in groups %}
-        <div class="grp" style="flex-grow:{{ g.weight }}">
-          <span class="grp__label">{{ g.lens }} <b>· {{ g.films }} films</b></span>
-          <span class="grp__bkt"></span>
-        </div>
-        {% endfor %}
-      </div>
-      <div class="spec-row bands">
-        {% for b in bands %}<div class="band" style="flex-grow:{{ b.weight }};background:{{ b.color }}" data-tip="{{ b.name }} · {{ b.films }} films"><span class="band__n">{{ b.films }}</span></div>{% endfor %}
-      </div>
-    </div>
   </div>
 
   {% if user.is_authenticated and user.goals_enabled %}
   {{ goal_recs|json_script:"goal-recs" }}
   {{ goal_slots|json_script:"goal-slots" }}
-  <details class="goals" data-goals-box data-goal-max="{{ goal_max }}">
+  <details class="goals" data-goals-box data-goal-max="{{ goal_max }}" open>
     <summary class="goals__bar">
       <h2 class="goals__chip">My Goals</h2>
       <span class="goals__desc" data-goals-desc>{{ goals_desc }}</span>
@@ -1180,18 +1166,6 @@ window.CBToast = (function(){
     // preset the slider to the existing rating when the film is already logged
     setValue((curSeen && !isNaN(curRating)) ? curRating : 0.5);
   }
-  // Update the top-bar Cinephilia Score in place, and flash it ONLY if the
-  // value actually changed (a rating update leaves the score untouched).
-  function bumpScore(score, pct){
-    var v = document.querySelector('.scoreband .val'), band = document.querySelector('.scoreband');
-    if (!v || score == null) return;
-    var changed = v.textContent !== String(score);
-    v.textContent = score;
-    var p = document.querySelector('.scoreband .pct');
-    if (p && pct != null){ var ps = String(pct); if (!/%$/.test(ps)) ps += '%'; p.textContent = ps; }
-    if (changed && band){ band.classList.remove('is-bump'); void band.offsetWidth; band.classList.add('is-bump');
-      setTimeout(function(){ band.classList.remove('is-bump'); }, 1900); }
-  }
   // A Collection is "complete" once every film is seen: swap its seen/unseen
   // pair for the single green "I've Completed this Collection" pill (and back).
   function syncComplete(card){
@@ -1263,7 +1237,8 @@ window.CBToast = (function(){
             });
             applyUnlogUpdates(j);
             if (window.CBrefreshGoals) window.CBrefreshGoals();   // film may return as a rec
-            bumpScore(j.score, j.pct);
+            // score feedback (glow, no fireworks) handled centrally by base.html
+            document.dispatchEvent(new CustomEvent('cb:film-unlogged', { detail: { filmId: curFilmId, resp: j } }));
             window.CBToast('Unlogged ', curTitle, ' — removed from my seen films.', 'remove');
             close();
           } else { unlogBtn.disabled = false; }
@@ -1326,7 +1301,8 @@ window.CBToast = (function(){
             });
             applyLogUpdates(j);          // seen tiles + counts + statbox numbers
             if (window.CBrefreshGoals) window.CBrefreshGoals();   // re-evaluate goal recs
-            bumpScore(j.score, j.pct);   // live-update + flash the top-bar score
+            // score feedback (glow + fireworks, score rose) handled centrally by base.html
+            document.dispatchEvent(new CustomEvent('cb:film-logged', { detail: { filmId: curFilmId, resp: j } }));
             saveBtn.disabled = false; saveBtn.textContent = SAVE_LABEL;
             close();   // dismiss the whole film modal back to the page
           } else {

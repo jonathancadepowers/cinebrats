@@ -4,7 +4,6 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from itertools import groupby
-from math import sqrt
 from urllib.parse import quote_plus
 
 from django.contrib import messages
@@ -209,24 +208,6 @@ class DecoDemoView(TemplateView):
 
 _LENS_ORDER = {"lists": 0, "movements": 1, "auteurs": 2, "genres": 3, "periods": 4}
 
-# Greyscale shades for the canon spectrum bands — kept monochrome so color is
-# reserved for the per-Lens chips. Cycled across Collections; adjacent shades
-# alternate dark/light to stay distinct.
-_BAND_COLORS = [
-    "#2d2d2d",
-    "#5a5a5a",
-    "#404040",
-    "#676767",
-    "#343434",
-    "#4e4e4e",
-    "#616161",
-    "#292929",
-    "#565656",
-    "#3b3b3b",
-    "#6a6a6a",
-    "#474747",
-]
-
 # One signature color per Lens (drawn from the spectrum palette), used wherever
 # a Lens is shown as a name-chip.
 _LENS_COLORS = {
@@ -343,36 +324,6 @@ class DiscoverView(TemplateView):
                     f"{round(100 * len(goal_film_ids & seen_ids) / len(goal_film_ids))}%"
                     if goal_film_ids
                     else "0%"
-                )
-
-        # Canon spectrum: each Collection a color band (width ∝ √films), grouped
-        # by Lens with a bracket labelled "<Lens> · <films>". Group weight = Σ of
-        # its bands' weights, so the brackets line up with their bands.
-        lenses = sorted(
-            Lens.objects.prefetch_related("collections__memberships"),
-            key=lambda L: _LENS_ORDER.get(L.slug, 9),
-        )
-        bands, groups, ci = [], [], 0
-        for lens in lenses:
-            g_w, g_n, start = 0.0, 0, len(bands)
-            for col in sorted(lens.collections.all(), key=lambda c: c.name):
-                n = len(col.memberships.all())
-                if not n:
-                    continue
-                bands.append(
-                    {
-                        "name": col.name,
-                        "films": n,
-                        "weight": round(sqrt(n), 4),
-                        "color": _BAND_COLORS[ci % len(_BAND_COLORS)],
-                    }
-                )
-                g_w += sqrt(n)
-                g_n += n
-                ci += 1
-            if len(bands) > start:
-                groups.append(
-                    {"lens": lens.name, "films": g_n, "weight": round(g_w, 4)}
                 )
 
         # Every browsable Lens with its Collections. Each Collection gets an
@@ -508,6 +459,11 @@ class DiscoverView(TemplateView):
                         f"I can set {_num_chip(rem_n)} more." + progress
                     )
 
+        # Every browsable Lens (in _LENS_ORDER), with its Collections prefetched.
+        lenses = sorted(
+            Lens.objects.prefetch_related("collections__memberships"),
+            key=lambda L: _LENS_ORDER.get(L.slug, 9),
+        )
         lens_blocks = []
         for lens in lenses:
             lens_color = _LENS_COLORS.get(lens.slug, "#9e1b1b")
@@ -799,8 +755,6 @@ class DiscoverView(TemplateView):
                 "goal_recs": goal_recs,
                 "goal_slots": held,
                 "goal_max": MAX_GOALS,
-                "bands": bands,
-                "groups": groups,
             }
         )
         return ctx

@@ -52,7 +52,7 @@
                       data-remove-url="{% url 'siteadmin:film_collection_remove' f.pk %}">{{ f.nmemb }}</button>
             </td>
             <td class="small pe-5">
-              {{ f.tmdb_synced_at|date:"M j, Y" }}
+              {% if f.tmdb_synced_at %}<time datetime="{{ f.tmdb_synced_at|date:'c' }}" data-localtime="date">{{ f.tmdb_synced_at|date:"M j, Y" }}</time>{% endif %}
               {% if f.is_stale %}<span class="badge text-bg-warning ms-1" data-tip="Older than 6 months">stale</span>{% endif %}
             </td>
             <td class="ps-4">

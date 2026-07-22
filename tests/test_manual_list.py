@@ -92,6 +92,46 @@ class TestManualIngest:
         assert resp.status_code == 302
         start.assert_not_called()
 
+    def test_over_target_count_is_refused(self, staff_client):
+        LensFactory(slug="lists", name="Lists")
+        two_films = json.dumps(
+            {
+                "name": "L",
+                "short_description": "s",
+                "description": "<p>d</p>",
+                "films": [
+                    {"title": "A", "year": 1960, "justification": "j"},
+                    {"title": "B", "year": 1961, "justification": "j"},
+                ],
+                "sources": [{"name": "BFI", "url": "https://x.test"}],
+            }
+        ).encode("utf-8")
+        upload = SimpleUploadedFile(
+            "l.json", two_films, content_type="application/json"
+        )
+        with mock.patch("ai.pipeline.start_manual_ingest_async") as start:
+            resp = staff_client.post(
+                reverse(INGEST), {"json_file": upload, "max_films": "1"}
+            )
+        assert resp.status_code == 302
+        start.assert_not_called()  # 2 films > target of 1 → refused, no build
+
+    def test_at_target_count_is_allowed(self, staff_client):
+        LensFactory(slug="lists", name="Lists")  # _valid_json_bytes has exactly 1 film
+        upload = SimpleUploadedFile(
+            "list.json", _valid_json_bytes(), content_type="application/json"
+        )
+        fake = mock.Mock(pk=9)
+        with mock.patch(
+            "ai.pipeline.start_manual_ingest_async", return_value=fake
+        ) as start:
+            resp = staff_client.post(
+                reverse(INGEST), {"json_file": upload, "max_films": "1"}
+            )
+        assert resp.status_code == 302
+        assert "/collections/build/9/" in resp.url
+        start.assert_called_once()  # count == target → allowed
+
     def test_ingest_requires_staff(self, member_client):
         upload = SimpleUploadedFile(
             "list.json", _valid_json_bytes(), content_type="application/json"

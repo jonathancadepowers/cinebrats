@@ -376,6 +376,19 @@
   try { pool = JSON.parse(document.getElementById('lg-pool-data').textContent) || []; }
   catch (e) { pool = []; }
 
+  // Every film id ever shown in the pool this session. A film must never appear
+  // twice until the page reloads, so fetches exclude the whole history — not
+  // just what's currently on screen (the old bug: refreshing or switching the
+  // filter forgot earlier batches, so they could reappear).
+  var shown = Object.create(null);
+  function remember(films){
+    (films || []).forEach(function(f){
+      if (f && f.film_id != null) shown[String(f.film_id)] = 1;
+    });
+  }
+  function excludeShown(p){ for (var k in shown) p.append('exclude', k); }
+  remember(pool);
+
   // ---- helpers ----------------------------------------------------------
   function csrf(){ var m = document.cookie.match(/csrftoken=([^;]+)/); return m ? m[1] : ''; }
   function post(url, data, cb){
@@ -420,7 +433,6 @@
     });
   }
 
-  var dismissed = [];   // films the user marked "haven't seen" — don't redraw them
   // authoritative current Cinephilia Score, so we can show the per-rating delta
   var curScore = parseFloat((document.querySelector('.scoreband .val') || {}).textContent) || 0;
 
@@ -523,15 +535,14 @@
       poolEl.appendChild(slot);
     });
   }
-  // always excludes what's already shown + anything dismissed as unseen
+  // always excludes EVERY film shown this session (never repeat until reload)
   function fetchFilms(n, cb){
     var p = new URLSearchParams(); p.set('n', n);
     if (filterValue()) p.set('collection', filterValue());
-    pool.forEach(function(f){ p.append('exclude', f.film_id); });
-    dismissed.forEach(function(id){ p.append('exclude', id); });
+    excludeShown(p);
     fetch('/logger/films/?'+p.toString(), { headers:{'X-Requested-With':'fetch'} })
       .then(function(r){ return r.json(); })
-      .then(function(j){ cb((j && j.films) || []); })
+      .then(function(j){ var films = (j && j.films) || []; remember(films); cb(films); })
       .catch(function(){ cb([]); });
   }
 
@@ -840,7 +851,8 @@
     if (!card) return;
     var id = card.dataset.filmId, idx = poolIndex(id);
     if (idx < 0) return;
-    dismissed.push(id);   // in-memory only — resets on refresh / leaving the page (not persisted)
+    // already in `shown` (it was on screen), so the replacement fetch below
+    // won't bring it back — and it won't reappear on a later refresh either.
     slot.classList.add('lg-slot--leave');
     var done = false;
     function swap(){
@@ -859,10 +871,10 @@
   function applyFilter(){
     var p = new URLSearchParams(); p.set('n', POOL_SIZE);
     if (filterValue()) p.set('collection', filterValue());
-    dismissed.forEach(function(id){ p.append('exclude', id); });
+    excludeShown(p);
     fetch('/logger/films/?'+p.toString(), { headers:{'X-Requested-With':'fetch'} })
       .then(function(r){ return r.json(); })
-      .then(function(j){ pool = (j && j.films) || []; undoCtx=null; render(true, true); pane('idle'); })
+      .then(function(j){ pool = (j && j.films) || []; remember(pool); undoCtx=null; render(true, true); pane('idle'); })
       .catch(function(){});
   }
   // ---- custom "Show films from" dropdown (grouped by Lens) ------------------
@@ -915,7 +927,7 @@
       var slots = poolEl.querySelectorAll('.lg-slot');
       slots.forEach(function(s){ s.classList.remove('lg-slot--enter'); s.classList.add('lg-slot--leave'); });
       function swap(){
-        // fetchFilms already excludes the current pool + dismissed and honors the
+        // fetchFilms already excludes every film shown this session and honors the
         // active filter, so these are genuinely new films within the same filter.
         fetchFilms(POOL_SIZE, function(films){
           pool = films || []; undoCtx = null;

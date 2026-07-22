@@ -17,7 +17,7 @@
         {% if orch.kind == "connectivity_test" %}<span class="badge text-bg-light border">Connectivity test</span>
         {% else %}<span class="badge text-bg-primary">Collection build</span>{% endif %}
         <span class="badge text-bg-{{ orch.status_badge }}">{{ orch.get_status_display }}</span>
-        <span class="text-secondary small ms-auto">{{ orch.created_at|date:"M j, Y · g:i A" }}</span>
+        <span class="text-secondary small ms-auto"><time datetime="{{ orch.created_at|date:'c' }}" data-localtime="datetime">{{ orch.created_at|date:"M j, Y · g:i A" }}</time></span>
       </div>
       <dl class="row small mb-0">
         <dt class="col-sm-2 text-secondary">Description</dt>
@@ -46,7 +46,7 @@
       <span class="text-secondary small ms-auto">
         {% if leg.input_tokens is not None or leg.output_tokens is not None %}{{ leg.input_tokens|default:"0" }} in / {{ leg.output_tokens|default:"0" }} out · {% endif %}
         {% if leg.stop_reason %}{{ leg.stop_reason }} · {% endif %}
-        {{ leg.timestamp|date:"M j · g:i:s A" }}
+        <time datetime="{{ leg.timestamp|date:'c' }}" data-localtime="datetime-sec">{{ leg.timestamp|date:"M j · g:i:s A" }}</time>
       </span>
     </div>
     <div class="card-body">

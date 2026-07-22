@@ -320,9 +320,23 @@
     }
     return { burst: burst };
   })();
+
+  // Central film-log feedback — the ONE place score animation is wired, so every
+  // page inherits it. Any log/unlog (the shared film-modal partial, or any future
+  // page) just dispatches these standard events with the server response in
+  // `detail.resp`; this handler runs CBScore.roll(), which ALWAYS plays the
+  // glow/swell and fires the fireworks ONLY when the score rose. A log raises the
+  // score → fireworks; an unlog lowers it → glow only. No per-page wiring needed.
+  function cbScoreFromLogEvent(e){
+    var d = (e && e.detail && e.detail.resp) || {};
+    if (window.CBScore) window.CBScore.roll(d.score, d.pct);
+  }
+  document.addEventListener('cb:film-logged', cbScoreFromLogEvent);
+  document.addEventListener('cb:film-unlogged', cbScoreFromLogEvent);
   </script>
   {% include 'partials/_message_toasts.html' %}
   {% include 'partials/_tooltips.html' %}
+  {% include 'partials/_localize_timestamps.html' %}
   {% block scripts %}{% endblock %}
   <script>
   // Toast stacking: every bottom-left toast (.cb-onb-toast + .toast — the latter
