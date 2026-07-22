@@ -16,7 +16,7 @@ class LoginRequiredMiddleware:
     # profile timeline's "load more" endpoint that a public profile page calls).
     PUBLIC_URL_NAMES = {"home", "profile", "profile_timeline"}
     # path prefixes anonymous users may reach (auth flows + assets).
-    PUBLIC_PREFIXES = ("/accounts/", "/static/", "/media/")
+    PUBLIC_PREFIXES = ("/accounts/", "/static/", "/media/", "/.well-known/")
 
     def __init__(self, get_response):
         self.get_response = get_response

@@ -1,8 +1,24 @@
+from django.conf import settings
+from django.http import HttpResponse, HttpResponseNotFound
 from django.views.generic import ListView
 
 from scoring.scoring import catalog_stats, example_values
 
 from .models import Faq
+
+
+def apple_domain_association(request):
+    """Serve Apple's Sign-in-with-Apple domain-verification token at
+    /.well-known/apple-developer-domain-association.txt.
+
+    The content is the file Apple hands you during domain verification. It's
+    read from the ``APPLE_DOMAIN_ASSOCIATION`` env var so it can be set/rotated
+    without a redeploy; until it's set, this 404s.
+    """
+    content = getattr(settings, "APPLE_DOMAIN_ASSOCIATION", "") or ""
+    if not content.strip():
+        return HttpResponseNotFound("Not configured.")
+    return HttpResponse(content, content_type="text/plain")
 
 
 class FaqListView(ListView):

@@ -10,3 +10,6 @@ class OpsConfig(AppConfig):
         from . import admin_patches
 
         admin_patches.apply()
+
+        # Register the production env-var readiness system checks.
+        from . import checks  # noqa: F401

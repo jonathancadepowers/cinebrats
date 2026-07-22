@@ -202,6 +202,11 @@ if _database_url:
 # TMDB API v3 key (used for film ingestion / metadata cache).
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
 
+# Sign in with Apple domain-verification token, served at
+# /.well-known/apple-developer-domain-association.txt (the file Apple provides
+# during domain verification). Set as an env var so it needs no redeploy.
+APPLE_DOMAIN_ASSOCIATION = os.environ.get("APPLE_DOMAIN_ASSOCIATION", "")
+
 # Server-side cache. Database-backed (no Redis — consistent with deferring a
 # broker): shared across processes/dynos, survives restarts. Used to hydrate
 # profile "favorite films" from TMDB by id without hitting the API on every

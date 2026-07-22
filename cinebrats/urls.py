@@ -46,13 +46,19 @@ from catalog.views import (
     toggle_goal,
     unlog_film,
 )
-from ops.views import FaqListView
+from ops.views import FaqListView, apple_domain_association
 
 # Throwaway border-style comparison pages (remove once a style is chosen).
 _border_demo = "border_demo/page.html"
 
 urlpatterns = [
     path("", HomeView.as_view(), name="home"),
+    # Sign in with Apple domain verification (served from an env var).
+    path(
+        ".well-known/apple-developer-domain-association.txt",
+        apple_domain_association,
+        name="apple_domain_association",
+    ),
     path("home/", MemberHomeView.as_view(), name="member_home"),
     path("canon/", DiscoverView.as_view(), name="canon"),
     path("logger/", LoggerView.as_view(), name="logger"),

@@ -124,6 +124,7 @@ Generalizes across all three Lenses (Movement/Auteur/List). Rendering of the sec
 ## Conventions established so far
 
 - Register every new model in the Django admin by default (in the app's `admin.py`).
+- **Prod env-var readiness is enforced by a system check** (`ops/checks.py`, active only when `DEBUG` is off). Missing **critical** vars (`SECRET_KEY`, `DATABASE_URL`, `FIELD_ENCRYPTION_KEY`) are Errors → they abort the release-phase `migrate` and block the deploy; missing **feature** vars (`TMDB_API_KEY`, `GOOGLE_*`, `APPLE_*`) are Warnings. When you add a new required env var, add it to the right tier there. Sign in with Apple also needs its domain-verification token served at `/.well-known/apple-developer-domain-association.txt` (from the `APPLE_DOMAIN_ASSOCIATION` env var).
 - Ordering/sorting is a presentation-layer concern — do not store display-order columns in the DB.
 - Apps: `catalog` (canon: lenses, collections, films, collection_films) — DONE; `accounts` (users, user_films, goals) — DONE; `scoring` (user_scores cache + `mutations.py` service layer + `ScoreEvent`/`ScoreEventItem` ledger + `timeline.py` + `recompute_scores`/`reconcile_ledger` commands) — DONE; `ai` (agentic collection-build pipeline — see its section above) — DONE; `siteadmin` (staff console) — DONE; `ops` (settings/faq/middleware) — DONE; `canon_stats` deferred (max computed live).
 
