@@ -44,8 +44,9 @@ Parse `$ARGUMENTS`:
 - Verify the toolchain exists: `./.venv/bin/ruff`, `./.venv/bin/djlint`, `./.venv/bin/pytest`, `./.venv/bin/pip-audit`, `qlty`, `heroku`. If the venv is missing, stop and tell the user to create it.
 - Verify Heroku auth: `heroku auth:whoami`. If not logged in, **stop** and tell the user to run `! heroku login` themselves (you cannot log in for them), then re-run `/deploy`.
 - Fetch remotes so you can compare later: `git fetch origin --quiet` (best-effort).
+- **No in-flight AI builds gate.** Collection builds run in-process on the prod web dyno (no worker/queue), so deploying restarts that dyno and **kills any running build mid-run**. Check prod before shipping: `heroku run --no-tty -a cinebrats -- python manage.py active_builds`. The command reaps stalled zombies first, then exits **non-zero** if a build is genuinely active (printing which). If it exits non-zero, **stop the whole deploy** — do not push. Report the in-flight build(s) and tell the user to wait for them to finish (or cancel them), then re-run `/deploy`. Exit 0 ⇒ clear to proceed. (If `heroku run` itself can't start a one-off dyno, treat that as an infra error and surface it — don't assume clear.)
 
-Gate: toolchain present + Heroku authed. Otherwise stop with instructions.
+Gate: toolchain present + Heroku authed + no active collection builds on prod. Otherwise stop with instructions.
 
 ## Stage 1 — Static analysis (lint · format · security · complexity · deps)
 
