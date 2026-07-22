@@ -21,8 +21,17 @@
 
   /* ── Section 1 · the pool of posters ── */
   .lg-pool{grid-area:pool;padding:1.4rem 1.5rem;min-height:16.5rem;display:flex;flex-direction:column}
+  .lg-pool__head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 1.2rem}
   .lg-pool__label{font-family:var(--mono);font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;
-    color:var(--ink-2);margin:0 0 1.2rem}
+    color:var(--ink-2);margin:0}
+  .lg-pool__refresh{appearance:none;-webkit-appearance:none;background:none;border:0;padding:.3rem;margin:-.3rem;
+    color:var(--ink-2);cursor:pointer;line-height:0;border-radius:6px;flex:0 0 auto;
+    transition:color .15s ease,background-color .15s ease}
+  .lg-pool__refresh:hover{color:var(--ink);background:rgba(0,0,0,.06)}
+  .lg-pool__refresh svg{width:1rem;height:1rem;display:block}
+  .lg-pool__refresh.is-busy{pointer-events:none}
+  .lg-pool__refresh.is-busy svg{animation:lgSpin .6s linear infinite}
+  @keyframes lgSpin{to{transform:rotate(360deg)}}
   .lg-pool__row{display:flex;gap:1.05rem;width:100%;align-items:flex-start;flex:1 1 auto}
   /* Slots are a FIXED width — one fifth of the row (5 posters + 4 × 1.05rem gaps)
      — so posters stay the same size no matter how few films are in the deck; the
@@ -246,7 +255,13 @@
 <div class="logger">
   <!-- 1 · pool of posters (rendered by JS so films always fade in) -->
   <section class="lg-box lg-pool" aria-label="Films to rate">
-    <p class="lg-pool__label">Rate These Films</p>
+    <div class="lg-pool__head">
+      <p class="lg-pool__label">Rate These Films</p>
+      <button type="button" class="lg-pool__refresh" data-lg-refresh
+              data-tip="Get 5 New Films" aria-label="Get 5 New Films">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2z"/><path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466"/></svg>
+      </button>
+    </div>
     <div class="lg-pool__row" id="lg-pool" data-pool></div>
   </section>
 
@@ -263,7 +278,6 @@
     {% endif %}
     <div class="lg-info__pane" data-pane="idle">
       <p class="lg-info__lead" data-lead><svg class="lg-point" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zm-4.5-6.5H5.707l2.147-2.146a.5.5 0 1 0-.708-.708l-3 3a.5.5 0 0 0 0 .708l3 3a.5.5 0 0 0 .708-.708L5.707 8.5H11.5a.5.5 0 0 0 0-1"/></svg>{% if user.onboarding_state == 2 %}Keep logging films until you get bored. Then, head over to <a class="lg-lead-link" href="/canon/?goals=open">Canon</a> and <em>set my goals</em>.{% else %}Drag a film onto the scale below. The location you drop it defines my <em>personal rating</em>.{% endif %}</p>
-      {% if user.onboarding_state != 1 %}
       <div class="lg-filter">
         <span class="lg-filter__lbl" id="lg-dd-lbl">Show films from:</span>
         <div class="lg-dd" data-lg-filter data-value="">
@@ -282,7 +296,6 @@
           </div>
         </div>
       </div>
-      {% endif %}
     </div>
     <div class="lg-info__pane" data-pane="drag" hidden>
       <h3 class="lg-film__title" data-f-title></h3>
@@ -890,6 +903,27 @@
       });
       ddSetOpen(false);
       applyFilter();
+    });
+  }
+
+  // ---- refresh ("Get 5 New Films") — fade the current films out, five in ----
+  var refreshBtn = document.querySelector('[data-lg-refresh]');
+  if (refreshBtn){
+    refreshBtn.addEventListener('click', function(){
+      if (refreshBtn.classList.contains('is-busy')) return;
+      refreshBtn.classList.add('is-busy');
+      var slots = poolEl.querySelectorAll('.lg-slot');
+      slots.forEach(function(s){ s.classList.remove('lg-slot--enter'); s.classList.add('lg-slot--leave'); });
+      function swap(){
+        // fetchFilms already excludes the current pool + dismissed and honors the
+        // active filter, so these are genuinely new films within the same filter.
+        fetchFilms(POOL_SIZE, function(films){
+          pool = films || []; undoCtx = null;
+          render(true, true); pane('idle');      // fade the new set in, staggered
+          refreshBtn.classList.remove('is-busy');
+        });
+      }
+      slots.length ? setTimeout(swap, 340) : swap();   // wait out the leave anim
     });
   }
 
