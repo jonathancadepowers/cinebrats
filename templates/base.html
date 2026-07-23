@@ -173,9 +173,9 @@
       <a class="chip" href="/canon/">CINE<i>·</i><b>BRATS</b></a>
       <nav class="topnav">
         {% block topnav %}
-          <a href="/logger/"{% if request.path == '/logger/' %} class="nav-active"{% endif %}>Logger</a>
-          <a href="/canon/" id="nav-canon"{% if request.path == '/canon/' %} class="nav-active"{% endif %}>Canon</a>
-          <a href="/community/"{% if request.path == '/community/' %} class="nav-active"{% endif %}>Community</a>
+          <a href="/logger/" data-umami-event="nav-logger"{% if request.path == '/logger/' %} class="nav-active"{% endif %}>Logger</a>
+          <a href="/canon/" id="nav-canon" data-umami-event="nav-canon"{% if request.path == '/canon/' %} class="nav-active"{% endif %}>Canon</a>
+          <a href="/community/" data-umami-event="nav-community"{% if request.path == '/community/' %} class="nav-active"{% endif %}>Community</a>
         {% endblock %}
       </nav>
     </div>
@@ -184,7 +184,7 @@
     <div class="topbar__right">
       <div class="scoremeta">
         <span class="scorelabel">My Cinephilia<br>Score:</span>
-        <a class="scoreband" href="{% url 'my_profile' %}" aria-label="View my profile">
+        <a class="scoreband" href="{% url 'my_profile' %}" data-umami-event="nav-score-profile" aria-label="View my profile">
           <span class="val" data-tip="Every film/collection I complete increases my score. Not all are equal.">{{ user_score }}</span><span class="pct" data-tip="My percentage of the max possible score.">{{ user_pct }}</span>
         </a>
       </div>
@@ -346,7 +346,7 @@
   document.addEventListener('cb:film-unlogged', cbScoreFromLogEvent);
   </script>
   {% if user.is_authenticated and request.path != '/guide/' and request.path != '/home/' and request.path != '/' and request.path|slice:':7' != '/admin/' %}
-  <a class="guidefab" href="/guide/" data-tip="The nitty gritty details on how CineBrats works." aria-label="The nitty gritty details on how CineBrats works.">
+  <a class="guidefab" href="/guide/" data-umami-event="guide-open" data-tip="The nitty gritty details on how CineBrats works." aria-label="The nitty gritty details on how CineBrats works.">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9.2a3 3 0 0 1 5.82 1c0 2-3 2.6-3 4"/><path d="M12 17h.01"/></svg>
   </a>
   {% endif %}

@@ -84,7 +84,7 @@
 
   /* collections inside the lens box — each in its own card */
   .colls{margin-top:1.7rem;padding-top:1.6rem;border-top:1px solid var(--faint);
-    display:flex;flex-direction:column;gap:2.2rem}
+    display:flex;flex-direction:column;gap:1.1rem}
   /* One global collection filter/sort — a subtle funnel fixed at the top-right,
      just under the nav bar, opening a popout that drives EVERY lens at once.
      Filters COLLECTIONS; a shown collection keeps all its films. */
@@ -144,11 +144,30 @@
   .cfilter__clear:hover{color:var(--accent);opacity:1}
   .cfilter__clear svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
   .coll.is-filtered-out{display:none}
+  .coll.is-paged-out{display:none}
   .colls__empty{margin:0;padding:.4rem 0 .2rem;font-size:.95rem;line-height:1.6;color:var(--ink-2)}
   .colls__empty[hidden]{display:none}
   .colls__empty-link{border:0;background:none;padding:0;font:inherit;color:var(--accent);
     cursor:pointer;text-decoration:underline;text-underline-offset:2px}
   .colls__empty-link:hover{opacity:.8}
+  /* Per-lens pagination — 5 collections a page, injected client-side. */
+  .collpager{display:flex;align-items:center;justify-content:center;gap:1.1rem;
+    /* the .colls flex-gap (1.1rem) sits above the pager and the lens box's bottom
+       padding (2.2rem) below it; pull the thin control in so it isn't marooned. */
+    margin:calc(.8rem - 1.1rem) 0 calc(.8rem - 2.2rem);
+    font-family:var(--mono);font-size:.7rem;letter-spacing:.05em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .collpager[hidden]{display:none}
+  .collpager__btn{display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--faint);
+    border-radius:6px;background:var(--panel);color:var(--ink-2);padding:.36rem .72rem;
+    font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;
+    transition:border-color .12s,color .12s,opacity .12s}
+  .collpager__btn:hover:not([disabled]){border-color:var(--accent);color:var(--ink)}
+  .collpager__btn[disabled]{opacity:.32;cursor:default}
+  .collpager__btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round}
+  .collpager__status{min-width:6rem;text-align:center}
+  .collpager__status b{color:var(--ink);font-weight:600}
   /* Collection spotlight — one not-yet-completed collection featured at the top of
      a big lens box, re-picked each page load, to pull the user toward something new. */
   /* All Films timeline: chronological, bracketed by decade, with a left spine */
@@ -279,6 +298,9 @@
   .coll__chev{width:14px;height:14px;stroke:var(--ink-2);stroke-width:1.8;fill:none;
     stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;transition:transform .2s}
   .coll[open] .coll__chev{transform:rotate(180deg)}
+  /* Movements/Auteurs collections are permanently expanded: no toggle, no chevron */
+  .coll--static > .coll__head{cursor:default}
+  .coll--static > .coll__head .coll__chev{display:none}
   .coll__body{padding:0 1.3rem 1.4rem}
   .coll__desc{font-size:.92rem;line-height:1.5;color:var(--ink-2);margin:0 0 1rem}
   /* short description shown in the collapsed header, spanning the full width.
@@ -709,19 +731,19 @@
   {% if show_search or show_random or show_canon_filter %}
   <div class="canontools">
     {% if show_search %}
-    <button type="button" class="canontools__btn canontools__btn--search" data-search-open data-tip="Search the canon" data-tip-below aria-haspopup="dialog">
+    <button type="button" class="canontools__btn canontools__btn--search" data-search-open data-umami-event="canon-search" data-tip="Search the canon" data-tip-below aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.9-4.9"/></svg>
     </button>
     {% endif %}
     {% if show_random %}
     {{ random_pool|json_script:"random-pool" }}
-    <button type="button" class="canontools__btn canontools__btn--random" data-random-open data-tip="Discover a random collection" data-tip-below aria-haspopup="dialog">
+    <button type="button" class="canontools__btn canontools__btn--random" data-random-open data-umami-event="canon-random" data-tip="Discover a random collection" data-tip-below aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.5 4 1.5 5 5.5 5.5-4 .5-5 1.5-5.5 5.5-.5-4-1.5-5-5.5-5.5 4-.5 5-1.5 5.5-5.5z"/><path d="M18.6 13.6c.25 1.9.85 2.5 2.75 2.75-1.9.25-2.5.85-2.75 2.75-.25-1.9-.85-2.5-2.75-2.75 1.9-.25 2.5-.85 2.75-2.75z"/></svg>
     </button>
     {% endif %}
     {% if show_canon_filter %}
     <div class="cfilter" data-cfilter>
-    <button type="button" class="cfilter__btn" data-cf-toggle aria-expanded="false" aria-haspopup="dialog" data-tip="Filter &amp; sort collections" data-tip-below>
+    <button type="button" class="cfilter__btn" data-cf-toggle data-umami-event="canon-filter" aria-expanded="false" aria-haspopup="dialog" data-tip="Filter &amp; sort collections" data-tip-below>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5.5h17M6.5 12h11M10 18.5h4"/></svg>
       <span class="cfilter__dot" data-cf-dot hidden></span>
     </button>
@@ -863,7 +885,7 @@
     {% if L.collections %}
     <div class="colls">
       {% for c in L.collections %}
-      <details class="coll" id="{{ c.slug }}" data-sort-name="{{ c.sort_name }}" data-min-year="{{ c.min_year }}" data-max-year="{{ c.max_year }}" data-decades="{% for d in c.decades %}{{ d }} {% endfor %}"{% if c.completed %} data-completed="1"{% endif %}{% if c.is_spine %} data-spine="1"{% endif %}>
+      <details class="coll{% if L.slug != 'lists' %} coll--static{% endif %}" id="{{ c.slug }}"{% if L.slug != 'lists' %} open{% endif %} data-sort-name="{{ c.sort_name }}" data-min-year="{{ c.min_year }}" data-max-year="{{ c.max_year }}" data-decades="{% for d in c.decades %}{{ d }} {% endfor %}"{% if c.completed %} data-completed="1"{% endif %}{% if c.is_spine %} data-spine="1"{% endif %}>
         <summary class="coll__head">
           <span class="coll__title">
             <a class="coll__ico coll__icolink" href="{% url 'canon' %}#{{ c.slug }}"
@@ -876,7 +898,7 @@
             <span class="coll__stat coll__stat--done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>I've Completed this Collection</span>
             <button type="button" class="coll__stat coll__crit" data-criteria="{{ c.id }}" aria-haspopup="dialog">Dossier</button>
             {% if user.is_authenticated and user.goals_enabled %}
-            <button type="button" class="coll__goal{% if c.is_goal %} is-on{% endif %}" data-goal="{{ c.id }}" aria-pressed="{% if c.is_goal %}true{% else %}false{% endif %}"{% if not c.is_goal and goals_full %} hidden{% endif %}>
+            <button type="button" class="coll__goal{% if c.is_goal %} is-on{% endif %}" data-goal="{{ c.id }}" data-umami-event="goal-toggle" aria-pressed="{% if c.is_goal %}true{% else %}false{% endif %}"{% if not c.is_goal and goals_full %} hidden{% endif %}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg>
               <span class="coll__goal__txt">{% if c.is_goal %}Goal{% else %}Add to Goals{% endif %}</span>
             </button>
@@ -1019,7 +1041,7 @@
       <div class="modal__inner">
         <article class="film">
           <div class="film__side">
-            <a class="film__poster" id="fm-poster-link" href="#" target="_blank" rel="noopener">
+            <a class="film__poster" id="fm-poster-link" href="#" target="_blank" rel="noopener" data-umami-event="film-poster-tmdb">
               <img id="fm-poster" src="" alt="" loading="lazy">
             </a>
           </div>
@@ -1031,17 +1053,17 @@
             <p class="film__points" id="fm-points" hidden></p>
             <p class="film__just" id="fm-just"></p>
             <div class="actions">
-              <button class="act act--log" type="button" data-tip="Log this film as seen">
+              <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
-              <a class="act" id="fm-reviews" href="#" target="_blank" rel="noopener">
+              <a class="act" id="fm-reviews" href="#" target="_blank" rel="noopener" data-umami-event="film-reviews">
                 <svg viewBox="0 0 24 24"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6 1 5.2-4.7-2.6-4.7 2.6 1-5.2L4.5 9.6l5.2-.7z"/></svg>Reviews</a>
-              <a class="act" id="fm-credits" href="#" target="_blank" rel="noopener">
+              <a class="act" id="fm-credits" href="#" target="_blank" rel="noopener" data-umami-event="film-credits">
                 <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M8 5v14M16 5v14M3.5 9.5h4.5M16 9.5h4.5M3.5 14.5h4.5M16 14.5h4.5"/></svg>Credits</a>
-              <a class="act" id="fm-trailer" href="#" target="_blank" rel="noopener">
+              <a class="act" id="fm-trailer" href="#" target="_blank" rel="noopener" data-umami-event="film-trailer">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>Trailer</a>
-              <a class="act" id="fm-analysis" href="#" target="_blank" rel="noopener">
+              <a class="act" id="fm-analysis" href="#" target="_blank" rel="noopener" data-umami-event="film-analysis">
                 <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M20 20l-5.2-5.2"/></svg>Analysis</a>
-              <a class="act" id="fm-watch" href="#" target="_blank" rel="noopener">
+              <a class="act" id="fm-watch" href="#" target="_blank" rel="noopener" data-umami-event="film-watch">
                 <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>Watch</a>
             </div>
           </div>
@@ -1169,6 +1191,7 @@
     if (!coll) return;
     var lens = coll.closest('details.lensdef');
     if (lens) lens.open = true;
+    if (window.canonReveal) window.canonReveal(coll);   // page to it if paginated
     coll.open = true;
     // Top-align (not center) so the section title shows; scroll-padding-top on
     // <html> keeps it below the fixed topbar.
@@ -1220,6 +1243,13 @@
     openColl(el);
   });
 })();
+
+// Movements/Auteurs collections stay permanently expanded — swallow the <summary>
+// toggle so they can't collapse. Header links/buttons (permalink, Dossier,
+// Add-to-Goals) still fire; preventDefault only blocks the disclosure toggle.
+document.querySelectorAll('details.coll--static > summary').forEach(function(s){
+  s.addEventListener('click', function(e){ e.preventDefault(); });
+});
 </script>
 <script>
 // Criteria modal: open from any [data-criteria] chip (without toggling the
@@ -1905,6 +1935,65 @@ window.CBToast = (function(){
     return sortDir === 'asc' ? c : -c;
   }
 
+  // ---- pagination: each lens shows PAGE_SIZE collections per page ----------
+  var PAGE_SIZE = 5;
+  function visibleCards(list){
+    return Array.prototype.slice.call(list.querySelectorAll(':scope > .coll'))
+      .filter(function(c){ return !c.classList.contains('is-filtered-out'); });
+  }
+  function pagerFor(list){
+    if (list.__pager) return list.__pager;
+    var p = document.createElement('div'); p.className = 'collpager'; p.hidden = true;
+    var prev = document.createElement('button');
+    prev.type = 'button'; prev.className = 'collpager__btn collpager__btn--prev';
+    prev.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Prev';
+    var status = document.createElement('span'); status.className = 'collpager__status';
+    var next = document.createElement('button');
+    next.type = 'button'; next.className = 'collpager__btn collpager__btn--next';
+    next.innerHTML = 'Next<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+    prev.addEventListener('click', function(){ setPage(list, (list.__page || 0) - 1); });
+    next.addEventListener('click', function(){ setPage(list, (list.__page || 0) + 1); });
+    p.appendChild(prev); p.appendChild(status); p.appendChild(next);
+    p.__prev = prev; p.__next = next; p.__status = status;
+    list.__pager = p;
+    return p;
+  }
+  function paginate(list){
+    // only lens boxes with real collection cards paginate (skips e.g. All Films)
+    if (!list.querySelector(':scope > .coll')) return;
+    var vis = visibleCards(list);
+    var pages = Math.max(1, Math.ceil(vis.length / PAGE_SIZE));
+    var page = Math.min(Math.max(0, list.__page || 0), pages - 1);
+    list.__page = page;
+    vis.forEach(function(c, i){
+      var on = i >= page * PAGE_SIZE && i < (page + 1) * PAGE_SIZE;
+      c.classList.toggle('is-paged-out', !on);
+    });
+    var pager = pagerFor(list);
+    list.appendChild(pager);            // keep the pager last, below the cards
+    if (vis.length <= PAGE_SIZE){ pager.hidden = true; return; }
+    pager.hidden = false;
+    pager.__status.innerHTML = 'Page <b>' + (page + 1) + '</b> of ' + pages;
+    pager.__prev.disabled = page <= 0;
+    pager.__next.disabled = page >= pages - 1;
+  }
+  function setPage(list, p){
+    list.__page = p;
+    paginate(list);
+    var lens = list.closest('details.lensdef');   // jump back to the lens header
+    if (lens) lens.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  // Reveal hook for the permalink handler + random-collection modal: page to the
+  // collection's page so a deep-link (#slug) can surface a card pagination hides.
+  window.canonReveal = function(coll){
+    var list = coll && coll.closest('.colls');
+    if (!list) return;
+    var idx = visibleCards(list).indexOf(coll);
+    if (idx < 0) return;                 // filtered out — nothing to page to
+    list.__page = Math.floor(idx / PAGE_SIZE);
+    paginate(list);
+  };
+
   function apply(){
     cards.forEach(function(card){
       var ok = true;
@@ -1925,6 +2014,8 @@ window.CBToast = (function(){
         list.appendChild(empty);   // keep the message last, after the sorted cards
       }
     });
+    // a filter/sort change changes the visible set → reset to page 1, re-paginate
+    lists.forEach(function(list){ list.__page = 0; paginate(list); });
   }
 
   function wireSeg(sel, cb){
