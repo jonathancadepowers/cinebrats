@@ -138,7 +138,9 @@
     cursor:pointer;transition:background-color .12s}
   .lg-dd__opt:hover{background:rgba(26,23,18,.06)}
   /* a collection whose films are all seen/dismissed: crossed out, not selectable */
-  .lg-dd__opt.is-exhausted{text-decoration:line-through;color:rgba(26,23,18,.34);cursor:default}
+  /* a fully-seen/dismissed collection: grayed out with a checkmark, not crossed out */
+  .lg-dd__opt.is-exhausted{color:rgba(26,23,18,.34)}
+  .lg-dd__opt.is-exhausted::after{content:'✓';margin-left:auto;padding-left:.7rem;color:rgba(26,23,18,.34)}
   .lg-dd__opt.is-exhausted:hover{background:none}
   .lg-dd__opt.is-selected{background:rgba(28,110,98,.1);color:var(--goal);font-weight:600}
   .lg-dd__opt.is-selected::after{content:'✓';margin-left:auto;padding-left:.7rem;color:var(--goal)}

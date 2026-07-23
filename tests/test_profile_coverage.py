@@ -40,7 +40,9 @@ class TestDecadeCoverage:
 
         body = resp.content.decode()
         assert 'class="cov"' in body  # the heatmap renders
-        assert "50% of films seen" in body  # the hover shows just the percentage
+        assert 'class="cov__pct">50%<' in body  # the % is printed inside the cell
+        assert "1 of 2 films seen" in body  # the hover shows the raw totals
+        assert 'class="cov__legend"' in body  # the always-visible legend
         assert 'id="live-decades"' in body  # sits above My Top Ten, still live-updates
 
     def test_two_digit_ticks_and_range_start(self, member, member_client):
