@@ -172,13 +172,16 @@
   .cov__labels{display:flex;gap:3px;margin-top:.45rem}
   .cov__lbl{flex:1 1 0;text-align:center;font-family:var(--mono);font-size:.55rem;
     letter-spacing:.03em;color:var(--ink-2);opacity:.72}
-  /* always-visible legend for the color ramp + the empty (no-films) cell */
-  .cov__legend{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;margin-top:.7rem}
+  /* always-visible legend for the color ramp + the empty (no-films) cell —
+     pinned top-right of the box, just left of the ⓘ (favbox is position:relative) */
+  .cov__legend{position:absolute;top:.9rem;right:2.5rem;display:flex;flex-wrap:wrap;
+    align-items:center;gap:.3rem 1rem;margin:0}
+  /* on a narrow box it can't share the top row with the chip — drop it below */
+  @media (max-width:560px){.cov__legend{position:static;margin-top:.7rem}}
   .cov__leg{display:inline-flex;align-items:center;gap:.4rem;font-family:var(--mono);
     font-size:.55rem;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-2)}
   .cov__sw{flex:0 0 auto;height:.6rem;border-radius:2px}
   .cov__sw--ramp{width:2.4rem;background:linear-gradient(90deg,var(--hair),#1c6e62)}
-  .cov__sw--empty{width:.9rem;background:transparent;box-shadow:inset 0 0 0 1px var(--hair)}
   /* two columns: items 1–5 left, 6–10 right */
   .toplist{list-style:none;margin:1.3rem 0 0;padding:0;display:grid;
     grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);
@@ -335,6 +338,7 @@
   .spine__label a{color:inherit;text-decoration:underline;text-underline-offset:2px;
     text-decoration-color:rgba(26,23,18,.32)}
   .spine__label a:hover{text-decoration-color:var(--ink)}
+  .spine__flink{cursor:pointer}  /* a film subject: opens the film modal, not a link */
   .spine__amt{white-space:nowrap;font-family:var(--mono);font-size:.8rem;color:var(--ink-2)}
   .spine__arw{margin:0 .1rem}
   .spine__new.is-pos{color:#1c6e62}
@@ -452,7 +456,7 @@
   <section class="favs" id="live-decades">
     <div class="favbox">
       <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 .5a.5.5 0 0 0-1 0V1H2a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2h-1V.5a.5.5 0 0 0-1 0V1H4zM1 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v1H1z"/></svg>Decades Explored</p>
-      <span class="box-info" data-tip="{% if is_owner %}The share of each decade's canon films I've seen — darker = better explored, faint = untouched. Hover a decade for the exact percentage.{% else %}The share of each decade's canon films seen — darker = better explored, faint = untouched. Hover a decade for the exact percentage.{% endif %}" tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
+      <span class="box-info" data-tip="{% if is_owner %}The share of each decade's canon films I've seen — darker = better explored, faint = untouched.{% else %}The share of each decade's canon films seen — darker = better explored, faint = untouched.{% endif %}" tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
       <div class="cov">
         <div class="cov__row">
           {% for d in decade_coverage %}<span class="cov__cell{% if d.pct is None %} cov__cell--empty{% endif %}"{% if d.pct is not None %} style="--i:{{ d.pct }}"{% endif %} tabindex="0" data-tip="{% if d.pct is None %}No canon films{% else %}{{ d.seen }} of {{ d.total }} film{{ d.total|pluralize }} seen{% endif %}">{% if d.pct is not None %}<span class="cov__pct">{{ d.pct }}%</span>{% endif %}</span>{% endfor %}
@@ -462,7 +466,6 @@
         </div>
         <div class="cov__legend">
           <span class="cov__leg"><span class="cov__sw cov__sw--ramp"></span>0–100% seen</span>
-          <span class="cov__leg"><span class="cov__sw cov__sw--empty"></span>no films</span>
         </div>
       </div>
     </div>
@@ -631,7 +634,7 @@
           <span class="spine__node" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor">{% include 'partials/_tl_icon.html' with icon=r.icon %}</svg></span>
           <div class="spine__body">
             <div class="spine__top">
-              <span class="spine__label">{{ r.verb }}{% if r.items %}: {% for it in r.items %}{% if not forloop.first %} · {% endif %}{% if it.url %}<a href="{{ it.url }}"{% if it.external %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}{% endfor %}{% endif %}{% if r.more_count %} <span class="spine__more" data-tip="{{ r.more_titles }}" tabindex="0">and {{ r.more_count }} more</span>{% endif %}{% if r.node == 'editorial' and r.info %} <span class="spine__info" data-tip="{{ r.info }}" tabindex="0" aria-label="{{ r.info }}"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>{% endif %}</span>
+              <span class="spine__label">{{ r.verb }}{% if r.items %}: {% for it in r.items %}{% if not forloop.first %} · {% endif %}{% if it.film %}<a class="spine__flink" data-film role="button" tabindex="0" data-film-id="{{ it.film.film_id }}" data-title="{{ it.film.title }}" data-alt="{{ it.film.alt }}" data-dir="{{ it.film.director }}" data-country="{{ it.film.country }}" data-year="{{ it.film.year }}" data-desc="{{ it.film.desc }}" data-points="{{ it.film.points }}" data-poster="{{ it.film.poster_url }}" data-tmdb="{{ it.film.tmdb_url }}" data-reviews="{{ it.film.reviews_url }}" data-trailer="{{ it.film.trailer_url }}" data-analysis="{{ it.film.analysis_url }}" data-watch="{{ it.film.watch_url }}" data-collections="{{ it.film.collections_json }}">{{ it.title }}</a>{% elif it.url %}<a href="{{ it.url }}">{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}{% endfor %}{% endif %}{% if r.more_count %} <span class="spine__more" data-tip="{{ r.more_titles }}" tabindex="0">and {{ r.more_count }} more</span>{% endif %}{% if r.node == 'editorial' and r.info %} <span class="spine__info" data-tip="{{ r.info }}" tabindex="0" aria-label="{{ r.info }}"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>{% endif %}</span>
               <span class="spine__amt"><span class="spine__beg">{{ r.beg }}</span> <span class="spine__arw">&rarr;</span> <span class="spine__new {% if r.positive %}is-pos{% else %}is-neg{% endif %}">{{ r.new }}</span></span>
             </div>
             <div class="spine__sub">{{ r.when|date:"M j, Y" }}</div>
@@ -708,12 +711,22 @@
             labelEl.appendChild(document.createTextNode(r.verb));
             (r.items || []).forEach(function(it, i){
               labelEl.appendChild(document.createTextNode(i === 0 ? ': ' : ' · '));
-              if(it.url){
-                var a = document.createElement('a');
-                a.href = it.url;
-                if(it.external){ a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+              if(it.film){
+                var fm = it.film, a = document.createElement('a');
+                a.className = 'spine__flink';
+                a.setAttribute('data-film', ''); a.setAttribute('role', 'button'); a.tabIndex = 0;
+                a.dataset.filmId = fm.film_id; a.dataset.title = fm.title || ''; a.dataset.alt = fm.alt || '';
+                a.dataset.dir = fm.director || ''; a.dataset.country = fm.country || ''; a.dataset.year = fm.year || '';
+                a.dataset.desc = fm.desc || ''; a.dataset.points = fm.points || ''; a.dataset.poster = fm.poster_url || '';
+                a.dataset.tmdb = fm.tmdb_url || ''; a.dataset.reviews = fm.reviews_url || ''; a.dataset.trailer = fm.trailer_url || '';
+                a.dataset.analysis = fm.analysis_url || ''; a.dataset.watch = fm.watch_url || ''; a.dataset.collections = fm.collections_json || '[]';
                 a.textContent = it.title;
                 labelEl.appendChild(a);
+              } else if(it.url){
+                var link = document.createElement('a');
+                link.href = it.url;
+                link.textContent = it.title;
+                labelEl.appendChild(link);
               } else {
                 labelEl.appendChild(document.createTextNode(it.title));
               }

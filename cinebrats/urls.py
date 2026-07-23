@@ -73,6 +73,11 @@ urlpatterns = [
     path("films/<int:film_id>/log/", log_film, name="log_film"),
     path("films/<int:film_id>/unlog/", unlog_film, name="unlog_film"),
     path("guide/", FaqListView.as_view(), name="guide"),
+    path(
+        "community/",
+        TemplateView.as_view(template_name="community.html"),
+        name="community",
+    ),
     path("lab/", LabView.as_view(), name="lab"),
     path("nav/<slug:pattern>/", NavDemoView.as_view()),
     path("deco/<slug:deco>/", DecoDemoView.as_view()),

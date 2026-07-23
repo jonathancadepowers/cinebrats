@@ -137,9 +137,10 @@ def _node(kind):
 
 
 def _subject_link(ev):
-    """``(title, url, external)`` for the event's subject. Films link to TMDB
-    (external); collections link to their expanded box on /canon (internal).
-    Title is snapshotted (survives deletion); url is "" if the target is gone."""
+    """``(title, url, film_id)`` for the event's subject. A **film** subject
+    carries its ``film_id`` (the view enriches it into a film-modal trigger, so a
+    click opens the modal — never TMDB); a **collection** subject carries a url to
+    its expanded box on /canon. Title is snapshotted (survives deletion)."""
     d = ev.detail or {}
     k, K = ev.kind, ScoreEvent.Kind
     film_subject = k in (K.FILM_LOGGED, K.FILM_UNLOGGED, K.MEMBERSHIP_REMOVED) or (
@@ -152,8 +153,7 @@ def _subject_link(ev):
     ) or (k == K.MEMBERSHIP_ADDED and d.get("created"))
     if film_subject:
         title = d.get("film") or (ev.film.title if ev.film_id and ev.film else "")
-        url = ev.film.tmdb_url if (ev.film_id and ev.film) else ""
-        return title, url, True
+        return title, "", (ev.film_id if ev.film_id and ev.film else None)
     if coll_subject:
         title = d.get("collection") or (
             ev.collection.name if ev.collection_id and ev.collection else ""
@@ -163,17 +163,18 @@ def _subject_link(ev):
             if (ev.collection_id and ev.collection)
             else ""
         )
-        return title, url, False
-    return "", "", False  # weights_changed, reconcile
+        return title, url, None
+    return "", "", None  # weights_changed, reconcile
 
 
 def _row_display(kind, items):
     """(verb, shown_items, more_count, more_titles). ``shown_items`` is the first
-    3 subjects as ``{title, url, external}`` (each a link); the rest go into the
+    3 subjects as ``{title, url, film_id}`` — a ``film_id`` marks a film (rendered
+    as a modal trigger), a ``url`` marks a collection link. The rest go into the
     "and N more" tooltip (plain text). Verb-only for weights/reconcile."""
     verb = _VERB.get(kind, "")
     subjects = [s for s in (_subject_link(it.event) for it in items) if s[0]]
-    shown = [{"title": t, "url": u, "external": x} for t, u, x in subjects[:3]]
+    shown = [{"title": t, "url": u, "film_id": fid} for t, u, fid in subjects[:3]]
     rest = subjects[3:]
     return verb, shown, len(rest), " · ".join(t for t, _, _ in rest)
 

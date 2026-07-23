@@ -291,6 +291,28 @@ _RATING_BANDS = [
 ]
 
 
+def _enrich_timeline_films(rows):
+    """Attach each shown film subject's film-modal payload to the timeline rows so
+    a click on a timeline film opens the shared film modal (never TMDB). Only the
+    ≤3 shown items per row can be films; the "and N more" list stays plain text.
+    One batched read for the films + one for their collections."""
+    from catalog.views import _logger_collections, _modal_payload
+    from scoring.scoring import get_canon_index
+
+    ids = {it["film_id"] for r in rows for it in r["items"] if it.get("film_id")}
+    if not ids:
+        return rows
+    films = {f.id: f for f in Film.objects.filter(id__in=ids)}
+    idx = get_canon_index()
+    coll_map, _coll_ids = _logger_collections(list(ids))
+    for r in rows:
+        for it in r["items"]:
+            f = films.get(it.get("film_id"))
+            if f:
+                it["film"] = _modal_payload(f, idx, coll_map)
+    return rows
+
+
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 class ProfileView(TemplateView):
     """A cinephile's public profile at /<profile_slug>. Viewable by anyone —
@@ -520,6 +542,7 @@ class ProfileView(TemplateView):
                 )
 
         timeline_rows, timeline_has_more = user_timeline(profile, page=1)
+        _enrich_timeline_films(timeline_rows)
 
         ctx.update(
             {
@@ -601,6 +624,7 @@ def profile_timeline(request, slug):
     except (TypeError, ValueError):
         page = 1
     rows, has_more = user_timeline(profile, page=page)
+    _enrich_timeline_films(rows)
     for r in rows:
         r["when"] = date_filter(r["when"], "M j, Y")
     return JsonResponse({"rows": rows, "has_more": has_more, "page": page})

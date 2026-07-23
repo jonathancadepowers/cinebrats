@@ -465,22 +465,24 @@ class TimelineTests(CanonMixin, TestCase):
         self.assertEqual(film["verb"], "Watched")
         titles = {it["title"] for it in film["items"]}
         self.assertEqual(titles, {"Persona", "Solaris"})
-        self.assertTrue(
-            all("themoviedb.org" in it["url"] for it in film["items"])
-        )  # TMDB links
+        # films carry a film_id (the view turns it into a modal trigger), not a url
+        self.assertTrue(all(it["film_id"] for it in film["items"]))
+        self.assertTrue(all(not it["url"] for it in film["items"]))
         col = by_icon["collection"]
         self.assertEqual(col["verb"], "Completed")
         self.assertEqual(col["items"][0]["title"], self.m.name)
         self.assertIn(f"/canon/#{self.m.slug}", col["items"][0]["url"])  # /canon link
-        self.assertFalse(col["items"][0]["external"])
+        self.assertIsNone(col["items"][0]["film_id"])  # a collection, not a film
         self.assertEqual(rows[0]["icon"], "collection")  # completion is newest
 
-    def test_single_film_verb_and_link(self):
+    def test_single_film_opens_modal_not_tmdb(self):
         mutations.log_film(self.u, self.f1, Decimal("0.5"))
         rows, _ = user_timeline(self.u, page=1)
         self.assertEqual(rows[0]["verb"], "Watched")
         self.assertEqual(rows[0]["items"][0]["title"], "Persona")
-        self.assertTrue(rows[0]["items"][0]["external"])  # opens TMDB in a new tab
+        # a film subject carries its id (rendered as a modal trigger), no TMDB url
+        self.assertEqual(rows[0]["items"][0]["film_id"], self.f1.id)
+        self.assertEqual(rows[0]["items"][0]["url"], "")
         self.assertEqual(rows[0]["beg"], "0.00")
         self.assertEqual(rows[0]["new"], "2.00")
 

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Community · CineBrats{% endblock %}
+
+{% block head %}
+<style>
+  .community{max-width:44rem;margin:clamp(3rem,10vh,7rem) auto;padding:0 clamp(1.1rem,3vw,2rem);text-align:center}
+  .community__eyebrow{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .community__title{font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin:.6rem 0 0;color:var(--ink)}
+  .community__lead{font-size:1.05rem;line-height:1.7;color:var(--ink);margin:1.3rem auto 0;max-width:34rem}
+  .community__soon{display:inline-block;margin-top:1.8rem;font-family:var(--mono);font-size:.66rem;
+    font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--canvas);background:var(--ink);
+    padding:.42rem .7rem}
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="community">
+  <p class="community__eyebrow">CineBrats</p>
+  <h1 class="community__title">Community</h1>
+  <p class="community__lead">Cinephilia is a solo sport right up until it isn't. This is where CineBrats becomes a room full of people who've seen everything and can't wait to argue about it — leaderboards, shared goals, and the friends who'll finally get why you stayed up for the 3-hour Hungarian one.</p>
+  <span class="community__soon">Coming soon</span>
+</section>
+{% endblock %}

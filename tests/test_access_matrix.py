@@ -19,6 +19,7 @@ MEMBER_ROUTES = [
     "/logger/",
     "/settings/",
     "/guide/",
+    "/community/",
 ]
 
 # Staff-only: the admin console. Anonymous and plain members are redirected.
