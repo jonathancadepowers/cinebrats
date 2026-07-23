@@ -43,3 +43,6 @@ mutants/
 .vscode/
 *.swp
 .DS_Store
+
+# Claude Code: track shared config (.claude/commands, settings.json), not personal overrides
+.claude/settings.local.json
