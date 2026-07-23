@@ -25,6 +25,7 @@ MEMBER_ROUTES = [
 # Staff-only: the admin console. Anonymous and plain members are redirected.
 STAFF_ROUTES = [
     "/admin/",
+    "/admin/links/",
     "/admin/users/",
     "/admin/lenses/",
     "/admin/collections/",

@@ -1,0 +1,32 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Links · CineBrats Admin{% endblock %}
+{% block heading %}Links{% endblock %}
+{% block nav_links %}active{% endblock %}
+
+{% block content %}
+  <p class="text-secondary mb-3">Quick links out to related external tools.</p>
+  {% if links %}
+  <div class="row g-3">
+    {% for l in links %}
+    <div class="col-md-6">
+      <a href="{{ l.url }}" target="_blank" rel="noopener noreferrer"
+         class="card border-0 shadow-sm text-decoration-none text-body h-100">
+        <div class="card-body d-flex align-items-start gap-3">
+          <i class="bi {{ l.icon }} fs-4 text-primary"></i>
+          <div>
+            <div class="fw-semibold">{{ l.name }} <i class="bi bi-box-arrow-up-right small text-secondary"></i></div>
+            <div class="small text-secondary">{{ l.desc }}</div>
+          </div>
+        </div>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-body text-center text-secondary py-4">
+      No links configured yet.
+    </div>
+  </div>
+  {% endif %}
+{% endblock %}

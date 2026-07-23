@@ -6,6 +6,7 @@ app_name = "siteadmin"
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("links/", views.links_list, name="links_list"),
     path("users/", views.users_list, name="users_list"),
     path(
         "users/<int:pk>/toggle-active/",

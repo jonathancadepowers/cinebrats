@@ -8,6 +8,7 @@ from itertools import groupby
 
 from allauth.socialaccount.models import SocialAccount
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.management import call_command, get_commands, load_command_class
@@ -54,6 +55,23 @@ def dashboard(request):
         "films": Film.objects.count(),
     }
     return render(request, "siteadmin/dashboard.html", {"counts": counts})
+
+
+@staff_required
+def links_list(request):
+    """A curated set of links out to related external tools. The Umami analytics
+    link is built from UMAMI_WEBSITE_ID so it always points at the current site."""
+    links = []
+    if settings.UMAMI_WEBSITE_ID:
+        links.append(
+            {
+                "name": "Umami Analytics",
+                "desc": "Traffic, referrers, funnels, and event dashboards for CineBrats.",
+                "url": f"https://cloud.umami.is/analytics/us/websites/{settings.UMAMI_WEBSITE_ID}",
+                "icon": "bi-graph-up-arrow",
+            }
+        )
+    return render(request, "siteadmin/links.html", {"links": links})
 
 
 # ---------------------------------------------------------------- Users --------
