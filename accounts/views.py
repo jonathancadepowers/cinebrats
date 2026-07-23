@@ -38,6 +38,7 @@ from catalog.tmdb import (
 from scoring.scoring import (
     catalog_index,
     catalog_stats,
+    fmt_points,
     percentile_and_tier,
     user_score,
 )
@@ -358,7 +359,7 @@ class ProfileView(TemplateView):
                     "date": completed_at,
                     "film_count": n,
                     "years": span,
-                    "points": f"{points:.2f}",
+                    "points": fmt_points(points),
                     "posters": posters,
                 }
             )
@@ -421,7 +422,7 @@ class ProfileView(TemplateView):
                             "rating": f"{uf.rating:.2f}",
                             # Not a collection context → the modal shows the overview.
                             "desc": f.overview,
-                            "points": f"{film_value.get(f.id, 0.0):.2f}",
+                            "points": fmt_points(film_value.get(f.id, 0.0)),
                             # full payload so the shared film modal can populate
                             "alt": f.alternate_title or "",
                             "director": f.director or "",
@@ -506,8 +507,8 @@ class ProfileView(TemplateView):
                 "timeline_has_more": timeline_has_more,
                 "handle": profile.profile_slug,
                 "profile_header": profile.profile_header or PROFILE_HEADER_DEFAULT,
-                "score": f"{score:.2f}",
-                "max_score": f"{max_score:.2f}",
+                "score": fmt_points(score),
+                "max_score": fmt_points(max_score),
                 "pct": score_pct,  # score as % of the catalog maximum
                 "tier_label": tier_label,
                 "tier_top_pct": tier_top_pct,

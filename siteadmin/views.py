@@ -269,7 +269,9 @@ def collections_list(request):
     collections = list(
         Collection.objects.select_related("lens")
         .annotate(nfilm=Count("memberships"))
-        .order_by("lens__name", "name")
+        # lens first (so the groupby below stays contiguous), then newest-first
+        # within each lens group.
+        .order_by("lens__name", "-created_at")
     )
     # Grouped by Lens for the list view (a section header per lens).
     collection_groups = [
@@ -542,6 +544,22 @@ def collection_build_status(request, pk):
             "error": orch.error,
         }
     )
+
+
+@staff_required
+@require_POST
+def collection_build_kill(request, pk):
+    """Kill a running build from its build page. Flips the job to FAILED so the
+    worker unwinds at its next stage boundary and the UI stops spinning; a no-op
+    if the build already finished."""
+    from ai.pipeline import cancel_build
+
+    get_object_or_404(Orchestration, pk=pk)  # 404 for an unknown build
+    if cancel_build(pk):
+        messages.success(request, "Build cancelled.")
+    else:
+        messages.info(request, "That build had already finished — nothing to cancel.")
+    return redirect("siteadmin:collection_build", pk=pk)
 
 
 @staff_required

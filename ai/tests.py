@@ -134,6 +134,48 @@ class TestResolveAndCreate:
 
 
 @pytest.mark.django_db
+class TestCancelBuild:
+    def test_cancel_marks_running_build_failed(self):
+        lens = _lists_lens()
+        orch = _manual_orch(lens)  # PENDING (non-terminal)
+        assert pipeline.cancel_build(orch.pk) is True
+        orch.refresh_from_db()
+        assert orch.status == Orchestration.Status.FAILED
+        assert "cancelled" in orch.error.lower()
+
+    def test_cancel_is_a_noop_on_a_terminal_build(self):
+        lens = _lists_lens()
+        orch = _manual_orch(lens)
+        orch.status = Orchestration.Status.COMPLETED
+        orch.save(update_fields=["status"])
+        assert pipeline.cancel_build(orch.pk) is False
+        orch.refresh_from_db()
+        assert orch.status == Orchestration.Status.COMPLETED  # untouched
+
+    def test_set_status_bails_when_editor_killed_the_build(self):
+        lens = _lists_lens()
+        orch = _manual_orch(lens)
+        pipeline.cancel_build(orch.pk)  # editor kills it -> FAILED
+        # the worker's next stage-boundary status write must abort, not advance
+        with pytest.raises(pipeline.BuildCanceledError):
+            pipeline._set_status(orch, Orchestration.Status.SYNTHESIZING)
+
+    def test_killed_build_creates_no_collection(self):
+        lens = _lists_lens()
+        film = FilmFactory()
+        orch = _manual_orch(lens)
+        pipeline.cancel_build(orch.pk)  # killed before resolution runs
+        synth = _synth([{"title": "T", "year": 1960, "justification": "j"}])
+        with (
+            mock.patch("ai.pipeline._resolve_film", return_value=(film, True)),
+            pytest.raises(pipeline.BuildCanceledError),
+        ):
+            pipeline._resolve_and_create(orch, lens, "Killed List", synth)
+        # the abort happens before any collection is written
+        assert not Collection.objects.filter(name="Killed List").exists()
+
+
+@pytest.mark.django_db
 class TestStartManualIngest:
     def test_creates_orch_with_manual_steps(self):
         lens = _lists_lens()

@@ -43,3 +43,12 @@ class TestCanonCollectionFilter:
         assert "data-min-year=" in body
         # the director filter was removed
         assert "data-cf-directors" not in body
+
+    def test_empty_state_markup_present_per_lens(self, member_client):
+        # Each Lens box carries a hidden empty-state (shown client-side when a
+        # filter leaves no collections) with a link that reopens the filter.
+        lens = LensFactory(slug="auteurs", name="Auteurs")
+        _auteur_collection(lens, "Person 0")
+        body = member_client.get(reverse("canon")).content.decode()
+        assert "data-colls-empty" in body  # the per-lens empty-state element
+        assert "data-cf-reopen" in body  # its reopen-the-filter link

@@ -71,7 +71,7 @@ LENSES = {
                 "widget": "number",
                 "required": True,
                 "placeholder": "{{FILM_COUNT}}",
-                "default": "10",
+                "default": "25",
             },
             {
                 "key": "definition",

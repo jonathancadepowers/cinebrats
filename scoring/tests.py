@@ -22,7 +22,12 @@ from django.core.cache import cache
 from django.core.management import call_command
 from django.db import connection
 from django.db.models import Sum
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import (
+    SimpleTestCase,
+    TestCase,
+    TransactionTestCase,
+    override_settings,
+)
 from django.utils import timezone
 
 from accounts.models import UserFilm
@@ -35,7 +40,7 @@ from scoring.models import (
     ScoringWeightsVersion,
     UserScore,
 )
-from scoring.scoring import catalog_index, get_canon_index, user_totals
+from scoring.scoring import catalog_index, fmt_points, get_canon_index, user_totals
 from scoring.timeline import user_timeline
 
 LOCMEM = {
@@ -191,6 +196,55 @@ class IndexCacheTests(CanonMixin, TestCase):
 
 
 @override_settings(CACHES=LOCMEM)
+class OrphanPruneTests(CanonMixin, TestCase):
+    def setUp(self):
+        self._canon()
+
+    def test_delete_collection_prunes_only_the_newly_orphaned_film(self):
+        c1 = self.collection(self.movements, "C1")
+        c2 = self.collection(self.movements, "C2")
+        only_c1 = self.film("only")
+        shared = self.film("shared")
+        self.add(c1, only_c1)
+        self.add(c1, shared)
+        self.add(c2, shared)
+        CanonVersion.bump()
+        mutations.delete_collection(c1)
+        # only_c1 was in no other collection -> pruned; shared survives (still in c2)
+        self.assertFalse(Film.objects.filter(pk=only_c1.pk).exists())
+        self.assertTrue(Film.objects.filter(pk=shared.pk).exists())
+
+    def test_prune_orphan_films_removes_orphans_and_keeps_members(self):
+        c = self.collection(self.movements)
+        member = self.film("m")
+        self.add(c, member)
+        orphan = self.film("orphan")  # never added to any collection
+        CanonVersion.bump()
+        deleted, event = mutations.prune_orphan_films()
+        self.assertEqual(deleted, 1)
+        self.assertIsNone(event)  # nobody logged it -> no ledger event
+        self.assertFalse(Film.objects.filter(pk=orphan.pk).exists())
+        self.assertTrue(Film.objects.filter(pk=member.pk).exists())
+
+    def test_prune_rescores_a_user_who_logged_the_orphan(self):
+        c = self.collection(self.movements)
+        member = self.film("m")
+        self.add(c, member)
+        orphan = self.film("orphan")
+        CanonVersion.bump()
+        u = self.user("o@x.com")
+        mutations.log_film(u, member, Decimal("0.5"))
+        mutations.log_film(u, orphan, Decimal("0.5"))  # orphan worth base_z (1.0)
+        before = self.cache_total(u)
+        deleted, event = mutations.prune_orphan_films()
+        self.assertEqual(deleted, 1)
+        self.assertIsNotNone(event)  # a real user was affected -> ledger event
+        # the orphan's base_z came back off, and cache/ledger/live all agree
+        self.assertAlmostEqual(self.cache_total(u), before - 1.0, delta=TOL)
+        self.assert_invariant(u)
+
+
+@override_settings(CACHES=LOCMEM)
 class ServiceTests(CanonMixin, TestCase):
     def setUp(self):
         self._canon()
@@ -278,9 +332,10 @@ class ServiceTests(CanonMixin, TestCase):
         mutations.log_film(u, self.f2, Decimal("0.5"))  # completes m
         ev = mutations.delete_collection(self.m, actor=None)
         self.assertEqual(ev.kind, ScoreEvent.Kind.COLLECTION_DELETED)
-        self.assertAlmostEqual(
-            self.live(u), 2.0, delta=TOL
-        )  # 2 films now worth 1 each, no bonus
+        # f1 and f2 were ONLY in m, so deleting m orphans them -> they're pruned
+        # (an orphan must not exist); the user's logs cascade away, score -> 0.
+        self.assertFalse(Film.objects.filter(pk__in=[self.f1.pk, self.f2.pk]).exists())
+        self.assertAlmostEqual(self.live(u), 0.0, delta=TOL)
         self.assert_invariant(u)
 
     def test_weights_change_recalibrates_and_logs_event(self):
@@ -529,3 +584,20 @@ class ConcurrencyTests(CanonMixin, TransactionTestCase):
         out = StringIO()
         call_command("reconcile_ledger", "--fix", stdout=out)
         self.assertIn("0 drifted", out.getvalue())
+
+
+class FmtPointsTests(SimpleTestCase):
+    """The one canonical points/score formatter: two decimals + thousands sep."""
+
+    def test_thousands_separator_and_two_decimals(self):
+        self.assertEqual(fmt_points(1097.06), "1,097.06")
+        self.assertEqual(fmt_points(1234567.5), "1,234,567.50")
+
+    def test_small_values_keep_two_decimals_no_separator(self):
+        self.assertEqual(fmt_points(96), "96.00")
+        self.assertEqual(fmt_points(0), "0.00")
+        self.assertEqual(fmt_points(140.3), "140.30")
+
+    def test_accepts_decimal_and_string(self):
+        self.assertEqual(fmt_points(Decimal("1097.064")), "1,097.06")
+        self.assertEqual(fmt_points("2500"), "2,500.00")

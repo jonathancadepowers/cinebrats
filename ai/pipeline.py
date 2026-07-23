@@ -151,6 +151,8 @@ def _run_manual_ingest(orch_pk, lens_pk, name, synth):
         orch = Orchestration.objects.get(pk=orch_pk)
         lens = Lens.objects.get(pk=lens_pk)
         _resolve_and_create(orch, lens, name, synth)
+    except BuildCanceledError:
+        pass  # editor killed it; the FAILED status + cancel message already stand
     except Exception as exc:
         try:
             orch = Orchestration.objects.get(pk=orch_pk)
@@ -167,6 +169,8 @@ def _run_build(orch_pk, lens_pk, values):
         orch = Orchestration.objects.get(pk=orch_pk)
         lens = Lens.objects.get(pk=lens_pk)
         _build(orch, lens, values)
+    except BuildCanceledError:
+        pass  # editor killed it; the FAILED status + cancel message already stand
     except Exception as exc:
         try:
             orch = Orchestration.objects.get(pk=orch_pk)
@@ -384,6 +388,7 @@ def _resolve_and_create(orch, lens, name, synth):
     )
 
     # ---- Stage 4: create the collection ----
+    _bail_if_canceled(orch)  # last checkpoint — never create a collection after a kill
     _set_step(orch, "create", "running", detail="Saving the collection and its films…")
     try:
         with transaction.atomic():
@@ -685,7 +690,24 @@ def _clean_description_html(html):
 # ------------------------------------------------------- progress + terminal ---
 
 
+class BuildCanceledError(Exception):
+    """Raised inside a build thread when an editor has killed the job (its status
+    was flipped to FAILED from outside). Lets the thread unwind at the next stage
+    boundary instead of running to completion / creating a collection."""
+
+
+def _bail_if_canceled(orch):
+    """Re-read the row and abort the build if an editor killed it. Called at each
+    stage boundary — the honest limit is that a leg already parked in a long LLM
+    call only unwinds once that call returns (it can't be interrupted mid-flight),
+    but no collection is ever created after a kill."""
+    orch.refresh_from_db(fields=["status"])
+    if orch.status == Orchestration.Status.FAILED:
+        raise BuildCanceledError()
+
+
 def _set_status(orch, status):
+    _bail_if_canceled(orch)  # don't advance a job an editor just killed
     orch.status = status
     orch.save(update_fields=["status", "updated_at"])
 
@@ -725,6 +747,33 @@ _STALLED_MESSAGE = (
     "restarted mid-run (a deploy, or an edit that reloaded the dev server), which "
     "kills the background job. Nothing was saved — just start the build again."
 )
+
+_CANCELED_MESSAGE = (
+    "This build was cancelled by an editor. Its worker stops at the next stage "
+    "boundary and no collection is created — just start the build again if you "
+    "still want it. (A leg already deep in a long model call keeps running until "
+    "that call returns, but it can no longer produce a collection.)"
+)
+
+
+def cancel_build(pk):
+    """Kill a running collection-build: flip its non-terminal status to FAILED so
+    the worker thread unwinds at its next checkpoint (see ``_bail_if_canceled``)
+    and the UI stops spinning immediately. No-op (returns False) if the build is
+    already terminal. Returns True if it cancelled a live build."""
+    orch = Orchestration.objects.filter(
+        pk=pk, status__in=_NON_TERMINAL_STATUSES
+    ).first()
+    if orch is None:
+        return False
+    for s in orch.progress or []:
+        if s.get("state") == "running":
+            s["state"] = "error"
+            s["detail"] = "Cancelled by an editor."
+    orch.status = Orchestration.Status.FAILED
+    orch.error = _CANCELED_MESSAGE
+    orch.save(update_fields=["progress", "status", "error", "updated_at"])
+    return True
 
 
 def reap_stalled_builds(pk=None):

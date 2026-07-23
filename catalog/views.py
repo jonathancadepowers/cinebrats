@@ -24,6 +24,7 @@ from accounts.models import RATING_MAX, RATING_MIN, Goal, UserFilm
 from scoring.scoring import (
     catalog_index,
     collection_worth,
+    fmt_points,
     goal_progress,
     points_to_finish,
     user_numbers,
@@ -208,6 +209,15 @@ class DecoDemoView(TemplateView):
 
 _LENS_ORDER = {"lists": 0, "movements": 1, "auteurs": 2, "genres": 3, "periods": 4}
 
+
+def _collection_sort_name(name, lens_slug):
+    """The key a collection sorts by: an Auteur's name IS a director, so sort by
+    LAST name; everything else sorts by its full name. Case-insensitive."""
+    if lens_slug == "auteurs" and name.split():
+        return name.split()[-1].lower()
+    return name.lower()
+
+
 # One signature color per Lens (drawn from the spectrum palette), used wherever
 # a Lens is shown as a name-chip.
 _LENS_COLORS = {
@@ -362,7 +372,7 @@ class DiscoverView(TemplateView):
                 "year": f.release_date.year if f.release_date else "",
                 "centrality": cent_map.get(f.id, 1),
                 "desc": (m.justification or "").strip() or f.overview,
-                "points": f"{idx['value'].get(f.id, 0.0):.2f}",
+                "points": fmt_points(idx["value"].get(f.id, 0.0)),
                 "tmdb_url": f.tmdb_url,
                 "reviews_url": f.reviews_url,
                 "trailer_url": f.trailer_search_url,
@@ -400,7 +410,7 @@ class DiscoverView(TemplateView):
                     "pct": round(100 * seen_ct / total) if total else 0,
                     "film": _film_payload(rec_m.film, rec_m) if rec_m else None,
                     "films": [str(m.film_id) for m in ordered],
-                    "earned": f"{earned:.2f}",
+                    "earned": fmt_points(earned),
                 }
             goal_recs = {
                 str(pk): {"name": r["name"], "slug": r["slug"], "films": r["films"]}
@@ -509,7 +519,7 @@ class DiscoverView(TemplateView):
                             "year": f.release_date.year,
                             "centrality": cent_map.get(m.film_id, 1),
                             "desc": (m.justification or "").strip() or f.overview,
-                            "points": f"{idx['value'].get(f.id, 0.0):.2f}",
+                            "points": fmt_points(idx["value"].get(f.id, 0.0)),
                             "poster_url": f.poster_url,
                             "tmdb_url": f.tmdb_url,
                             "reviews_url": f.reviews_url,
@@ -645,9 +655,9 @@ class DiscoverView(TemplateView):
                         # for an Auteur (its name IS a director), the full name otherwise.
                         "decades": sorted({(y // 10) * 10 for y in years}),
                         "completed": seen_n == len(tiles) and seen_n > 0,
-                        "sort_name": (
-                            col.name.split()[-1] if is_auteur else col.name
-                        ).lower(),
+                        "sort_name": _collection_sort_name(
+                            col.name, "auteurs" if is_auteur else ""
+                        ),
                         "min_year": min(years) if years else 0,
                         "max_year": max(years) if years else 0,
                         "is_spine": col.is_spine,  # pinned first in its lens
@@ -735,7 +745,7 @@ class DiscoverView(TemplateView):
                     "year": f.release_date.year,
                     "centrality": cent_map.get(f.id, 1),
                     "desc": f.overview,
-                    "points": f"{idx['value'].get(f.id, 0.0):.2f}",
+                    "points": fmt_points(idx["value"].get(f.id, 0.0)),
                     "poster_url": f.poster_url,
                     "tmdb_url": f.tmdb_url,
                     "reviews_url": f.reviews_url,
@@ -770,7 +780,9 @@ class DiscoverView(TemplateView):
                 {"year": y, "films": fs} for y, fs in sorted(by_year_full.items())
             ]
             # aggregate points across every film in the decade
-            d["points_total"] = f"{sum(float(t['points']) for t in d['films']):.2f}"
+            d["points_total"] = fmt_points(
+                sum(float(str(t["points"]).replace(",", "")) for t in d["films"])
+            )
             d["spark"] = [
                 {
                     "year": y,
@@ -797,7 +809,7 @@ class DiscoverView(TemplateView):
                 "all_directors": directors,
                 "collection_count": Collection.objects.count(),
                 "film_count": film_count,
-                "max_points": f"{max_score:.2f}",
+                "max_points": fmt_points(max_score),
                 "collections_completed": collections_completed,
                 "lens_blocks": lens_blocks,
                 "show_canon_filter": show_canon_filter,
@@ -807,7 +819,7 @@ class DiscoverView(TemplateView):
                 "random_pool": random_pool,
                 "seen_count": seen_count,
                 "not_yet_seen": film_count - seen_count,
-                "points_to_earn": f"{max_score - seen_score:.2f}",
+                "points_to_earn": fmt_points(max_score - seen_score),
                 "goal_progress": goal_progress,
                 "goal_columns": goal_columns,
                 "goals_desc": goals_desc,
@@ -937,21 +949,26 @@ def unlog_film(request, film_id):
 
 
 def _logger_collections(film_ids):
-    """{film_id: ["Name (LensSingular)", ...]} for the given films — the real
-    (non-honorable-mention) memberships, for the Logger info panel."""
-    m = defaultdict(list)
+    """(names, ids) for the given films — the real memberships. ``names`` is
+    ``{film_id: ["Name (LensSingular)", ...]}`` for the Logger info panel; ``ids``
+    is ``{film_id: [collection_id, ...]}`` so the client can deplete the right
+    collections as films are logged/dismissed (the "exhausted" dropdown state)."""
+    names, ids = defaultdict(list), defaultdict(list)
     for cf in CollectionFilm.objects.filter(film_id__in=list(film_ids)).select_related(
         "collection", "collection__lens"
     ):
         lens = cf.collection.lens.name
         sing = lens[:-1] if lens.endswith("s") else lens
-        m[cf.film_id].append(f"{cf.collection.name} ({sing})")
-    return m
+        names[cf.film_id].append(f"{cf.collection.name} ({sing})")
+        ids[cf.film_id].append(cf.collection_id)
+    return names, ids
 
 
-def _modal_payload(f, idx, coll_map, rating="", seen=False):
+def _modal_payload(f, idx, coll_map, rating="", seen=False, coll_ids=None):
     """Full per-film dict — everything the drag info panel AND the shared film
-    modal need (so a logged film can open the standard modal)."""
+    modal need (so a logged film can open the standard modal). ``coll_ids`` (when
+    given) adds the film's collection PKs, letting the Logger deplete collections
+    toward the "exhausted" dropdown state."""
     names = coll_map.get(f.id, [])
     return {
         "film_id": f.id,
@@ -961,7 +978,7 @@ def _modal_payload(f, idx, coll_map, rating="", seen=False):
         "director": f.director or "",
         "country": f.country or "",
         "year": f.release_date.year if f.release_date else "",
-        "points": f"{idx['value'].get(f.id, 0.0):.2f}",
+        "points": fmt_points(idx["value"].get(f.id, 0.0)),
         "desc": (f.overview or "").strip(),
         "tmdb_url": f.tmdb_url,
         "reviews_url": f.reviews_url,
@@ -970,14 +987,15 @@ def _modal_payload(f, idx, coll_map, rating="", seen=False):
         "watch_url": f.watch_url,
         "collections": names,
         "collections_json": json.dumps(names, ensure_ascii=False),
+        "collection_ids": (coll_ids or {}).get(f.id, []),
         "rating": str(rating) if rating != "" else "",
         "seen": seen,
     }
 
 
-def _logger_payload(films, idx, coll_map):
+def _logger_payload(films, idx, coll_map, coll_ids=None):
     """The per-film dicts for the pool (Section 1) — unseen films."""
-    return [_modal_payload(f, idx, coll_map) for f in films]
+    return [_modal_payload(f, idx, coll_map, coll_ids=coll_ids) for f in films]
 
 
 def _pick_unseen(user, n, collection_id=None, exclude_ids=()):
@@ -1017,8 +1035,8 @@ class LoggerView(TemplateView):
         ctx = super().get_context_data(**kwargs)
         idx = catalog_index()
         films = _pick_unseen(self.request.user, self.POOL)
-        coll_map = _logger_collections([f.id for f in films])
-        pool = _logger_payload(films, idx, coll_map)
+        coll_map, coll_ids = _logger_collections([f.id for f in films])
+        pool = _logger_payload(films, idx, coll_map, coll_ids)
         ctx["pool_films"] = pool
         ctx["pool_json"] = mark_safe(json.dumps(pool, ensure_ascii=False))
         ctx["pool_size"] = self.POOL
@@ -1026,7 +1044,10 @@ class LoggerView(TemplateView):
         # ordered Lists → Movements → Auteurs (the canonical lens order).
         colls = sorted(
             Collection.objects.select_related("lens").all(),
-            key=lambda c: (_LENS_ORDER.get(c.lens.slug, 9), c.name),
+            key=lambda c: (
+                _LENS_ORDER.get(c.lens.slug, 9),
+                _collection_sort_name(c.name, c.lens.slug),
+            ),
         )
         lens_groups = []
         for lens_name, items in groupby(colls, key=lambda c: c.lens.name):
@@ -1043,11 +1064,24 @@ class LoggerView(TemplateView):
             .select_related("film")
             .order_by("-created_at")
         )
-        lcoll = _logger_collections([uf.film_id for uf in logged])
+        seen_ids = {uf.film_id for uf in logged}
+        lcoll, lcoll_ids = _logger_collections([uf.film_id for uf in logged])
         ctx["logged_films"] = [
-            _modal_payload(uf.film, idx, lcoll, rating=uf.rating, seen=True)
+            _modal_payload(
+                uf.film, idx, lcoll, rating=uf.rating, seen=True, coll_ids=lcoll_ids
+            )
             for uf in logged
         ]
+        # Per-collection count of films this user hasn't yet seen — the starting
+        # point for the dropdown's "exhausted" state. The client decrements a
+        # collection as its films are logged or dismissed this session; at 0 the
+        # option is crossed out and disabled. Cheap: one pass over all memberships.
+        remaining = defaultdict(int)
+        for cid, fid in CollectionFilm.objects.values_list("collection_id", "film_id"):
+            if fid not in seen_ids:
+                remaining[cid] += 1
+        # every collection in the dropdown gets an entry (0 if fully seen)
+        ctx["collection_remaining"] = {c.id: remaining.get(c.id, 0) for c in colls}
         # the film modal's rating slider needs the user's overall average
         agg = UserFilm.objects.filter(user=self.request.user).aggregate(
             n=Count("id"), a=Avg("rating")
@@ -1070,8 +1104,8 @@ def logger_films(request):
     exclude = [int(x) for x in request.GET.getlist("exclude") if x.isdigit()]
     idx = catalog_index()
     films = _pick_unseen(request.user, n, collection_id, exclude)
-    coll_map = _logger_collections([f.id for f in films])
-    return JsonResponse({"films": _logger_payload(films, idx, coll_map)})
+    coll_map, coll_ids = _logger_collections([f.id for f in films])
+    return JsonResponse({"films": _logger_payload(films, idx, coll_map, coll_ids)})
 
 
 # --- Collection page prototype (/lab/) -------------------------------------
@@ -1167,7 +1201,7 @@ class LabView(TemplateView):
                 "filter_decades": decades,
                 "seen_count": seen_count,
                 "unseen_count": len(memberships) - seen_count,
-                "points_to_gain": f"{points_to_gain:.2f}",
+                "points_to_gain": fmt_points(points_to_gain),
             }
         )
         return ctx

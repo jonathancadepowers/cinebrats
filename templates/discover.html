@@ -144,6 +144,11 @@
   .cfilter__clear:hover{color:var(--accent);opacity:1}
   .cfilter__clear svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
   .coll.is-filtered-out{display:none}
+  .colls__empty{margin:0;padding:.4rem 0 .2rem;font-size:.95rem;line-height:1.6;color:var(--ink-2)}
+  .colls__empty[hidden]{display:none}
+  .colls__empty-link{border:0;background:none;padding:0;font:inherit;color:var(--accent);
+    cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+  .colls__empty-link:hover{opacity:.8}
   /* Collection spotlight — one not-yet-completed collection featured at the top of
      a big lens box, re-picked each page load, to pull the user toward something new. */
   /* All Films timeline: chronological, bracketed by decade, with a left spine */
@@ -886,6 +891,7 @@
         </div>
       </details>
       {% endfor %}
+      <p class="colls__empty" data-colls-empty hidden>No collections here match the current filter. <button type="button" class="colls__empty-link" data-cf-reopen>Adjust the filter</button> to bring them back.</p>
     </div>
     {% endif %}
   </details>
@@ -1902,10 +1908,17 @@ window.CBToast = (function(){
       card.classList.toggle('is-filtered-out', !ok);
     });
     if (dot) dot.hidden = !anyActive();
-    // sort each lens's collections within its own container
+    // sort each lens's collections within its own container, and show an
+    // empty-state message in any lens whose collections are all filtered out.
     lists.forEach(function(list){
-      Array.prototype.slice.call(list.querySelectorAll(':scope > .coll'))
-        .sort(cmp).forEach(function(card){ list.appendChild(card); });
+      var kids = Array.prototype.slice.call(list.querySelectorAll(':scope > .coll'));
+      kids.sort(cmp).forEach(function(card){ list.appendChild(card); });
+      var empty = list.querySelector('[data-colls-empty]');
+      if (empty){
+        var anyVisible = kids.some(function(c){ return !c.classList.contains('is-filtered-out'); });
+        empty.hidden = anyVisible;
+        list.appendChild(empty);   // keep the message last, after the sorted cards
+      }
     });
   }
 
@@ -1933,6 +1946,18 @@ window.CBToast = (function(){
     cf.querySelectorAll('.cfilter__chip.is-on').forEach(function(c){ c.classList.remove('is-on'); });
     if (hideDone) hideDone.checked = false;
     apply();
+  });
+
+  // the empty-state links reopen the filter so users can adjust it
+  lists.forEach(function(list){
+    var link = list.querySelector('[data-cf-reopen]');
+    if (!link) return;
+    link.addEventListener('click', function(e){
+      e.preventDefault(); e.stopPropagation();
+      setOpen(true);
+      var first = pop.querySelector('.cfilter__opt, .cfilter__chip, input, button');
+      if (first) first.focus();
+    });
   });
 
   function setOpen(open){ pop.hidden = !open; toggle.setAttribute('aria-expanded', open ? 'true' : 'false'); }

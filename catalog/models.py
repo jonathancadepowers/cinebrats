@@ -60,6 +60,11 @@ class Collection(models.Model):
     # have this set (enforced below); scoring gives spine membership a premium.
     is_spine = models.BooleanField(default=False)
 
+    # When this collection was first added to the site (UTC, presentation-only —
+    # never a scoring input). Backfilled for pre-existing rows from their earliest
+    # film membership (see migration), falling back to the migration time.
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
     def save(self, *args, **kwargs):
         # Mint the mosaic once, when a collection first gets a slug and has no
         # art yet. Idempotent: once stored, never regenerated.

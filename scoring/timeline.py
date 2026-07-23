@@ -11,6 +11,7 @@ from decimal import Decimal
 from django.urls import reverse
 
 from .models import ScoreEvent
+from .scoring import fmt_points
 
 PER_PAGE = 20
 
@@ -62,33 +63,29 @@ def _label(ev):
     }.get(ev.kind, ev.get_kind_display())
 
 
-def _editorial_info(kind, ev, delta):
-    """A one-sentence explanation of an editorial (site-driven) event and how it
-    moved the user's score — for the per-row info icon. "" for user events."""
+def _editorial_info(kind, delta):
+    """A short explanation of an editorial (site-driven) row and how it moved the
+    user's score — for the per-row info icon. "" for user events. Deliberately
+    names no collection: a row can bundle several same-day changes of one kind."""
     if kind not in _EDITORIAL:
         return ""
     K = ScoreEvent.Kind
-    d = ev.detail or {}
-    coll = (
-        d.get("collection")
-        or (ev.collection.name if ev.collection_id and ev.collection else None)
-        or "this collection"
-    )
+    # No collection names here: a single row can bundle several same-day editorial
+    # changes (see the "and N more" list), so naming just one would be misleading.
     base = {
         K.MEMBERSHIP_ADDED: (
-            f"“{coll}” was added to the canon by an editor. Films in it you'd "
-            "already seen began counting toward your score."
-            if d.get("created")
-            else f"A film was added to “{coll}”, changing its size — which shifts "
-            "the value of every film in it."
+            "An editor added to the canon. A film is only ever counted once toward "
+            "your score — one you'd already seen becomes worth a little more when it "
+            "joins another collection (each extra membership adds less than the last), "
+            "and completing a collection adds a separate bonus on top."
         ),
         K.MEMBERSHIP_REMOVED: (
-            f"A film was removed from “{coll}”, changing its size and the value of "
-            "its remaining films."
+            "An editor removed films from the canon's collections, which changes "
+            "those collections' sizes and slightly re-weights the films still in them."
         ),
         K.COLLECTION_DELETED: (
-            f"“{coll}” was removed from the canon, so the points it contributed "
-            "came off your score."
+            "An editor removed one or more collections from the canon, so the points "
+            "their memberships and completion had contributed came back off your score."
         ),
         K.WEIGHTS_CHANGED: (
             "The scoring formula was recalibrated by an editor, so every score "
@@ -98,7 +95,8 @@ def _editorial_info(kind, ev, delta):
             "A routine reconciliation corrected your score to match the current canon."
         ),
     }.get(kind, "An editorial change to the canon updated your score.")
-    return f"{base} Net effect on your score: {float(delta):+.2f} points."
+    sign = "+" if float(delta) >= 0 else ""  # fmt_points supplies a minus for negatives
+    return f"{base} Net effect on your score: {sign}{fmt_points(delta)} points."
 
 
 # Verb prefix per event kind — the row reads "Verb: title · title …".
@@ -220,13 +218,13 @@ def user_timeline(user, page=1, per_page=PER_PAGE):
                 "items": item_links,
                 "more_count": more_count,
                 "more_titles": more_titles,
-                "beg": f"{beg_score:.2f}",
-                "new": f"{new_score:.2f}",
+                "beg": fmt_points(beg_score),
+                "new": fmt_points(new_score),
                 "when": date_,
                 "positive": delta >= 0,
                 "count": len(its),
                 # Explanatory tooltip text — only editorial rows get one.
-                "info": _editorial_info(kind, newest.event, delta),
+                "info": _editorial_info(kind, delta),
             }
         )
 

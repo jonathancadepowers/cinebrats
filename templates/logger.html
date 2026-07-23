@@ -137,6 +137,9 @@
     font-size:.9rem;color:var(--ink);background:none;border:0;border-radius:6px;padding:.44rem .6rem;
     cursor:pointer;transition:background-color .12s}
   .lg-dd__opt:hover{background:rgba(26,23,18,.06)}
+  /* a collection whose films are all seen/dismissed: crossed out, not selectable */
+  .lg-dd__opt.is-exhausted{text-decoration:line-through;color:rgba(26,23,18,.34);cursor:default}
+  .lg-dd__opt.is-exhausted:hover{background:none}
   .lg-dd__opt.is-selected{background:rgba(28,110,98,.1);color:var(--goal);font-weight:600}
   .lg-dd__opt.is-selected::after{content:'✓';margin-left:auto;padding-left:.7rem;color:var(--goal)}
 
@@ -357,6 +360,7 @@
 </div>
 
 <script id="lg-pool-data" type="application/json">{{ pool_json }}</script>
+{{ collection_remaining|json_script:"lg-collremaining" }}
 <script src="{% static 'js/interact.min.js' %}"></script>
 <script>
 (function(){
@@ -388,6 +392,50 @@
   }
   function excludeShown(p){ for (var k in shown) p.append('exclude', k); }
   remember(pool);
+
+  // Per-collection count of films the user hasn't seen yet (keyed by collection
+  // id, as a string). A collection hits 0 once its films are all seen or dismissed
+  // this session -> its dropdown option is crossed out and made unselectable.
+  var remaining = Object.create(null);
+  try {
+    var _rm = JSON.parse(document.getElementById('lg-collremaining').textContent) || {};
+    for (var _k in _rm) remaining[String(_k)] = _rm[_k];
+  } catch (e) {}
+  // dir = -1 when a film leaves the pool (logged or dismissed); +1 to restore (undo)
+  function deplete(film, dir){
+    if (!film) return;
+    var ids = film.collection_ids || [];
+    for (var i = 0; i < ids.length; i++){
+      var key = String(ids[i]);
+      remaining[key] = Math.max(0, (remaining[key] || 0) + dir);
+    }
+    refreshExhausted();
+  }
+  function refreshExhausted(){
+    var curDry = false;
+    document.querySelectorAll('.lg-dd__opt[data-dd-opt]').forEach(function(o){
+      var id = o.getAttribute('data-dd-opt');
+      if (!id) return;                       // "All films" is never exhausted
+      var dry = (remaining[id] || 0) <= 0;
+      o.classList.toggle('is-exhausted', dry);
+      o.disabled = dry;                       // not selectable (no click / no focus)
+      if (dry && id === filterValue()) curDry = true;
+    });
+    // if the collection currently on screen just ran dry, fall back to All films
+    if (curDry) selectFilter('', 'All films');
+  }
+  // select a dropdown option programmatically (id "" = All films), then refetch
+  function selectFilter(id, label){
+    filterEl.dataset.value = id;
+    document.querySelectorAll('.lg-dd__opt').forEach(function(o){
+      var on = (o.getAttribute('data-dd-opt') || '') === id;
+      o.classList.toggle('is-selected', on);
+      o.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var lbl = filterEl.querySelector('[data-dd-label]');
+    if (lbl && label != null) lbl.textContent = label;
+    applyFilter();
+  }
 
   // ---- helpers ----------------------------------------------------------
   function csrf(){ var m = document.cookie.match(/csrftoken=([^;]+)/); return m ? m[1] : ''; }
@@ -433,8 +481,10 @@
     });
   }
 
+  // parse a score/points string, tolerating the thousands separators we render (1,097.06)
+  function scoreNum(s){ return parseFloat(String(s).replace(/,/g, '')); }
   // authoritative current Cinephilia Score, so we can show the per-rating delta
-  var curScore = parseFloat((document.querySelector('.scoreband .val') || {}).textContent) || 0;
+  var curScore = scoreNum((document.querySelector('.scoreband .val') || {}).textContent) || 0;
 
   // "Films You've Logged" list — most recent first; kept live without a reload
   var loggedEl = document.querySelector('[data-logged]');
@@ -490,7 +540,7 @@
   document.addEventListener('cb:film-unlogged', function(e){
     var d = e.detail || {}, j = d.resp || {};
     removeLogged(d.filmId);
-    var ns = parseFloat(j.score); if (!isNaN(ns)) curScore = ns;
+    var ns = scoreNum(j.score); if (!isNaN(ns)) curScore = ns;
     // keep the onboarding counter live (seen_count is authoritative; fall back to -1)
     onbCount = (j.seen_count != null) ? j.seen_count : Math.max(0, onbCount - 1);
     onbRender();
@@ -741,6 +791,7 @@
     if (suf) suf.textContent = done ? 'ranked' : '/ 10';
   }
   onbRender();
+  refreshExhausted();   // cross out any already-completed collections at load
 
   // center the pane content in the space BELOW the strip: padding-top = strip
   // height + the box's bottom padding (24px), so justify-content:center lands the
@@ -796,11 +847,12 @@
       if (!j || !j.ok){
         cardEl.classList.remove('is-dragging'); pane('idle'); return;   // restore on failure
       }
-      var newScore = parseFloat(j.score);
+      var newScore = scoreNum(j.score);
       if (!isNaN(newScore)) curScore = newScore;
       var delta = isNaN(newScore) ? 0 : Math.max(0, newScore - oldScore);
       if (window.CBScore) CBScore.roll(j.score, j.pct);   // glow + fireworks (score rose) handled centrally
       if (idx>-1) pool.splice(idx,1);
+      deplete(rated, -1);                          // a seen film exhausts its collections
       onbCount += 1; onbRender();
       applyOnbState(j.onboarding_state);          // live 1 -> 2 when crossing 10 films
       render();                                   // pool now short one
@@ -830,10 +882,11 @@
     post('/films/'+ctx.ratedId+'/unlog/', {}, function(j){
       undoBtn.disabled = false;
       if (!j || !j.ok) return;
-      var ns = parseFloat(j.score); if (!isNaN(ns)) curScore = ns;
+      var ns = scoreNum(j.score); if (!isNaN(ns)) curScore = ns;
       onbCount = Math.max(0, onbCount - 1); onbRender();
       applyOnbState(j.onboarding_state);          // live 2 -> 1 if this drops below 10
       removeLogged(ctx.ratedId);
+      deplete(ctx.rated, +1);                     // un-logging restores its collections
       if (window.CBScore) CBScore.roll(j.score, j.pct);
       // pull the replacement back out, restore the rated film to its slot
       if (ctx.replacement){ var ri = poolIndex(ctx.replacement.film_id); if (ri>-1) pool.splice(ri,1); }
@@ -851,6 +904,9 @@
     if (!card) return;
     var id = card.dataset.filmId, idx = poolIndex(id);
     if (idx < 0) return;
+    // a dismissed film won't be shown again this session, so it exhausts its
+    // collections just like a seen one.
+    deplete(pool[idx], -1);
     // already in `shown` (it was on screen), so the replacement fetch below
     // won't bring it back — and it won't reappear on a later refresh either.
     slot.classList.add('lg-slot--leave');

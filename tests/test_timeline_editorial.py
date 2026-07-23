@@ -39,6 +39,8 @@ def test_editorial_row_has_info_user_row_does_not(member):
         by_node.setdefault(r["node"], []).append(r)
 
     editorial = by_node["editorial"][0]
-    assert "French New Wave" in editorial["info"]  # names what happened
-    assert "+3.00" in editorial["info"]  # spells out the score impact
+    # The info NEVER names a collection — a row can bundle several same-day changes.
+    assert "French New Wave" not in editorial["info"]
+    assert "counted once" in editorial["info"]  # the key mechanic is spelled out
+    assert "+3.00" in editorial["info"]  # spells out the score impact (signed)
     assert by_node["log"][0]["info"] == ""  # user events carry no info text

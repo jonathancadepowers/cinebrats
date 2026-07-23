@@ -231,6 +231,14 @@ def goal_progress(user, seen=None):
     return f"{round(100 * len(goal_film_ids & seen) / len(goal_film_ids))}%"
 
 
+def fmt_points(x):
+    """The one canonical way to render a points/score figure for display: always
+    two decimal places, with a thousands separator every three digits
+    (e.g. ``1,097.06``, ``96.00``). Presentation-only — computation keeps full
+    precision. Route every user-visible points/score string through this."""
+    return f"{float(x):,.2f}"
+
+
 def user_score(user):
     """(score_float, pct_int) — the live Cinephilia Score and its share of max."""
     t = user_totals(user)
@@ -310,12 +318,12 @@ def user_numbers(user):
     seen = _seen_ids(user)
     t = user_totals(user, idx, seen)
     return {
-        "score": f"{t['score']:.2f}",
+        "score": fmt_points(t["score"]),
         "pct": t["pct"],
         "seen_count": t["seen_count"],
         "not_seen": t["not_seen"],
         "collections_completed": t["collections_completed"],
-        "points_left": f"{t['points_left']:.2f}",
+        "points_left": fmt_points(t["points_left"]),
         "goal_progress": goal_progress(user, seen),
     }
 
@@ -338,7 +346,7 @@ def example_values():
     w = ScoringWeightsVersion.current()
 
     def fmt(x):
-        return f"{x:.2f}"
+        return fmt_points(x)
 
     def size(c):
         return c.memberships.count() if c else 0

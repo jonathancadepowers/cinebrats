@@ -17,8 +17,8 @@
             <th>Name</th>
             <th>Lens</th>
             <th>Slug</th>
-            <th>Description</th>
-            <th class="text-end">Films</th>
+            <th>Added</th>
+            <th class="text-end px-4">Films</th>
             <th class="text-end">Actions</th>
           </tr>
         </thead>
@@ -28,13 +28,13 @@
             <td>
               <a href="{% url 'siteadmin:collection_build' b.pk %}" class="text-decoration-none fw-semibold">{{ b.name }}</a>
               <span class="badge text-bg-warning ms-2">
-                <span class="spinner-border spinner-border-sm align-middle" style="width:.65rem;height:.65rem;border-width:.12em"></span> Processing
+                <span class="spinner-border spinner-border-sm align-middle" style="width:.65rem;height:.65rem;border-width:.12em"></span> {{ b.status_display }}…
               </span>
             </td>
             <td><span class="badge text-bg-light border">{{ b.lens }}</span></td>
             <td class="text-secondary">—</td>
-            <td class="small text-secondary">{{ b.status_display }}…</td>
-            <td class="text-end text-secondary">—</td>
+            <td class="text-secondary">—</td>
+            <td class="text-end text-secondary px-4">—</td>
             <td class="text-end"><a href="{% url 'siteadmin:collection_build' b.pk %}" class="btn btn-sm btn-outline-secondary">View</a></td>
           </tr>
           {% endfor %}
@@ -47,8 +47,8 @@
             <td><a href="{% url 'siteadmin:collection_edit' c.pk %}" class="text-decoration-none fw-semibold">{{ c.name }}</a></td>
             <td><span class="badge text-bg-light border">{{ c.lens.name }}</span></td>
             <td><code>{{ c.slug }}</code></td>
-            <td class="small text-secondary">{{ c.short_description|default:c.description|truncatechars:80 }}</td>
-            <td class="text-end">{{ c.nfilm }}</td>
+            <td class="small text-secondary"><time datetime="{{ c.created_at|date:'c' }}" data-localtime="date">{{ c.created_at|date:"M j, Y" }}</time></td>
+            <td class="text-end px-4">{{ c.nfilm }}</td>
             <td class="text-end">
               <div class="d-inline-flex gap-2">
                 <a href="{% url 'siteadmin:collection_edit' c.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>

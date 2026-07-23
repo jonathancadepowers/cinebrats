@@ -246,14 +246,16 @@
   // never call CBFireworks.burst() directly from a caller.
   window.CBScore = (function(){
     var raf = null;
-    function fmt(n){ return (Math.max(0, n)).toFixed(2); }
+    // two-decimals + a thousands separator every three digits (e.g. 1,097.06)
+    function fmt(n){ return Math.max(0, n).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+    function num(s){ return parseFloat(String(s).replace(/,/g, '')); }   // tolerate the commas fmt() adds
     function roll(score, pct){
       var band = document.querySelector('.scoreband');
       var v = document.querySelector('.scoreband .val');
       var p = document.querySelector('.scoreband .pct');
       if (!v || score == null) return;
-      var target = parseFloat(score);
-      var start = parseFloat(v.textContent);
+      var target = num(score);
+      var start = num(v.textContent);
       if (isNaN(start)) start = target;
       if (p && pct != null){ var ps = String(pct); if (!/%$/.test(ps)) ps += '%'; p.textContent = ps; }
       // glow/swell — ALWAYS, whether the score rose or fell (reuses .is-bump)

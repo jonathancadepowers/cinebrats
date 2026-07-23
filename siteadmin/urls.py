@@ -52,6 +52,11 @@ urlpatterns = [
         views.collection_build_status,
         name="collection_build_status",
     ),
+    path(
+        "collections/build/<int:pk>/kill/",
+        views.collection_build_kill,
+        name="collection_build_kill",
+    ),
     path("collections/<int:pk>/", views.collection_form, name="collection_edit"),
     path(
         "collections/<int:pk>/delete/",

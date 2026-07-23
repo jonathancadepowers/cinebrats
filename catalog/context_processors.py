@@ -37,7 +37,7 @@ def top_bar(request):
     current catalog maximum), avatar initials, and the decorative barcode.
     Available on every page so any template extending base.html renders the bar.
     """
-    from scoring.scoring import catalog_stats, user_score
+    from scoring.scoring import catalog_stats, fmt_points, user_score
 
     user = getattr(request, "user", None)
     authed = bool(user and user.is_authenticated)
@@ -51,9 +51,9 @@ def top_bar(request):
     parts = [p for p in name.replace("@", " ").replace(".", " ").split() if p]
     ctx.update(
         {
-            "user_score": f"{score:.2f}",
+            "user_score": fmt_points(score),
             "user_pct": f"{pct}%",
-            "user_max": f"{max_score:.2f}",
+            "user_max": fmt_points(max_score),
             "user_initials": "".join(p[0] for p in parts[:2]).upper() or "?",
         }
     )
