@@ -151,6 +151,22 @@
     text-transform:uppercase;letter-spacing:.16em;line-height:1;font-size:.58rem;
     color:var(--canvas);background:var(--ink);padding:calc(.32rem + 2px) .52rem;border-radius:0}
   .favbox__ico{flex:0 0 auto;width:11px;height:11px}
+  /* Decade-coverage heatmap: one cell per decade, filled by the share of that
+     decade's canon films seen (a "seen" green ramp); empty cells = no canon
+     films from that decade. Minimal, horizontal, hover for the exact %. */
+  .cov{margin-top:1.2rem}
+  .cov__row{display:flex;gap:3px}
+  .cov__cell{flex:1 1 0;height:42px;border-radius:3px;--cov-c:#1c6e62;outline:none;
+    background:color-mix(in srgb, var(--cov-c) calc(var(--i,0) * 1%), var(--hair));
+    transition:transform .12s ease,box-shadow .12s ease}
+  .cov__cell:hover,.cov__cell:focus-visible{transform:translateY(-3px);
+    box-shadow:0 3px 11px rgba(26,23,18,.15)}
+  .cov__cell--empty{background:transparent;box-shadow:inset 0 0 0 1px var(--hair)}
+  .cov__cell--empty:hover,.cov__cell--empty:focus-visible{
+    box-shadow:inset 0 0 0 1px var(--faint),0 3px 11px rgba(26,23,18,.08)}
+  .cov__labels{display:flex;gap:3px;margin-top:.45rem}
+  .cov__lbl{flex:1 1 0;text-align:center;font-family:var(--mono);font-size:.55rem;
+    letter-spacing:.03em;color:var(--ink-2);opacity:.72}
   /* two columns: items 1–5 left, 6–10 right */
   .toplist{list-style:none;margin:1.3rem 0 0;padding:0;display:grid;
     grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);
@@ -418,6 +434,24 @@
       </div>
     </div>
   </div>
+
+  {% if decade_coverage %}
+  {# outside #live-rest, but re-rendered on log/unlog via its own id (see refresh) #}
+  <section class="favs" id="live-decades">
+    <div class="favbox">
+      <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 .5a.5.5 0 0 0-1 0V1H2a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2h-1V.5a.5.5 0 0 0-1 0V1H4zM1 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v1H1z"/></svg>Decades Explored</p>
+      <span class="box-info" data-tip="{% if is_owner %}The share of each decade's canon films I've seen — darker = better explored, faint = untouched. Hover a decade for the exact percentage.{% else %}The share of each decade's canon films seen — darker = better explored, faint = untouched. Hover a decade for the exact percentage.{% endif %}" tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
+      <div class="cov">
+        <div class="cov__row">
+          {% for d in decade_coverage %}<span class="cov__cell{% if d.pct is None %} cov__cell--empty{% endif %}"{% if d.pct is not None %} style="--i:{{ d.pct }}"{% endif %} tabindex="0" data-tip="{% if d.pct is None %}No films{% else %}{{ d.pct }}% of films seen{% endif %}"></span>{% endfor %}
+        </div>
+        <div class="cov__labels">
+          {% for d in decade_coverage %}<span class="cov__lbl">{% if forloop.first or forloop.last %}{{ d.label }}{% else %}{{ d.yy }}s{% endif %}</span>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
 
   <section class="favs">
     <div class="favbox">
@@ -716,7 +750,7 @@
       .then(function(r){ return r.text(); })
       .then(function(html){
         var doc = new DOMParser().parseFromString(html, 'text/html');
-        ['live-top', 'live-rest'].forEach(function(id){
+        ['live-top', 'live-decades', 'live-rest'].forEach(function(id){
           var fresh = doc.getElementById(id), live = document.getElementById(id);
           if (fresh && live) live.innerHTML = fresh.innerHTML;
         });

@@ -505,12 +505,16 @@ class TimelineTests(CanonMixin, TestCase):
             d = timezone.now() - timedelta(days=i)
             ScoreEventItem.objects.filter(pk=it.pk).update(created_at=d)
             ScoreEvent.objects.filter(pk=it.event_id).update(created_at=d)
+        # ten rows per page (25 rows -> 10 + 10 + 5)
         rows1, more1 = user_timeline(self.u, page=1)
-        self.assertEqual(len(rows1), 20)
+        self.assertEqual(len(rows1), 10)
         self.assertTrue(more1)
         rows2, more2 = user_timeline(self.u, page=2)
-        self.assertEqual(len(rows2), 5)
-        self.assertFalse(more2)
+        self.assertEqual(len(rows2), 10)
+        self.assertTrue(more2)
+        rows3, more3 = user_timeline(self.u, page=3)
+        self.assertEqual(len(rows3), 5)
+        self.assertFalse(more3)
 
     def test_endpoint_returns_json(self):
         from django.test import Client

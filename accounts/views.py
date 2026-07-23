@@ -1,5 +1,6 @@
 import json
 import re
+from collections import Counter
 
 from allauth.socialaccount.models import SocialAccount
 from django.contrib import messages
@@ -320,6 +321,31 @@ class ProfileView(TemplateView):
         seen_ids = set(
             UserFilm.objects.filter(user=profile).values_list("film_id", flat=True)
         )
+        # Decade-coverage heatmap: across film history (earliest canon decade →
+        # today), the share of each decade's canon films this user has seen. Two
+        # cheap reads, computed on demand like the rest of the profile. Lives in
+        # #live-rest, so it re-renders after a log/unlog for free.
+        film_years = dict(Film.objects.values_list("id", "release_date__year"))
+        total_by_decade = Counter((y // 10) * 10 for y in film_years.values())
+        seen_by_decade = Counter(
+            (film_years[fid] // 10) * 10 for fid in seen_ids if fid in film_years
+        )
+        decade_coverage = []
+        if total_by_decade:
+            end = (timezone.now().year // 10) * 10
+            for dec in range(min(total_by_decade), end + 1, 10):
+                total = total_by_decade.get(dec, 0)
+                seen = seen_by_decade.get(dec, 0)
+                decade_coverage.append(
+                    {
+                        "label": f"{dec}s",
+                        "yy": f"{dec % 100:02d}",  # two-digit tick under each cell
+                        "total": total,
+                        "seen": seen,
+                        # None = this decade has no canon films (a gap, styled empty)
+                        "pct": round(100 * seen / total) if total else None,
+                    }
+                )
         # Each film's centrality = its count of real (non-honorable) memberships.
         cent_map = dict(
             Film.objects.annotate(k=Count("memberships")).values_list("id", "k")
@@ -517,6 +543,7 @@ class ProfileView(TemplateView):
                 "canon_film_count": stats["film_count"],  # total films in the canon
                 "collections_completed": completed,
                 "collection_count": stats["collection_count"],  # total collections
+                "decade_coverage": decade_coverage,
                 "goal_columns": goal_columns,
                 "completed_collections": completed_collections,
                 # for the shared film modal's "my avg rating" marker

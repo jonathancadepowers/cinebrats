@@ -41,7 +41,6 @@
             <div class="mb-4 form-check">
               {{ form.is_spine }}
               <label class="form-check-label" for="{{ form.is_spine.id_for_label }}">{{ form.is_spine.label }}</label>
-              {% if form.is_spine.help_text %}<div class="form-text">{{ form.is_spine.help_text }}</div>{% endif %}
               {% for e in form.is_spine.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
             </div>
             <button type="submit" class="btn btn-primary">{% if obj %}Save changes{% else %}Create collection{% endif %}</button>

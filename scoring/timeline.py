@@ -13,7 +13,7 @@ from django.urls import reverse
 from .models import ScoreEvent
 from .scoring import fmt_points
 
-PER_PAGE = 20
+PER_PAGE = 10
 
 # kinds the *site* did to the user (vs. things the user did) — for styling.
 _EDITORIAL = {

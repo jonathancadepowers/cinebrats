@@ -236,9 +236,6 @@ class CollectionForm(forms.ModelForm):
         labels = {
             "is_spine": "Spine list (the single all-time “Greatest Films” List)",
         }
-        help_texts = {
-            "is_spine": "Only one Collection may be the spine; scoring gives its films a premium. Setting this here will fail to save if another Collection already holds it.",
-        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

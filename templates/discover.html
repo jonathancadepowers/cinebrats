@@ -644,9 +644,12 @@
   summary.goals__bar::-webkit-details-marker{display:none}
   .goals[open] .lensdef__chev{transform:rotate(180deg)}
   /* chip matches the Lens chips + the CineBrats Canon chip (mono) — red fill */
-  .goals__chip{font-family:var(--mono);font-weight:600;text-transform:uppercase;letter-spacing:.16em;
+  .goals__chip{display:inline-flex;align-items:center;gap:.36rem;
+    font-family:var(--mono);font-weight:600;text-transform:uppercase;letter-spacing:.16em;
     line-height:1;font-size:clamp(.454rem,1.385vw,.673rem);margin:0;flex:0 0 auto;
     color:var(--canvas);background:var(--goal);padding:.42rem .6rem;border-radius:0}
+  .goals__ico{display:inline-flex;line-height:0;flex:0 0 auto}
+  .goals__ico svg{width:.82rem;height:.82rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
   .goals__desc{font-size:.95rem;line-height:1.6;color:var(--ink);flex:1 1 320px;min-width:0;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* spelled-out counts, simply bolded */
@@ -791,7 +794,7 @@
   {{ goal_slots|json_script:"goal-slots" }}
   <details class="goals" data-goals-box data-goal-max="{{ goal_max }}" open>
     <summary class="goals__bar">
-      <h2 class="goals__chip">My Goals</h2>
+      <h2 class="goals__chip"><span class="goals__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg></span>My Goals</h2>
       <span class="goals__desc" data-goals-desc>{{ goals_desc }}</span>
       <svg class="lensdef__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </summary>
@@ -999,7 +1002,7 @@
       <div class="srch">
         <div class="srch__bar">
           <svg class="srch__ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.9-4.9"/></svg>
-          <input type="search" class="srch__input" data-srch-input placeholder="Search by Collection or Film title…" autocomplete="off" spellcheck="false" aria-label="Search by collection or film title">
+          <input type="search" class="srch__input" data-srch-input placeholder="Search by movement, auteur, list, or film title…" autocomplete="off" spellcheck="false" aria-label="Search by movement, auteur, list, or film title">
           <button type="button" class="srch__close" data-close aria-label="Close search">&times;</button>
         </div>
         <div class="srch__results" data-srch-results></div>
@@ -1955,7 +1958,9 @@ window.CBToast = (function(){
     link.addEventListener('click', function(e){
       e.preventDefault(); e.stopPropagation();
       setOpen(true);
-      var first = pop.querySelector('.cfilter__opt, .cfilter__chip, input, button');
+      // focus the first SORT control — not the reset button (a tooltip trigger),
+      // which is first in DOM order and would flash "Reset all filters" on open.
+      var first = pop.querySelector('.cfilter__opt');
       if (first) first.focus();
     });
   });
