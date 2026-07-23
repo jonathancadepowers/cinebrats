@@ -23,11 +23,6 @@
               {{ form.name }}
               {% for e in form.name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
             </div>
-            <div class="mb-3">
-              <label class="form-label" for="{{ form.slug.id_for_label }}">Slug</label>
-              {{ form.slug }}
-              {% for e in form.slug.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-            </div>
             <div class="mb-4">
               <label class="form-label" for="{{ form.description.id_for_label }}">Description</label>
               {{ form.description }}

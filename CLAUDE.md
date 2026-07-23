@@ -64,6 +64,7 @@ score = Σ √(membership_count)   over every film the user has SEEN
 - The `/lens/` prefix namespaces these so lens slugs never collide with top-level routes (`/admin/`, `/settings/`, etc.).
 - **Both segments are required** because collection slugs are unique only *within* a Lens, not globally — the lens slug is the disambiguator (a Movement `noir` and a List `noir` can coexist). Do NOT use a single-segment `/lens/<collection_slug>/` form; it's ambiguous.
 - Lens slug is globally unique; collection slug is unique per Lens (see Authentication/data-model notes). Not yet routed — the `/settings/` CRUD currently uses integer PKs, not slugs.
+- **Slugs are internal plumbing, auto-minted, never hand-edited on `/admin`.** `Lens.save()` / `Collection.save()` derive the slug from the name on create (via `catalog.models._unique_slug` — unique globally / per-Lens), and **never regenerate an existing slug** (it anchors the `#<slug>` permalinks on `/canon` and seeds the collection's mosaic art). The `/admin` (siteadmin) console neither shows nor edits slugs — the `LensForm`/`CollectionForm` omit the field and the list views dropped the Slug column. (The older `/manage/` editorial CRUD still surfaces slugs — a separate, legacy code path.) Slugs today power the client-side `#slug` deep-links + mosaic seed; `Lens.slug` is also the stable semantic key the scoring engine branches on (`lens__slug == "movements"/"lists"`). Films have **no** general slug — only `rt_slug`, a Rotten Tomatoes external id for the reviews URL.
 
 ## Editorial voice
 

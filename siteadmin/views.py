@@ -158,10 +158,11 @@ def profile_question_delete(request, pk):
 class LensForm(forms.ModelForm):
     class Meta:
         model = Lens
-        fields = ["name", "slug", "description"]
+        # slug is omitted on purpose — it's internal plumbing, auto-minted from
+        # the name in Lens.save(). The admin never edits it.
+        fields = ["name", "description"]
         widgets = {
             "name": forms.TextInput(attrs={"class": "form-control"}),
-            "slug": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 4}),
         }
 
@@ -214,10 +215,11 @@ class CollectionForm(forms.ModelForm):
         # Direct properties only. A Collection connects to exactly one Lens
         # (required FK, single-select) — never zero, never many. Its child
         # film memberships are managed elsewhere.
+        # slug is omitted on purpose — internal plumbing, auto-minted from the
+        # name in Collection.save() (unique within the Lens). Admin never edits it.
         fields = [
             "lens",
             "name",
-            "slug",
             "description",
             "short_description",
             "is_spine",
@@ -225,7 +227,6 @@ class CollectionForm(forms.ModelForm):
         widgets = {
             "lens": forms.Select(attrs={"class": "form-select"}),
             "name": forms.TextInput(attrs={"class": "form-control"}),
-            "slug": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 5}),
             "short_description": forms.Textarea(
                 attrs={"class": "form-control", "rows": 2}

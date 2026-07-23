@@ -218,10 +218,10 @@
   .favresult--in .favresult__meta{color:var(--accent)}
 
   /* collections completed — a row per collection with a fanned poster stack */
-  .donelist{list-style:none;margin:1.3rem 0 0;padding:0}
+  .donelist{list-style:none;margin:.5rem 0 0;padding:0}
   .doneitem{display:flex;align-items:center;gap:1.4rem;padding:1rem 0;
     border-top:1px solid var(--faint)}
-  .doneitem:first-child{border-top:0}
+  .doneitem:first-child{border-top:0;padding-top:.35rem}
   /* fixed width (== a 5-poster stack) so titles align regardless of poster count */
   .doneposters{flex:0 0 152px;width:152px;display:flex;align-items:flex-end;
     justify-content:flex-start;padding-top:7px}
@@ -298,15 +298,12 @@
     display:flex;align-items:center;justify-content:center;color:var(--ink-2)}
   .spine__node svg{width:11px;height:11px;display:block}
   .spine__row--log .spine__node{color:var(--ink)}
-  .spine__row--loss .spine__node{border-color:var(--accent);color:var(--accent)}
-  .spine__row--editorial .spine__label{color:var(--ink-2)}
   .spine__row--milestone .spine__node{width:24px;height:24px;left:-1px;top:-1px;
     background:var(--accent);border-color:var(--accent);color:var(--canvas);
     box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent)}
   .spine__row--milestone .spine__node svg{width:12px;height:12px}
   .spine__top{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
   .spine__label{font-size:.95rem;color:var(--ink);overflow-wrap:anywhere}
-  .spine__row--milestone .spine__label{font-weight:600}
   .spine__label a{color:inherit;text-decoration:underline;text-underline-offset:2px;
     text-decoration-color:rgba(26,23,18,.32)}
   .spine__label a:hover{text-decoration-color:var(--ink)}
@@ -315,13 +312,13 @@
   .spine__new.is-pos{color:#1c6e62}
   .spine__new.is-neg{color:var(--accent)}
   .spine__more{text-decoration:underline dotted;text-underline-offset:2px;
-    text-decoration-color:var(--faint);color:var(--ink-2);outline:none}
+    text-decoration-color:var(--faint);color:var(--ink);outline:none}
   .spine__more:hover,.spine__more:focus-visible{text-decoration-color:var(--ink-2)}
   /* Editorial-row info icon — explains what the site did and its score impact. */
   .spine__info{display:inline-flex;vertical-align:middle;line-height:0;color:var(--ink-2);
     opacity:.6;outline:none;transition:opacity .12s;position:relative;left:2px}
   .spine__info:hover,.spine__info:focus-visible{opacity:1}
-  .spine__info svg{width:13px;height:13px;display:block}
+  .spine__info svg{width:11px;height:11px;display:block}
   .spine__sub{margin-top:.18rem;font-family:var(--mono);font-size:.6rem;
     text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
 

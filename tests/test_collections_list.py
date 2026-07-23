@@ -19,7 +19,7 @@ def test_collections_are_grouped_by_lens(staff_client):
     assert resp.status_code == 200
     body = resp.content.decode()
     # A group header row per lens (colspan header), plus the collections.
-    assert 'colspan="6"' in body
+    assert 'colspan="5"' in body
     assert "Mumblecore" in body and "Greatest Films" in body
     # Both lens names appear as section headers (uppercased via CSS, text intact).
     assert body.count("Movements") >= 1 and body.count("Lists") >= 1

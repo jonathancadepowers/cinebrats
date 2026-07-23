@@ -15,7 +15,6 @@
         <thead class="table-light">
           <tr>
             <th>Name</th>
-            <th>Slug</th>
             <th>Description</th>
             <th class="text-end">Collections</th>
             <th class="text-end">Actions</th>
@@ -25,7 +24,6 @@
           {% for l in lenses %}
           <tr>
             <td><a href="{% url 'siteadmin:lens_edit' l.pk %}" class="text-decoration-none fw-semibold">{{ l.name }}</a></td>
-            <td><code>{{ l.slug }}</code></td>
             <td class="small text-secondary">{{ l.description|truncatechars:90 }}</td>
             <td class="text-end">{{ l.ncol }}</td>
             <td class="text-end">
@@ -41,7 +39,7 @@
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="5" class="text-center text-secondary py-4">No lenses yet.</td></tr>
+          <tr><td colspan="4" class="text-center text-secondary py-4">No lenses yet.</td></tr>
           {% endfor %}
         </tbody>
       </table>

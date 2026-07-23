@@ -2,6 +2,24 @@ from urllib.parse import quote_plus
 
 from django.db import models
 from django.utils import timezone
+from django.utils.text import slugify
+
+
+def _unique_slug(model, name, *, lens=None, exclude_pk=None, fallback="item"):
+    """A URL-safe slug derived from ``name``, made unique (globally, or within a
+    ``lens`` when given) by suffixing -2, -3, … Slugs are internal plumbing now
+    (anchors, mosaic seed), auto-minted on create so the admin never edits them."""
+    base = slugify(name) or fallback
+    slug, n = base, 2
+    while True:
+        qs = model.objects.filter(slug=slug)
+        if lens is not None:
+            qs = qs.filter(lens=lens)
+        if exclude_pk is not None:
+            qs = qs.exclude(pk=exclude_pk)
+        if not qs.exists():
+            return slug
+        slug, n = f"{base}-{n}", n + 1
 
 
 class Lens(models.Model):
@@ -21,6 +39,13 @@ class Lens(models.Model):
 
     class Meta:
         verbose_name_plural = "lenses"
+
+    def save(self, *args, **kwargs):
+        if not self.slug:  # auto-mint on create; never regenerate (it's a stable key)
+            self.slug = _unique_slug(
+                Lens, self.name, exclude_pk=self.pk, fallback="lens"
+            )
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
@@ -66,6 +91,17 @@ class Collection(models.Model):
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     def save(self, *args, **kwargs):
+        # Auto-mint the slug from the name on create (unique within the Lens);
+        # never regenerate an existing one (it anchors #<slug> permalinks). Slugs
+        # are internal now — the admin no longer edits them.
+        if not self.slug:
+            self.slug = _unique_slug(
+                Collection,
+                self.name,
+                lens=self.lens,
+                exclude_pk=self.pk,
+                fallback="collection",
+            )
         # Mint the mosaic once, when a collection first gets a slug and has no
         # art yet. Idempotent: once stored, never regenerated.
         if self.slug and not self.icon_svg:
