@@ -166,6 +166,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "catalog.context_processors.rail_media",
                 "catalog.context_processors.top_bar",
+                "catalog.context_processors.analytics",
             ],
         },
     },
@@ -201,6 +202,12 @@ if _database_url:
 
 # TMDB API v3 key (used for film ingestion / metadata cache).
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
+
+# --- Analytics: Umami Cloud (cookieless, first-party). Blank id -> tracker off
+# (so nothing loads locally / until configured). UMAMI_SRC defaults to the cloud
+# script; override for a self-hosted instance.
+UMAMI_WEBSITE_ID = os.environ.get("UMAMI_WEBSITE_ID", "")
+UMAMI_SRC = os.environ.get("UMAMI_SRC", "https://cloud.umami.is/script.js")
 
 # Sign in with Apple domain-verification token, served at
 # /.well-known/apple-developer-domain-association.txt (the file Apple provides

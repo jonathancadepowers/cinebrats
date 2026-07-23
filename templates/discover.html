@@ -1767,8 +1767,10 @@ window.CBToast = (function(){
         if (gp && j.goal_progress != null) gp.textContent = j.goal_progress;
         // onboarding: reaching the goal cap advances to state 3 — swap the guidance toast live
         if (j.onboarding_state === 3){
+          // funnel: reached 3 goals (fire once per page view)
+          if (!window.__cbGoals3){ window.__cbGoals3 = true; window.cbTrack && cbTrack('reached_3_goals'); }
           var otb = document.querySelector('[data-onb-toast-body]');
-          if (otb) otb.innerHTML = 'View my public <a class="cb-onb-toast__link" href="{% url 'my_profile' %}">CineBrats profile</a>. Share it when I\'m ready.';
+          if (otb) otb.innerHTML = 'View your public <a class="cb-onb-toast__link" href="{% url 'my_profile' %}">CineBrats profile</a>. Share it when you\'re ready.';
           var ot = document.querySelector('[data-onb-toast]');
           if (ot){ ot.classList.remove('is-on'); void ot.offsetWidth; ot.classList.add('is-on'); }
         }

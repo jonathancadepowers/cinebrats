@@ -360,6 +360,21 @@
     transition:background .15s,color .15s}
   .tl__more:hover{background:var(--ink);color:var(--canvas)}
   .tl__more:disabled{opacity:.5;cursor:default}
+  /* anonymous viewer: member-only links get neutralized to plain text */
+  .prof-dead{color:inherit}
+  /* sign-up pitch toast for a logged-out visitor — dark pill, bottom-left */
+  .signup-cta{position:fixed;left:clamp(.9rem,3vw,1.6rem);bottom:clamp(.9rem,3vw,1.6rem);z-index:70;
+    max-width:min(24rem,92vw);display:flex;align-items:center;gap:.7rem;
+    background:var(--ink);color:var(--canvas);border-radius:11px;padding:.7rem .8rem .7rem 1rem;
+    box-shadow:0 6px 22px rgba(23,20,13,.22);font-size:.9rem;line-height:1.45;
+    animation:signupIn .5s ease both;animation-delay:.5s}
+  @keyframes signupIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .signup-cta a{color:#f0d488;font-weight:600;text-decoration:none;white-space:nowrap}
+  .signup-cta a:hover{text-decoration:underline;text-underline-offset:2px}
+  .signup-cta__x{flex:0 0 auto;border:0;background:none;color:var(--canvas);opacity:.55;
+    font-size:1.15rem;line-height:1;cursor:pointer;padding:0 .1rem}
+  .signup-cta__x:hover{opacity:1}
+  @media (prefers-reduced-motion:reduce){.signup-cta{animation:none}}
 </style>
 {% include 'partials/_film_modal_css.html' %}
 {% endblock %}
@@ -888,5 +903,43 @@
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !modal.hidden) close(); });
 })();
 </script>
+{% endif %}
+
+{% if not user.is_authenticated %}
+{# Logged-out visitor of a public profile: pitch + neutralize member-only links. #}
+<div class="signup-cta" data-signup-cta role="status">
+  <span>Master the film canon on CineBrats. <a href="/">Join free →</a></span>
+  <button type="button" class="signup-cta__x" data-signup-x aria-label="Dismiss">&times;</button>
+</div>
+<script>
+(function(){
+  // These routes are member-only (the middleware would bounce a logged-out
+  // visitor to the homepage), so don't present them as clickable links.
+  function neutralize(root){
+    (root || document).querySelectorAll('a[href^="/canon"], a[href^="/logger"]').forEach(function(a){
+      if (a.closest('.topbar')) return;   // leave the navbar exactly as it is
+      var s = document.createElement('span'); s.className = 'prof-dead'; s.textContent = a.textContent;
+      a.replaceWith(s);
+    });
+  }
+  neutralize();
+  // the film modal's actions (log, "appears in" collections) are member-only too —
+  // make the film tiles non-interactive for a logged-out viewer.
+  document.querySelectorAll('[data-film]').forEach(function(el){
+    el.removeAttribute('data-film'); el.removeAttribute('role'); el.removeAttribute('tabindex');
+    el.style.cursor = 'default';
+  });
+  // "Load more" appends fresh timeline rows -> re-neutralize their links.
+  document.addEventListener('click', function(e){
+    if (e.target.closest('[data-tl-more]')) setTimeout(neutralize, 500);
+  });
+  var x = document.querySelector('[data-signup-x]'), cta = document.querySelector('[data-signup-cta]');
+  if (x && cta) x.addEventListener('click', function(){ cta.remove(); });
+})();
+</script>
+{% endif %}
+
+{% if is_owner %}
+<script>window.cbTrack && cbTrack('reached_profile');</script>  {# funnel: reached own profile #}
 {% endif %}
 {% endblock %}

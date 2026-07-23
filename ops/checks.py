@@ -25,6 +25,7 @@ FEATURE_ENV = (
     "APPLE_KEY_ID",
     "APPLE_PRIVATE_KEY",
     "APPLE_DOMAIN_ASSOCIATION",  # Apple domain-verification file
+    "UMAMI_WEBSITE_ID",  # Umami analytics tracker (off if unset)
 )
 
 

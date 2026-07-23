@@ -27,6 +27,21 @@ class SeedLensesMigrationTest(MigratorTestCase):
         assert {"movements", "genres", "periods", "auteurs", "lists"} <= slugs
 
 
+class DropRetiredLensesMigrationTest(MigratorTestCase):
+    """catalog/0034 drops the retired Genres/Periods lenses (0002 still seeds them,
+    so a fresh DB — a new worktree — re-inherits them until this runs)."""
+
+    migrate_from = ("catalog", "0033_collection_created_at")
+    migrate_to = ("catalog", "0034_drop_retired_lenses")
+
+    def test_genres_and_periods_are_dropped(self):
+        Lens = self.new_state.apps.get_model("catalog", "Lens")
+        slugs = set(Lens.objects.values_list("slug", flat=True))
+        assert "genres" not in slugs and "periods" not in slugs
+        # the live taxonomy survives
+        assert {"movements", "auteurs", "lists"} <= slugs
+
+
 class HonorableMentionRemovalMigrationTest(MigratorTestCase):
     """catalog/0029 retires honorable mentions: any film that is NOT a real
     member of at least one Collection is deleted, and the column is dropped."""

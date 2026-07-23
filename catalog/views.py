@@ -153,7 +153,7 @@ class NavDemoView(TemplateView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        order = {"movements": 0, "auteurs": 1, "lists": 2, "genres": 3, "periods": 4}
+        order = {"movements": 0, "auteurs": 1, "lists": 2}
         lenses = sorted(
             Lens.objects.prefetch_related("collections"),
             key=lambda L: order.get(L.slug, 9),
@@ -207,7 +207,7 @@ class DecoDemoView(TemplateView):
 
 # --- Discover: browse the canon by Lens → Collection (/discover/) ----------
 
-_LENS_ORDER = {"lists": 0, "movements": 1, "auteurs": 2, "genres": 3, "periods": 4}
+_LENS_ORDER = {"lists": 0, "movements": 1, "auteurs": 2}
 
 
 def _collection_sort_name(name, lens_slug):
@@ -224,8 +224,6 @@ _LENS_COLORS = {
     "movements": "#a34a2e",  # rust
     "auteurs": "#7d4f9e",  # purple
     "lists": "#e08a2e",  # gold
-    "genres": "#2f7a8c",  # teal
-    "periods": "#3f8f5b",  # green
 }
 
 
@@ -235,8 +233,6 @@ _LENS_HEADER_GRAYS = {
     "lists": "#b0aa9e",  # light warm gray
     "movements": "#837d72",  # mid warm gray
     "auteurs": "#5f5a51",  # dark warm gray
-    "genres": "#6f6a61",
-    "periods": "#4f4b43",
 }
 
 

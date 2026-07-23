@@ -157,18 +157,15 @@
     .toast--error .toast__dot{background:#9e1b1b}
     /* Fixed, subtle Guide (?) button, bottom-right — same stroke-icon family as
        the /canon search/sparkles/filter tools. */
-    .guidefab{position:fixed;z-index:60;bottom:clamp(1rem,3vw,1.6rem);right:clamp(1.1rem,3vw,2rem);
-      width:38px;height:38px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;
-      color:var(--ink-2);border:1px solid rgba(23,20,13,.07);background:rgba(244,242,236,.72);
-      box-shadow:inset 0 1px 1.5px rgba(23,20,13,.05),0 2px 8px rgba(23,20,13,.06);
-      -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
-      transition:color .12s ease,border-color .12s ease,background .12s ease}
-    .guidefab:hover,.guidefab:focus-visible{color:var(--accent);border-color:rgba(158,27,27,.5);
-      background:rgba(158,27,27,.06);outline:none}
-    .guidefab svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;
+    .guidefab{position:fixed;z-index:60;bottom:clamp(.4rem,1.5vw,.7rem);right:clamp(.4rem,1.5vw,.8rem);
+      width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;
+      color:var(--ink-2);opacity:.32;transition:opacity .14s ease,color .14s ease}
+    .guidefab:hover,.guidefab:focus-visible{opacity:1;color:var(--accent);outline:none}
+    .guidefab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;
       stroke-linecap:round;stroke-linejoin:round}
   </style>
   {% block head %}{% endblock %}
+  {% include 'partials/_analytics.html' %}
 </head>
 <body>
   <header class="topbar">
@@ -348,8 +345,8 @@
   document.addEventListener('cb:film-logged', cbScoreFromLogEvent);
   document.addEventListener('cb:film-unlogged', cbScoreFromLogEvent);
   </script>
-  {% if request.path != '/guide/' %}
-  <a class="guidefab" href="/guide/" data-tip="Guide" aria-label="Guide">
+  {% if user.is_authenticated and request.path != '/guide/' and request.path != '/home/' and request.path != '/' and request.path|slice:':7' != '/admin/' %}
+  <a class="guidefab" href="/guide/" data-tip="The nitty gritty details on how CineBrats works." aria-label="The nitty gritty details on how CineBrats works.">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9.2a3 3 0 0 1 5.82 1c0 2-3 2.6-3 4"/><path d="M12 17h.01"/></svg>
   </a>
   {% endif %}
