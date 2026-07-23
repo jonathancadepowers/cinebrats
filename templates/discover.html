@@ -79,6 +79,9 @@
   .lensdef__ico{display:inline-flex;line-height:0;flex:0 0 auto}
   .lensdef__ico svg{width:.95rem;height:.95rem;fill:none;stroke:currentColor;stroke-width:2;
     stroke-linecap:round;stroke-linejoin:round}
+  /* subtle collection tally inside each lens title chip, e.g. LISTS (2) — inherits
+     the chip's mono font / color, just lighter and slightly faded */
+  .lensdef__count{font-weight:400;opacity:.62}
   .lensdef__body{font-size:.95rem;line-height:1.6;color:var(--ink);flex:1 1 320px;min-width:0;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -874,7 +877,7 @@
   {% for L in lens_blocks %}
   <details class="lensdef" style="--lens-accent:{{ L.color }}">
     <summary class="lensdef__row">
-      <h2 class="lensdef__title" style="background:{{ L.color }};color:{{ L.title_color }}"><span class="lensdef__ico" aria-hidden="true">{% if L.slug == "lists" %}<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>{% elif L.slug == "movements" %}<svg viewBox="0 0 24 24"><path d="M2.5 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>{% elif L.slug == "auteurs" %}<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.1"/><path d="M5.6 20a6.4 6.4 0 0 1 12.8 0"/></svg>{% endif %}</span>{{ L.name }}</h2>
+      <h2 class="lensdef__title" style="background:{{ L.color }};color:{{ L.title_color }}"><span class="lensdef__ico" aria-hidden="true">{% if L.slug == "lists" %}<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>{% elif L.slug == "movements" %}<svg viewBox="0 0 24 24"><path d="M2.5 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>{% elif L.slug == "auteurs" %}<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.1"/><path d="M5.6 20a6.4 6.4 0 0 1 12.8 0"/></svg>{% endif %}</span>{{ L.name }} <span class="lensdef__count">({{ L.collections|length }})</span></h2>
       <span class="lensdef__body">{{ L.desc }}</span>
       <span class="lensmeter" data-tip="I've watched {{ L.n_seen }} of {{ L.n_films }} films in this Lens.">
         <span class="lensmeter__track"><span class="lensmeter__fill" style="width:{{ L.pct_num }}%"></span></span>
@@ -925,7 +928,7 @@
   {% if film_decades %}
   <details class="lensdef" id="all-films" style="--lens-accent:#5b6570">
     <summary class="lensdef__row">
-      <h2 class="lensdef__title" style="background:#5b6570;color:var(--canvas)"><span class="lensdef__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></svg></span>All Films</h2>
+      <h2 class="lensdef__title" style="background:#5b6570;color:var(--canvas)"><span class="lensdef__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></svg></span>All Films <span class="lensdef__count">({{ all_films_count }})</span></h2>
       <span class="lensdef__body">Every film across the entire CineBrats canon — {{ all_films_count }} in all, organized by decade.</span>
       <span class="lensmeter" data-tip="I've watched {{ seen_count }} of {{ all_films_count }} films in the canon.">
         <span class="lensmeter__track"><span class="lensmeter__fill" style="width:{% widthratio seen_count all_films_count 100 %}%"></span></span>
@@ -1978,10 +1981,17 @@ window.CBToast = (function(){
     pager.__next.disabled = page >= pages - 1;
   }
   function setPage(list, p){
+    // Keep the pager (the button just clicked) visually anchored across the swap
+    // so paging never jumps the viewport: measure it, repaint, then correct scroll
+    // by however much it moved — the control stays put under the cursor.
+    var pager = list.__pager;
+    var before = pager ? pager.getBoundingClientRect().top : 0;
     list.__page = p;
     paginate(list);
-    var lens = list.closest('details.lensdef');   // jump back to the lens header
-    if (lens) lens.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (pager){
+      var delta = pager.getBoundingClientRect().top - before;
+      if (delta) window.scrollBy({ top: delta, behavior: 'instant' });
+    }
   }
   // Reveal hook for the permalink handler + random-collection modal: page to the
   // collection's page so a deep-link (#slug) can surface a card pagination hides.
