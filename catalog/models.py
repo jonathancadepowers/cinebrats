@@ -258,6 +258,10 @@ class HeroImage(models.Model):
     # Hex color for the overlaid credit line, chosen via a color picker in the
     # console. Blank falls back to the homepage's default dim cream.
     credit_color = models.CharField(max_length=7, blank=True, default="#f4efe6")
+    # Provenance: where the image was sourced (a link) — an internal rights
+    # record, never shown on the public page. Required by the upload form; stored
+    # blank-able so the column migrates cleanly onto existing rows.
+    source_url = models.URLField(max_length=500, blank=True, default="")
     # Inactive rows stay uploaded but drop out of the homepage rotation.
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(default=timezone.now, editable=False)

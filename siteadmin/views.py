@@ -1199,9 +1199,29 @@ def job_run(request, name):
 
 
 class HeroImageForm(forms.ModelForm):
+    # Provenance link — REQUIRED in the form (the model field is blank-able only
+    # so the column migrates onto existing rows). Kept as a rights record.
+    source_url = forms.URLField(
+        required=True,
+        widget=forms.URLInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "https://… (where this image is from)",
+            }
+        ),
+    )
+
     class Meta:
         model = HeroImage
-        fields = ["image", "credit", "credit_color", "alt", "focus", "is_active"]
+        fields = [
+            "image",
+            "credit",
+            "credit_color",
+            "source_url",
+            "alt",
+            "focus",
+            "is_active",
+        ]
         widgets = {
             "image": forms.ClearableFileInput(
                 attrs={"class": "form-control", "accept": "image/*"}
@@ -1247,6 +1267,7 @@ def hero_images_list(request):
             "credit": m["credit"],
             "alt": m["alt"],
             "focus": m["focus"],
+            "source": m.get("source", ""),
         }
         for m in HERO_MEDIA
     ]

@@ -47,6 +47,12 @@
             </div>
 
             <div class="mb-3">
+              <label class="form-label" for="{{ form.source_url.id_for_label }}">Source URL <span class="text-danger">*</span></label>
+              {{ form.source_url }}
+              {% for e in form.source_url.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div class="mb-3">
               <label class="form-label" for="{{ form.alt.id_for_label }}">Alt text</label>
               {{ form.alt }}
               {% for e in form.alt.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}

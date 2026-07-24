@@ -40,6 +40,7 @@ class HeroBannerTests(TestCase):
                 "credit": "Smoke · 2026",
                 "alt": "smoke",
                 "focus": "40% 40%",
+                "source_url": "https://example.com/where-i-got-it",
                 "is_active": "on",
             },
         )
@@ -67,6 +68,17 @@ class HeroBannerTests(TestCase):
         HeroImage.objects.create(image=_png(), credit="X", credit_color="#123456")
         colors = [c.get("credit_color") for c in HomeView()._hero_candidates()]
         self.assertIn("#123456", colors)
+
+    def test_source_url_is_required_on_upload(self):
+        # provenance link is mandatory — an upload without it is rejected
+        c = Client()
+        c.force_login(self.staff)
+        r = c.post(
+            "/admin/banners/new/",
+            {"image": _png(), "credit": "No source", "focus": "50% 50%"},
+        )
+        self.assertEqual(r.status_code, 200)  # re-renders the form, not a redirect
+        self.assertFalse(HeroImage.objects.filter(credit="No source").exists())
 
     def test_banner_console_requires_staff(self):
         member = U.objects.create_user(email="m@example.com", password="x")

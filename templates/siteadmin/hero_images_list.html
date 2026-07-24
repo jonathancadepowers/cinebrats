@@ -20,6 +20,7 @@
             <th style="width:160px">Preview</th>
             <th>Credit</th>
             <th>Focus</th>
+            <th>Source</th>
             <th>Status</th>
             <th class="text-end">Actions</th>
           </tr>
@@ -44,6 +45,7 @@
               {% if b.alt %}<div class="small text-secondary">{{ b.alt|truncatechars:70 }}</div>{% endif %}
             </td>
             <td class="small text-secondary"><code>{{ b.focus }}</code></td>
+            <td class="small">{% if b.source %}<a href="{{ b.source }}" target="_blank" rel="noopener" class="text-decoration-none">source ↗</a>{% else %}<span class="text-secondary">—</span>{% endif %}</td>
             <td>
               <span class="badge text-bg-dark">Built-in</span>
               <span class="badge text-bg-success">Active</span>
@@ -63,6 +65,7 @@
               {% if img.alt %}<div class="small text-secondary">{{ img.alt|truncatechars:70 }}</div>{% endif %}
             </td>
             <td class="small text-secondary"><code>{{ img.focus }}</code></td>
+            <td class="small">{% if img.source_url %}<a href="{{ img.source_url }}" target="_blank" rel="noopener" class="text-decoration-none">source ↗</a>{% else %}<span class="text-danger">missing</span>{% endif %}</td>
             <td>
               {% if img.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Hidden</span>{% endif %}
             </td>
@@ -76,7 +79,7 @@
           </tr>
           {% endfor %}
           {% if not images %}
-          <tr><td colspan="5" class="text-center text-secondary py-4">No uploaded banners yet — <a href="{% url 'siteadmin:hero_image_create' %}">upload one</a> to add to the built-in stills above.</td></tr>
+          <tr><td colspan="6" class="text-center text-secondary py-4">No uploaded banners yet — <a href="{% url 'siteadmin:hero_image_create' %}">upload one</a> to add to the built-in stills above.</td></tr>
           {% endif %}
         </tbody>
       </table>

@@ -62,6 +62,7 @@ HERO_MEDIA = [
         "credit": "Us Fellers: Dud Leaves Home · 1919",
         "alt": "A scene from the animated short Us Fellers: Dud Leaves Home, 1919",
         "focus": "50% 50%",
+        "source": "https://www.loc.gov/item/00694010/",
     },
 ]
 
