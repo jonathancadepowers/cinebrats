@@ -726,10 +726,33 @@ def _set_step(orch, key, state=None, detail=None, label=None):
         orch.save(update_fields=["progress", "updated_at"])
 
 
+def _notify_infra_failure(orch, message):
+    """Surface a failed AI job to staff via the ops infra-notifications feed.
+    Best-effort — a notification hiccup must never mask the original failure, so
+    the whole thing is wrapped and swallowed."""
+    try:
+        from ops.models import InfraNotification
+
+        label = ""
+        if orch.description:
+            label = orch.description.strip().splitlines()[0][:80]
+        kind = orch.get_kind_display() if orch.kind else "AI job"
+        title = f"{kind} failed: {label}" if label else f"{kind} failed"
+        InfraNotification.push(
+            title=title,
+            message=message or "",
+            source=orch.kind or "",
+            related_pk=orch.pk,
+        )
+    except Exception:
+        pass
+
+
 def _fail(orch, message):
     orch.status = Orchestration.Status.FAILED
     orch.error = message
     orch.save(update_fields=["status", "error", "updated_at"])
+    _notify_infra_failure(orch, message)
     return orch
 
 
@@ -800,5 +823,6 @@ def reap_stalled_builds(pk=None):
         orch.status = Orchestration.Status.FAILED
         orch.error = _STALLED_MESSAGE
         orch.save(update_fields=["progress", "status", "error", "updated_at"])
+        _notify_infra_failure(orch, _STALLED_MESSAGE)
         reaped += 1
     return reaped

@@ -1,0 +1,49 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}{% if obj %}Edit nomination{% else %}New nomination{% endif %} · CineBrats Admin{% endblock %}
+{% block heading %}{% if obj %}Edit nomination{% else %}New nomination{% endif %}{% endblock %}
+{% block nav_nominations %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:nominations_list' %}" class="text-decoration-none">Nominations</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% if obj %}{{ obj.name }}{% else %}New{% endif %}</li>
+    </ol>
+  </nav>
+
+  <div class="row">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+          <form method="post" action="{% if obj %}{% url 'siteadmin:nomination_edit' obj.pk %}{% else %}{% url 'siteadmin:nomination_create' %}{% endif %}">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.type.id_for_label }}">Lens type</label>
+              {{ form.type }}
+              {% for e in form.type.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.name.id_for_label }}">Name</label>
+              {{ form.name }}
+              {% for e in form.name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.short_description.id_for_label }}">Short description</label>
+              {{ form.short_description }}
+              <div class="form-text">Two sentences max.</div>
+              {% for e in form.short_description.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-4">
+              <label class="form-label" for="{{ form.url.id_for_label }}">Reference link <span class="text-secondary fw-normal">(optional)</span></label>
+              {{ form.url }}
+              {% for e in form.url.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <button type="submit" class="btn btn-primary">{% if obj %}Save changes{% else %}Create nomination{% endif %}</button>
+            <a href="{% url 'siteadmin:nominations_list' %}" class="btn btn-link text-secondary">Cancel</a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

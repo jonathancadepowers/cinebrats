@@ -1,24 +1,494 @@
 {% extends "base.html" %}
+{% load cb_avatars %}
 {% block title %}Community · CineBrats{% endblock %}
 
 {% block head %}
 <style>
-  .community{max-width:44rem;margin:clamp(3rem,10vh,7rem) auto;padding:0 clamp(1.1rem,3vw,2rem);text-align:center}
-  .community__eyebrow{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.2em;
-    text-transform:uppercase;color:var(--ink-2)}
-  .community__title{font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin:.6rem 0 0;color:var(--ink)}
-  .community__lead{font-size:1.05rem;line-height:1.7;color:var(--ink);margin:1.3rem auto 0;max-width:34rem}
-  .community__soon{display:inline-block;margin-top:1.8rem;font-family:var(--mono);font-size:.66rem;
-    font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--canvas);background:var(--ink);
-    padding:.42rem .7rem}
+  /* Hero — matches /canon's .disco__title so the chip + hero sit at the identical
+     vertical anchor (both are the first in-flow children of base.html's .wrap). */
+  .cmty__title{font-weight:700;text-transform:uppercase;letter-spacing:-.01em;line-height:1.02;
+    font-size:clamp(2.2rem,5.5vw,3.8rem);margin:0;color:var(--ink)}
+
+  /* Section title pill — same treatment as /canon's lens titles (LISTS, AUTEURS…). */
+  .sectag{font-family:var(--mono);font-weight:600;text-transform:uppercase;letter-spacing:.16em;
+    line-height:1;font-size:clamp(.454rem,1.385vw,.673rem);margin:0;
+    color:var(--canvas);background:var(--ink);padding:.42rem .6rem;
+    display:inline-flex;align-items:center;gap:.45rem;flex:0 0 auto}
+  .sectag__ico{display:inline-flex;line-height:0;flex:0 0 auto}
+  .sectag__ico svg{width:.95rem;height:.95rem;fill:none;stroke:currentColor;stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round}
+
+  /* Two-panel layout: wide Recent Activity, narrower Leaderboard. */
+  /* margin-top matches /canon's first box under the hero (.statbox margin-top). */
+  .cmty__panels{display:grid;grid-template-columns:1.7fr 1fr;gap:1.4rem;margin-top:1.5rem}
+  @media (max-width:820px){.cmty__panels{grid-template-columns:1fr}}
+  .panel{border:1px solid rgba(26,23,18,.14);border-radius:12px;background:var(--panel);
+    padding:1.1rem 1.1rem 1.3rem;min-height:26rem;display:flex;flex-direction:column}
+  .panel__head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;
+    flex-wrap:nowrap;margin-bottom:1rem}
+
+  /* Rank-by control — a compact dropdown, so the three metrics always fit on the
+     LEADERBOARD chip's row no matter how narrow the column gets. */
+  .lb-rank{flex:0 0 auto;font-family:var(--mono);font-size:.58rem;font-weight:600;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--ink);background-color:var(--canvas);
+    border:1px solid rgba(26,23,18,.16);border-radius:99px;padding:.36rem 1.35rem .36rem .7rem;
+    cursor:pointer;line-height:1;-webkit-appearance:none;appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b665c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right .5rem center;background-size:.62rem}
+  .lb-rank:focus-visible{outline:none;border-color:var(--accent)}
+
+  /* Shared member-avatar badge (both panels): the monoline icon in a faint circle. */
+  .cav{flex:0 0 auto;display:grid;place-items:center;border-radius:50%;
+    background:rgba(26,23,18,.03);border:1px solid rgba(26,23,18,.08);color:var(--ink)}
+  .cav svg{display:block}
+
+  /* Body text matches /canon's body (.goalfilm__prose): --sans, .92rem. */
+  /* Leaderboard list — avatar + name (flush left), value flush right. No rank gutter.
+     The list flex-fills its panel and each row grows equally (flex:1) so its height
+     exactly matches the Recent Activity panel, with hairline separators centered
+     in the even breathing room between rows. */
+  .lb{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;flex:1 1 auto}
+  .lb__row{flex:1 1 0;display:grid;grid-template-columns:1.3rem auto 1fr auto;align-items:center;
+    gap:.55rem;border-top:1px solid rgba(26,23,18,.08)}
+  .lb__row:first-child{border-top:0}
+  .lb__rank{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.72rem;
+    color:var(--ink-2);opacity:.55;text-align:right}
+  .lb__ava{width:26px;height:26px}
+  .lb__ava svg{width:16px;height:16px}
+  .lb__name{font-weight:600;font-size:.92rem;color:var(--ink);text-decoration:none;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lb__name:hover{color:var(--accent)}
+  /* Current leader — accent red (matches the COMMUNITY chip background). */
+  .lb__name--top,.lb__name--top:hover{color:var(--accent)}
+  .lb__val{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:700;
+    font-size:.94rem;letter-spacing:-.01em;color:var(--ink);text-align:right}
+  .lb__empty{color:var(--ink-2);font-size:.95rem;line-height:1.6;margin:.4rem .2rem}
+
+  /* Recent Activity feed — one row per member: avatar, then the sentence with a
+     date sub-line (profile-timeline style); score change pinned right. */
+  .act{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+  .act__row{display:flex;align-items:flex-start;gap:calc(.7rem - 2px);padding:.65rem 0;
+    border-top:1px solid rgba(26,23,18,.08)}
+  .act__row:first-child{border-top:0}
+  .act__ava{width:30px;height:30px}
+  .act__ava svg{width:18px;height:18px}
+  .act__body{flex:1 1 auto;min-width:0}
+  .act__line{font-size:.92rem;line-height:1.5;color:var(--ink)}
+  .act__name{font-weight:700;color:var(--ink);text-decoration:none}
+  .act__name:hover{color:var(--accent)}
+  /* Link underlines match the profile metric underline (subtle 1px dotted). */
+  .act .tip-rich__wrap{border-bottom:1px dotted var(--faint);padding-bottom:1px}
+  .act .tip-rich__wrap:hover,.act .tip-rich__wrap:focus-within{border-bottom-color:var(--ink-2)}
+  .act__date{margin-top:calc(.18rem + 2px);font-family:var(--mono);font-size:.6rem;
+    text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+  .act__score{flex:0 0 auto;white-space:nowrap;font-family:var(--mono);
+    font-variant-numeric:tabular-nums;font-size:.78rem;letter-spacing:.01em;color:var(--ink-2);
+    margin-top:.1rem}
+  .act__arrow{color:var(--accent);padding:0 .1rem}
+  /* Tiny inline posters for the first three logged films (breathing room on the left). */
+  .act__posters{display:inline-flex;gap:2px;vertical-align:middle;margin-left:.5rem}
+  .act__posters .pz{height:29px;width:19px;border-radius:2px;object-fit:cover;
+    border:1px solid rgba(26,23,18,.12)}
+  .act__posters .pz--ph{background:var(--canvas)}
+  .act__empty{color:var(--ink-2);font-size:.95rem;line-height:1.6;margin:.4rem 0}
+
+  /* ── Editorial Voting — full-width panel below the two columns ── */
+  .ev{margin-top:1.4rem;border:1px solid rgba(26,23,18,.14);border-radius:12px;
+    background:var(--panel);padding:1.1rem 1.1rem 1.35rem}
+  .ev__head{display:flex;align-items:center;justify-content:space-between;gap:.7rem .9rem;
+    flex-wrap:wrap;margin-bottom:.9rem}
+  .ev__head-actions{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+  .ev__moreinfo{color:var(--ink-2);text-decoration:underline;text-underline-offset:2px;text-decoration-color:var(--faint)}
+  .ev__moreinfo:hover{color:var(--ink);text-decoration-color:var(--ink-2)}
+  .ev__past{font-family:var(--mono);font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--ink-2);background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:0}
+  .ev__past:hover{color:var(--ink)}
+  /* ---- Past Results modal (mirrors the /c/slug "View past campaigns" modal) ---- */
+  .cmodal{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center}
+  .cmodal[hidden]{display:none}
+  .cmodal__back{position:absolute;inset:0;background:rgba(23,20,13,.5)}
+  .cmodal__panel{position:relative;background:var(--canvas);border-radius:12px;padding:1.4rem;width:min(560px,92vw);
+    max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+  .cmodal__head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem}
+  .cmodal__x{background:none;border:0;font-size:1.1rem;cursor:pointer;color:var(--ink-2)}
+  .pastr-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.7rem}
+  .pastr{border:1px solid var(--faint);border-radius:10px;background:var(--panel);overflow:hidden}
+  .pastr__head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;
+    padding:.5rem .85rem;border-bottom:1px solid var(--faint);background:color-mix(in srgb,var(--ink) 3%,transparent)}
+  .pastr__month{font-family:var(--mono);font-size:.62rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em;
+    color:var(--ink)}
+  .pastr__tally{font-family:var(--mono);font-size:.52rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--ink-2)}
+  .pastr__wins{list-style:none;margin:0;padding:.3rem 0;display:flex;flex-direction:column}
+  .pastr__win{display:grid;grid-template-columns:6.6rem 1fr auto;align-items:center;gap:.75rem;
+    padding:.5rem .85rem}
+  .pastr__win + .pastr__win{border-top:1px solid color-mix(in srgb,var(--faint) 60%,transparent)}
+  .pastr__lens{display:flex;align-items:center;gap:.34rem;font-family:var(--mono);font-size:.55rem;font-weight:600;
+    text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+  .pastr__lens-ico{display:inline-flex;flex:0 0 auto;color:var(--ink-2)}
+  .pastr__lens-ico svg{width:.82rem;height:.82rem;stroke:currentColor;stroke-width:2;fill:none;
+    stroke-linecap:round;stroke-linejoin:round}
+  .pastr__name{justify-self:start;max-width:100%;min-width:0;font-size:.9rem;font-weight:700;color:var(--ink);
+    text-decoration:none;border-bottom:1px solid transparent;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  a.pastr__name:hover{border-bottom-color:color-mix(in srgb,var(--ink) 30%,transparent)}
+  .pastr__votes{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:center;line-height:1;
+    border:1px solid rgba(26,23,18,.16);border-radius:7px;padding:.24rem .45rem;background:var(--canvas);min-width:2.6rem}
+  .pastr__votes b{font-size:.9rem;font-weight:700;color:var(--ink)}
+  .pastr__votes span{display:block;font-size:.44rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);margin-top:.16rem}
+  .pastr__empty{color:var(--ink-2);font-size:.9rem;margin:0}
+  /* monthly intro line — plain text, no box */
+  .ev__status{margin:0 0 1.15rem;font-size:.92rem;line-height:1.55;color:var(--ink-2)}
+  .ev__status b{font-weight:700;color:var(--ink)}
+  /* shared pill buttons */
+  .ev-btn{font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.1em;
+    text-transform:uppercase;padding:.42rem .72rem;border-radius:99px;border:1px solid var(--ink);
+    background:var(--ink);color:var(--canvas);cursor:pointer;line-height:1;transition:opacity .13s,border-color .13s,color .13s}
+  .ev-btn:hover{opacity:.85}
+  .ev-btn--ghost{background:transparent;color:var(--ink);border-color:rgba(26,23,18,.28)}
+  .ev-btn--ghost:hover{border-color:var(--accent);color:var(--accent);opacity:1}
+  /* three lens columns */
+  .ev__cols{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1rem}
+  @media (max-width:820px){.ev__cols{grid-template-columns:1fr}}
+  .ev__lens{display:flex;align-items:center;gap:.42rem;font-family:var(--mono);font-size:.6rem;
+    font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);
+    padding-bottom:.5rem;margin-bottom:.65rem;border-bottom:1px solid rgba(26,23,18,.12)}
+  .ev__lens-ico{display:inline-flex;flex:0 0 auto;color:var(--ink-2)}
+  .ev__lens-ico svg{width:.9rem;height:.9rem;stroke:currentColor;stroke-width:2;fill:none;
+    stroke-linecap:round;stroke-linejoin:round}
+  .ev__list{display:flex;flex-direction:column;gap:calc(.55rem + 3px)}
+  .ev__none{font-size:.85rem;color:var(--ink-2);padding:.3rem 0}
+  /* nomination card — every card is the exact same fixed height (uniform grid);
+     name clamps to 2 lines, description to 3, so content never breaks it. */
+  .evn{display:flex;gap:.7rem;align-items:flex-start;height:6.4rem;overflow:hidden;
+    padding:.7rem .75rem;border:1px solid rgba(26,23,18,.1);border-radius:9px;background:var(--canvas)}
+  .evn--mine{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .evn__body{flex:1 1 auto;min-width:0}
+  .evn__name{font-weight:700;font-size:.9rem;line-height:1.25;color:var(--ink);
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  /* subtle underline signals the title is a clickable (external) link */
+  a.evn__name{text-decoration:underline;text-decoration-color:rgba(26,23,18,.3);
+    text-decoration-thickness:1px;text-underline-offset:2px}
+  a.evn__name:hover{color:var(--accent);text-decoration-color:var(--accent)}
+  .evn__desc{font-size:.8rem;line-height:1.45;color:var(--ink-2);margin-top:.2rem;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  /* votes chip + vote pill sit at the top, aligned with the title's top edge;
+     the vote pill / "Your vote" hug the votes box just above them */
+  .evn__side{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;
+    gap:.15rem;min-width:3.1rem}
+  /* the vote/revoke <form> wrapper shouldn't add an inline line-box above its button */
+  .evn__side form{margin:0;display:flex}
+  /* dedicated bordered vote-count chip */
+  .evn__count{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:center;line-height:1;
+    border:1px solid rgba(26,23,18,.16);border-radius:7px;padding:.28rem .5rem;background:var(--panel);
+    min-width:2.7rem}
+  .evn__count b{font-size:1rem;font-weight:700;color:var(--ink)}
+  .evn__count span{display:block;font-size:.46rem;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--ink-2);margin-top:.18rem}
+  /* "Your vote" — a text button; clicking it removes the vote */
+  .evn__mine{font-family:var(--mono);font-size:.52rem;font-weight:700;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;
+    line-height:1;margin-top:calc(.05rem + 2px);white-space:nowrap;border-bottom:1px dashed transparent}
+  .evn__mine:hover{border-bottom-color:currentColor}
+  .evn__mine-chk{margin-right:.12em}
+  .ev-vote{font-family:var(--mono);font-size:.56rem;font-weight:600;letter-spacing:.08em;
+    text-transform:uppercase;padding:.34rem .6rem;border-radius:99px;border:1px solid var(--accent);
+    background:var(--accent);color:var(--canvas);cursor:pointer;line-height:1;transition:opacity .13s}
+  .ev-vote:hover{opacity:.85}
+
+  /* ── Campaigns directory — site-wide active campaigns, above Editorial Voting ── */
+  .campdir{margin-top:1.4rem;border:1px solid rgba(26,23,18,.14);border-radius:12px;
+    background:var(--panel);padding:1.1rem 1.1rem 1.35rem}
+  .campdir__head{display:flex;align-items:center;justify-content:space-between;gap:.7rem .9rem;
+    flex-wrap:wrap;margin-bottom:.55rem}
+  .campdir__intro{color:var(--ink-2);font-size:.9rem;line-height:1.55;margin:0 0 1rem;max-width:60rem}
+  .campdir__list{display:flex;flex-direction:column;gap:.5rem}
+  .camprow{display:grid;grid-template-columns:auto auto 1fr auto auto;align-items:center;gap:1rem;
+    padding:.75rem .95rem;border:1px solid var(--faint);border-radius:10px;background:var(--canvas);
+    text-decoration:none;color:inherit;transition:border-color .13s,transform .13s}
+  .camprow:hover{border-color:var(--ink-2)}
+  .camprow[hidden]{display:none}
+  .camprow--impl{border-style:dashed}
+  .camprow__lens{display:inline-flex;align-items:center;gap:.4rem;font-family:var(--mono);font-size:.54rem;
+    font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-2);white-space:nowrap;
+    flex:0 0 auto;min-width:5.5rem}
+  .camprow__lens::before{content:"";width:.5rem;height:.5rem;border-radius:50%;background:var(--lens,var(--ink-2));flex:0 0 auto}
+  .camprow__lens--movements{--lens:#9e1b1b}
+  .camprow__lens--auteurs{--lens:#1d6a63}
+  .camprow__lens--lists{--lens:#8a6d1f}
+  .camprow__posters{display:flex;align-items:center;gap:.25rem;flex:0 0 auto;line-height:0;margin-right:-.5rem}
+  .camprow__pz{height:29px;width:19px;border-radius:2px;object-fit:cover;
+    border:1px solid rgba(26,23,18,.12);background:var(--panel);flex:0 0 auto}
+  .camprow__pz--none{display:inline-flex;align-items:center;justify-content:center;
+    color:var(--ink-2);font-size:.7rem}
+  .camprow__main{min-width:0;font-size:.95rem;color:var(--ink-2);line-height:1.35;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .camprow__main b{font-weight:700;color:var(--ink)}
+  .camprow__meta{display:flex;flex-direction:column;align-items:flex-end;gap:.2rem;flex:0 0 auto;
+    font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+  .camprow__votes{font-size:.68rem;color:var(--ink)}
+  .camprow__votes b{font-weight:700}
+  .camprow__deadline{font-size:.56rem;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-2)}
+  .camprow__stat--impl{font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--accent)}
+  .camprow__go{color:var(--ink-2);font-size:1rem;flex:0 0 auto}
+  .camprow:hover .camprow__go{color:var(--accent)}
+  .campdir__empty{color:var(--ink-2);font-size:.92rem;line-height:1.6;margin:.2rem 0 0}
+  .campdir__pager{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.95rem}
+  .campdir__pager[hidden]{display:none}
+  .campdir__pgbtn{font-family:var(--mono);font-size:.62rem;font-weight:600;text-transform:uppercase;
+    letter-spacing:.06em;color:var(--ink-2);background:none;border:1px solid var(--faint);border-radius:99px;
+    padding:.3rem .7rem;cursor:pointer}
+  .campdir__pgbtn:hover{color:var(--ink);border-color:var(--ink-2)}
+  .campdir__pgbtn[disabled]{opacity:.45;cursor:default}
+  .campdir__pgbtn[disabled]:hover{color:var(--ink-2);border-color:var(--faint)}
+  .campdir__pgstat{font-family:var(--mono);font-size:.62rem;font-weight:600;text-transform:uppercase;
+    letter-spacing:.06em;color:var(--ink-2)}
+  .campdir__pgstat b{color:var(--ink)}
+  @media (max-width:560px){
+    .camprow{grid-template-columns:auto 1fr auto;gap:.4rem .7rem}
+    .camprow__lens{grid-column:1 / -1;min-width:0}
+    .camprow__go{display:none}
+  }
 </style>
 {% endblock %}
 
 {% block content %}
-<section class="community">
-  <p class="community__eyebrow">CineBrats</p>
-  <h1 class="community__title">Community</h1>
-  <p class="community__lead">Cinephilia is a solo sport right up until it isn't. This is where CineBrats becomes a room full of people who've seen everything and can't wait to argue about it — leaderboards, shared goals, and the friends who'll finally get why you stayed up for the 3-hour Hungarian one.</p>
-  <span class="community__soon">Coming soon</span>
-</section>
+  <span class="pagetag">Community</span>
+  <h1 class="cmty__title">Gooble-gobble. One of Us!</h1>
+
+  <div class="cmty__panels">
+    <!-- Recent Activity -->
+    <section class="panel">
+      <div class="panel__head">
+        <h2 class="sectag">
+          <span class="sectag__ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>
+          </span>Recent Activity
+        </h2>
+      </div>
+
+      {% if activity %}
+      <ul class="act">
+        {% for a in activity %}
+        <li class="act__row">
+          <span class="cav act__ava">{% avatar_svg a.avatar "cav__ic" %}</span>
+          <div class="act__body">
+            <div class="act__line">
+              <a class="act__name" href="{% url 'profile' slug=a.slug %}">{{ a.name }}</a>{% if a.n_films %} logged <span class="tip-rich__wrap" tabindex="0">{{ a.n_films }} film{{ a.n_films|pluralize }}<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Films logged</span><ul>{% for t in a.films %}<li>{{ t }}</li>{% endfor %}</ul></span></span>{% if a.posters and not a.n_collections %}<span class="act__posters" aria-hidden="true">{% for p in a.posters %}{% if p.poster_url %}<img class="pz" src="{{ p.poster_url }}" alt="" loading="lazy">{% else %}<span class="pz pz--ph"></span>{% endif %}{% endfor %}</span>{% endif %}{% endif %}{% if a.n_films and a.n_collections %} and{% endif %}{% if a.n_collections %} completed <span class="tip-rich__wrap" tabindex="0">{{ a.n_collections }} collection{{ a.n_collections|pluralize }}<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Collections completed</span><ul>{% for c in a.collections %}<li>{{ c }}</li>{% endfor %}</ul></span></span>{% endif %}
+            </div>
+            <div class="act__date">{{ a.day|date:"Mj" }}</div>
+          </div>
+          <span class="act__score">{{ a.score_before }} <span class="act__arrow">&rarr;</span> {{ a.score_after }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="act__empty">No recent activity yet — logged films and completed collections will show up here.</p>
+      {% endif %}
+    </section>
+
+    <!-- Leaderboard -->
+    <section class="panel">
+      <div class="panel__head">
+        <h2 class="sectag">
+          <span class="sectag__ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 21V10M12 21V4M19 21v-7"/></svg>
+          </span>Leaderboard
+        </h2>
+        <select class="lb-rank" data-lb-select aria-label="Rank leaderboard by">
+          <option value="score">Score</option>
+          <option value="films">Films</option>
+          <option value="collections">Collections</option>
+        </select>
+      </div>
+
+      {% if rows %}
+      <ol class="lb" data-lb-list data-lb-top="{{ top_n }}">
+        {% for r in rows %}
+        <li class="lb__row" data-score="{{ r.score_value }}" data-films="{{ r.films }}"
+            data-collections="{{ r.collections }}"
+            data-score-display="{{ r.score_display }}" data-name="{{ r.name|lower }}"
+            {% if not r.top_score %}hidden{% endif %}>
+          <span class="lb__rank">{{ forloop.counter }}</span>
+          <span class="cav lb__ava">{% avatar_svg r.avatar "cav__ic" %}</span>
+          <a class="lb__name{% if forloop.first %} lb__name--top{% endif %}" href="{% url 'profile' slug=r.slug %}">{{ r.name }}</a>
+          <span class="lb__val">{{ r.score_display }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="lb__empty">No members yet — the leaderboard fills up as people log films.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- Campaigns directory -->
+  <section class="campdir" id="campaigns">
+    <div class="campdir__head">
+      <h2 class="sectag">
+        <span class="sectag__ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 21V3M5 4h14l-3 4 3 4H5"/></svg>
+        </span>Campaigns
+      </h2>
+    </div>
+
+    <p class="campdir__intro">Community-driven proposals to change a Collection by adding, removing, or replacing a film. Jump in and add your vote. <a class="ev__moreinfo" href="{% url 'guide' %}#how-campaigns-work">More info</a>.</p>
+
+    {% if campaign_dir %}
+      <div class="campdir__list" data-campdir-list data-per-page="{{ campaign_dir_per_page }}">
+        {% for c in campaign_dir %}
+          <a class="camprow{% if c.implementing %} camprow--impl{% endif %}"
+             href="{% url 'collection_detail' c.collection_slug %}#campaigns-panel"
+             data-camprow>
+            <span class="camprow__lens camprow__lens--{{ c.lens_slug }}">{{ c.lens_name }}</span>
+            <span class="camprow__posters" aria-hidden="true">
+              {% if c.type == 'remove' or c.type == 'replace' %}{% if c.poster_out %}<img class="camprow__pz" src="{{ c.poster_out }}" alt="" loading="lazy">{% else %}<span class="camprow__pz camprow__pz--none">—</span>{% endif %}{% endif %}
+              {% if c.type == 'add' or c.type == 'replace' %}{% if c.poster_in %}<img class="camprow__pz" src="{{ c.poster_in }}" alt="" loading="lazy">{% else %}<span class="camprow__pz camprow__pz--none">—</span>{% endif %}{% endif %}
+            </span>
+            <span class="camprow__main">{{ c.proposer }} suggests {% if c.type == 'add' %}adding <b>{{ c.film_in }}</b> to <b>{{ c.collection_name }}</b>{% elif c.type == 'remove' %}removing <b>{{ c.film_out }}</b> from <b>{{ c.collection_name }}</b>{% else %}replacing <b>{{ c.film_out }}</b> with <b>{{ c.film_in }}</b> in <b>{{ c.collection_name }}</b>{% endif %}</span>
+            <span class="camprow__meta">
+              {% if c.implementing %}
+                <span class="camprow__stat--impl">✓ Ratified</span>
+              {% else %}
+                <span class="camprow__votes"><b>{{ c.nvotes }}</b> / {{ c.votes_required }} votes</span>
+                <span class="camprow__deadline">{% if c.days_remain %}{{ c.days_remain }} Day{{ c.days_remain|pluralize }} Left{% else %}Ends Today{% endif %}</span>
+              {% endif %}
+            </span>
+            <span class="camprow__go" aria-hidden="true">→</span>
+          </a>
+        {% endfor %}
+      </div>
+      <nav class="campdir__pager" data-campdir-pager hidden aria-label="Campaign pages">
+        <button type="button" class="campdir__pgbtn" data-cd-prev disabled>‹ Prev</button>
+        <span class="campdir__pgstat">Page <b data-cd-cur>1</b> of <b data-cd-tot>1</b></span>
+        <button type="button" class="campdir__pgbtn" data-cd-next>Next ›</button>
+      </nav>
+    {% else %}
+      <p class="campdir__empty">No active campaigns right now. Start one from any Collection page.</p>
+    {% endif %}
+  </section>
+
+  <!-- Editorial Voting -->
+  <section class="ev" id="editorial">
+    {% include 'partials/_voting_panel.html' %}
+  </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var list = document.querySelector('[data-lb-list]');
+    if (!list) return;
+    var sel = document.querySelector('[data-lb-select]');
+    var TOP = parseInt(list.dataset.lbTop, 10) || 15;
+
+    function render(mode) {
+      var rows = Array.prototype.slice.call(list.children);
+      rows.sort(function (a, b) {
+        var av = parseFloat(a.dataset[mode]) || 0;
+        var bv = parseFloat(b.dataset[mode]) || 0;
+        if (bv !== av) return bv - av;                 // metric, descending
+        return a.dataset.name.localeCompare(b.dataset.name);  // stable tiebreak
+      });
+      rows.forEach(function (row, i) {
+        row.hidden = i >= TOP;                          // show only the top N
+        row.querySelector('.lb__rank').textContent = i + 1;  // rank follows the sort
+        var name = row.querySelector('.lb__name');
+        name.classList.toggle('lb__name--top', i === 0);  // current leader in red
+        row.querySelector('.lb__val').textContent =
+          mode === 'score' ? row.dataset.scoreDisplay
+          : mode === 'films' ? row.dataset.films
+          : row.dataset.collections;
+        list.appendChild(row);
+      });
+    }
+
+    if (sel) sel.addEventListener('change', function () { render(sel.value); });
+  })();
+
+  // Editorial Voting — vote / revoke over fetch, so the panel updates in place
+  // with no page reload. Delegated on #editorial (which persists) so it survives
+  // the innerHTML swaps.
+  (function () {
+    var panel = document.getElementById('editorial');
+    if (!panel) return;
+
+    // Show a card's full body text on hover ONLY when it's actually clamped
+    // (overflowing its 3-line box) — otherwise no tooltip. Re-evaluated on load,
+    // after a panel swap, and on resize (available width changes truncation).
+    function markClampedDescs() {
+      panel.querySelectorAll('.evn__desc').forEach(function (el) {
+        var clamped = el.scrollHeight - el.clientHeight > 1;
+        if (clamped) {
+          el.setAttribute('data-tip', el.textContent.trim());
+        } else {
+          el.removeAttribute('data-tip');
+        }
+      });
+      if (window.CBTip && window.CBTip.refresh) window.CBTip.refresh();
+    }
+    markClampedDescs();
+    var rz;
+    window.addEventListener('resize', function () {
+      clearTimeout(rz); rz = setTimeout(markClampedDescs, 150);
+    });
+
+    panel.addEventListener('submit', function (e) {
+      var form = e.target;
+      if (!form.matches('[data-vote-form]')) return;
+      e.preventDefault();
+      fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'same-origin'
+      }).then(function (r) { return r.text(); }).then(function (html) {
+        panel.innerHTML = html;
+        markClampedDescs();   // re-mark on the freshly-swapped cards (also refreshes tips)
+      });
+    });
+
+    // Past Results modal — toggle the hidden attribute (mirrors the campaigns
+    // modal). Delegated on #editorial (open) and document (close) so it survives
+    // the panel innerHTML swaps.
+    panel.addEventListener('click', function (e) {
+      if (e.target.closest('[data-past-results]')) {
+        var m = panel.querySelector('[data-results-modal]'); if (m) m.hidden = false;
+      }
+    });
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('[data-results-close]')) {
+        var m = document.querySelector('[data-results-modal]'); if (m) m.hidden = true;
+      }
+    });
+  })();
+
+  // Campaigns directory — sort (expiration / lens) + client-side pagination
+  // (5 per page) off the already-rendered rows, mirroring the /canon browse aids.
+  (function () {
+    var box = document.querySelector('[data-campdir-list]');
+    if (!box) return;
+    var per = parseInt(box.dataset.perPage, 10) || 5;
+    var pager = document.querySelector('[data-campdir-pager]');
+    var prev = pager.querySelector('[data-cd-prev]');
+    var next = pager.querySelector('[data-cd-next]');
+    var curEl = pager.querySelector('[data-cd-cur]');
+    var totEl = pager.querySelector('[data-cd-tot]');
+    var rows = Array.prototype.slice.call(box.querySelectorAll('[data-camprow]'));
+    var page = 1;
+
+    function apply() {
+      var total = Math.max(1, Math.ceil(rows.length / per));
+      if (page > total) page = total;
+      rows.forEach(function (n, i) { n.hidden = (Math.floor(i / per) + 1) !== page; });
+      curEl.textContent = page;
+      totEl.textContent = total;
+      prev.disabled = page <= 1;
+      next.disabled = page >= total;
+      pager.hidden = total <= 1;
+    }
+    prev.addEventListener('click', function () { if (page > 1) { page--; apply(); } });
+    next.addEventListener('click', function () { page++; apply(); });
+    apply();
+  })();
+</script>
 {% endblock %}

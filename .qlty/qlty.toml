@@ -119,7 +119,7 @@ file_patterns = ["catalog/tmdb.py", "catalog/wikidata.py"]
 [[ignore]]
 # mark_safe only on internally-built strings / rendered Markdown — ruff S308.
 rules = ["bandit:B308", "bandit:B703"]
-file_patterns = ["catalog/views.py", "ops/templatetags/cb_markdown.py"]
+file_patterns = ["catalog/views.py", "ops/templatetags/cb_markdown.py", "accounts/templatetags/cb_avatars.py"]
 
 [[ignore]]
 # SELECT ... FOR SHARE/UPDATE lock: table from _meta, mode is an internal literal — ruff S608.

@@ -71,6 +71,11 @@ window.CBToast = (function(){
     resetFold();                 // every film opens with the panel folded shut
     fm.hidden = false;
     if (el.panel) el.panel.scrollTop = 0;
+    // A trigger marked data-autolog (e.g. the "Not Seen" chip) opens the modal
+    // with the log panel already expanded, ready to rate — but not for a film
+    // that's already logged (its panel would need the unlog/update flow).
+    // (Boolean attribute → read presence, not d.autolog, which is "" when valueless.)
+    if (t.hasAttribute('data-autolog') && !curSeen) requestAnimationFrame(openFold);
   }
   // Delegated so dynamically re-rendered tiles (e.g. the profile updating live
   // after a log/unlog) keep opening the modal without re-binding.

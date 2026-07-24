@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static %}{% load cb_avatars %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -194,7 +194,7 @@
       <details class="menu">
         <summary class="avatar">
           <span class="avatar__badge">
-            <svg class="avatar__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11a7 7 0 0 1 14 0v9l-2.3-1.6-2.3 1.6-2.4-1.6-2.4 1.6-2.3-1.6z"/><circle cx="9.7" cy="11.2" r=".9" fill="currentColor" stroke="none"/><circle cx="14.3" cy="11.2" r=".9" fill="currentColor" stroke="none"/></svg>
+            {% avatar_svg user.avatar "avatar__icon" %}
           </span>
           <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
         </summary>
@@ -350,12 +350,13 @@
   </script>
   {% if request.path != '/guide/' %}
   <a class="guidefab" href="/guide/" data-tip="Guide" aria-label="Guide">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9.2a3 3 0 0 1 5.82 1c0 2-3 2.6-3 4"/><path d="M12 17h.01"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><g transform="translate(0 -1)"><path d="M9.1 9.2a3 3 0 0 1 5.82 1c0 2-3 2.6-3 4"/><path d="M12 17h.01"/></g></svg>
   </a>
   {% endif %}
   {% include 'partials/_message_toasts.html' %}
   {% include 'partials/_tooltips.html' %}
   {% include 'partials/_localize_timestamps.html' %}
+  {% include 'partials/_campaign_toasts.html' %}
   {% block scripts %}{% endblock %}
   <script>
   // Toast stacking: every bottom-left toast (.cb-onb-toast + .toast — the latter

@@ -25,6 +25,7 @@ from accounts.views import (
     MemberHomeView,
     ProfileView,
     account_settings,
+    community,
     favorites_clear,
     favorites_search,
     favorites_set,
@@ -33,19 +34,24 @@ from accounts.views import (
     person_imdb,
     person_search,
     profile_timeline,
+    tracking_group_feed,
 )
 from catalog.views import (
+    CollectionDetailView,
     DecoDemoView,
     DiscoverView,
     HomeView,
     LabView,
     LoggerView,
     NavDemoView,
+    collection_films,
     log_film,
     logger_films,
     toggle_goal,
     unlog_film,
 )
+from editorial.views import cast_vote as editorial_cast_vote
+from editorial.views import revoke_vote as editorial_revoke_vote
 from ops.views import FaqListView, apple_domain_association
 
 # Throwaway border-style comparison pages (remove once a style is chosen).
@@ -61,6 +67,16 @@ urlpatterns = [
     ),
     path("home/", MemberHomeView.as_view(), name="member_home"),
     path("canon/", DiscoverView.as_view(), name="canon"),
+    path(
+        "c/<slug:collection_slug>/",
+        CollectionDetailView.as_view(),
+        name="collection_detail",
+    ),
+    path(
+        "c/<slug:collection_slug>/films/",
+        collection_films,
+        name="collection_films",
+    ),
     path("logger/", LoggerView.as_view(), name="logger"),
     path("logger/films/", logger_films, name="logger_films"),
     path("profile/", my_profile, name="my_profile"),
@@ -73,11 +89,10 @@ urlpatterns = [
     path("films/<int:film_id>/log/", log_film, name="log_film"),
     path("films/<int:film_id>/unlog/", unlog_film, name="unlog_film"),
     path("guide/", FaqListView.as_view(), name="guide"),
-    path(
-        "community/",
-        TemplateView.as_view(template_name="community.html"),
-        name="community",
-    ),
+    path("community/", community, name="community"),
+    path("campaigns/", include("campaigns.urls")),
+    path("community/vote/", editorial_cast_vote, name="editorial_vote"),
+    path("community/vote/revoke/", editorial_revoke_vote, name="editorial_revoke"),
     path("lab/", LabView.as_view(), name="lab"),
     path("nav/<slug:pattern>/", NavDemoView.as_view()),
     path("deco/<slug:deco>/", DecoDemoView.as_view()),
@@ -119,6 +134,11 @@ urlpatterns = [
     ),
     path("timeline/<slug:slug>/", profile_timeline, name="profile_timeline"),
     path("settings/", account_settings, name="account_settings"),
+    path(
+        "settings/tracking/<slug:key>/",
+        tracking_group_feed,
+        name="tracking_group_feed",
+    ),
     path("onboarding/dismiss/", onboarding_dismiss, name="onboarding_dismiss"),
     # editorial Lens/Collection CRUD (moved off /settings/ so that's the user
     # account-settings page); its named URLs are unchanged.

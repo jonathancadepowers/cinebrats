@@ -1,3 +1,4 @@
+import random
 from decimal import Decimal
 
 from django.conf import settings
@@ -12,7 +13,15 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django_countries.fields import CountryField
 
+from accounts.avatars import AVATAR_SLUGS
 from catalog.models import Collection, Film
+
+
+def random_avatar():
+    """A random avatar slug — the field default, so a new user is assigned a
+    random genre-film avatar at sign-up. Module-level for migration serialization."""
+    return random.choice(AVATAR_SLUGS)
+
 
 # Earliest plausible birth year (upper bound / age gating is enforced in the
 # settings form, where "now" is available — a model validator can't track it).
@@ -122,6 +131,11 @@ class User(AbstractUser):
     # The big header on the user's profile page. Empty → the default
     # "A Record of My Cinephilia" is shown. Length-capped to stay a headline.
     profile_header = models.CharField(max_length=60, blank=True, default="")
+    # The genre-film icon shown as this user's avatar (top bar, feeds). Stores an
+    # avatars.py slug; validated against that set in the settings view. Plain
+    # CharField (not choices) so the set can grow without a migration. New users
+    # get a random avatar at sign-up (the callable default runs on create).
+    avatar = models.CharField(max_length=24, default=random_avatar)
 
     # --- "About Me" profile card (all optional) --------------------------------
     # Birth year, not age: age is derived at the presentation layer (we show a

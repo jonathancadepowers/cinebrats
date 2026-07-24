@@ -1,0 +1,70 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Notifications · CineBrats Admin{% endblock %}
+{% block heading %}Notifications{% endblock %}
+{% block nav_infra %}active{% endblock %}
+
+{% block content %}
+  <div class="d-flex align-items-center mb-3">
+    <div class="btn-group btn-group-sm" role="group" aria-label="Filter by status">
+      <a href="?status=new" class="btn {% if status == 'new' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Unreviewed{% if unreviewed %} ({{ unreviewed }}){% endif %}</a>
+      <a href="?status=reviewed" class="btn {% if status == 'reviewed' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Reviewed</a>
+      <a href="?status=all" class="btn {% if status != 'new' and status != 'reviewed' %}btn-primary{% else %}btn-outline-secondary{% endif %}">All</a>
+    </div>
+    <span class="text-secondary small ms-auto">Operational alerts surfaced automatically (e.g. failed AI jobs). Mark each reviewed once you've looked at it.</span>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="width:6rem">Level</th>
+            <th>Message</th>
+            <th style="width:11rem">When</th>
+            <th class="text-center" style="width:8rem">Status</th>
+            <th class="text-end" style="width:14rem">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for n in notes %}
+          <tr>
+            <td>
+              <span class="badge text-bg-light border">{{ n.get_level_display }}</span>
+            </td>
+            <td>
+              <div class="fw-semibold">{{ n.title }}</div>
+              {% if n.message %}<div class="small text-secondary" style="white-space:pre-wrap">{{ n.message|truncatechars:280 }}</div>{% endif %}
+              {% if n.source %}<span class="badge text-bg-light border mt-1">{{ n.source }}</span>{% endif %}
+            </td>
+            <td class="small text-secondary">
+              <time datetime="{{ n.created_at|date:'c' }}" data-localtime="datetime">{{ n.created_at|date:"M j, Y · H:i" }}</time>
+              {% if n.is_reviewed and n.reviewed_by %}
+                <div class="text-secondary">reviewed by {{ n.reviewed_by.get_full_name|default:n.reviewed_by.email }}</div>
+              {% endif %}
+            </td>
+            <td class="text-center">
+              {% if n.is_reviewed %}<span class="badge text-bg-success">Reviewed</span>
+              {% else %}<span class="badge text-bg-secondary">Unreviewed</span>{% endif %}
+            </td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-2">
+                {% if n.source == 'collection_build' and n.related_pk %}
+                  <a href="{% url 'siteadmin:collection_build' n.related_pk %}" class="btn btn-sm btn-outline-secondary">View job</a>
+                {% endif %}
+                <form method="post" action="{% url 'siteadmin:infra_notification_toggle' n.pk %}">{% csrf_token %}
+                  <input type="hidden" name="status" value="{{ status }}">
+                  <button type="submit" class="btn btn-sm btn-outline-secondary">
+                    {% if n.is_reviewed %}Mark unreviewed{% else %}Mark reviewed{% endif %}
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-center text-secondary py-4">Nothing here — no infra notifications{% if status != 'all' %} with this status{% endif %}.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

@@ -19,6 +19,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import TemplateView
 from django_countries import countries
 
+from accounts import avatars
 from accounts.models import (
     IMDB_NAME_ID_RE,
     LETTERBOXD_USERNAME_RE,
@@ -340,14 +341,22 @@ class ProfileView(TemplateView):
         max_score = stats["max_score"]
         # standing among all members (percentile + named tier), from the cache
         tier_top_pct, tier_ahead_pct, tier_label = percentile_and_tier(profile, score)
+        # Campaign-orphaned films are out of the canon — excluded from every
+        # count/surface on the profile (heatmap, watched grid, completion checks).
         seen_ids = set(
-            UserFilm.objects.filter(user=profile).values_list("film_id", flat=True)
+            UserFilm.objects.filter(user=profile)
+            .exclude(film__orphaned_via_campaign=True)
+            .values_list("film_id", flat=True)
         )
         # Decade-coverage heatmap: across film history (earliest canon decade →
         # today), the share of each decade's canon films this user has seen. Two
         # cheap reads, computed on demand like the rest of the profile. Lives in
         # #live-rest, so it re-renders after a log/unlog for free.
-        film_years = dict(Film.objects.values_list("id", "release_date__year"))
+        film_years = dict(
+            Film.objects.filter(orphaned_via_campaign=False).values_list(
+                "id", "release_date__year"
+            )
+        )
         total_by_decade = Counter((y // 10) * 10 for y in film_years.values())
         seen_by_decade = Counter(
             (film_years[fid] // 10) * 10 for fid in seen_ids if fid in film_years
@@ -370,7 +379,9 @@ class ProfileView(TemplateView):
                 )
         # Each film's centrality = its count of real (non-honorable) memberships.
         cent_map = dict(
-            Film.objects.annotate(k=Count("memberships")).values_list("id", "k")
+            Film.objects.filter(orphaned_via_campaign=False)
+            .annotate(k=Count("memberships"))
+            .values_list("id", "k")
         )
         # Per-film Cinephilia value (for the "points" shown in the film modal).
         film_value = catalog_index()["value"]
@@ -455,6 +466,7 @@ class ProfileView(TemplateView):
         buckets = [[] for _ in _RATING_BANDS]
         for uf in (
             UserFilm.objects.filter(user=profile)
+            .exclude(film__orphaned_via_campaign=True)
             .select_related("film")
             .order_by("-rating", "film__title")
         ):
@@ -572,7 +584,7 @@ class ProfileView(TemplateView):
                 # for the shared film modal's "my avg rating" marker
                 "rating_count": len(seen_ids),
                 "rating_avg": (
-                    f"{UserFilm.objects.filter(user=profile).aggregate(a=Avg('rating'))['a']:.2f}"
+                    f"{UserFilm.objects.filter(user=profile).exclude(film__orphaned_via_campaign=True).aggregate(a=Avg('rating'))['a']:.2f}"
                     if seen_ids
                     else None
                 ),
@@ -610,6 +622,172 @@ class ProfileView(TemplateView):
 def my_profile(request):
     """/profile → the signed-in user's own public page at /<their-slug>."""
     return redirect("profile", slug=request.user.profile_slug)
+
+
+# Recent Activity aggregates events newer than this so the feed stays "recent".
+ACTIVITY_WINDOW_DAYS = 30
+# Cap on how many members' rows the feed shows.
+ACTIVITY_MAX_ROWS = 10
+
+
+def _leaderboard_rows(top_n):
+    """Leaderboard rows: the union of the top ``top_n`` by Cinephilia Score, by
+    films watched, and by collections completed, ordered by score, each flagged
+    for the score top-N so a no-JS render shows the right slice (the client toggle
+    re-slices from the union for whichever metric is active)."""
+    from collections import defaultdict
+    from decimal import Decimal
+
+    from scoring.models import UserScore
+    from scoring.scoring import get_canon_index
+
+    User = get_user_model()
+    scores = dict(UserScore.objects.values_list("user_id", "total_score"))
+
+    # Each member's seen film-ids in one pass (films count = len; also drives the
+    # collections-completed check against the canon).
+    seen_by_user = defaultdict(set)
+    for uid, fid in UserFilm.objects.exclude(
+        film__orphaned_via_campaign=True
+    ).values_list("user_id", "film_id"):
+        seen_by_user[uid].add(fid)
+
+    idx = get_canon_index()
+    coll_films = idx["coll_films"]  # {collection_id: set(film_ids)}
+
+    def completed_for(seen):
+        if not seen:
+            return 0
+        return sum(1 for cid, fids in coll_films.items() if fids and fids <= seen)
+
+    rows = []
+    for u in User.objects.filter(is_active=True):
+        seen = seen_by_user.get(u.id, set())
+        rows.append(
+            {
+                "name": u.first_name or u.get_full_name() or u.profile_slug,
+                "slug": u.profile_slug,
+                "avatar": u.avatar,
+                "score_display": fmt_points(scores.get(u.id, Decimal(0))),
+                "score_value": float(scores.get(u.id, Decimal(0))),
+                "films": len(seen),
+                "collections": completed_for(seen),
+            }
+        )
+    by_score = sorted(rows, key=lambda r: (-r["score_value"], r["name"].lower()))
+    by_films = sorted(rows, key=lambda r: (-r["films"], r["name"].lower()))
+    by_colls = sorted(rows, key=lambda r: (-r["collections"], r["name"].lower()))
+    top_score_slugs = {r["slug"] for r in by_score[:top_n]}
+    keep = (
+        top_score_slugs
+        | {r["slug"] for r in by_films[:top_n]}
+        | {r["slug"] for r in by_colls[:top_n]}
+    )
+    return [
+        dict(r, top_score=r["slug"] in top_score_slugs)
+        for r in by_score
+        if r["slug"] in keep
+    ]
+
+
+def _recent_activity():
+    """Site-wide recent activity, one row per member, reverse-chronological.
+
+    Aggregates every member's film-logged and collection-completed events inside
+    the recent window into a single row — so one member's logging spree can't
+    flood the feed — carrying the itemized film/collection names (for tooltips)
+    and the member's cumulative score change across the window (score just before
+    their first recent event → score after their last)."""
+    from datetime import timedelta
+
+    from scoring.models import ScoreEvent, ScoreEventItem
+
+    cutoff = timezone.now() - timedelta(days=ACTIVITY_WINDOW_DAYS)
+    items = (
+        ScoreEventItem.objects.filter(
+            created_at__gte=cutoff,
+            event__kind__in=[
+                ScoreEvent.Kind.FILM_LOGGED,
+                ScoreEvent.Kind.COLLECTION_COMPLETED,
+            ],
+        )
+        .select_related("event", "user", "event__film")
+        .order_by("created_at", "id")
+    )
+
+    agg = {}
+    for it in items:
+        a = agg.get(it.user_id)
+        if a is None:
+            a = agg[it.user_id] = {
+                "user": it.user,
+                "films": [],
+                "collections": [],
+                "posters": [],  # first 3 logged films: {title, poster_url}
+                "first": it,
+                "last": it,
+            }
+        a["last"] = it
+        if it.event.kind == ScoreEvent.Kind.FILM_LOGGED:
+            title = it.event.detail.get("film") or "A film"
+            a["films"].append(title)
+            if len(a["posters"]) < 3:
+                film = it.event.film
+                a["posters"].append(
+                    {"title": title, "poster_url": film.poster_url if film else ""}
+                )
+        else:
+            a["collections"].append(it.event.detail.get("collection") or "A collection")
+
+    rows = []
+    for a in agg.values():
+        u = a["user"]
+        before = float(a["first"].total_after) - float(a["first"].points_delta)
+        after = float(a["last"].total_after)
+        rows.append(
+            {
+                "name": u.first_name or u.get_full_name() or u.profile_slug,
+                "slug": u.profile_slug,
+                "avatar": u.avatar,
+                "films": a["films"],
+                "collections": a["collections"],
+                "posters": a["posters"],
+                "n_films": len(a["films"]),
+                "n_collections": len(a["collections"]),
+                "score_before": fmt_points(before),
+                "score_after": fmt_points(after),
+                "when": a["last"].created_at,
+                # UTC calendar day of the latest event — the feed groups by this
+                # (same UTC-day bucketing the profile timeline uses; localizing a
+                # day bucket would shift the day for some viewers).
+                "day": a["last"].created_at.date(),
+            }
+        )
+    rows.sort(key=lambda r: r["when"], reverse=True)
+    return rows[:ACTIVITY_MAX_ROWS]
+
+
+@login_required
+def community(request):
+    """The Community page: a site-wide Recent Activity feed (one aggregated row
+    per member, newest first), a Leaderboard of the top members with a
+    client-side Score/Films toggle, and the Editorial Voting panel. TOP_N is
+    tuned so the leaderboard's rows fill (via space-between) roughly the same
+    height as the activity feed."""
+    from campaigns.views import campaign_directory_rows
+    from editorial.services import voting_panel
+
+    TOP_N = 14
+    ctx = {
+        "rows": _leaderboard_rows(TOP_N),
+        "top_n": TOP_N,
+        "activity": _recent_activity(),
+        "guide_suggest_slug": "suggest-new-collections",
+        "campaign_dir": campaign_directory_rows(),
+        "campaign_dir_per_page": 5,
+    }
+    ctx.update(voting_panel(request.user))
+    return render(request, "community.html", ctx)
 
 
 @require_GET
@@ -788,6 +966,21 @@ def _save_questions(request, user, silent=False):
 
 
 @login_required(login_url="/")
+def tracking_group_feed(request, key):
+    """The "Load more" endpoint for one tracking sub-box: the next page (10) of
+    that group's activity, rendered, to append client-side."""
+    from django.template.loader import render_to_string
+
+    from tracking.registry import group_page
+
+    rows, has_more = group_page(request.user, key, request.GET.get("page", 1))
+    html = render_to_string(
+        "partials/_tracker_events.html", {"tracker_events": rows}, request=request
+    )
+    return JsonResponse({"html": html, "has_more": has_more})
+
+
+@login_required(login_url="/")
 def account_settings(request):
     """/settings — account-level preferences. One page, several small forms
     distinguished by a hidden ``form`` field."""
@@ -805,7 +998,13 @@ def account_settings(request):
             user.profile_header = request.POST.get("profile_header", "").strip()[
                 : field.max_length
             ]
-            user.save(update_fields=["first_name", "last_name", "profile_header"])
+            # Avatar: only accept a known slug; ignore anything else (keep current).
+            chosen_avatar = request.POST.get("avatar", "")
+            if avatars.is_valid(chosen_avatar):
+                user.avatar = chosen_avatar
+            user.save(
+                update_fields=["first_name", "last_name", "profile_header", "avatar"]
+            )
             about_ok = _save_about(request, user, silent=True)
             _save_questions(request, user, silent=True)
             if about_ok:
@@ -864,6 +1063,8 @@ def account_settings(request):
             {"question_id": "", "type": "", "text": "", "tmdb_id": "", "film_title": ""}
         )
 
+    from tracking.registry import groups_for
+
     return render(
         request,
         "settings.html",
@@ -879,5 +1080,12 @@ def account_settings(request):
             "birth_year_max": timezone.now().year - MIN_AGE,
             "profile_questions": list(ProfileQuestion.objects.all()),
             "answer_slots": answer_slots,
+            # Avatar picker: [(slug, label), ...] in display order + the current.
+            "avatar_options": [
+                {"slug": s, "label": lbl} for s, lbl, _svg in avatars.AVATARS
+            ],
+            "current_avatar": user.avatar,
+            # "Things You're Tracking": one collapsible sub-box of activity per type.
+            "tracking_groups": groups_for(user),
         },
     )

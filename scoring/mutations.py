@@ -308,24 +308,14 @@ def remove_membership(collection, film, actor=None):
     return event
 
 
-def _orphan_ids_among(film_ids):
-    """Of ``film_ids``, those now in zero collections (orphaned). [] for []."""
-    if not film_ids:
-        return []
-    return list(
-        Film.objects.filter(id__in=film_ids)
-        .annotate(_n=Count("memberships"))
-        .filter(_n=0)
-        .values_list("id", flat=True)
-    )
-
-
 @transaction.atomic
 def delete_collection(collection, actor=None):
     """Delete a collection and all its memberships (editorial). Affects everyone
-    who'd seen any of its films (values drop; completers lose the bonus). Any film
-    left in zero collections by this delete is pruned too — a film with no
-    membership isn't part of the canon and must not exist."""
+    who'd seen any of its films (values drop; completers lose the bonus). Films
+    left in zero collections by this delete are **not** deleted — we never delete
+    films (their ``UserFilm`` ratings are preserved). They remain as *unflagged*
+    orphans that the integrity check surfaces for review (see docs/campaigns-plan.md
+    §8); an admin resolves each by re-adding it to a collection."""
     _lock_canon("UPDATE")
     film_ids = list(
         CollectionFilm.objects.filter(collection=collection).values_list(
@@ -338,12 +328,6 @@ def delete_collection(collection, actor=None):
     )
     CollectionFilm.objects.filter(collection=collection).delete()
     collection.delete()
-    # Prune films this delete just orphaned. Their UserFilm logs cascade away; the
-    # candidates above already include those users (the orphans were members here),
-    # so the fan-out below re-scores them correctly under one event.
-    orphan_ids = _orphan_ids_among(film_ids)
-    if orphan_ids:
-        Film.objects.filter(id__in=orphan_ids).delete()
     bump_canon_version()
     idx = catalog_index()
     event = ScoreEvent.objects.create(
@@ -356,39 +340,20 @@ def delete_collection(collection, actor=None):
     return event
 
 
-@transaction.atomic
-def prune_orphan_films(actor=None):
-    """Delete every film that belongs to zero collections — a canon-integrity
-    repair (orphans can appear if memberships were removed outside the service
-    layer). Any UserFilm logs on them cascade away; affected users are re-scored
-    under a single RECONCILE event so cache + ledger + live stay consistent.
-    Returns ``(deleted_count, event_or_None)``."""
-    _lock_canon("UPDATE")
-    orphan_ids = list(
-        Film.objects.annotate(_n=Count("memberships"))
+def unflagged_orphan_film_ids():
+    """Films in zero collections that are NOT flagged ``orphaned_via_campaign`` —
+    an integrity alert, not a normal state. We never delete films (ratings must
+    survive), so a campaign-driven orphan is flagged and excluded, while an orphan
+    from any *other* path (e.g. a collection delete) stays unflagged so it surfaces
+    here for an admin to resolve (re-add to a collection). Read-only; returns a list
+    of ``(id, title)``. See docs/campaigns-plan.md §8."""
+    return list(
+        Film.objects.filter(orphaned_via_campaign=False)
+        .annotate(_n=Count("memberships"))
         .filter(_n=0)
-        .values_list("id", flat=True)
+        .order_by("title")
+        .values_list("id", "title")
     )
-    if not orphan_ids:
-        return 0, None
-    candidates = list(
-        UserFilm.objects.filter(film_id__in=orphan_ids).values_list(
-            "user_id", flat=True
-        )
-    )
-    Film.objects.filter(id__in=orphan_ids).delete()  # cascades UserFilm
-    bump_canon_version()
-    idx = catalog_index()
-    event = None
-    if candidates:  # only touch the ledger if a real user was affected
-        event = ScoreEvent.objects.create(
-            kind=ScoreEvent.Kind.RECONCILE,
-            actor=actor,
-            weights_version_id=idx["weights"].version_id,
-            detail={"reason": "orphan_film_prune", "films": len(orphan_ids)},
-        )
-        _fan_out(event, idx, candidates)
-    return len(orphan_ids), event
 
 
 @transaction.atomic

@@ -1,4 +1,67 @@
+from django.conf import settings
 from django.db import models
+from django.utils import timezone
+from django.utils.text import slugify
+
+
+class InfraNotification(models.Model):
+    """An operational / infrastructure message surfaced to staff in the admin
+    console — e.g. a failed AI collection-build job. Distinct from ``Log`` (a
+    passive audit trail): these are actionable alerts an admin is meant to see and
+    clear. Each starts UNREVIEWED and an admin flips it to REVIEWED **manually**
+    once they've looked at it (there's no auto-review)."""
+
+    class Level(models.TextChoices):
+        ERROR = "error", "Error"
+        WARNING = "warning", "Warning"
+        INFO = "info", "Info"
+
+    class Status(models.TextChoices):
+        NEW = "new", "Unreviewed"
+        REVIEWED = "reviewed", "Reviewed"
+
+    level = models.CharField(max_length=10, choices=Level.choices, default=Level.ERROR)
+    # A short category key for where this came from, e.g. "collection_build".
+    source = models.CharField(max_length=50, blank=True, default="")
+    title = models.CharField(max_length=200)
+    message = models.TextField(blank=True, default="")
+    # Loose pointer to the originating object (e.g. an ai.Orchestration pk) so the
+    # console can deep-link to it without coupling ops to another app's models.
+    related_pk = models.PositiveIntegerField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.NEW)
+    # Who marked it reviewed, and when (both null while it's still unreviewed).
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "-created_at"])]
+
+    def __str__(self):
+        return f"[{self.get_level_display()}] {self.title}"
+
+    @property
+    def is_reviewed(self):
+        return self.status == self.Status.REVIEWED
+
+    @classmethod
+    def push(cls, title, message="", *, source="", level=None, related_pk=None):
+        """Record an infra message for staff. Best-effort by design — callers
+        wrap this so a logging hiccup never masks the failure it's reporting."""
+        return cls.objects.create(
+            title=(title or "")[:200],
+            message=message or "",
+            source=source or "",
+            level=level or cls.Level.ERROR,
+            related_pk=related_pk,
+        )
 
 
 class Log(models.Model):
@@ -85,6 +148,9 @@ class Faq(models.Model):
     # Optional inline SVG shown before the question on /guide. Staff-authored
     # markup (rendered |safe), same trust model as the HTML in ``answer``.
     icon = models.TextField(blank=True, default="")
+    # Stable permalink anchor: /guide/#<slug>. Auto-minted from the question on
+    # create, never regenerated (so shared links stay valid if the wording tweaks).
+    slug = models.SlugField(max_length=60, unique=True, null=True, blank=True)
 
     class Meta:
         ordering = ["order", "id"]
@@ -93,3 +159,13 @@ class Faq(models.Model):
 
     def __str__(self):
         return self.question
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = slugify(self.question)[:50] or "faq"
+            slug, i = base, 2
+            while Faq.objects.exclude(pk=self.pk).filter(slug=slug).exists():
+                slug = f"{base[:56]}-{i}"
+                i += 1
+            self.slug = slug
+        super().save(*args, **kwargs)

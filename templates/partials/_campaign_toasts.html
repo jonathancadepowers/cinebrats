@@ -1,0 +1,52 @@
+{% comment %}Sticky, must-dismiss campaign notifications (validation result / approval / expiry). Rendered as standard `.toast` elements so they inherit the house toast width and join the shared bottom-left stacking (base.html) — they sit above the onboarding toast, never overlapping. Polled on load AND on an interval, so a result that arrives while the page is open appears without a refresh; each stays until the user presses ✕ (which acks it server-side).{% endcomment %}
+{% if user.is_authenticated %}
+<style>
+  .toast--sticky{pointer-events:auto}
+  .toast--sticky .toast__msg{flex:1}
+  .toast--sticky .toast__msg a{color:var(--canvas);text-decoration:underline;text-underline-offset:2px}
+  .toast__x{flex:0 0 auto;background:none;border:0;color:var(--canvas);opacity:.55;cursor:pointer;
+    font-size:.85rem;line-height:1.2;padding:0 .1rem}
+  .toast__x:hover{opacity:1}
+</style>
+<script>
+  (function(){
+    if (!document.body) return;
+    var shown = {};
+    function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
+    function esc(s){ return (''+s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+    function render(n){
+      if (shown[n.id]) return; shown[n.id] = 1;
+      var el = document.createElement('div');
+      el.className = 'toast toast--sticky toast--' + (n.tone === 'error' ? 'error' : 'ok');
+      var cta = n.cta_text
+        ? ' ' + esc(n.cta_prefix || '') + '<a href="' + esc(n.cta_url) + '">' + esc(n.cta_text) + '</a>.'
+        : '';
+      el.innerHTML = '<span class="toast__dot"></span>'
+        + '<span class="toast__msg">' + esc(n.prefix)
+        + '<a href="/c/' + esc(n.slug) + '/">' + esc(n.collection) + '</a>'
+        + esc(n.suffix) + cta + '</span>'
+        + '<button class="toast__x" aria-label="Dismiss">✕</button>';
+      el.querySelector('.toast__x').addEventListener('click', function(){
+        fetch('/campaigns/notifications/' + n.id + '/ack/', {method:'POST',
+          headers:{'X-CSRFToken':csrf(),'X-Requested-With':'XMLHttpRequest'}});
+        el.classList.remove('is-on');            // triggers the shared stack to reflow
+        setTimeout(function(){ el.remove(); }, 260);
+      });
+      document.body.appendChild(el);
+      requestAnimationFrame(function(){ el.classList.add('is-on'); });  // fade in + stack
+    }
+    function poll(){
+      fetch('/campaigns/notifications/', {headers:{'X-Requested-With':'XMLHttpRequest'}})
+        .then(function(r){ return r.ok ? r.json() : {notifications:[]}; })
+        .then(function(j){ (j.notifications || []).forEach(render); })
+        .catch(function(){});
+    }
+    poll();
+    setInterval(poll, 20000);
+    // Let other page scripts (e.g. the campaign panel's auto-refresh) request an
+    // immediate poll the moment a campaign changes state, so its toast appears
+    // without waiting for the next interval tick.
+    window.CBCampaignNotifyPoll = poll;
+  })();
+</script>
+{% endif %}

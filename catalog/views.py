@@ -11,6 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Avg, Count, Prefetch, ProtectedError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.template.loader import render_to_string
 from django.templatetags.static import static
 from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
@@ -119,7 +120,9 @@ class HomeView(TemplateView):
         ctx = super().get_context_data(**kwargs)
         ctx["hero"] = random.choice(self._hero_candidates())
         reel = []
-        for f in Film.objects.prefetch_related("memberships__collection"):
+        for f in Film.objects.filter(orphaned_via_campaign=False).prefetch_related(
+            "memberships__collection"
+        ):
             names = [m.collection.name for m in f.memberships.all()]
             reel.append(
                 {
@@ -208,6 +211,9 @@ class DecoDemoView(TemplateView):
 # --- Discover: browse the canon by Lens → Collection (/discover/) ----------
 
 _LENS_ORDER = {"lists": 0, "movements": 1, "auteurs": 2, "genres": 3, "periods": 4}
+# Retired from the old five-lens design — the canon uses only Movements /
+# Auteurs / Lists now, so /canon never renders these (nor counts them).
+_RETIRED_LENS_SLUGS = ("genres", "periods")
 
 
 def _collection_sort_name(name, lens_slug):
@@ -268,6 +274,176 @@ def _director_last(director):
     'Truffaut', 'F. W. Murnau' -> 'Murnau'). '' if unknown."""
     first = (director or "").split(",")[0].strip()
     return first.split()[-1] if first else ""
+
+
+# Resonance-rating tiers (0–1 scale) → a short word chip. The 0.00/0.50/1.00
+# anchors mirror the logger's rating guide; the in-between tiers interpolate.
+_RATING_TIERS = (
+    (0.20, "Overrated", "overrated"),
+    (0.40, "Lacking", "lacking"),
+    (0.60, "Solid", "solid"),
+    (0.80, "Classic", "classic"),
+    (1.01, "Canonized", "canonized"),
+)
+
+
+def _rating_tier(value):
+    """(label, key) for a 0–1 resonance rating (compared on the 2-decimal
+    displayed value so the word always matches the number shown on hover). The
+    key drives the chip's color + icon."""
+    v = round(float(value), 2)
+    for hi, label, key in _RATING_TIERS:
+        if v < hi:
+            return label, key
+    return _RATING_TIERS[-1][1], _RATING_TIERS[-1][2]
+
+
+def collection_films_context(collection, user):
+    """The metrics-bar + per-film-row context for a collection page. Shared by
+    ``CollectionDetailView`` and the ``collection_films`` live-refresh endpoint,
+    so the film section can be re-rendered on its own after a campaign enacts
+    (adding/removing a film) without a page reload."""
+    from scoring.scoring import get_canon_index
+
+    # Films in the collection, with community reach (# who've seen it) and the
+    # community's average resonance rating, ordered oldest-first.
+    films = list(
+        Film.objects.filter(memberships__collection=collection)
+        .distinct()
+        .annotate(
+            seen_count=Count("seen_by", distinct=True),
+            avg_rating=Avg("seen_by__rating"),
+        )
+        .order_by("release_date", "title")
+    )
+
+    # Metrics bar figures.
+    years = [f.release_date.year for f in films if f.release_date]
+    directors, countries = set(), set()
+    for f in films:
+        for name in (f.director or "").split(","):
+            if name.strip():
+                directors.add(name.strip())
+        for name in (f.country or "").split(","):
+            if name.strip():
+                countries.add(name.strip())
+
+    if years:
+        lo, hi = min(years), max(years)
+        span = str(lo) if lo == hi else f"{lo}–{hi}"  # en dash
+    else:
+        span = "—"  # em dash placeholder
+
+    lens_name = collection.lens.name
+    # Per-film rows: the shared modal payload (so the title opens the standard
+    # modal) plus community reach/rating and the viewer's own seen/rating.
+    my = {}
+    if user.is_authenticated:
+        my = {
+            uf.film_id: uf.rating
+            for uf in UserFilm.objects.filter(user=user, film__in=[f.id for f in films])
+        }
+    idx = get_canon_index()
+    film_ids = [f.id for f in films]
+    coll_map, _ = _logger_collections(film_ids)
+    # Clean collection names per film (no lens suffix) for the Collections
+    # column's count + hover list.
+    coll_names = defaultdict(list)
+    for cf in (
+        CollectionFilm.objects.filter(film_id__in=film_ids)
+        .select_related("collection")
+        .order_by("collection__name")
+    ):
+        coll_names[cf.film_id].append(cf.collection.name)
+    rows = []
+    for f in films:
+        my_rating = my.get(f.id)
+        row = _modal_payload(
+            f,
+            idx,
+            coll_map,
+            rating=my_rating if my_rating is not None else "",
+            seen=f.id in my,
+        )
+        row["seen_count"] = f.seen_count
+        row["avg_rating"] = f"{f.avg_rating:.2f}" if f.avg_rating is not None else ""
+        if f.avg_rating is not None:
+            row["avg_label"], row["avg_key"] = _rating_tier(f.avg_rating)
+        else:
+            row["avg_label"], row["avg_key"] = "", ""
+        row["my_rating"] = f"{my_rating:.2f}" if my_rating is not None else ""
+        if my_rating is not None:
+            row["my_label"], row["my_key"] = _rating_tier(my_rating)
+        else:
+            row["my_label"], row["my_key"] = "", ""
+        row["collection_names"] = coll_names[f.id]
+        row["collection_count"] = len(coll_names[f.id])
+        rows.append(row)
+
+    return {
+        "collection": collection,
+        "meta": {
+            "films_count": len(films),
+            "span": span,
+            "directors": len(directors),
+            "countries": len(countries),
+            "sources": len(collection.sources or []),
+        },
+        "analysis_url": (
+            "https://www.youtube.com/results?search_query="
+            + quote_plus(f"{collection.name} cinema analysis")
+        ),
+        # The last metric differs by Lens: Movements/Auteurs get an ANALYSIS link
+        # ("Perspectives on this Movement/Auteur"); Lists get a SOURCES count.
+        "lens_singular": lens_name[:-1] if lens_name.endswith("s") else lens_name,
+        "is_list": collection.lens.slug == "lists",
+        "film_rows": rows,
+        # On an Auteur collection every film shares the one director, so showing
+        # it per-row is redundant — omit it (the row subline becomes just the year).
+        "hide_director": collection.lens.slug == "auteurs",
+    }
+
+
+def collection_films(request, collection_slug):
+    """Re-render just the metrics-bar + films-table region for one collection, so
+    the page can refresh it in place after a campaign enacts. Member-only via the
+    default-deny middleware; returns the region HTML as JSON."""
+    collection = get_object_or_404(
+        Collection.objects.select_related("lens"), slug=collection_slug
+    )
+    html = render_to_string(
+        "partials/_collection_films.html",
+        collection_films_context(collection, request.user),
+        request=request,
+    )
+    return JsonResponse({"html": html})
+
+
+@method_decorator(ensure_csrf_cookie, name="dispatch")
+class CollectionDetailView(TemplateView):
+    """A single Collection's page at /c/<collection_slug>/ (the slug is globally
+    unique, so it resolves to exactly one collection). Shows the collection's
+    metadata plus a row per member film (each title opens the shared film modal).
+    ``ensure_csrf_cookie`` so the modal's log/rate POST works when opened here."""
+
+    template_name = "collection_detail.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        collection = get_object_or_404(
+            Collection.objects.select_related("lens"),
+            slug=self.kwargs["collection_slug"],
+        )
+        ctx["collection"] = collection
+        # Metrics bar + per-film rows (shared with the live-refresh endpoint).
+        ctx.update(collection_films_context(collection, self.request.user))
+
+        # Community campaigns panel (active campaigns + create affordance). Local
+        # import: campaigns.views imports catalog.models, so keep it out of module load.
+        from campaigns.views import campaign_panel_context
+
+        ctx.update(campaign_panel_context(collection, self.request.user))
+        return ctx
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -475,7 +651,9 @@ class DiscoverView(TemplateView):
 
         # Every browsable Lens (in _LENS_ORDER), with its Collections prefetched.
         lenses = sorted(
-            Lens.objects.prefetch_related("collections__memberships"),
+            Lens.objects.exclude(slug__in=_RETIRED_LENS_SLUGS).prefetch_related(
+                "collections__memberships"
+            ),
             key=lambda L: _LENS_ORDER.get(L.slug, 9),
         )
         lens_blocks = []
@@ -728,8 +906,9 @@ class DiscoverView(TemplateView):
         show_random = len(random_pool) >= 2
 
         # ---- "All Films": a chronological timeline, bracketed by decade ----
+        # (campaign-orphaned films are out of the canon — excluded everywhere)
         all_tiles = []
-        for f in Film.objects.all():
+        for f in Film.objects.filter(orphaned_via_campaign=False):
             in_colls = film_collections.get(f.id, [])
             all_tiles.append(
                 {
@@ -803,7 +982,9 @@ class DiscoverView(TemplateView):
 
         ctx.update(
             {
-                "lens_count": Lens.objects.count(),
+                "lens_count": Lens.objects.exclude(
+                    slug__in=_RETIRED_LENS_SLUGS
+                ).count(),
                 "film_decades": film_decades,
                 "all_films_count": all_films_count,
                 "all_directors": directors,

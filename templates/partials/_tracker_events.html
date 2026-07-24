@@ -1,0 +1,9 @@
+{% comment %}The activity rows for a group (just the <li>s — the caller provides the <ul>). `message` is safe HTML built with format_html (film/collection titles bolded, dynamic parts escaped at build time). Expects `tracker_events`.{% endcomment %}{% for e in tracker_events %}
+<li class="trk-event">
+  <span class="trk-event__ico trk-event__ico--{{ e.icon }}">{% include 'partials/_tracker_icon.html' with icon=e.icon %}</span>
+  <div class="trk-event__body">
+    {% if e.url %}<a class="trk-event__msg" href="{{ e.url }}">{{ e.message|safe }}</a>{% else %}<span class="trk-event__msg">{{ e.message|safe }}</span>{% endif %}
+    <time class="trk-event__when" datetime="{{ e.created_at|date:'c' }}" data-localtime="datetime">{{ e.created_at|date:"M j, Y · g:i A" }}</time>
+  </div>
+</li>
+{% endfor %}

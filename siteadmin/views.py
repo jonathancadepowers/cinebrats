@@ -12,18 +12,27 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.management import call_command, get_commands, load_command_class
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, ProtectedError, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import ProfileQuestion
 from ai.lenses import LENSES
 from ai.models import LLM, Orchestration, Prompt
+from campaigns.models import Campaign, CampaignReason, CampaignType
+from campaigns.services import EnactmentError, enact
 from catalog import tmdb
 from catalog.models import Collection, CollectionFilm, Film, HeroImage, Lens
-from ops.models import Faq, Log, Setting
+from editorial.models import (
+    RETIRED_LENS_SLUGS,
+    Nomination,
+    Poll,
+)
+from ops.models import Faq, InfraNotification, Log, Setting
 from scoring.models import ScoringWeightsVersion
 from scoring.scoring import catalog_stats, example_values
 
@@ -47,11 +56,14 @@ def staff_required(view):
 
 @staff_required
 def dashboard(request):
+    current_poll = Poll.current()
     counts = {
         "users": User.objects.count(),
         "lenses": Lens.objects.count(),
         "collections": Collection.objects.count(),
         "films": Film.objects.count(),
+        # Nominations on the live ballot (the current open poll), 0 if none open.
+        "open_nominations": current_poll.nominations.count() if current_poll else 0,
     }
     return render(request, "siteadmin/dashboard.html", {"counts": counts})
 
@@ -1082,6 +1094,42 @@ def settings_list(request):
 
 
 @staff_required
+def config_health(request):
+    """Per-type view of the DB-backed config this environment must have vs. what's
+    actually present — so config set up in one environment (dev) but forgotten in
+    another (prod) is visible at a glance. Same source of truth as the
+    `check_config` deploy gate (`ops.config_manifest`)."""
+    from itertools import groupby
+
+    from ops.config_manifest import SEEDED, evaluate
+
+    rows = sorted(evaluate(), key=lambda r: (r["category"], r["label"]))
+    groups = []
+    for category, items in groupby(rows, key=lambda r: r["category"]):
+        items = list(items)
+        groups.append(
+            {
+                "category": category,
+                "items": items,
+                "missing": sum(1 for r in items if not r["ok"]),
+            }
+        )
+    return render(
+        request,
+        "siteadmin/config_health.html",
+        {
+            "groups": groups,
+            "seeded_missing": sum(
+                1 for r in rows if not r["ok"] and r["kind"] == SEEDED
+            ),
+            "env_missing": sum(1 for r in rows if not r["ok"] and r["kind"] != SEEDED),
+            "ok_count": sum(1 for r in rows if r["ok"]),
+            "total": len(rows),
+        },
+    )
+
+
+@staff_required
 def setting_form(request, pk=None):
     obj = get_object_or_404(Setting, pk=pk) if pk else None
     if request.method == "POST":
@@ -1312,3 +1360,465 @@ def faq_delete(request, pk):
     obj.delete()
     messages.success(request, "Deleted guide question.")
     return redirect("siteadmin:faqs_list")
+
+
+# =========================================================== Editorial Voting ==
+
+
+class NominationForm(forms.ModelForm):
+    class Meta:
+        model = Nomination
+        fields = ["type", "name", "short_description", "url"]
+        labels = {
+            "type": "Lens type",
+            "short_description": "Short description",
+            "url": "Reference link",
+        }
+        widgets = {
+            "type": forms.Select(attrs={"class": "form-select"}),
+            "name": forms.TextInput(attrs={"class": "form-control"}),
+            "short_description": forms.Textarea(
+                attrs={"class": "form-control", "rows": 3, "maxlength": 300}
+            ),
+            "url": forms.URLInput(
+                attrs={"class": "form-control", "placeholder": "https://…"}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Offer only the live Lens types (Movements / Auteurs / Lists).
+        self.fields["type"].queryset = Lens.objects.exclude(
+            slug__in=RETIRED_LENS_SLUGS
+        ).order_by("name")
+
+
+class PollForm(forms.ModelForm):
+    class Meta:
+        model = Poll
+        fields = ["month", "status"]
+        widgets = {
+            "month": forms.DateInput(
+                attrs={"type": "date", "class": "form-control"}, format="%Y-%m-%d"
+            ),
+            "status": forms.Select(attrs={"class": "form-select"}),
+        }
+
+    def clean_month(self):
+        # A poll covers a whole month — snap any chosen day to the 1st (UTC).
+        m = self.cleaned_data.get("month")
+        return m.replace(day=1) if m else m
+
+
+def _lens_nomination_groups(selected_ids=()):
+    """Nominations grouped by live Lens type, each marked selected — for the poll
+    form's attach checkboxes."""
+    selected = set(selected_ids)
+    groups = []
+    for lens in Lens.objects.exclude(slug__in=RETIRED_LENS_SLUGS).order_by("name"):
+        noms = [
+            {"nom": n, "selected": n.id in selected}
+            for n in Nomination.objects.filter(type=lens).order_by("name")
+        ]
+        groups.append({"lens": lens, "noms": noms})
+    return groups
+
+
+@staff_required
+def nominations_list(request):
+    # Nominations (reusable candidates) grouped by Lens…
+    noms = list(
+        Nomination.objects.select_related("type")
+        .annotate(nvotes=Count("votes"))
+        .order_by("type__name", "-created_at")
+    )
+    groups = [
+        {"lens": lens, "noms": [n for n in noms if n.type_id == lens.id]}
+        for lens in Lens.objects.exclude(slug__in=RETIRED_LENS_SLUGS).order_by("name")
+    ]
+    # …and the monthly Polls that organize them.
+    polls = Poll.objects.annotate(nnoms=Count("nominations")).order_by("-month")
+    return render(
+        request,
+        "siteadmin/nominations_list.html",
+        {"groups": groups, "polls": polls},
+    )
+
+
+@staff_required
+def nomination_form(request, pk=None):
+    obj = get_object_or_404(Nomination, pk=pk) if pk else None
+    if request.method == "POST":
+        form = NominationForm(request.POST, instance=obj)
+        if form.is_valid():
+            saved = form.save()
+            messages.success(
+                request, f"{'Saved' if pk else 'Created'} nomination “{saved.name}.”"
+            )
+            return redirect("siteadmin:nominations_list")
+        messages.error(request, "Please fix the errors below.")
+    else:
+        initial = {}
+        if not obj and request.GET.get("type"):
+            initial["type"] = request.GET["type"]
+        form = NominationForm(instance=obj, initial=initial)
+    return render(request, "siteadmin/nomination_form.html", {"form": form, "obj": obj})
+
+
+@staff_required
+def nomination_votes(request, pk):
+    obj = get_object_or_404(Nomination.objects.select_related("type"), pk=pk)
+    votes = obj.votes.select_related("user", "poll").order_by("-voted_at")
+    return render(
+        request, "siteadmin/nomination_votes.html", {"obj": obj, "votes": votes}
+    )
+
+
+@staff_required
+@require_POST
+def nomination_delete(request, pk):
+    obj = get_object_or_404(Nomination, pk=pk)
+    name = obj.name
+    obj.delete()
+    messages.success(request, f"Deleted nomination “{name}.”")
+    return redirect("siteadmin:nominations_list")
+
+
+# ── Monthly polls (managed inside the Nominations node) ─────────────────────
+
+
+@staff_required
+def poll_form(request, pk=None):
+    obj = get_object_or_404(Poll, pk=pk) if pk else None
+    if request.method == "POST":
+        form = PollForm(request.POST, instance=obj)
+        if form.is_valid():
+            poll = form.save()
+            # A poll's ballot = the nominations checked on the form.
+            ids = [int(i) for i in request.POST.getlist("nominations") if i.isdigit()]
+            poll.nominations.set(Nomination.objects.filter(id__in=ids))
+            # Single-open invariant: opening this poll closes the others.
+            if poll.status == Poll.Status.OPEN:
+                Poll.objects.exclude(pk=poll.pk).filter(status=Poll.Status.OPEN).update(
+                    status=Poll.Status.CLOSED
+                )
+            messages.success(
+                request, f"{'Saved' if pk else 'Created'} poll “{poll.label}.”"
+            )
+            return redirect("siteadmin:nominations_list")
+        messages.error(request, "Please fix the errors below.")
+    else:
+        form = PollForm(instance=obj)
+    selected = list(obj.nominations.values_list("id", flat=True)) if obj else []
+    return render(
+        request,
+        "siteadmin/poll_form.html",
+        {"form": form, "obj": obj, "nom_groups": _lens_nomination_groups(selected)},
+    )
+
+
+@staff_required
+@require_POST
+def poll_toggle(request, pk):
+    obj = get_object_or_404(Poll, pk=pk)
+    if obj.status == Poll.Status.CLOSED:
+        Poll.objects.exclude(pk=obj.pk).filter(status=Poll.Status.OPEN).update(
+            status=Poll.Status.CLOSED
+        )
+        obj.status = Poll.Status.OPEN
+    else:
+        obj.status = Poll.Status.CLOSED
+    obj.save(update_fields=["status", "updated_at"])
+    opened = obj.status == Poll.Status.OPEN
+    messages.success(request, f"{'Opened' if opened else 'Closed'} poll “{obj.label}.”")
+    return redirect("siteadmin:nominations_list")
+
+
+@staff_required
+def poll_results(request, pk):
+    obj = get_object_or_404(Poll, pk=pk)
+    return render(
+        request,
+        "siteadmin/poll_results.html",
+        {"poll": obj, "results": obj.results()},
+    )
+
+
+@staff_required
+@require_POST
+def poll_delete(request, pk):
+    obj = get_object_or_404(Poll, pk=pk)
+    label = obj.label
+    obj.delete()
+    messages.success(request, f"Deleted poll “{label}.”")
+    return redirect("siteadmin:nominations_list")
+
+
+# -------------------------------------------------- infra notifications --------
+
+
+@staff_required
+def infra_notifications(request):
+    """The operational-alerts feed (e.g. failed AI jobs). Newest first, filterable
+    by review status; each row is toggled reviewed/unreviewed manually."""
+    status = request.GET.get("status", "all")
+    qs = InfraNotification.objects.select_related("reviewed_by")
+    if status in (InfraNotification.Status.NEW, InfraNotification.Status.REVIEWED):
+        qs = qs.filter(status=status)
+    return render(
+        request,
+        "siteadmin/infra_notifications.html",
+        {
+            "notes": list(qs),
+            "status": status,
+            "unreviewed": InfraNotification.objects.filter(
+                status=InfraNotification.Status.NEW
+            ).count(),
+        },
+    )
+
+
+@staff_required
+@require_POST
+def infra_notification_toggle(request, pk):
+    """Manually flip a notification between Unreviewed and Reviewed."""
+    obj = get_object_or_404(InfraNotification, pk=pk)
+    if obj.status == InfraNotification.Status.REVIEWED:
+        obj.status = InfraNotification.Status.NEW
+        obj.reviewed_at = None
+        obj.reviewed_by = None
+        messages.success(request, "Marked as unreviewed.")
+    else:
+        obj.status = InfraNotification.Status.REVIEWED
+        obj.reviewed_at = timezone.now()
+        obj.reviewed_by = request.user
+        messages.success(request, "Marked as reviewed.")
+    obj.save(update_fields=["status", "reviewed_at", "reviewed_by"])
+    status = request.POST.get("status", "all")
+    return redirect(f"{reverse('siteadmin:infra_notifications')}?status={status}")
+
+
+# --------------------------------------------------------- campaigns -----------
+
+
+@staff_required
+def campaigns_list(request):
+    """The campaign monitor/moderation queue. Filter by status (plus a
+    'needs_action' shortcut for PASSED = awaiting enactment)."""
+    status = request.GET.get("status", "all")
+    qs = (
+        Campaign.objects.select_related(
+            "collection", "proposer", "remove_film", "new_film"
+        )
+        .annotate(nvotes=Count("votes"))
+        .order_by("-created_at")
+    )
+    valid = {s.value for s in Campaign.Status}
+    if status == "needs_action":
+        qs = qs.filter(status=Campaign.Status.PASSED)
+    elif status in valid:
+        qs = qs.filter(status=status)
+    return render(
+        request,
+        "siteadmin/campaigns_list.html",
+        {
+            "campaigns": list(qs),
+            "status": status,
+            "needs_action": Campaign.objects.filter(
+                status=Campaign.Status.PASSED
+            ).count(),
+        },
+    )
+
+
+@staff_required
+def campaign_detail(request, pk):
+    campaign = get_object_or_404(
+        Campaign.objects.select_related(
+            "collection",
+            "collection__lens",
+            "proposer",
+            "remove_film",
+            "new_film",
+            "orchestration",
+        ),
+        pk=pk,
+    )
+    return render(
+        request,
+        "siteadmin/campaign_detail.html",
+        {
+            "c": campaign,
+            "reasons": campaign.reasons.all(),
+            "voters": campaign.votes.select_related("user").order_by("-created_at"),
+        },
+    )
+
+
+@staff_required
+@require_POST
+def campaign_enact(request, pk):
+    campaign = get_object_or_404(Campaign, pk=pk)
+    try:
+        enact(campaign, actor=request.user)
+        messages.success(
+            request, f"Enacted campaign #{campaign.pk} — the collection was updated."
+        )
+    except EnactmentError as exc:
+        messages.error(request, str(exc))
+    except Exception as exc:  # TMDB/resolution errors etc. — surface, don't 500
+        messages.error(request, f"Enactment failed: {exc}")
+    return redirect("siteadmin:campaign_detail", pk=pk)
+
+
+@staff_required
+@require_POST
+def campaign_withdraw(request, pk):
+    campaign = get_object_or_404(Campaign, pk=pk)
+    if campaign.is_terminal:
+        messages.error(request, "This campaign is already closed.")
+    else:
+        campaign.status = Campaign.Status.WITHDRAWN
+        campaign.save(update_fields=["status", "updated_at"])
+        messages.success(request, f"Withdrew campaign #{campaign.pk}.")
+    return redirect("siteadmin:campaign_detail", pk=pk)
+
+
+@staff_required
+@require_POST
+def campaign_expire(request, pk):
+    campaign = get_object_or_404(Campaign, pk=pk)
+    if campaign.status != Campaign.Status.VOTING:
+        messages.error(request, "Only a campaign in voting can be expired.")
+    else:
+        campaign.status = Campaign.Status.EXPIRED
+        campaign.save(update_fields=["status", "updated_at"])
+        messages.success(request, f"Ended voting for campaign #{campaign.pk}.")
+    return redirect("siteadmin:campaign_detail", pk=pk)
+
+
+@staff_required
+@require_POST
+def campaign_delete(request, pk):
+    campaign = get_object_or_404(Campaign, pk=pk)
+    campaign.delete()
+    messages.success(request, f"Deleted campaign #{pk}.")
+    return redirect("siteadmin:campaigns_list")
+
+
+# ------------------------------------------------- campaign reasons ------------
+
+
+class CampaignReasonForm(forms.ModelForm):
+    class Meta:
+        model = CampaignReason
+        fields = ["campaign_type", "label", "description", "is_active"]
+        labels = {"campaign_type": "Campaign type"}
+        widgets = {
+            "campaign_type": forms.Select(attrs={"class": "form-select"}),
+            "label": forms.TextInput(attrs={"class": "form-control", "maxlength": 140}),
+            "description": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+            "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+
+
+def _unique_reason_code(label):
+    """A URL-safe, unique ``code`` minted from a reason's label on create. The code
+    is the permanent key, so it's never regenerated once set."""
+    from django.utils.text import slugify
+
+    base = (slugify(label) or "reason")[:46]
+    code, n = base, 2
+    while CampaignReason.objects.filter(code=code).exists():
+        code = f"{base}-{n}"
+        n += 1
+    return code
+
+
+@staff_required
+def campaign_reasons_list(request):
+    groups = [
+        {
+            "type": value,
+            "label": label,
+            "reasons": list(CampaignReason.objects.filter(campaign_type=value)),
+        }
+        for value, label in CampaignType.choices
+    ]
+    return render(request, "siteadmin/campaign_reasons_list.html", {"groups": groups})
+
+
+@staff_required
+def campaign_reason_form(request, pk=None):
+    obj = get_object_or_404(CampaignReason, pk=pk) if pk else None
+    if request.method == "POST":
+        form = CampaignReasonForm(request.POST, instance=obj)
+        if form.is_valid():
+            reason = form.save(commit=False)
+            if not reason.code:  # mint once, on create; never regenerate
+                reason.code = _unique_reason_code(reason.label)
+            reason.save()
+            messages.success(
+                request, f"{'Saved' if pk else 'Created'} reason “{reason.label}.”"
+            )
+            return redirect("siteadmin:campaign_reasons_list")
+        messages.error(request, "Please fix the errors below.")
+    else:
+        initial = {}
+        if not obj and request.GET.get("type"):
+            initial["campaign_type"] = request.GET["type"]
+        form = CampaignReasonForm(instance=obj, initial=initial)
+    return render(
+        request,
+        "siteadmin/campaign_reason_form.html",
+        {"form": form, "obj": obj},
+    )
+
+
+@staff_required
+@require_POST
+def campaign_reason_toggle(request, pk):
+    obj = get_object_or_404(CampaignReason, pk=pk)
+    obj.is_active = not obj.is_active
+    obj.save(update_fields=["is_active", "updated_at"])
+    messages.success(
+        request, f"{'Activated' if obj.is_active else 'Retired'} “{obj.label}.”"
+    )
+    return redirect("siteadmin:campaign_reasons_list")
+
+
+@staff_required
+@require_POST
+def campaign_reason_delete(request, pk):
+    obj = get_object_or_404(CampaignReason, pk=pk)
+    if obj.campaigns.exists():
+        messages.error(
+            request,
+            "This reason is used by campaigns — retire it instead of deleting.",
+        )
+    else:
+        label = obj.label
+        obj.delete()
+        messages.success(request, f"Deleted reason “{label}.”")
+    return redirect("siteadmin:campaign_reasons_list")
+
+
+@staff_required
+@require_POST
+def campaign_reason_reorder(request):
+    """Persist a drag/drop reorder of one campaign_type's reasons. Body carries
+    the type and its reason ids in the new order; positions are rewritten 0..n."""
+    ctype = request.POST.get("type")
+    if ctype not in CampaignType.values:
+        return JsonResponse({"ok": False, "error": "Unknown type."}, status=400)
+    ids = [int(x) for x in request.POST.getlist("ids") if x.isdigit()]
+    # Only touch rows that actually belong to this type (ignore anything stray).
+    valid = set(
+        CampaignReason.objects.filter(id__in=ids, campaign_type=ctype).values_list(
+            "id", flat=True
+        )
+    )
+    with transaction.atomic():
+        for pos, rid in enumerate(i for i in ids if i in valid):
+            CampaignReason.objects.filter(pk=rid).update(position=pos)
+    return JsonResponse({"ok": True})

@@ -28,9 +28,19 @@
   .faq__head{display:flex;align-items:center;gap:.75rem;min-width:0}
   .faq__icon{flex:0 0 auto;display:inline-flex;color:var(--ink-2)}
   .faq__icon svg{width:19px;height:19px;display:block}
-  .faq__chev{margin-left:auto;flex:0 0 auto;width:15px;height:15px;stroke:var(--ink-2);
+  .faq__chev{flex:0 0 auto;width:15px;height:15px;stroke:var(--ink-2);
     stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
   .faq[open] .faq__chev{transform:rotate(180deg)}
+  /* permalink affordance — subtle, appears on hover/focus, doesn't toggle the card */
+  .faq__perma{margin-left:auto;flex:0 0 auto;display:inline-flex;color:var(--ink-2);opacity:0;
+    transition:opacity .15s,color .15s;text-decoration:none}
+  .faq__perma svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.8;fill:none;
+    stroke-linecap:round;stroke-linejoin:round}
+  .faq__q:hover .faq__perma,.faq__perma:focus-visible{opacity:.9}
+  .faq__perma:hover{color:var(--accent)}
+  .faq__chev{margin-left:.7rem}
+  /* brief highlight when opened via its permalink */
+  .faq.faq--target{border-color:var(--accent);box-shadow:0 0 0 3px rgba(158,27,27,.14)}
 
   /* answer body — editorial prose in the CineBrats palette */
   .faq__a{padding:0 clamp(1.1rem,2.6vw,1.6rem) clamp(1.3rem,2.6vw,1.7rem);
@@ -123,9 +133,10 @@
 
   <div class="faq-list">
     {% for faq in faqs %}
-      <details class="faq">
+      <details class="faq" id="{{ faq.slug }}">
         <summary class="faq__q">
           <span class="faq__head">{% if faq.icon %}<span class="faq__icon" aria-hidden="true">{{ faq.icon|safe }}</span>{% endif %}<span class="faq__text">{{ faq.question }}</span></span>
+          <a class="faq__perma" href="#{{ faq.slug }}" data-perma aria-label="Permalink to this question"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6"/><path d="M11 6.5l1-1a3.5 3.5 0 0 1 5 5l-1 1"/><path d="M13 17.5l-1 1a3.5 3.5 0 0 1-5-5l1-1"/></svg></a>
           <svg class="faq__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
         </summary>
         <div class="faq__a">{{ faq.answer|markdown }}</div>
@@ -138,6 +149,35 @@
 
 {% block scripts %}
 <script>
+(function () {
+  // Permalinks: open + scroll to the FAQ named in the URL hash, and let the
+  // little chain icon copy/set the link without toggling the card.
+  function openTarget() {
+    var id = decodeURIComponent((location.hash || "").slice(1));
+    if (!id) return;
+    var el = document.getElementById(id);
+    if (!el || el.tagName.toLowerCase() !== "details") return;
+    el.open = true;
+    document.querySelectorAll(".faq--target").forEach(function (n) { n.classList.remove("faq--target"); });
+    el.classList.add("faq--target");
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  window.addEventListener("hashchange", openTarget);
+  if (location.hash) setTimeout(openTarget, 0);
+
+  document.querySelectorAll("[data-perma]").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();  // don't toggle the <details>
+      var hash = a.getAttribute("href");
+      if (history.replaceState) history.replaceState(null, "", hash);
+      else location.hash = hash;
+      var url = location.href.split("#")[0] + hash;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url);
+      openTarget();
+    });
+  });
+})();
 (function () {
   // Add a subtle "Copy" button to each prompt block (identified by the {{...}}
   // placeholders — the landscape diagram has none, so it's skipped).

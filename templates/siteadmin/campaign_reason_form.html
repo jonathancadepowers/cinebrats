@@ -1,0 +1,48 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}{% if obj %}Edit reason{% else %}New reason{% endif %} · CineBrats Admin{% endblock %}
+{% block heading %}{% if obj %}Edit reason{% else %}New reason{% endif %}{% endblock %}
+{% block nav_campaign_reasons %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:campaign_reasons_list' %}" class="text-decoration-none">Campaign Reasons</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% if obj %}{{ obj.label|truncatechars:40 }}{% else %}New{% endif %}</li>
+    </ol>
+  </nav>
+
+  <div class="row">
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+          <form method="post" action="{% if obj %}{% url 'siteadmin:campaign_reason_edit' obj.pk %}{% else %}{% url 'siteadmin:campaign_reason_create' %}{% endif %}">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.campaign_type.id_for_label }}">Campaign type</label>
+              {{ form.campaign_type }}
+              {% for e in form.campaign_type.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.label.id_for_label }}">Label</label>
+              {{ form.label }}
+              {% for e in form.label.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.description.id_for_label }}">Description <span class="text-secondary fw-normal">(optional)</span></label>
+              {{ form.description }}
+              {% for e in form.description.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="form-check mb-4">
+              {{ form.is_active }}
+              <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Active (offered in the picker)</label>
+            </div>
+            {% if obj %}<p class="small text-secondary">Code: <code>{{ obj.code }}</code> — permanent key, not editable.</p>{% endif %}
+            <button type="submit" class="btn btn-primary">{% if obj %}Save changes{% else %}Create reason{% endif %}</button>
+            <a href="{% url 'siteadmin:campaign_reasons_list' %}" class="btn btn-link text-secondary">Cancel</a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

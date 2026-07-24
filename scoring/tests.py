@@ -200,7 +200,9 @@ class OrphanPruneTests(CanonMixin, TestCase):
     def setUp(self):
         self._canon()
 
-    def test_delete_collection_prunes_only_the_newly_orphaned_film(self):
+    def test_delete_collection_keeps_the_newly_orphaned_film(self):
+        # Films are never deleted. A film left in zero collections by a collection
+        # delete survives (unflagged — an integrity alert), so its ratings are safe.
         c1 = self.collection(self.movements, "C1")
         c2 = self.collection(self.movements, "C2")
         only_c1 = self.film("only")
@@ -210,37 +212,48 @@ class OrphanPruneTests(CanonMixin, TestCase):
         self.add(c2, shared)
         CanonVersion.bump()
         mutations.delete_collection(c1)
-        # only_c1 was in no other collection -> pruned; shared survives (still in c2)
-        self.assertFalse(Film.objects.filter(pk=only_c1.pk).exists())
+        only_c1.refresh_from_db()
+        self.assertTrue(Film.objects.filter(pk=only_c1.pk).exists())  # not deleted
+        self.assertFalse(only_c1.orphaned_via_campaign)  # unflagged -> alert
         self.assertTrue(Film.objects.filter(pk=shared.pk).exists())
 
-    def test_prune_orphan_films_removes_orphans_and_keeps_members(self):
+    def test_orphan_detector_finds_unflagged_but_not_flagged(self):
         c = self.collection(self.movements)
         member = self.film("m")
         self.add(c, member)
-        orphan = self.film("orphan")  # never added to any collection
+        unflagged = self.film("orphan")  # in no collection, not flagged
+        flagged = self.film("retired")
+        Film.objects.filter(pk=flagged.pk).update(orphaned_via_campaign=True)
         CanonVersion.bump()
-        deleted, event = mutations.prune_orphan_films()
-        self.assertEqual(deleted, 1)
-        self.assertIsNone(event)  # nobody logged it -> no ledger event
-        self.assertFalse(Film.objects.filter(pk=orphan.pk).exists())
-        self.assertTrue(Film.objects.filter(pk=member.pk).exists())
+        ids = {i for i, _ in mutations.unflagged_orphan_film_ids()}
+        self.assertIn(unflagged.pk, ids)
+        self.assertNotIn(flagged.pk, ids)  # flagged is a normal, expected state
+        self.assertNotIn(member.pk, ids)
+        # nothing was deleted
+        self.assertTrue(Film.objects.filter(pk=unflagged.pk).exists())
 
-    def test_prune_rescores_a_user_who_logged_the_orphan(self):
+    def test_flagged_orphan_scores_zero_and_re_add_restores(self):
         c = self.collection(self.movements)
         member = self.film("m")
         self.add(c, member)
-        orphan = self.film("orphan")
+        film = self.film("f")
+        self.add(c, film)
         CanonVersion.bump()
         u = self.user("o@x.com")
         mutations.log_film(u, member, Decimal("0.5"))
-        mutations.log_film(u, orphan, Decimal("0.5"))  # orphan worth base_z (1.0)
-        before = self.cache_total(u)
-        deleted, event = mutations.prune_orphan_films()
-        self.assertEqual(deleted, 1)
-        self.assertIsNotNone(event)  # a real user was affected -> ledger event
-        # the orphan's base_z came back off, and cache/ledger/live all agree
-        self.assertAlmostEqual(self.cache_total(u), before - 1.0, delta=TOL)
+        mutations.log_film(u, film, Decimal("0.5"))
+        with_film = self.cache_total(u)
+        # orphan it (flag first, then remove) — the drop hits the cache in full
+        Film.objects.filter(pk=film.pk).update(orphaned_via_campaign=True)
+        mutations.remove_membership(c, film)
+        after_remove = self.cache_total(u)
+        self.assertLess(after_remove, with_film)  # lost value, film retained
+        self.assertTrue(Film.objects.filter(pk=film.pk).exists())
+        self.assert_invariant(u)
+        # re-add: clear the flag then add -> points come back
+        Film.objects.filter(pk=film.pk).update(orphaned_via_campaign=False)
+        mutations.add_membership(c, film)
+        self.assertAlmostEqual(self.cache_total(u), with_film, delta=TOL)
         self.assert_invariant(u)
 
 
@@ -332,10 +345,13 @@ class ServiceTests(CanonMixin, TestCase):
         mutations.log_film(u, self.f2, Decimal("0.5"))  # completes m
         ev = mutations.delete_collection(self.m, actor=None)
         self.assertEqual(ev.kind, ScoreEvent.Kind.COLLECTION_DELETED)
-        # f1 and f2 were ONLY in m, so deleting m orphans them -> they're pruned
-        # (an orphan must not exist); the user's logs cascade away, score -> 0.
-        self.assertFalse(Film.objects.filter(pk__in=[self.f1.pk, self.f2.pk]).exists())
-        self.assertAlmostEqual(self.live(u), 0.0, delta=TOL)
+        # Films are never deleted. f1/f2 (only in m) survive as *unflagged* orphans
+        # worth base_z (1.0) each; the completion bonus is gone with m -> live 2.0.
+        # Their ratings are preserved; the orphan check will flag them for review.
+        self.assertEqual(
+            Film.objects.filter(pk__in=[self.f1.pk, self.f2.pk]).count(), 2
+        )
+        self.assertAlmostEqual(self.live(u), 2.0, delta=TOL)
         self.assert_invariant(u)
 
     def test_weights_change_recalibrates_and_logs_event(self):
@@ -462,7 +478,7 @@ class TimelineTests(CanonMixin, TestCase):
         by_icon = {r["icon"]: r for r in rows}
         film = by_icon["film"]
         self.assertEqual(film["count"], 2)
-        self.assertEqual(film["verb"], "Watched")
+        self.assertEqual(film["verb"], "Logged")
         titles = {it["title"] for it in film["items"]}
         self.assertEqual(titles, {"Persona", "Solaris"})
         # films carry a film_id (the view turns it into a modal trigger), not a url
@@ -478,7 +494,7 @@ class TimelineTests(CanonMixin, TestCase):
     def test_single_film_opens_modal_not_tmdb(self):
         mutations.log_film(self.u, self.f1, Decimal("0.5"))
         rows, _ = user_timeline(self.u, page=1)
-        self.assertEqual(rows[0]["verb"], "Watched")
+        self.assertEqual(rows[0]["verb"], "Logged")
         self.assertEqual(rows[0]["items"][0]["title"], "Persona")
         # a film subject carries its id (rendered as a modal trigger), no TMDB url
         self.assertEqual(rows[0]["items"][0]["film_id"], self.f1.id)

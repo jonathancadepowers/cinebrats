@@ -1,0 +1,51 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Config Health · CineBrats Admin{% endblock %}
+{% block heading %}Config Health{% endblock %}
+{% block nav_config_health %}active{% endblock %}
+
+{% block content %}
+  <div class="d-flex align-items-center gap-2 flex-wrap mb-3">
+    <span class="badge {% if seeded_missing %}text-bg-danger{% else %}text-bg-success{% endif %}">
+      {{ ok_count }}/{{ total }} present
+    </span>
+    {% if seeded_missing %}<span class="badge text-bg-danger">{{ seeded_missing }} seeded missing</span>{% endif %}
+    {% if env_missing %}<span class="badge text-bg-secondary">{{ env_missing }} env not set</span>{% endif %}
+  </div>
+
+  {% for g in groups %}
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white d-flex align-items-center py-3">
+        <h2 class="h6 mb-0">{{ g.category }}</h2>
+        {% if g.missing %}<span class="badge text-bg-secondary ms-2">{{ g.missing }} missing</span>{% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="table-layout:fixed">
+          <thead class="table-light">
+            <tr>
+              <th style="width:2.75rem"></th>
+              <th>Requirement</th>
+              <th class="text-end" style="width:6rem">Source</th>
+              <th class="text-end" style="width:22rem">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in g.items %}
+              <tr>
+                <td class="text-center">
+                  {% if r.ok %}<i class="bi bi-check-lg text-success"></i>
+                  {% else %}<i class="bi bi-dash-lg text-secondary"></i>{% endif %}
+                </td>
+                <td class="text-truncate"><code>{{ r.label }}</code></td>
+                <td class="text-end"><span class="badge text-bg-light border fw-normal">{{ r.kind }}</span></td>
+                <td class="text-end small">
+                  {% if r.ok %}<span class="text-secondary">Present</span>
+                  {% else %}<span class="text-secondary">{{ r.hint }}</span>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endfor %}
+{% endblock %}

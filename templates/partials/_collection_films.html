@@ -1,0 +1,90 @@
+{% comment %}Metrics bar + films table for a collection. Rendered inline by collection_detail.html and re-rendered on its own by the `catalog:collection_films` endpoint after a campaign enacts (so an added/removed film shows without a page reload). Carries no direct listeners — film tiles use the document-level delegated [data-film] handler; tooltips are re-wired by CBTip.refresh() after a swap. Expects collection_films_context().{% endcomment %}
+<div class="coll__meta">
+  <div class="cmeta">
+    <span class="cmeta__label">Films in Collection</span>
+    <span class="cmeta__value">{{ meta.films_count }}</span>
+  </div>
+  <div class="cmeta">
+    <span class="cmeta__label">Span</span>
+    <span class="cmeta__value">{{ meta.span }}</span>
+  </div>
+  <div class="cmeta">
+    <span class="cmeta__label">Directors</span>
+    <span class="cmeta__value">{{ meta.directors }}</span>
+  </div>
+  <div class="cmeta">
+    <span class="cmeta__label">Countries</span>
+    <span class="cmeta__value">{{ meta.countries }}</span>
+  </div>
+  {% if is_list %}
+    <div class="cmeta">
+      <span class="cmeta__label">Sources</span>
+      <span class="cmeta__value">{{ meta.sources }}</span>
+    </div>
+  {% else %}
+    <div class="cmeta cmeta--analysis">
+      <span class="cmeta__label">Analysis</span>
+      <span class="cmeta__value">
+        <a class="cmeta__link" href="{{ analysis_url }}" target="_blank" rel="noopener">
+          Perspectives on this {{ lens_singular }}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7 17 17 7M9 7h8v8"/>
+          </svg>
+        </a>
+      </span>
+    </div>
+  {% endif %}
+</div>
+
+<div class="coll__films">
+  {% if collection.short_description %}
+    <div class="coll__films-desc"><svg class="coll__films-desc-i" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
+        aria-hidden="true"><path d="M12 6.5C10.4 5.4 7.8 4.8 5.3 4.9A1.3 1.3 0 0 0 4 6.2v11.2c2.6-.1 5.3.5 8 1.7 2.7-1.2 5.4-1.8 8-1.7V6.2a1.3 1.3 0 0 0-1.3-1.3c-2.5-.1-5.1.5-6.7 1.6z"/><path d="M12 6.5v12.6"/></svg><span>{{ collection.short_description }}</span></div>
+  {% endif %}
+  <div class="cfilm cfilm--head">
+    <span class="cfilm__hfilm">Film</span>
+    <span class="cfilm__colls" data-tip="How many CineBrats Collections this film belongs to.">Collections</span>
+    <span class="cfilm__pts" data-tip="How many CineBrats points this film is worth.">Points</span>
+    <span class="cfilm__rate" data-tip="The community's average resonance rating for this film.">Avg CineBrats Rating</span>
+    <span class="cfilm__rate" data-tip="Your resonance rating for this film.">Your Rating</span>
+  </div>
+  {% for f in film_rows %}
+    <div class="cfilm">
+      {% if f.poster_url %}
+        <img class="cfilm__poster" src="{{ f.poster_url }}" alt="" loading="lazy">
+      {% else %}
+        <span class="cfilm__poster cfilm__poster--empty">—</span>
+      {% endif %}
+      <div class="cfilm__main">
+        <button type="button" class="cfilm__title" data-film {% include 'partials/_film_data_attrs.html' %}>{{ f.title }}</button>
+        <div class="cfilm__sub">
+          {% if f.director and not hide_director %}{{ f.director }}{% if f.year %} · {% endif %}{% endif %}{% if f.year %}{{ f.year }}{% endif %}
+        </div>
+      </div>
+      <div class="cfilm__colls">
+        {% if f.collection_count %}
+          <span class="tip-rich__wrap" tabindex="0">{{ f.collection_count }}<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Collections</span><ul>{% for n in f.collection_names %}<li>{{ n }}</li>{% endfor %}</ul></span></span>
+        {% else %}0{% endif %}
+      </div>
+      <div class="cfilm__pts{% if not f.points %} cfilm__pts--empty{% endif %}">{{ f.points|default:"—" }}</div>
+      <div class="cfilm__rate">
+        {% if f.avg_rating %}
+          {% include 'partials/_rating_chip.html' with label=f.avg_label key=f.avg_key tip=f.avg_rating %}
+        {% else %}
+          <span class="cfilm__notseen">Not Seen</span>
+        {% endif %}
+      </div>
+      <div class="cfilm__rate">
+        <button type="button" class="cfilm__you" data-film {% include 'partials/_film_data_attrs.html' %} aria-label="Open {{ f.title }} to rate or update">
+          {% if f.seen %}
+            {% include 'partials/_rating_chip.html' with label=f.my_label key=f.my_key tip=f.my_rating %}
+          {% else %}
+            <span class="cfilm__notseen">Not Seen</span>
+          {% endif %}
+        </button>
+      </div>
+    </div>
+  {% endfor %}
+</div>

@@ -114,7 +114,13 @@ def catalog_index():
             if is_spine:
                 spine[fid] = True
 
-    film_ids = set(Film.objects.values_list("id", flat=True))
+    # Exclude campaign-orphaned films from the canon: they have no memberships,
+    # are kept only to preserve ratings/PK, and must contribute 0 to every score
+    # and count. Dropping them here cascades through ``value``, ``max_score``,
+    # ``user_totals`` (film_points, seen_count, film_count) automatically.
+    film_ids = set(
+        Film.objects.filter(orphaned_via_campaign=False).values_list("id", flat=True)
+    )
     value = {
         fid: w.base_z
         + w.movement_weight * sqrt(mov[fid])

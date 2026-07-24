@@ -6,6 +6,7 @@ app_name = "siteadmin"
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("config-health/", views.config_health, name="config_health"),
     path("users/", views.users_list, name="users_list"),
     path(
         "users/<int:pk>/toggle-active/",
@@ -107,4 +108,70 @@ urlpatterns = [
     path("guide/new/", views.faq_form, name="faq_create"),
     path("guide/<int:pk>/", views.faq_form, name="faq_edit"),
     path("guide/<int:pk>/delete/", views.faq_delete, name="faq_delete"),
+    # Editorial voting — nominations (reusable candidates) + monthly polls
+    path("nominations/", views.nominations_list, name="nominations_list"),
+    path("nominations/new/", views.nomination_form, name="nomination_create"),
+    path("nominations/<int:pk>/", views.nomination_form, name="nomination_edit"),
+    path(
+        "nominations/<int:pk>/votes/", views.nomination_votes, name="nomination_votes"
+    ),
+    path(
+        "nominations/<int:pk>/delete/",
+        views.nomination_delete,
+        name="nomination_delete",
+    ),
+    path("polls/new/", views.poll_form, name="poll_create"),
+    path("polls/<int:pk>/", views.poll_form, name="poll_edit"),
+    path("polls/<int:pk>/toggle/", views.poll_toggle, name="poll_toggle"),
+    path("polls/<int:pk>/results/", views.poll_results, name="poll_results"),
+    path("polls/<int:pk>/delete/", views.poll_delete, name="poll_delete"),
+    # Infra notifications (operational alerts, e.g. failed AI jobs)
+    path("infra/", views.infra_notifications, name="infra_notifications"),
+    path(
+        "infra/<int:pk>/toggle/",
+        views.infra_notification_toggle,
+        name="infra_notification_toggle",
+    ),
+    # Campaigns (community collection-change requests)
+    path("campaigns/", views.campaigns_list, name="campaigns_list"),
+    path("campaigns/<int:pk>/", views.campaign_detail, name="campaign_detail"),
+    path("campaigns/<int:pk>/enact/", views.campaign_enact, name="campaign_enact"),
+    path(
+        "campaigns/<int:pk>/withdraw/",
+        views.campaign_withdraw,
+        name="campaign_withdraw",
+    ),
+    path("campaigns/<int:pk>/expire/", views.campaign_expire, name="campaign_expire"),
+    path("campaigns/<int:pk>/delete/", views.campaign_delete, name="campaign_delete"),
+    # Campaign reasons (the justification catalog)
+    path(
+        "campaign-reasons/",
+        views.campaign_reasons_list,
+        name="campaign_reasons_list",
+    ),
+    path(
+        "campaign-reasons/new/",
+        views.campaign_reason_form,
+        name="campaign_reason_create",
+    ),
+    path(
+        "campaign-reasons/reorder/",
+        views.campaign_reason_reorder,
+        name="campaign_reason_reorder",
+    ),
+    path(
+        "campaign-reasons/<int:pk>/",
+        views.campaign_reason_form,
+        name="campaign_reason_edit",
+    ),
+    path(
+        "campaign-reasons/<int:pk>/toggle/",
+        views.campaign_reason_toggle,
+        name="campaign_reason_toggle",
+    ),
+    path(
+        "campaign-reasons/<int:pk>/delete/",
+        views.campaign_reason_delete,
+        name="campaign_reason_delete",
+    ),
 ]

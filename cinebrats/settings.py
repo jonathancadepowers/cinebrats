@@ -115,9 +115,12 @@ INSTALLED_APPS = [
     # Local apps
     "accounts",
     "ai",
+    "campaigns",
     "catalog",
+    "editorial",
     "ops",
     "scoring",
+    "tracking",
 ]
 
 # Custom user model (thin AbstractUser subclass). Set before the first migrate.
@@ -166,6 +169,9 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "catalog.context_processors.rail_media",
                 "catalog.context_processors.top_bar",
+                "ops.context_processors.infra_badge",
+                "ops.context_processors.config_health_badge",
+                "campaigns.context_processors.campaigns_badge",
             ],
         },
     },

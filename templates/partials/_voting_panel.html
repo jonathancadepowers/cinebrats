@@ -1,0 +1,94 @@
+{% comment %}Editorial Voting panel body — the inner content of #editorial on
+/community. Rendered on first load AND returned by the vote/revoke endpoints so
+the panel swaps in place (no page reload). Needs the voting_panel() context plus
+guide_suggest_slug.{% endcomment %}
+    <div class="ev__head">
+      <h2 class="sectag">
+        <span class="sectag__ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </span>Editorial Voting
+      </h2>
+      <div class="ev__head-actions">
+        {% if has_past_results %}<button type="button" class="ev__past" data-past-results>Previous polls</button>{% endif %}
+      </div>
+    </div>
+
+    {% if voting_month %}
+      <p class="ev__status">Once a month we add a new Collection of each type. Cast your votes below for <b>{{ voting_month }}</b> — one pick per type. <a class="ev__moreinfo" href="{% url 'guide' %}#{{ guide_suggest_slug }}">More info</a>.</p>
+    {% else %}
+      <p class="ev__status">Once a month we add a new Collection of each type — cast one vote per type when a round opens. <a class="ev__moreinfo" href="{% url 'guide' %}#{{ guide_suggest_slug }}">More info</a>.</p>
+    {% endif %}
+
+    {% if any_open %}
+    <div class="ev__cols">
+      {% for sec in sections %}
+      <div class="ev__col">
+        <h3 class="ev__lens">
+          <span class="ev__lens-ico" aria-hidden="true">{% if sec.lens.slug == 'lists' %}<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>{% elif sec.lens.slug == 'movements' %}<svg viewBox="0 0 24 24"><path d="M2.5 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>{% elif sec.lens.slug == 'auteurs' %}<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.1"/><path d="M5.6 20a6.4 6.4 0 0 1 12.8 0"/></svg>{% endif %}</span>{{ sec.lens.name }}
+        </h3>
+        <div class="ev__list">
+          {% for n in sec.noms %}
+          <div class="evn{% if n.id in voted_nom_ids %} evn--mine{% endif %}">
+            <div class="evn__body">
+              {% if n.url %}<a class="evn__name" href="{{ n.url }}" target="_blank" rel="noopener">{{ n.name }}</a>{% else %}<span class="evn__name">{{ n.name }}</span>{% endif %}
+              <div class="evn__desc">{{ n.short_description }}</div>
+            </div>
+            <div class="evn__side">
+              <span class="evn__count"><b>{{ n.nvotes }}</b><span>{{ n.nvotes|pluralize:"vote,votes" }}</span></span>
+              {% if n.id in voted_nom_ids %}
+                <form method="post" action="{% url 'editorial_revoke' %}" data-vote-form>{% csrf_token %}
+                  <input type="hidden" name="nomination" value="{{ n.id }}">
+                  <button type="submit" class="evn__mine" data-tip="Click to remove your vote"><span class="evn__mine-chk">✓</span>Your vote</button>
+                </form>
+              {% elif not sec.voted_here %}
+                <form method="post" action="{% url 'editorial_vote' %}" data-vote-form>{% csrf_token %}
+                  <input type="hidden" name="nomination" value="{{ n.id }}">
+                  <button type="submit" class="ev-vote">Vote</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+          {% empty %}
+          <p class="ev__none">Nothing up for voting here yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="ev__none">No Collections are up for voting right now — check back next month.</p>
+    {% endif %}
+
+    {% comment %}Past-results modal — same UX as the /c/&lt;slug&gt; "View past campaigns" modal; lives inside the panel partial so it re-renders on every swap. Toggled by the hidden attribute.{% endcomment %}
+    <div class="cmodal" data-results-modal hidden aria-hidden="true">
+      <div class="cmodal__back" data-results-close></div>
+      <div class="cmodal__panel" role="dialog" aria-modal="true" aria-label="Past results">
+        <div class="cmodal__head"><span class="sectag">Past Results</span>
+          <button type="button" class="cmodal__x" data-results-close aria-label="Close">✕</button></div>
+        {% if past_polls %}
+          <ul class="pastr-list">
+            {% for p in past_polls %}
+              <li class="pastr">
+                <div class="pastr__head">
+                  <span class="pastr__month">{{ p.label }} Winners</span>
+                  <span class="pastr__tally">{{ p.results|length }} added</span>
+                </div>
+                <ul class="pastr__wins">
+                  {% for r in p.results %}
+                    <li class="pastr__win">
+                      <span class="pastr__lens">
+                        <span class="pastr__lens-ico" aria-hidden="true">{% if r.lens.slug == 'lists' %}<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>{% elif r.lens.slug == 'movements' %}<svg viewBox="0 0 24 24"><path d="M2.5 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>{% elif r.lens.slug == 'auteurs' %}<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.1"/><path d="M5.6 20a6.4 6.4 0 0 1 12.8 0"/></svg>{% endif %}</span>{{ r.lens.name }}
+                      </span>
+                      {% if r.nomination.url %}<a class="pastr__name" href="{{ r.nomination.url }}" target="_blank" rel="noopener">{{ r.nomination.name }}</a>{% else %}<span class="pastr__name">{{ r.nomination.name }}</span>{% endif %}
+                      <span class="pastr__votes"><b>{{ r.nvotes }}</b><span>vote{{ r.nvotes|pluralize }}</span></span>
+                    </li>
+                  {% endfor %}
+                </ul>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="pastr__empty">No past results yet.</p>
+        {% endif %}
+      </div>
+    </div>

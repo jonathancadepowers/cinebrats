@@ -57,3 +57,34 @@ def check_required_env(app_configs, **kwargs):
         if _missing(name)
     ]
     return issues
+
+
+@checks.register()
+def check_config_completeness(app_configs, **kwargs):
+    """Surface DB-backed config this environment is missing (see
+    ``ops.config_manifest``). No-op in DEBUG (dev/CI).
+
+    Emits **Warnings only** — never Errors — on purpose: system checks run
+    *before* the release-phase ``migrate`` applies this deploy's migrations, so a
+    just-added seeded requirement would read as "missing" until the next deploy.
+    Blocking on that lag would be wrong, so the authoritative gate is the
+    ``check_config --check`` management command run *after* migrate (see /deploy).
+    Any DB error (fresh/unmigrated database) is swallowed so this can't abort a
+    release."""
+    if settings.DEBUG:
+        return []
+    try:
+        from ops.config_manifest import evaluate
+
+        rows = evaluate()
+    except Exception:  # never let a config probe crash `check` / release migrate
+        return []
+    return [
+        checks.Warning(
+            f"Config missing in this environment: {r['category']} — {r['label']}.",
+            hint=r["hint"] or "See the Config Health page in /admin.",
+            id="ops.W002",
+        )
+        for r in rows
+        if not r["ok"]
+    ]  # Warnings only — see the docstring on why this can't be Errors.

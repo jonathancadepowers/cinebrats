@@ -101,3 +101,46 @@ class ProfileSlugBackfillMigrationTest(MigratorTestCase):
         assert len(set(slugs)) == len(slugs)  # unique
         assert slugs[0] == "cinephile"
         assert slugs[1] != "cinephile"  # collision resolved with a suffix
+
+
+class PollBackfillMigrationTest(MigratorTestCase):
+    """editorial/0006 wraps free-standing votes/nominations into monthly Polls:
+    each vote's month gets a Poll (past ones CLOSED), the voted nomination is
+    attached, and Vote.poll is set — with no votes lost."""
+
+    migrate_from = ("editorial", "0004_delete_suggestion")
+    migrate_to = ("editorial", "0007_finalize_polls")
+
+    def prepare(self):
+        User = self.old_state.apps.get_model("accounts", "User")
+        Lens = self.old_state.apps.get_model("catalog", "Lens")
+        Nomination = self.old_state.apps.get_model("editorial", "Nomination")
+        Vote = self.old_state.apps.get_model("editorial", "Vote")
+
+        u = User.objects.create(
+            email="voter@x.com", is_active=True, profile_slug="voter-x"
+        )
+        lens = Lens.objects.create(
+            name="Movements X", slug="movements-x", description="x"
+        )
+        nom = Nomination.objects.create(
+            type=lens, name="Old Nom", short_description="A. B.", status="open"
+        )
+        Vote.objects.create(
+            user=u,
+            nomination=nom,
+            type=lens,
+            month_start=date(2020, 1, 1),  # a clearly-past month
+            voted_at=timezone.now(),
+        )
+
+    def test_vote_wrapped_into_a_closed_poll_no_loss(self):
+        Poll = self.new_state.apps.get_model("editorial", "Poll")
+        Vote = self.new_state.apps.get_model("editorial", "Vote")
+
+        jan2020 = Poll.objects.get(month=date(2020, 1, 1))
+        assert jan2020.status == "closed"  # a past round
+        assert jan2020.nominations.filter(name="Old Nom").exists()
+
+        v = Vote.objects.get()  # the one vote survives, now poll-scoped
+        assert v.poll_id == jan2020.id

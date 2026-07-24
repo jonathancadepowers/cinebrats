@@ -1,75 +1,60 @@
-"""Prune orphan films — the canon-integrity repair + deploy check.
+"""Orphan-film integrity check — the canon-integrity detector + deploy gate.
 
-A film that belongs to zero collections is not part of the canon and must not
-exist (CLAUDE.md). Orphans can appear if memberships are removed outside the
-scoring service layer. This command finds them and — routed through
-``scoring.mutations.prune_orphan_films`` — deletes them while keeping the score
-cache + ledger consistent for any user who'd logged one.
+We **never delete films** (a film's ``UserFilm`` ratings must survive, and its PK
+must stay stable so a campaign can re-add it later). So this command no longer
+prunes anything — it *reports*. A campaign-orphaned film is flagged
+``orphaned_via_campaign`` and is a normal, expected state (kept, excluded from the
+canon). An **unflagged** orphan — a film in zero collections that isn't flagged
+(e.g. left behind by a collection delete) — is an integrity alert an admin should
+resolve by re-adding it to a collection. See docs/campaigns-plan.md §8.
 
 Modes:
-  (default)   delete orphans and re-score affected users.
-  --dry-run   list orphans; make no changes; exit 0.
-  --check     list orphans; make no changes; exit NON-ZERO if any exist. This is
-              the deploy gate — run against prod so a deploy surfaces drift.
+  (default)   list unflagged orphans; exit 0.
+  --check     list unflagged orphans; exit NON-ZERO if any exist. The deploy gate
+              (run against prod so a deploy surfaces drift).
+
+(The legacy ``--dry-run`` flag is accepted as a no-op alias of the default, since
+nothing is ever mutated now.)
 """
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db.models import Count
 
-from catalog.models import Film
+from scoring.mutations import unflagged_orphan_film_ids
 
 
 class Command(BaseCommand):
     help = (
-        "Delete films that belong to no collection (canon-integrity repair). "
-        "--check reports only and exits non-zero if any orphan exists (deploy gate)."
+        "Report films that belong to no collection and aren't flagged "
+        "orphaned_via_campaign (integrity alert). Never deletes. --check exits "
+        "non-zero if any exist (deploy gate)."
     )
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--check",
             action="store_true",
-            help="Report only; exit non-zero if any orphan exists. No changes.",
+            help="Exit non-zero if any unflagged orphan exists. No changes.",
         )
         parser.add_argument(
             "--dry-run",
             action="store_true",
-            help="Report what would be pruned; make no changes; exit 0.",
+            help="No-op alias of the default (nothing is ever mutated).",
         )
 
     def handle(self, *args, **options):
-        orphans = list(
-            Film.objects.annotate(_n=Count("memberships"))
-            .filter(_n=0)
-            .order_by("title")
-            .values_list("id", "title")
-        )
+        orphans = unflagged_orphan_film_ids()
         n = len(orphans)
 
         if not n:
-            self.stdout.write("No orphan films — the canon is clean.")
+            self.stdout.write("No unflagged orphan films — the canon is clean.")
             return
 
         listing = "\n".join(f"  • #{fid}: {title}" for fid, title in orphans)
+        self.stdout.write(f"{n} unflagged orphan film(s) found:\n{listing}")
 
         if options["check"]:
-            # Deploy gate: surface + fail. Report to stdout, then error out non-zero.
-            self.stdout.write(f"{n} orphan film(s) found:\n{listing}")
             raise CommandError(
-                f"{n} orphan film(s) belong to no collection. Run "
-                "'python manage.py prune_orphan_films' to remove them."
+                f"{n} film(s) belong to no collection and aren't flagged "
+                "orphaned_via_campaign. Re-add each to a collection to resolve; "
+                "films are never deleted."
             )
-
-        if options["dry_run"]:
-            self.stdout.write(f"Would prune {n} orphan film(s):\n{listing}")
-            return
-
-        # Route the delete through the scoring service so any user who'd logged an
-        # orphan is re-scored (cache + ledger + live stay consistent).
-        from scoring.mutations import prune_orphan_films as _prune
-
-        deleted, event = _prune()
-        msg = f"Pruned {deleted} orphan film(s):\n{listing}"
-        if event is not None:
-            msg += f"\nRe-scored affected users under RECONCILE event #{event.pk}."
-        self.stdout.write(msg)

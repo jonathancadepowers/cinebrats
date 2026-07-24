@@ -112,11 +112,12 @@ Then:
    - Status: `curl -sS -o /dev/null -w "%{http_code}" --retry 6 --retry-all-errors --retry-delay 5 --max-time 30 https://cinebrats-377693e7cf40.herokuapp.com/` → expect **200**.
    - Render signature: `curl -sS --max-time 30 https://cinebrats-377693e7cf40.herokuapp.com/ | grep -q CineBrats` → must find `CineBrats` in the HTML. A 200 whose body is a Heroku error/maintenance page (no signature) is a **failed** health check, not a pass.
 5. **Log scan:** `heroku logs -a cinebrats -n 150` — scan for boot/runtime errors (`H10`, `H14`, `R10`, tracebacks, `at=error`). Clean ⇒ healthy.
-6. **Canon-integrity check (orphan films):** `heroku run --no-tty -a cinebrats -- python manage.py prune_orphan_films --check`. This runs read-only against prod and **exits non-zero if any film belongs to zero collections** (an orphan — it must not exist per CLAUDE.md; it renders in All Films with a lonely base score and no collections). Treat a non-zero exit as **advisory, not blocking** (the code is already live and orphans are a data issue, not a code regression): report the count in ⑧ and tell the user to run `heroku run -a cinebrats -- python manage.py prune_orphan_films` to clean them (that path is scoring-safe — it re-scores any user who'd logged one). Exit 0 ⇒ canon clean. (If the command doesn't exist yet on the release you just shipped — i.e. this is the deploy that introduces it — a "Unknown command" error is expected on the *prior* release only; here it runs against the new release, so it should resolve.)
+6. **Canon-integrity check (orphan films):** `heroku run --no-tty -a cinebrats -- python manage.py prune_orphan_films --check`. Runs read-only against prod and **exits non-zero if any *unflagged* orphan exists** — a film in zero collections that isn't flagged `orphaned_via_campaign` (per CLAUDE.md, films are never deleted; a campaign-orphaned film is flagged + excluded and is fine, but an unflagged orphan — e.g. from an admin collection-delete — needs review). Treat a non-zero exit as **advisory, not blocking** (data issue, not a code regression): report the count in ⑧ and tell the user to resolve each by **re-adding the film to a collection** (the command never deletes anything). Exit 0 ⇒ canon clean.
+7. **Config-completeness check:** `heroku run --no-tty -a cinebrats -- python manage.py check_config --check`. Runs read-only against prod (post-migrate, so this deploy's seeds are already applied) and **exits non-zero if any `seeded` config item is missing** — a Setting/Prompt/Scoring-weights/Reason/Profile-question/FAQ row that a migration should have created but didn't land. `env` items (per-environment secrets — LLM API keys) are reported but **never fail** the gate (they're legitimately blank in a fresh environment until you set them). Treat a non-zero exit as **advisory, not blocking** (config issue, not a code regression): report the counts in ⑨ and tell the user to resolve each (seeded → investigate the migration + re-run; env → paste the key in `/admin` → LLMs). Exit 0 ⇒ all seeded config present. (Single source of truth: `ops/config_manifest.py`; same data drives the `/admin` → **Config Health** page.)
 
 **If health fails after deploy:** the previous release is recoverable with `heroku rollback -a cinebrats`. Do **not** roll back automatically — surface the failure, recommend the rollback, and ask before executing it (it's a prod action).
 
-Gate: release succeeded, web dyno up, `/`→200 with the `CineBrats` render signature, no error signatures in logs. (The orphan-film check is advisory — it never blocks; it only adds a ⚠️ + follow-up to the report.)
+Gate: release succeeded, web dyno up, `/`→200 with the `CineBrats` render signature, no error signatures in logs. (The orphan-film **and** config-completeness checks are advisory — they never block; each only adds a ⚠️ + follow-up to the report.)
 
 ---
 
@@ -135,7 +136,8 @@ App: cinebrats · Branch: <branch> · <UTC timestamp>
 ⑤ GitHub      <status>  <short-sha> "<subject>" → origin/<branch>
 ⑥ Heroku      <status>  release v<N> · migrate ok · web up
 ⑦ Health      <status>  / → <code> · body 'CineBrats' ✓ · logs clean
-⑧ Canon       <status>  orphan films: <count> (0 = clean; >0 ⚠️ run prune_orphan_films)
+⑧ Canon       <status>  unflagged orphan films: <count> (0 = clean; >0 ⚠️ re-add each to a collection)
+⑨ Config      <status>  seeded missing: <count> (0 = all present; >0 ⚠️ a migration didn't land) · env not set: <count> (per-env secrets)
 
 Result: <🟢 LIVE | 🟡 SHIPPED w/ warnings | 🔴 BLOCKED>
 Prod: https://cinebrats-377693e7cf40.herokuapp.com/

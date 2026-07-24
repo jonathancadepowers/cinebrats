@@ -66,11 +66,17 @@
         <a href="{% url 'siteadmin:profile_questions_list' %}" class="{% block nav_profile_questions %}{% endblock %}"><i class="bi bi-question-square"></i> Profile Questions</a>
         <a href="{% url 'siteadmin:scoring_weights' %}" class="{% block nav_scoring %}{% endblock %}"><i class="bi bi-calculator"></i> Scoring</a>
         <a href="{% url 'siteadmin:jobs_list' %}" class="{% block nav_jobs %}{% endblock %}"><i class="bi bi-play-circle"></i> Jobs</a>
+        <a href="{% url 'siteadmin:infra_notifications' %}" class="{% block nav_infra %}{% endblock %}"><i class="bi bi-exclamation-triangle"></i> Notifications{% if infra_unreviewed %} <span class="badge text-bg-danger rounded-pill">{{ infra_unreviewed }}</span>{% endif %}</a>
         <a href="{% url 'siteadmin:settings_list' %}" class="{% block nav_settings %}{% endblock %}"><i class="bi bi-sliders"></i> Settings</a>
+        <a href="{% url 'siteadmin:config_health' %}" class="{% block nav_config_health %}{% endblock %}"><i class="bi bi-clipboard-check"></i> Config Health{% if config_missing %} <span class="badge text-bg-danger rounded-pill">{{ config_missing }}</span>{% endif %}</a>
         <div class="nav-section">Canon</div>
         <a href="{% url 'siteadmin:lenses_list' %}" class="{% block nav_lenses %}{% endblock %}"><i class="bi bi-eye"></i> Lenses</a>
         <a href="{% url 'siteadmin:collections_list' %}" class="{% block nav_collections %}{% endblock %}"><i class="bi bi-collection"></i> Collections</a>
         <a href="{% url 'siteadmin:films_list' %}" class="{% block nav_films %}{% endblock %}"><i class="bi bi-film"></i> Films</a>
+        <a href="{% url 'siteadmin:nominations_list' %}" class="{% block nav_nominations %}{% endblock %}"><i class="bi bi-award"></i> Nominations</a>
+        <div class="nav-section">Community</div>
+        <a href="{% url 'siteadmin:campaigns_list' %}" class="{% block nav_campaigns %}{% endblock %}"><i class="bi bi-flag"></i> Campaigns{% if campaigns_needs_action %} <span class="badge text-bg-danger rounded-pill">{{ campaigns_needs_action }}</span>{% endif %}</a>
+        <a href="{% url 'siteadmin:campaign_reasons_list' %}" class="{% block nav_campaign_reasons %}{% endblock %}"><i class="bi bi-tags"></i> Campaign Reasons</a>
         <div class="nav-section">AI</div>
         <a href="{% url 'siteadmin:llms_list' %}" class="{% block nav_llms %}{% endblock %}"><i class="bi bi-robot"></i> LLMs</a>
         <a href="{% url 'siteadmin:prompts_list' %}" class="{% block nav_prompts %}{% endblock %}"><i class="bi bi-card-text"></i> Prompts</a>
@@ -132,6 +138,7 @@
   </script>
   {% include 'partials/_tooltips.html' %}
   {% include 'partials/_localize_timestamps.html' %}
+  {% include 'partials/_campaign_toasts.html' %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

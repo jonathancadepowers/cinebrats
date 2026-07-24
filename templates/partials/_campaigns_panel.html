@@ -1,0 +1,122 @@
+{% comment %}Active campaigns for a collection + the create affordance. Re-rendered wholesale after any vote/create AJAX (and by the auto-refresh poll), so it carries NO direct event listeners — all wiring in collection_detail.html is delegated. Expects campaign_panel_context(collection, user).{% endcomment %}
+<span data-panel-sig="{{ campaign_sig }}" hidden></span>
+<div class="camp__head">
+  <h2 class="sectag">
+    <span class="sectag__ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M5 21V3M5 4h14l-3 4 3 4H5"/></svg>
+    </span>
+    Campaigns
+  </h2>
+  <div class="camp__head-actions">
+    {% if has_past_campaigns %}<button type="button" class="camp__past" data-camp-past>Past campaigns</button>{% endif %}
+    {% if can_create %}
+      <button type="button" class="camp__start camp__start--sm" data-camp-start>Start a campaign</button>
+    {% elif cannot_create_reason %}
+      <span class="camp__start camp__start--sm camp__start--off" data-tip="{{ cannot_create_reason }}" tabindex="0">Start a campaign</span>
+    {% endif %}
+  </div>
+</div>
+
+{% if campaign_rows %}
+  <p class="camp__lead">A campaign is a member-driven proposal to change this Collection — adding, removing, or replacing a film. <a class="camp__moreinfo" href="{% url 'guide' %}#how-campaigns-work">More info</a>.</p>
+{% endif %}
+{% for r in campaign_rows %}
+  <div class="camp{% if r.implementing %} camp--implementing{% endif %}" data-id="{{ r.c.id }}">
+    <p class="camp__argue"><span class="camp__chip">Campaign #{{ r.num }}</span> argues that the <b>{{ collection.name }}</b> Collection would benefit by
+      {% if r.c.type == 'add' %}adding a new film{% elif r.c.type == 'remove' %}removing an existing film{% else %}replacing an existing film with a new one{% endif %}.{% if not r.implementing %} If you agree, cast your vote.{% endif %}</p>
+
+    <div class="camp__cols">
+      <div class="camp__col camp__col-film{% if r.c.type == 'replace' %} camp__col-film--swap{% endif %}">
+        <span class="camp__col-lbl">{% if r.c.type == 'replace' %}Films to Swap{% elif r.c.type == 'remove' %}Film to Remove{% else %}Film to Add{% endif %}</span>
+        {% if r.c.remove_film %}
+          <div class="camp__film{% if r.c.type == 'replace' %} camp__film--out{% endif %}">
+            {% if r.c.remove_film.poster_url %}<img class="camp__film-poster" src="{{ r.c.remove_film.poster_url }}" alt="" loading="lazy">{% else %}<span class="camp__film-poster camp__film-poster--none">—</span>{% endif %}
+            <div class="camp__film-meta">
+              <a class="camp__film-title" href="{{ r.c.remove_film.tmdb_url }}" target="_blank" rel="noopener">{{ r.c.remove_film.title }}</a>
+              <div class="camp__film-sub">{% if r.c.remove_film.director %}{{ r.c.remove_film.director }}{% if r.c.remove_film.release_date %} · {% endif %}{% endif %}{% if r.c.remove_film.release_date %}{{ r.c.remove_film.release_date.year }}{% endif %}</div>
+            </div>
+          </div>
+        {% endif %}
+        {% if r.c.type == 'replace' %}<div class="camp__film-conn" aria-hidden="true">↓</div>{% endif %}
+        {% if r.c.new_film_tmdb_id %}
+          <div class="camp__film">
+            {% if r.c.new_film_poster_path %}<img class="camp__film-poster" src="https://image.tmdb.org/t/p/w185{{ r.c.new_film_poster_path }}" alt="" loading="lazy">{% else %}<span class="camp__film-poster camp__film-poster--none">—</span>{% endif %}
+            <div class="camp__film-meta">
+              <a class="camp__film-title" href="https://www.themoviedb.org/movie/{{ r.c.new_film_tmdb_id }}" target="_blank" rel="noopener">{{ r.c.new_film_title }}</a>
+              <div class="camp__film-sub">{% if r.c.new_film_director %}{{ r.c.new_film_director }}{% if r.c.new_film_year %} · {% endif %}{% endif %}{% if r.c.new_film_year %}{{ r.c.new_film_year }}{% endif %}</div>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="camp__col camp__col-meta">
+        <p class="camp__submitter"><a class="camp__by" href="/{{ r.c.proposer.profile_slug }}/"><span class="camp__name">{{ r.c.proposer.get_full_name|default:r.c.proposer.profile_slug }}</span></a>{% if r.justification %} believes that {{ r.justification }}.{% endif %}</p>
+
+        {% if r.implementing %}
+          <p class="camp__implementing"><span class="camp__implementing-dot" aria-hidden="true"></span>This campaign reached the {{ r.c.votes_required }} vote{{ r.c.votes_required|pluralize }} it needed. The change is being implemented now — it will disappear from here once it is live on the Collection.</p>
+        {% else %}
+          <p class="camp__deadline">To be implemented, this campaign must reach {{ r.c.votes_required }} vote{{ r.c.votes_required|pluralize }} by
+            <time datetime="{{ r.c.voting_deadline|date:'c' }}" data-localtime="datetime">{{ r.c.voting_deadline|date:"M j, Y · g:i A" }}</time> <span data-tz-abbr></span> —
+            <b class="camp__countdown" data-camp-deadline="{{ r.c.voting_deadline|date:'c' }}">{{ r.days_remain }} day{{ r.days_remain|pluralize }} remain</b>.</p>
+        {% endif %}
+
+        {% if r.voters %}
+          <div class="camp__voters">
+            <span class="camp__voters-lbl">Voted by</span>{% for v in r.voters %}<span class="camp__voter"><a href="/{{ v.user.profile_slug }}/">{{ v.user.get_full_name|default:v.user.profile_slug }}</a></span>{% endfor %}
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="camp__col camp__col-vote">
+        <div class="camp__tally">
+          <span class="camp__tally-n">{{ r.c.nvotes }}<span class="camp__tally-of">of</span><span class="camp__tally-max">{{ r.c.votes_required }}</span></span>
+          <span class="camp__tally-lbl">Votes Received</span>
+        </div>
+        {% if r.implementing %}
+          <span class="camp__vote-btn camp__vote-btn--ratified" tabindex="0">✓ Ratified</span>
+        {% elif r.is_mine %}
+          <span class="camp__vote-btn camp__vote-btn--mine" data-tip="You can't vote on your own campaign." tabindex="0">Your Campaign</span>
+        {% elif r.voted %}
+          <button type="button" class="camp__vote-btn camp__vote-btn--voted" data-camp-unvote data-id="{{ r.c.id }}">✓ Voted — Remove</button>
+        {% else %}
+          <form class="camp__voteform" data-camp-voteform data-id="{{ r.c.id }}">
+            <button type="submit" class="camp__vote-btn">▲ Vote</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% empty %}
+  <p class="camp__empty">If you believe this Collection could be improved — by adding, removing, or replacing a film — start a campaign. If your campaign receives {{ default_votes_required }} vote{{ default_votes_required|pluralize }} from other CineBrats users within {{ default_voting_window_days }} day{{ default_voting_window_days|pluralize }} the Collection will be modified. <a class="camp__moreinfo" href="{% url 'guide' %}#how-campaigns-work">More info</a>.</p>
+{% endfor %}
+
+{% comment %}Past-campaigns modal lives inside the panel partial so it re-renders with every panel swap — a campaign going terminal (incl. VALIDATING→rejected) updates this list with no page reload. Position:fixed makes it a viewport overlay regardless of nesting.{% endcomment %}
+<div class="cmodal" data-past-modal hidden aria-hidden="true">
+  <div class="cmodal__back" data-past-close></div>
+  <div class="cmodal__panel" role="dialog" aria-modal="true" aria-label="Past campaigns">
+    <div class="cmodal__head"><span class="sectag">Past Campaigns</span>
+      <button type="button" class="cmodal__x" data-past-close aria-label="Close">✕</button></div>
+    {% if past_campaigns %}
+      <ul class="pastc-list">
+        {% for p in past_campaigns %}
+          <li class="pastc">
+            <div class="pastc__body">
+              <div class="pastc__change">
+                <span class="pastc__verb">{% if p.type == 'add' %}Add{% elif p.type == 'remove' %}Remove{% else %}Replace{% endif %}</span>
+                {% if p.remove_film %}<a class="pastc__film" href="{{ p.remove_film.tmdb_url }}" target="_blank" rel="noopener">{{ p.remove_film.title }}</a>{% endif %}
+                {% if p.type == 'replace' %}<span class="pastc__arrow" aria-hidden="true">→</span>{% endif %}
+                {% if p.new_film_tmdb_id %}<a class="pastc__film" href="https://www.themoviedb.org/movie/{{ p.new_film_tmdb_id }}" target="_blank" rel="noopener">{{ p.new_film_title }}{% if p.new_film_year %} <span class="pastc__year">({{ p.new_film_year }})</span>{% endif %}</a>{% endif %}
+              </div>
+              {% if p.status == 'validation_rejected' and p.validation_reason %}
+                <p class="pastc__reason"><span class="pastc__reason-lbl">Reason:</span> {{ p.validation_reason }}</p>
+              {% endif %}
+            </div>
+            <span class="pastc__result pastc__result--{{ p.status }}" data-tip="{% if p.status == 'enacted' %}The campaign reached the required votes and its change was applied to the Collection.{% elif p.status == 'validation_rejected' %}The automated editorial review turned this campaign down before it reached voting.{% elif p.status == 'expired' %}Voting closed before the campaign gathered the votes it needed.{% elif p.status == 'withdrawn' %}The proposer (or an admin) pulled this campaign before it resolved.{% else %}{{ p.get_status_display }}.{% endif %}">{% if p.status == 'validation_rejected' %}Rejected{% else %}{{ p.get_status_display }}{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="pastc__empty">No past campaigns yet.</p>
+    {% endif %}
+  </div>
+</div>

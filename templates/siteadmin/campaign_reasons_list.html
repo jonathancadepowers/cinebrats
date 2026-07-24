@@ -1,0 +1,128 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Campaign Reasons · CineBrats Admin{% endblock %}
+{% block heading %}Campaign Reasons{% endblock %}
+{% block nav_campaign_reasons %}active{% endblock %}
+
+{% block content %}
+
+  {% for g in groups %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white d-flex align-items-center py-3">
+      <h2 class="h6 mb-0">{{ g.label }}</h2>
+      <a href="{% url 'siteadmin:campaign_reason_create' %}?type={{ g.type }}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> New</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="width:2.5rem"></th>
+            <th>Label</th>
+            <th style="width:15rem">Code</th>
+            <th class="text-center" style="width:7rem">Active</th>
+            <th class="text-end" style="width:14rem">Actions</th>
+          </tr>
+        </thead>
+        <tbody data-reorder="{{ g.type }}" data-reorder-url="{% url 'siteadmin:campaign_reason_reorder' %}">
+          {% for r in g.reasons %}
+          <tr data-id="{{ r.pk }}">
+            <td class="text-center text-secondary reason-handle" draggable="true" title="Drag to reorder" style="cursor:grab">
+              <i class="bi bi-grip-vertical"></i>
+            </td>
+            <td><a href="{% url 'siteadmin:campaign_reason_edit' r.pk %}" class="text-decoration-none {% if not r.is_active %}text-secondary{% endif %}">{{ r.label }}</a></td>
+            <td class="small text-secondary"><code>{{ r.code }}</code></td>
+            <td class="text-center">
+              {% if r.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Retired</span>{% endif %}
+            </td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-2">
+                <a href="{% url 'siteadmin:campaign_reason_edit' r.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                <form method="post" action="{% url 'siteadmin:campaign_reason_toggle' r.pk %}">{% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-secondary">{% if r.is_active %}Retire{% else %}Activate{% endif %}</button>
+                </form>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-del-reason
+                        data-name="{{ r.label }}" data-url="{% url 'siteadmin:campaign_reason_delete' r.pk %}">Delete</button>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-center text-secondary py-4">No reasons for this type yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="modal fade" id="delReasonModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Delete reason</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">Permanently delete <strong id="delReasonName"></strong>? If it's been used, retire it instead. This cannot be undone.</div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <form method="post" id="delReasonForm">{% csrf_token %}<button type="submit" class="btn btn-danger">Delete reason</button></form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function(){
+    var modal = new bootstrap.Modal(document.getElementById('delReasonModal'));
+    var form = document.getElementById('delReasonForm');
+    var nameEl = document.getElementById('delReasonName');
+    document.querySelectorAll('[data-del-reason]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        form.action = btn.getAttribute('data-url');
+        nameEl.textContent = btn.getAttribute('data-name');
+        modal.show();
+      });
+    });
+  })();
+
+  // ---- drag/drop reorder (one tbody per campaign type) ----
+  (function(){
+    function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
+    document.querySelectorAll('tbody[data-reorder]').forEach(function(tbody){
+      var type = tbody.getAttribute('data-reorder');
+      var url = tbody.getAttribute('data-reorder-url');
+      var dragRow = null;
+
+      function rowFrom(handle){ return handle.closest('tr'); }
+      // The draggable element is the handle cell; move its whole row.
+      tbody.addEventListener('dragstart', function(e){
+        var h = e.target.closest('.reason-handle'); if (!h) return;
+        dragRow = rowFrom(h);
+        e.dataTransfer.effectAllowed = 'move';
+        // Firefox needs data set for the drag to start.
+        try { e.dataTransfer.setData('text/plain', dragRow.getAttribute('data-id')); } catch (err) {}
+        setTimeout(function(){ if (dragRow) dragRow.classList.add('table-active'); }, 0);
+      });
+      tbody.addEventListener('dragover', function(e){
+        if (!dragRow) return;
+        e.preventDefault();
+        var over = e.target.closest('tr'); if (!over || over === dragRow || !over.hasAttribute('data-id')) return;
+        var r = over.getBoundingClientRect();
+        var after = (e.clientY - r.top) > r.height / 2;
+        tbody.insertBefore(dragRow, after ? over.nextSibling : over);
+      });
+      tbody.addEventListener('drop', function(e){ e.preventDefault(); });
+      tbody.addEventListener('dragend', function(){
+        if (!dragRow) return;
+        dragRow.classList.remove('table-active');
+        dragRow = null;
+        var ids = Array.prototype.map.call(tbody.querySelectorAll('tr[data-id]'), function(tr){ return tr.getAttribute('data-id'); });
+        var body = new URLSearchParams(); body.append('type', type);
+        ids.forEach(function(id){ body.append('ids', id); });
+        fetch(url, {method:'POST', headers:{'X-CSRFToken':csrf(),'X-Requested-With':'XMLHttpRequest'}, body:body})
+          .then(function(r){ return r.json(); })
+          .then(function(j){ if (window.admToast) admToast(j.ok ? 'Order saved.' : (j.error || 'Reorder failed.'), j.ok ? 'success' : 'error'); })
+          .catch(function(){ if (window.admToast) admToast('Reorder failed.', 'error'); });
+      });
+    });
+  })();
+</script>
+{% endblock %}

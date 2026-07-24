@@ -90,6 +90,7 @@ class Orchestration(models.Model):
     class Kind(models.TextChoices):
         COLLECTION_BUILD = "collection_build", "Collection build"
         CONNECTIVITY_TEST = "connectivity_test", "Connectivity test"
+        CAMPAIGN_VALIDATION = "campaign_validation", "Campaign validation"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

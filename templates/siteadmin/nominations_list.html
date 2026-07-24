@@ -1,0 +1,137 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Nominations · CineBrats Admin{% endblock %}
+{% block heading %}Editorial Voting{% endblock %}
+{% block nav_nominations %}active{% endblock %}
+
+{% block content %}
+
+  {# ---- Monthly polls (the voting rounds) ---- #}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white d-flex align-items-center py-3">
+      <h2 class="h6 mb-0">Monthly Polls</h2>
+      <a href="{% url 'siteadmin:poll_create' %}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> New poll</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Month</th>
+            <th class="text-center">Status</th>
+            <th class="text-end">Nominations</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in polls %}
+          <tr>
+            <td><a href="{% url 'siteadmin:poll_edit' p.pk %}" class="text-decoration-none fw-semibold">{{ p.label }}</a></td>
+            <td class="text-center">
+              {% if p.status == 'open' %}<span class="badge text-bg-success">Open</span>{% else %}<span class="badge text-bg-secondary">Closed</span>{% endif %}
+            </td>
+            <td class="text-end">{{ p.nnoms }}</td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-2">
+                <a href="{% url 'siteadmin:poll_results' p.pk %}" class="btn btn-sm btn-outline-secondary">Results</a>
+                <a href="{% url 'siteadmin:poll_edit' p.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                <form method="post" action="{% url 'siteadmin:poll_toggle' p.pk %}">{% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-secondary">{% if p.status == 'open' %}Close{% else %}Open{% endif %}</button>
+                </form>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-del-poll
+                        data-name="{{ p.label }}" data-url="{% url 'siteadmin:poll_delete' p.pk %}">Delete</button>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-secondary py-4">No polls yet — create one to open a voting round.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# ---- Nominations (reusable candidates, grouped by Lens) ---- #}
+  {% for g in groups %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white d-flex align-items-center py-3">
+      <h2 class="h6 mb-0">{{ g.lens.name }} nominations</h2>
+      <a href="{% url 'siteadmin:nomination_create' %}?type={{ g.lens.pk }}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> New</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Name</th>
+            <th>Short description</th>
+            <th class="text-end">Votes</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for n in g.noms %}
+          <tr>
+            <td>
+              <a href="{% url 'siteadmin:nomination_edit' n.pk %}" class="text-decoration-none fw-semibold">{{ n.name }}</a>
+              {% if n.url %}<a href="{{ n.url }}" target="_blank" rel="noopener" class="text-secondary ms-1" data-tip="Reference link"><i class="bi bi-box-arrow-up-right small"></i></a>{% endif %}
+            </td>
+            <td class="small text-secondary">{{ n.short_description|truncatechars:90 }}</td>
+            <td class="text-end"><a href="{% url 'siteadmin:nomination_votes' n.pk %}" class="text-decoration-none">{{ n.nvotes }}</a></td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-2">
+                <a href="{% url 'siteadmin:nomination_edit' n.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-del-nom
+                        data-name="{{ n.name }}" data-url="{% url 'siteadmin:nomination_delete' n.pk %}">Delete</button>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-secondary py-4">No nominations for this type yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% empty %}
+  <p class="text-secondary">No Lens types found.</p>
+  {% endfor %}
+
+  {# delete-confirm modal (shared by nominations + polls) #}
+  <div class="modal fade" id="delModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" id="delTitle">Delete</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body" id="delBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <form method="post" id="delForm">{% csrf_token %}<button type="submit" class="btn btn-danger" id="delBtn">Delete</button></form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function(){
+    var modal = new bootstrap.Modal(document.getElementById('delModal'));
+    var form = document.getElementById('delForm');
+    var title = document.getElementById('delTitle');
+    var body = document.getElementById('delBody');
+    var btn = document.getElementById('delBtn');
+    function wire(sel, kind, warn){
+      document.querySelectorAll(sel).forEach(function(b){
+        b.addEventListener('click', function(){
+          form.action = b.getAttribute('data-url');
+          title.textContent = 'Delete ' + kind;
+          body.innerHTML = 'Permanently delete <strong></strong>? ' + warn;
+          body.querySelector('strong').textContent = b.getAttribute('data-name');
+          btn.textContent = 'Delete ' + kind;
+          modal.show();
+        });
+      });
+    }
+    wire('[data-del-nom]', 'nomination', 'It will be removed from all polls, and its votes deleted. This cannot be undone.');
+    wire('[data-del-poll]', 'poll', 'Its votes are deleted (nominations are kept). This cannot be undone.');
+  })();
+</script>
+{% endblock %}

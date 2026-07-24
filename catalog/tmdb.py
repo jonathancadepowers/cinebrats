@@ -59,6 +59,19 @@ def get_movie(tmdb_id):
     return _get(f"/movie/{tmdb_id}")
 
 
+def movie_directors(tmdb_id):
+    """Comma-joined director name(s) for a TMDB movie, or '' on any failure.
+    Used to snapshot a campaign's proposed film without creating a Film row."""
+    try:
+        data = _get(f"/movie/{tmdb_id}", append_to_response="credits")
+        crew = (data.get("credits") or {}).get("crew", [])
+        return ", ".join(
+            c["name"] for c in crew if c.get("job") == "Director" and c.get("name")
+        )
+    except Exception:
+        return ""
+
+
 def search_person(query):
     """Return TMDB person search results (list) — used by the settings IMDb
     autocomplete so a member can find their own credits page by name."""

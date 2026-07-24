@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from .models import Faq, Log, Setting
+from .models import Faq, InfraNotification, Log, Setting
+
+
+@admin.register(InfraNotification)
+class InfraNotificationAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "level", "source", "title", "status")
+    list_filter = ("status", "level", "source")
+    search_fields = ("title", "message")
+    readonly_fields = ("created_at",)
 
 
 @admin.register(Setting)

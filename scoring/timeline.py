@@ -101,8 +101,8 @@ def _editorial_info(kind, delta):
 
 # Verb prefix per event kind — the row reads "Verb: title · title …".
 _VERB = {
-    ScoreEvent.Kind.FILM_LOGGED: "Watched",
-    ScoreEvent.Kind.FILM_UNLOGGED: "Unwatched",
+    ScoreEvent.Kind.FILM_LOGGED: "Logged",
+    ScoreEvent.Kind.FILM_UNLOGGED: "Unlogged",
     ScoreEvent.Kind.COLLECTION_COMPLETED: "Completed",
     ScoreEvent.Kind.COLLECTION_UNCOMPLETED: "Uncompleted",
     ScoreEvent.Kind.MEMBERSHIP_ADDED: "Added",

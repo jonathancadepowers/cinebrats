@@ -51,6 +51,8 @@ ignore = [
 # mark_safe only on internally-built strings / rendered Markdown (the filter's purpose).
 "catalog/views.py" = ["S308"]
 "ops/templatetags/cb_markdown.py" = ["S308"]
+# mark_safe wraps only code-defined SVG constants (avatars.py) + a template-literal class.
+"accounts/templatetags/cb_avatars.py" = ["S308"]
 # SELECT ... FOR SHARE/UPDATE row lock: table from _meta, mode is an internal literal — no user input.
 "scoring/mutations.py" = ["S608"]
 # Dev-only tools run a fixed, internal command (no untrusted input).

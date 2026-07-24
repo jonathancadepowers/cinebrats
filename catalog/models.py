@@ -65,7 +65,9 @@ class Collection(models.Model):
         related_name="collections",
     )
     name = models.TextField()
-    slug = models.SlugField()
+    # Globally unique (not just per-Lens): each Collection has its own page at
+    # /c/<slug>/, so the slug must resolve to exactly one collection.
+    slug = models.SlugField(unique=True)
     description = models.TextField()
     # A crisp 1-2 sentence summary for cards/lists (the full ``description`` is
     # the long-form editorial copy).
@@ -91,14 +93,13 @@ class Collection(models.Model):
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     def save(self, *args, **kwargs):
-        # Auto-mint the slug from the name on create (unique within the Lens);
-        # never regenerate an existing one (it anchors #<slug> permalinks). Slugs
-        # are internal now — the admin no longer edits them.
+        # Auto-mint the slug from the name on create (globally unique — it's the
+        # collection's own /c/<slug>/ URL and its #<slug> anchor); never regenerate
+        # an existing one. Slugs are internal — the admin no longer edits them.
         if not self.slug:
             self.slug = _unique_slug(
                 Collection,
                 self.name,
-                lens=self.lens,
                 exclude_pk=self.pk,
                 fallback="collection",
             )
@@ -157,6 +158,14 @@ class Film(models.Model):
     # TMDB plot synopsis (the `overview` field). Always captured on sync; not
     # surfaced in the UI yet.
     overview = models.TextField(blank=True, default="")
+
+    # A film a community campaign orphaned (its last membership was removed). It is
+    # KEPT — never deleted — so ``UserFilm`` ratings survive and its PK stays stable
+    # for a later re-add. But it's out of the canon: excluded from scoring, counts,
+    # and every browse surface. Cleared when a campaign re-adds it to a collection.
+    # (See docs/campaigns-plan.md §8.) Films must never be deleted; an *unflagged*
+    # orphan is an integrity alert, not a normal state.
+    orphaned_via_campaign = models.BooleanField(default=False, db_index=True)
 
     @property
     def reviews_url(self):
@@ -227,6 +236,12 @@ class CollectionFilm(models.Model):
     # score events have a native creation time. Added post-launch; pre-existing
     # rows backfill to the migration time.
     created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    # Provenance: True when a community campaign added this membership.
+    # ``added_via_campaign_ref`` holds that campaign's pk — a loose id, not a FK, so
+    # low-level ``catalog`` doesn't depend on the ``campaigns`` app.
+    added_via_campaign = models.BooleanField(default=False)
+    added_via_campaign_ref = models.IntegerField(null=True, blank=True)
 
     class Meta:
         constraints = [

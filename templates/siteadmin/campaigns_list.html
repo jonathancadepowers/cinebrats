@@ -1,0 +1,79 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Campaigns · CineBrats Admin{% endblock %}
+{% block heading %}Campaigns{% endblock %}
+{% block nav_campaigns %}active{% endblock %}
+
+{% block content %}
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <div class="btn-group btn-group-sm" role="group" aria-label="Filter by status">
+      {% if needs_action %}<a href="?status=needs_action" class="btn {% if status == 'needs_action' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Needs action ({{ needs_action }})</a>{% endif %}
+      <a href="?status=all" class="btn {% if status == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">All</a>
+      <a href="?status=validating" class="btn {% if status == 'validating' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Validating</a>
+      <a href="?status=voting" class="btn {% if status == 'voting' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Voting</a>
+      <a href="?status=passed" class="btn {% if status == 'passed' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Passed</a>
+      <a href="?status=validation_rejected" class="btn {% if status == 'validation_rejected' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Rejected</a>
+      <a href="?status=expired" class="btn {% if status == 'expired' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Expired</a>
+      <a href="?status=enacted" class="btn {% if status == 'enacted' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Enacted</a>
+      <a href="?status=withdrawn" class="btn {% if status == 'withdrawn' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Withdrawn</a>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Type</th>
+            <th>Change</th>
+            <th>Collection</th>
+            <th>Proposer</th>
+            <th class="text-center">Validation</th>
+            <th class="text-center">Votes</th>
+            <th class="text-center">Status</th>
+            <th class="text-end">When</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in campaigns %}
+          <tr role="button" onclick="window.location='{% url 'siteadmin:campaign_detail' c.pk %}'">
+            <td>
+              {% if c.type == 'add' %}<span class="badge text-bg-light border">Add</span>
+              {% elif c.type == 'remove' %}<span class="badge text-bg-light border">Remove</span>
+              {% else %}<span class="badge text-bg-light border">Replace</span>{% endif %}
+            </td>
+            <td class="small">
+              {% if c.type == 'add' %}{{ c.new_film_title }}{% if c.new_film_year %} ({{ c.new_film_year }}){% endif %}
+              {% elif c.type == 'remove' %}{{ c.remove_film.title }}
+              {% else %}{{ c.remove_film.title }} <span class="text-secondary">→</span> {{ c.new_film_title }}{% endif %}
+            </td>
+            <td class="small">{{ c.collection.name }}</td>
+            <td class="small text-secondary">{{ c.proposer.get_full_name|default:c.proposer.email }}</td>
+            <td class="text-center small">
+              {% if c.validation_decision == 'accepted' %}<span data-tip="{{ c.validation_reason }}">Accepted</span>
+              {% elif c.validation_decision == 'rejected' %}<span data-tip="{{ c.validation_reason }}">Rejected</span>
+              {% elif c.needs_validation %}<span class="text-secondary">Pending</span>
+              {% else %}<span class="text-secondary">—</span>{% endif %}
+            </td>
+            <td class="text-center small">
+              {% if c.votes_required %}{{ c.nvotes }}/{{ c.votes_required }}{% else %}{{ c.nvotes }}{% endif %}
+            </td>
+            <td class="text-center">
+              {% if c.status == 'passed' %}<span class="badge text-bg-success">Passed</span>
+              {% elif c.status == 'voting' %}<span class="badge text-bg-secondary">Voting</span>
+              {% elif c.status == 'validating' %}<span class="badge text-bg-secondary">Validating</span>
+              {% elif c.status == 'enacted' %}<span class="badge text-bg-secondary">Enacted</span>
+              {% elif c.status == 'validation_rejected' %}<span class="badge text-bg-secondary">Rejected</span>
+              {% else %}<span class="badge text-bg-secondary">{{ c.get_status_display }}</span>{% endif %}
+            </td>
+            <td class="text-end small text-secondary">
+              <time datetime="{{ c.created_at|date:'c' }}" data-localtime="date">{{ c.created_at|date:"M j, Y" }}</time>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" class="text-center text-secondary py-4">No campaigns{% if status != 'all' %} with this status{% endif %} yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

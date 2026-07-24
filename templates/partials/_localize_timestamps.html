@@ -18,13 +18,24 @@
     }
     return parts.join(" · ");  // " · "
   }
+  function tzAbbr() {
+    try {
+      var p = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
+        .formatToParts(new Date());
+      for (var i = 0; i < p.length; i++) if (p[i].type === "timeZoneName") return p[i].value;
+    } catch (e) {}
+    return "";
+  }
   function run() {
     var els = document.querySelectorAll("time[data-localtime]");
     for (var i = 0; i < els.length; i++) {
       var out = fmt(els[i].getAttribute("datetime"), els[i].getAttribute("data-localtime"));
       if (out) els[i].textContent = out;
     }
+    var tz = document.querySelectorAll("[data-tz-abbr]");
+    if (tz.length) { var a = tzAbbr(); for (var j = 0; j < tz.length; j++) tz[j].textContent = a; }
   }
+  window.CBLocalize = run;   // call after injecting new <time data-localtime> nodes
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", run);
   } else {

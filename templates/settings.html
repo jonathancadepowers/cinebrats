@@ -1,8 +1,21 @@
 {% extends "base.html" %}
+{% load cb_avatars %}
 {% block title %}Settings · CineBrats{% endblock %}
 
 {% block head %}
 <style>
+  /* avatar picker — one compact row of selectable genre-film icons */
+  .avatar-grid{display:flex;gap:.3rem}
+  .avatar-opt{flex:1 1 0;min-width:0;position:relative;cursor:pointer;display:block}
+  .avatar-opt input{position:absolute;opacity:0;width:0;height:0}
+  .avatar-opt__tile{display:grid;place-items:center;width:100%;aspect-ratio:1;
+    border:1px solid rgba(26,23,18,.14);border-radius:8px;background:var(--panel);color:var(--ink-2);
+    transition:border-color .13s ease,color .13s ease,background .13s ease,transform .13s ease}
+  .avatar-opt__icon{width:62%;height:62%}
+  .avatar-opt:hover .avatar-opt__tile{border-color:rgba(26,23,18,.32);color:var(--ink);transform:translateY(-2px)}
+  .avatar-opt input:checked + .avatar-opt__tile{border-color:var(--accent);color:var(--accent);
+    background:var(--canvas);box-shadow:inset 0 0 0 1px var(--accent)}
+  .avatar-opt input:focus-visible + .avatar-opt__tile{outline:2px solid var(--accent);outline-offset:2px}
   .set{max-width:none}
   .set-head{margin-bottom:1.5rem}
   .set-title{font-size:clamp(2.2rem,6vw,3.4rem);font-weight:800;line-height:1.02;
@@ -35,6 +48,15 @@
     text-decoration-color:var(--faint);transition:text-decoration-color .15s}
   .setcard__desc a:hover{text-decoration-color:var(--ink)}
   .setcard__body{margin-top:1.3rem}
+  /* collapsible cards — collapsed by default; the header toggles */
+  .setcard__h{cursor:pointer;position:relative;padding-right:1.6rem;-webkit-user-select:none;user-select:none}
+  .setcard__h::after{content:"";position:absolute;right:.2rem;top:50%;margin-top:-.34rem;width:.5rem;height:.5rem;
+    border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);opacity:.55;
+    transform:rotate(-45deg);transition:transform .2s}
+  .setcard.is-open > .setcard__h::after{transform:rotate(45deg)}
+  .setcard__h:focus-visible{outline:2px solid var(--ink-2);outline-offset:4px;border-radius:4px}
+  .setcard:not(.is-open) > .setcard__desc,
+  .setcard:not(.is-open) > .setcard__body{display:none}
 
   /* subsections within a card — stacked, split by a hairline */
   .set-subs{display:flex;flex-direction:column}
@@ -117,6 +139,47 @@
   .set-toggle input:checked + .set-toggle__track::after{transform:translateX(20px)}
   .set-toggle input:focus-visible + .set-toggle__track{box-shadow:0 0 0 3px rgba(28,110,98,.3)}
   .set-toggle__text{font-size:.92rem;font-weight:600;color:var(--ink)}
+
+  /* ---- Things You're Tracking: one collapsible sub-box of activity per type ---- */
+  .trk-ico{width:1em;height:1em;flex:0 0 auto}
+  .trk-sub{border:1px solid var(--faint);border-radius:10px;background:var(--canvas);margin-bottom:.7rem}
+  .trk-sub:last-child{margin-bottom:0}
+  .trk-sub__h{display:flex;align-items:center;gap:.45rem;margin:0;padding:.8rem 1rem;cursor:pointer;position:relative;
+    font-family:var(--mono);font-size:.62rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em;
+    color:var(--ink-2);-webkit-user-select:none;user-select:none}
+  .trk-sub__ico{display:inline-flex;color:var(--ink-2)}
+  .trk-sub__count{margin-left:auto;margin-right:1.1rem;font-variant-numeric:tabular-nums;
+    color:var(--ink-2);opacity:.75}
+  .trk-sub__h::after{content:"";position:absolute;right:1rem;top:50%;margin-top:-.3rem;width:.44rem;height:.44rem;
+    border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);opacity:.55;
+    transform:rotate(-45deg);transition:transform .2s}
+  .trk-sub.is-open > .trk-sub__h::after{transform:rotate(45deg)}
+  .trk-sub__h:focus-visible{outline:2px solid var(--ink-2);outline-offset:-2px;border-radius:10px}
+  .trk-sub__body{padding:0 1rem .5rem}
+  .trk-sub:not(.is-open) > .trk-sub__body{display:none}
+  .trk-feed__list{list-style:none;margin:0;padding:0}
+  .trk-event{display:flex;gap:.75rem;padding:.7rem 0;border-top:1px solid var(--faint)}
+  .trk-event:first-child{border-top:0}
+  .trk-event__ico{flex:0 0 auto;width:1.7rem;height:1.7rem;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;background:color-mix(in srgb,var(--faint) 45%,transparent);color:var(--ink-2);font-size:.9rem}
+  .trk-event__ico--flag{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  .trk-event__ico--check{color:#2f7a4c;background:rgba(63,143,91,.12)}
+  .trk-event__body{min-width:0;flex:1 1 auto}
+  .trk-event__msg{display:block;font-size:.9rem;line-height:1.4;color:var(--ink);text-decoration:none}
+  a.trk-event__msg:hover{text-decoration:underline;text-underline-offset:2px}
+  .trk-event__when{display:block;margin-top:.15rem;font-family:var(--mono);font-size:.62rem;color:var(--ink-2)}
+  .trk-empty{font-size:.86rem;color:var(--ink-2);margin:.2rem 0 .4rem}
+  /* prev · "Page X of Y" · next pager inside a sub-box */
+  .trk-pager{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.9rem}
+  .trk-pager__btn{font-family:var(--mono);font-size:.62rem;font-weight:600;text-transform:uppercase;
+    letter-spacing:.1em;color:var(--ink-2);background:none;border:1px solid var(--faint);border-radius:999px;
+    padding:.4rem .85rem;cursor:pointer;transition:color .12s,border-color .12s}
+  .trk-pager__btn:hover{color:var(--ink);border-color:var(--ink-2)}
+  .trk-pager__btn[disabled]{opacity:.45;cursor:default}
+  .trk-pager__btn[disabled]:hover{color:var(--ink-2);border-color:var(--faint)}
+  .trk-pager__status{font-family:var(--mono);font-size:.62rem;font-weight:600;text-transform:uppercase;
+    letter-spacing:.1em;color:var(--ink-2);font-variant-numeric:tabular-nums}
+  .trk-pager__status b{color:var(--ink)}
 </style>
 {% endblock %}
 
@@ -193,6 +256,20 @@
                          maxlength="150" value="{{ user.last_name }}">
                 </div>
               </div>
+            </div>
+          </div>
+
+          {# avatar #}
+          <div class="set-sub">
+            <h3 class="set-sub__h">Avatar</h3>
+            <p class="set-sub__desc">The icon that represents me across CineBrats.</p>
+            <div class="avatar-grid">
+              {% for a in avatar_options %}
+              <label class="avatar-opt">
+                <input type="radio" name="avatar" value="{{ a.slug }}" aria-label="{{ a.label }}" {% if a.slug == current_avatar %}checked{% endif %}>
+                <span class="avatar-opt__tile">{% avatar_svg a.slug "avatar-opt__icon" %}</span>
+              </label>
+              {% endfor %}
             </div>
           </div>
 
@@ -303,6 +380,44 @@
         </div>
       </section>
     </form>
+
+    {# ---- Things You're Tracking ---- #}
+    <section class="setcard">
+      <h2 class="setcard__h">
+        <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>
+        </svg>
+        Things You&rsquo;re Tracking
+      </h2>
+      <p class="setcard__desc">Everything you&rsquo;re keeping tabs on across CineBrats, and the updates that come with it.</p>
+      <div class="setcard__body">
+        {% for g in tracking_groups %}
+          <div class="trk-sub" data-trk-group="{{ g.key }}">
+            <h3 class="trk-sub__h">
+              <span class="trk-sub__ico">{% include 'partials/_tracker_icon.html' with icon=g.icon %}</span>{{ g.label }}
+              <span class="trk-sub__count">{{ g.count }}</span>
+            </h3>
+            <div class="trk-sub__body">
+              {% if g.events %}
+                <ul class="trk-feed__list" data-trk-list>
+                  {% include 'partials/_tracker_events.html' with tracker_events=g.events %}
+                </ul>
+                {% if g.num_pages > 1 %}
+                  <nav class="trk-pager" data-trk-pager data-total="{{ g.num_pages }}" aria-label="{{ g.label }} pages">
+                    <button type="button" class="trk-pager__btn" data-trk-prev disabled>‹ Prev</button>
+                    <span class="trk-pager__status">Page <b data-trk-cur>1</b> of {{ g.num_pages }}</span>
+                    <button type="button" class="trk-pager__btn" data-trk-next>Next ›</button>
+                  </nav>
+                {% endif %}
+              {% else %}
+                <p class="trk-empty">No activity yet.</p>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
 
     {# ---- Nit Picky Stuff: instant-save toggles (Goals + Onboarding) ---- #}
     <section class="setcard">
@@ -458,6 +573,83 @@
           tmdbHidden.value = it.tmdb_id;
         }
       );
+    });
+  })();
+</script>
+
+<script>
+  // Collapsible boxes — every /settings card, and every tracking sub-box, is
+  // collapsed by default; its header toggles it. The floating Save FAB shows only
+  // while the Profile card (the form it submits) is open.
+  (function(){
+    var fab = document.querySelector('.set-fab');
+    var profileForm = document.getElementById('profile-form');
+    var profileCard = profileForm ? profileForm.querySelector('.setcard') : null;
+    if (fab) fab.hidden = true;
+
+    function wire(box, head, onToggle){
+      head.setAttribute('role', 'button');
+      head.setAttribute('tabindex', '0');
+      head.setAttribute('aria-expanded', 'false');
+      function toggle(){
+        var open = box.classList.toggle('is-open');
+        head.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (onToggle) onToggle(open);
+      }
+      head.addEventListener('click', toggle);
+      head.addEventListener('keydown', function(e){
+        if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggle(); }
+      });
+    }
+
+    document.querySelectorAll('.setcard').forEach(function(card){
+      var h = card.querySelector(':scope > .setcard__h');
+      if (h) wire(card, h, (card === profileCard && fab) ? function(open){ fab.hidden = !open; } : null);
+    });
+    document.querySelectorAll('.trk-sub').forEach(function(sub){
+      var h = sub.querySelector(':scope > .trk-sub__h');
+      if (h) wire(sub, h, null);
+    });
+
+    // Per sub-box pager — ‹ Prev · Page X of Y · Next › swaps the box's event
+    // list to that page (10 per page), like the /canon paging.
+    document.querySelectorAll('.trk-sub').forEach(function(sub){
+      var pager = sub.querySelector('[data-trk-pager]');
+      var list = sub.querySelector('[data-trk-list]');
+      var key = sub.getAttribute('data-trk-group');
+      if (!pager || !list || !key) return;
+      var prev = pager.querySelector('[data-trk-prev]');
+      var next = pager.querySelector('[data-trk-next]');
+      var curEl = pager.querySelector('[data-trk-cur]');
+      var total = parseInt(pager.getAttribute('data-total'), 10) || 1;
+      var cur = 1, loading = false;
+      function go(p){
+        if (loading || p < 1 || p > total || p === cur) return;
+        loading = true;
+        pager.classList.add('is-loading');
+        fetch('/settings/tracking/' + encodeURIComponent(key) + '/?page=' + p,
+              {headers:{'X-Requested-With':'XMLHttpRequest'}})
+          .then(function(r){ return r.ok ? r.json() : null; })
+          .then(function(j){
+            loading = false; pager.classList.remove('is-loading');
+            if (!j) return;
+            // Anchor the pager's on-screen position: pages can differ in height
+            // (the last one has fewer rows), and without this the reflow shifts
+            // the button under the cursor, which reads as the page scrolling.
+            var before = pager.getBoundingClientRect().top;
+            list.innerHTML = j.html;   // replace the page, not append
+            var after = pager.getBoundingClientRect().top;
+            if (after !== before) window.scrollBy(0, after - before);
+            cur = p;
+            if (curEl) curEl.textContent = cur;
+            if (prev) prev.disabled = cur <= 1;
+            if (next) next.disabled = cur >= total;
+            if (window.CBLocalize) CBLocalize();
+          })
+          .catch(function(){ loading = false; pager.classList.remove('is-loading'); });
+      }
+      if (prev) prev.addEventListener('click', function(){ go(cur - 1); });
+      if (next) next.addEventListener('click', function(){ go(cur + 1); });
     });
   })();
 </script>

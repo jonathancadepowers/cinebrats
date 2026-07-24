@@ -1,0 +1,68 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}{% if obj %}Edit poll{% else %}New poll{% endif %} · CineBrats Admin{% endblock %}
+{% block heading %}{% if obj %}Edit poll — {{ obj.label }}{% else %}New monthly poll{% endif %}{% endblock %}
+{% block nav_nominations %}active{% endblock %}
+
+{% block content %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:nominations_list' %}" class="text-decoration-none">Editorial Voting</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% if obj %}{{ obj.label }}{% else %}New poll{% endif %}</li>
+    </ol>
+  </nav>
+
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+  <form method="post" action="{% if obj %}{% url 'siteadmin:poll_edit' obj.pk %}{% else %}{% url 'siteadmin:poll_create' %}{% endif %}">
+    {% csrf_token %}
+    <div class="row">
+      <div class="col-lg-8">
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-body">
+            <div class="row">
+              <div class="col-sm-6 mb-3">
+                <label class="form-label" for="{{ form.month.id_for_label }}">Month</label>
+                {{ form.month }}
+                <div class="form-text">Any day works — it's snapped to the 1st of that month.</div>
+                {% for e in form.month.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+              </div>
+              <div class="col-sm-6 mb-3">
+                <label class="form-label" for="{{ form.status.id_for_label }}">Status</label>
+                {{ form.status }}
+                <div class="form-text">Opening this poll closes any other open one.</div>
+                {% for e in form.status.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-header bg-white d-flex align-items-center py-3">
+            <h2 class="h6 mb-0">Nominations on the ballot</h2>
+            <a href="{% url 'siteadmin:nomination_create' %}" class="btn btn-outline-secondary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> New nomination</a>
+          </div>
+          <div class="card-body">
+            <p class="text-secondary small">Check the nominations this round should offer. A nomination can appear in many months.</p>
+            {% for grp in nom_groups %}
+              <div class="mb-3">
+                <div class="fw-semibold small text-secondary text-uppercase mb-2" style="letter-spacing:.06em">{{ grp.lens.name }}</div>
+                {% for item in grp.noms %}
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="nominations" value="{{ item.nom.id }}" id="nom{{ item.nom.id }}"{% if item.selected %} checked{% endif %}>
+                    <label class="form-check-label" for="nom{{ item.nom.id }}">{{ item.nom.name }}
+                      <span class="text-secondary small">— {{ item.nom.short_description|truncatechars:70 }}</span></label>
+                  </div>
+                {% empty %}
+                  <p class="text-secondary small mb-0">No {{ grp.lens.name }} nominations yet.</p>
+                {% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">{% if obj %}Save poll{% else %}Create poll{% endif %}</button>
+        <a href="{% url 'siteadmin:nominations_list' %}" class="btn btn-link text-secondary">Cancel</a>
+      </div>
+    </div>
+  </form>
+{% endblock %}

@@ -11,7 +11,8 @@ Never use the native `title=""` attribute for tooltips — use these.
 {% endcomment %}
 <style>
   /* ── 1. Simple single-value tip (floating, JS-driven) ── */
-  .tip{position:fixed;z-index:1000;pointer-events:none;transform:translate(-50%,-100%);
+  /* z-index above modals (.cmodal is 1200) so the tip is never hidden behind an overlay */
+  .tip{position:fixed;z-index:3000;pointer-events:none;transform:translate(-50%,-100%);
     background:#1a1712;color:#ecebe8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
     font-size:.7rem;letter-spacing:.03em;line-height:1.35;text-align:center;
     padding:.4rem .58rem;border-radius:5px;width:max-content;max-width:min(260px,80vw);
