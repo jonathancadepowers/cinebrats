@@ -313,11 +313,6 @@
     transition:color .15s}
   .prof-empty a:hover{color:var(--accent)}
 
-  /* TMDB attribution (required whenever TMDB content is shown) */
-  .tmdb-attr{margin-top:1.4rem;display:flex;align-items:center;gap:.7rem;
-    font-family:var(--mono);font-size:.62rem;line-height:1.5;color:var(--ink-2);max-width:640px}
-  .tmdb-attr__logo{flex:0 0 auto;height:14px;width:auto;opacity:.85}
-
   /* Timeline — narrative spine */
   .spine{list-style:none;margin:1.4rem 0 0;padding:0;position:relative}
   .spine::before{content:"";position:absolute;left:11px;top:11px;bottom:11px;width:2px;
@@ -519,14 +514,7 @@
         {% endfor %}
       </ol>
     </div>
-    {% comment %}
-      TMDB attribution TEMPORARILY REMOVED at the owner's request — must be
-      restored before this ships to real users (TMDB terms require the notice
-      AND the official TMDB logo, less prominent than CineBrats branding,
-      whenever TMDB content is displayed). Markup to restore:
-      <p class="tmdb-attr">This product uses TMDB and the TMDB APIs but is not
-      endorsed, certified, or otherwise approved by TMDB.</p>
-    {% endcomment %}
+    {# TMDB attribution now lives in the shared base.html footer (partials/_tmdb_attribution.html). #}
   </section>
 
   {# live-updating region — re-renders after a log/unlog (metrics/about live in #live-top). #}
