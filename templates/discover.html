@@ -1939,7 +1939,7 @@ window.CBToast = (function(){
   }
 
   // ---- pagination: each lens shows PAGE_SIZE collections per page ----------
-  var PAGE_SIZE = 5;
+  var PAGE_SIZE = 3;
   function visibleCards(list){
     return Array.prototype.slice.call(list.querySelectorAll(':scope > .coll'))
       .filter(function(c){ return !c.classList.contains('is-filtered-out'); });

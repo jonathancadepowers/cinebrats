@@ -63,6 +63,12 @@ ALLOWED_HOSTS += [
     h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()
 ]
 
+# Origin lockdown: Cloudflare injects this secret as an X-Origin-Verify request
+# header (a Transform Rule); OriginVerifyMiddleware 403s any request missing it,
+# so the Heroku origin can't be reached directly (bypassing the edge WAF/bot/DDoS
+# protection). Enforced only in prod when set — unset = feature off (see checks).
+ORIGIN_SHARED_SECRET = os.environ.get("ORIGIN_SHARED_SECRET", "")
+
 # `tailscale serve` terminates TLS and proxies plain HTTP to Django, setting
 # X-Forwarded-Proto: https. Honor it so request.is_secure() is True and allauth
 # builds https:// callback URLs. (Only meaningful behind the trusted proxy; on
@@ -130,6 +136,9 @@ COUNTRIES_OVERRIDE = {
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Refuse direct-to-origin requests that bypass Cloudflare (no shared-secret
+    # header). Runs first so a bypass attempt is rejected before any work.
+    "ops.middleware.OriginVerifyMiddleware",
     # WhiteNoise serves collected static files in prod; must sit right after
     # SecurityMiddleware and before everything else.
     "whitenoise.middleware.WhiteNoiseMiddleware",

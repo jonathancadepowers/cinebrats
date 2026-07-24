@@ -1,4 +1,39 @@
+import hmac
+
+from django.conf import settings
+from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
+
+
+class OriginVerifyMiddleware:
+    """Reject requests that did not come through Cloudflare.
+
+    Cloudflare injects a secret header (``X-Origin-Verify``) on every request it
+    proxies to the origin (via a Transform Rule). Anyone hitting the Heroku
+    origin URL directly — bypassing the edge WAF, Bot Fight, DDoS protection, and
+    the ``/admin`` challenge — won't have it, so those requests get a 403.
+
+    Enforced ONLY in production (``DEBUG`` off) AND only once the shared secret is
+    configured (``ORIGIN_SHARED_SECRET``). Otherwise it's a complete no-op — so
+    it's safe in dev/CI and safe to ship before the secret exists (the secret can
+    be set afterward to switch enforcement on with no code change). Runs first
+    (right after ``SecurityMiddleware``) so a direct hit is refused before any
+    work — including static-file serving — happens.
+    """
+
+    HEADER = "HTTP_X_ORIGIN_VERIFY"
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        # Read settings per-request (not at init) so tests can override_settings.
+        secret = settings.ORIGIN_SHARED_SECRET
+        if secret and not settings.DEBUG:
+            presented = request.META.get(self.HEADER, "")
+            if not hmac.compare_digest(presented, secret):
+                return HttpResponseForbidden("Direct origin access is not allowed.")
+        return self.get_response(request)
 
 
 class LoginRequiredMiddleware:
