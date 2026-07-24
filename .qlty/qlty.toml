@@ -112,6 +112,11 @@ rules = ["bandit:B110"]
 file_patterns = ["ai/**"]
 
 [[ignore]]
+# Campaigns telemetry/cleanup uses best-effort try/except — ruff S110.
+rules = ["bandit:B110"]
+file_patterns = ["campaigns/services.py", "campaigns/validation.py"]
+
+[[ignore]]
 # Trusted first-party https fetches — ruff S310.
 rules = ["bandit:B310"]
 file_patterns = ["catalog/tmdb.py", "catalog/wikidata.py"]
@@ -119,7 +124,7 @@ file_patterns = ["catalog/tmdb.py", "catalog/wikidata.py"]
 [[ignore]]
 # mark_safe only on internally-built strings / rendered Markdown — ruff S308.
 rules = ["bandit:B308", "bandit:B703"]
-file_patterns = ["catalog/views.py", "ops/templatetags/cb_markdown.py", "accounts/templatetags/cb_avatars.py"]
+file_patterns = ["catalog/views.py", "ops/templatetags/cb_markdown.py", "accounts/templatetags/cb_avatars.py", "campaigns/views.py"]
 
 [[ignore]]
 # SELECT ... FOR SHARE/UPDATE lock: table from _meta, mode is an internal literal — ruff S608.
