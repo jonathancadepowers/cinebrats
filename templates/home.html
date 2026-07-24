@@ -283,7 +283,7 @@
       {% endif %}
       <div class="frame__grain"></div>
       <div class="frame__vignette"></div>
-      <div class="credit">{{ hero.credit }}</div>
+      <div class="credit"{% if hero.credit_color %} style="color:{{ hero.credit_color }}"{% endif %}>{{ hero.credit }}</div>
     </div>
 
     <aside class="panel">

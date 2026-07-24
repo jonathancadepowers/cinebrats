@@ -62,6 +62,12 @@ class HeroBannerTests(TestCase):
             len(HomeView()._hero_candidates()), len(HERO_MEDIA)
         )  # built-ins only
 
+    def test_credit_color_flows_to_hero_candidate(self):
+        # the picked credit color reaches the render dict so the homepage can apply it
+        HeroImage.objects.create(image=_png(), credit="X", credit_color="#123456")
+        colors = [c.get("credit_color") for c in HomeView()._hero_candidates()]
+        self.assertIn("#123456", colors)
+
     def test_banner_console_requires_staff(self):
         member = U.objects.create_user(email="m@example.com", password="x")
         c = Client()

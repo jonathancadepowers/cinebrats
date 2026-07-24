@@ -107,6 +107,7 @@ class HomeView(TemplateView):
                 "credit": m["credit"],
                 "alt": m["alt"],
                 "focus": m["focus"],
+                "credit_color": m.get("credit_color", ""),
             }
             for m in HERO_MEDIA
         ]
@@ -117,6 +118,7 @@ class HomeView(TemplateView):
                 "credit": h.credit,
                 "alt": h.alt or h.credit,
                 "focus": h.focus or "50% 50%",
+                "credit_color": h.credit_color,
             }
             for h in HeroImage.objects.filter(is_active=True)
         )

@@ -1201,7 +1201,7 @@ def job_run(request, name):
 class HeroImageForm(forms.ModelForm):
     class Meta:
         model = HeroImage
-        fields = ["image", "credit", "alt", "focus", "is_active"]
+        fields = ["image", "credit", "credit_color", "alt", "focus", "is_active"]
         widgets = {
             "image": forms.ClearableFileInput(
                 attrs={"class": "form-control", "accept": "image/*"}
@@ -1211,6 +1211,10 @@ class HeroImageForm(forms.ModelForm):
                     "class": "form-control",
                     "placeholder": "The Cabinet of Dr. Caligari · 1920",
                 }
+            ),
+            # Standard native color picker for the overlaid credit text.
+            "credit_color": forms.TextInput(
+                attrs={"type": "color", "class": "form-control form-control-color"}
             ),
             "alt": forms.TextInput(attrs={"class": "form-control"}),
             "focus": forms.TextInput(

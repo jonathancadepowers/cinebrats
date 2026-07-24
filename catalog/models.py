@@ -255,6 +255,9 @@ class HeroImage(models.Model):
     alt = models.CharField(max_length=300, blank=True, default="")
     # CSS object-position for framing (e.g. "32% 26%"); centered by default.
     focus = models.CharField(max_length=20, default="50% 50%")
+    # Hex color for the overlaid credit line, chosen via a color picker in the
+    # console. Blank falls back to the homepage's default dim cream.
+    credit_color = models.CharField(max_length=7, blank=True, default="#f4efe6")
     # Inactive rows stay uploaded but drop out of the homepage rotation.
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(default=timezone.now, editable=False)
