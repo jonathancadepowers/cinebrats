@@ -29,6 +29,7 @@ from django.utils import timezone
 
 from catalog import tmdb
 from catalog.models import Film
+from ops.models import Log
 
 # Refresh well before TMDB's 6-month (~182-day) cap so a scheduled run always
 # re-syncs a row with margin to spare.
@@ -62,9 +63,19 @@ class Command(BaseCommand):
             help="List what would be refreshed; make no changes; exit 0.",
         )
 
+    def _record(self, result, message):
+        """Record this run in ops.Log so the /admin Jobs page shows a "last run"
+        for SCHEDULED (Heroku Scheduler) invocations too — not just runs triggered
+        by the admin "Run" button (which logs via siteadmin.job_run). Dry runs do
+        not record. One row per run."""
+        Log.objects.create(
+            source="refresh_tmdb", result=result, message=(message or "")[:5000]
+        )
+
     def handle(self, *args, **options):
         days = options["older_than_days"]
         limit = options["limit"]
+        dry = options["dry_run"]
         cutoff = timezone.now() - timedelta(days=days)
 
         qs = Film.objects.filter(
@@ -75,14 +86,13 @@ class Command(BaseCommand):
         stale = list(qs.values_list("tmdb_id", "title", "tmdb_synced_at"))
 
         if not stale:
-            self.stdout.write(
-                self.style.SUCCESS(
-                    f"No films older than {days} days — TMDB cache is fresh."
-                )
-            )
+            msg = f"No films older than {days} days — TMDB cache is fresh."
+            self.stdout.write(self.style.SUCCESS(msg))
+            if not dry:
+                self._record(Log.Result.SUCCESS, msg)
             return
 
-        if options["dry_run"]:
+        if dry:
             self.stdout.write(
                 f"{len(stale)} film(s) would be refreshed (older than {days} days):"
             )
@@ -108,3 +118,4 @@ class Command(BaseCommand):
                 f"; {failed} could not be refreshed (left stale, will retry next run)"
             )
         self.stdout.write(self.style.SUCCESS(msg + "."))
+        self._record(Log.Result.WARNING if failed else Log.Result.SUCCESS, msg + ".")

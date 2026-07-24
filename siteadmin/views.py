@@ -1179,11 +1179,15 @@ def job_run(request, name):
     duration = round((timezone.now() - started).total_seconds(), 2)
     output = buf.getvalue().strip()
 
-    Log.objects.create(
-        source=name,
-        result=Log.Result.SUCCESS if ok else Log.Result.ERROR,
-        message=("\n".join(p for p in (output, err) if p)).strip()[:5000],
-    )
+    # Some jobs record their own ops.Log row (so their SCHEDULED runs are tracked,
+    # not just admin-button runs). If the command already logged during this run,
+    # don't write a duplicate.
+    if not Log.objects.filter(source=name, created_at__gte=started).exists():
+        Log.objects.create(
+            source=name,
+            result=Log.Result.SUCCESS if ok else Log.Result.ERROR,
+            message=("\n".join(p for p in (output, err) if p)).strip()[:5000],
+        )
     return JsonResponse(
         {"ok": ok, "output": output, "error": err, "duration": duration}
     )

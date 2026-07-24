@@ -11,6 +11,7 @@ from django.core.management import call_command
 from django.utils import timezone
 
 from catalog.tmdb import TMDBError
+from ops.models import Log
 from tests.factories import FilmFactory
 
 NO_SLEEP = mock.patch(
@@ -77,3 +78,42 @@ class TestRefreshTmdb:
             self._film(200)
         call_command("refresh_tmdb", "--limit", "2", stdout=StringIO())
         assert sync_film.call_count == 2
+
+    # --- ops.Log recording, so SCHEDULED (Heroku Scheduler) runs surface in the
+    #     /admin Jobs page as a "last run" ---------------------------------------
+
+    @NO_SLEEP
+    @mock.patch("catalog.tmdb.sync_film")
+    def test_run_records_ops_log(self, sync_film):
+        sync_film.return_value = (None, False)
+        self._film(200)
+        call_command("refresh_tmdb", stdout=StringIO())
+        log = Log.objects.filter(source="refresh_tmdb").latest("created_at")
+        assert log.result == Log.Result.SUCCESS
+        assert "Refreshed 1" in log.message
+
+    @NO_SLEEP
+    @mock.patch("catalog.tmdb.sync_film")
+    def test_no_stale_films_still_records_the_run(self, sync_film):
+        self._film(10)  # fresh — nothing to refresh, but the run still happened
+        call_command("refresh_tmdb", stdout=StringIO())
+        log = Log.objects.filter(source="refresh_tmdb").latest("created_at")
+        assert log.result == Log.Result.SUCCESS
+        assert "cache is fresh" in log.message
+
+    @NO_SLEEP
+    @mock.patch("catalog.tmdb.sync_film")
+    def test_dry_run_records_no_log(self, sync_film):
+        self._film(200)
+        call_command("refresh_tmdb", "--dry-run", stdout=StringIO())
+        assert not Log.objects.filter(source="refresh_tmdb").exists()
+
+    @NO_SLEEP
+    @mock.patch("catalog.tmdb.sync_film")
+    def test_partial_failure_records_warning(self, sync_film):
+        self._film(200)
+        self._film(190)
+        sync_film.side_effect = [TMDBError("boom"), (None, False)]
+        call_command("refresh_tmdb", stdout=StringIO(), stderr=StringIO())
+        log = Log.objects.filter(source="refresh_tmdb").latest("created_at")
+        assert log.result == Log.Result.WARNING
