@@ -111,6 +111,7 @@ Then:
 4. **HTTP health** (curl's own retry handles dyno warm-up — do **not** use shell `sleep`):
    - Status: `curl -sS -o /dev/null -w "%{http_code}" --retry 6 --retry-all-errors --retry-delay 5 --max-time 30 https://cinebrats.com/` → expect **200**. (Through Cloudflare — the herokuapp origin URL is locked and returns 403 directly.)
    - Render signature: `curl -sS --max-time 30 https://cinebrats.com/ | grep -q CineBrats` → must find `CineBrats` in the HTML. A 200 whose body is a Heroku error/maintenance page (no signature) is a **failed** health check, not a pass.
+   - **Origin lockdown:** `curl -sS -o /dev/null -w "%{http_code}" --max-time 30 https://cinebrats-377693e7cf40.herokuapp.com/` → expect **403**. This hits the Heroku origin **directly** (bypassing Cloudflare, so no `X-Origin-Verify` header); `OriginVerifyMiddleware` must deny it. A **200** means the lockdown is OFF — the `ORIGIN_SHARED_SECRET` config var is unset, or the Cloudflare Transform Rule / secret drifted. **Advisory, not blocking** (the site still works via Cloudflare; the origin is just exposed): report it as ⚠️ and tell the user to re-set `ORIGIN_SHARED_SECRET` and confirm the Cloudflare "Origin verify header" Transform Rule still injects the matching value.
 5. **Log scan:** `heroku logs -a cinebrats -n 150` — scan for boot/runtime errors (`H10`, `H14`, `R10`, tracebacks, `at=error`). Clean ⇒ healthy.
 6. **Canon-integrity check (orphan films):** `heroku run --no-tty -a cinebrats -- python manage.py prune_orphan_films --check`. This runs read-only against prod and **exits non-zero if any film belongs to zero collections** (an orphan — it must not exist per CLAUDE.md; it renders in All Films with a lonely base score and no collections). Treat a non-zero exit as **advisory, not blocking** (the code is already live and orphans are a data issue, not a code regression): report the count in ⑧ and tell the user to run `heroku run -a cinebrats -- python manage.py prune_orphan_films` to clean them (that path is scoring-safe — it re-scores any user who'd logged one). Exit 0 ⇒ canon clean. (If the command doesn't exist yet on the release you just shipped — i.e. this is the deploy that introduces it — a "Unknown command" error is expected on the *prior* release only; here it runs against the new release, so it should resolve.)
 
@@ -134,7 +135,7 @@ App: cinebrats · Branch: <branch> · <UTC timestamp>
 ④ CLAUDE.md   <status>  +<added> ~<updated> -<removed>  (or “no change”)
 ⑤ GitHub      <status>  <short-sha> "<subject>" → origin/<branch>
 ⑥ Heroku      <status>  release v<N> · migrate ok · web up
-⑦ Health      <status>  / → <code> · body 'CineBrats' ✓ · logs clean
+⑦ Health      <status>  / → <code> · body 'CineBrats' ✓ · origin direct → 403 (locked) · logs clean
 ⑧ Canon       <status>  orphan films: <count> (0 = clean; >0 ⚠️ run prune_orphan_films)
 
 Result: <🟢 LIVE | 🟡 SHIPPED w/ warnings | 🔴 BLOCKED>
