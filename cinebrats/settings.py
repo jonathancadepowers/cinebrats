@@ -63,6 +63,12 @@ ALLOWED_HOSTS += [
     h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()
 ]
 
+# Origin lockdown: Cloudflare injects this secret as an X-Origin-Verify request
+# header (a Transform Rule); OriginVerifyMiddleware 403s any request missing it,
+# so the Heroku origin can't be reached directly (bypassing the edge WAF/bot/DDoS
+# protection). Enforced only in prod when set — unset = feature off (see checks).
+ORIGIN_SHARED_SECRET = os.environ.get("ORIGIN_SHARED_SECRET", "")
+
 # `tailscale serve` terminates TLS and proxies plain HTTP to Django, setting
 # X-Forwarded-Proto: https. Honor it so request.is_secure() is True and allauth
 # builds https:// callback URLs. (Only meaningful behind the trusted proxy; on
@@ -133,6 +139,9 @@ COUNTRIES_OVERRIDE = {
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Refuse direct-to-origin requests that bypass Cloudflare (no shared-secret
+    # header). Runs first so a bypass attempt is rejected before any work.
+    "ops.middleware.OriginVerifyMiddleware",
     # WhiteNoise serves collected static files in prod; must sit right after
     # SecurityMiddleware and before everything else.
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -172,6 +181,7 @@ TEMPLATES = [
                 "ops.context_processors.infra_badge",
                 "ops.context_processors.config_health_badge",
                 "campaigns.context_processors.campaigns_badge",
+                "catalog.context_processors.analytics",
             ],
         },
     },
@@ -207,6 +217,12 @@ if _database_url:
 
 # TMDB API v3 key (used for film ingestion / metadata cache).
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
+
+# --- Analytics: Umami Cloud (cookieless, first-party). Blank id -> tracker off
+# (so nothing loads locally / until configured). UMAMI_SRC defaults to the cloud
+# script; override for a self-hosted instance.
+UMAMI_WEBSITE_ID = os.environ.get("UMAMI_WEBSITE_ID", "")
+UMAMI_SRC = os.environ.get("UMAMI_SRC", "https://cloud.umami.is/script.js")
 
 # Sign in with Apple domain-verification token, served at
 # /.well-known/apple-developer-domain-association.txt (the file Apple provides
@@ -288,6 +304,32 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
     },
 }
+
+# --- Durable media storage (S3-compatible object storage) -------------------
+# The FileSystemStorage above is only viable in dev: on Heroku the dyno disk is
+# ephemeral AND Django won't serve /media/ when DEBUG is off, so uploaded banners
+# 404 and vanish on restart. When an object-storage bucket is configured we swap
+# the DEFAULT file store to django-storages' S3 backend. It works with AWS S3 and
+# any S3-compatible service (e.g. Cloudflare R2 — which just also sets
+# AWS_S3_ENDPOINT_URL). Unset (dev, tests, CI) → storage stays local, so nothing
+# external is required to run.
+AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_STORAGE_BUCKET_NAME", "")
+if AWS_STORAGE_BUCKET_NAME:
+    AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID", "")
+    AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY", "")
+    # Real region for AWS (e.g. "us-east-1"); "auto" for Cloudflare R2.
+    AWS_S3_REGION_NAME = os.environ.get("AWS_S3_REGION_NAME") or None
+    # Unset for AWS S3; the R2 endpoint for Cloudflare R2
+    # (https://<accountid>.r2.cloudflarestorage.com).
+    AWS_S3_ENDPOINT_URL = os.environ.get("AWS_S3_ENDPOINT_URL") or None
+    # Public host that actually serves the objects (a custom domain / R2 public
+    # bucket URL / CloudFront). Required for R2 (its API endpoint isn't public);
+    # optional for a public AWS bucket, which serves from the default S3 URL.
+    AWS_S3_CUSTOM_DOMAIN = os.environ.get("AWS_S3_CUSTOM_DOMAIN") or None
+    AWS_QUERYSTRING_AUTH = False  # banners are public → clean, unsigned URLs
+    AWS_DEFAULT_ACL = None  # modern buckets block per-object ACLs
+    AWS_S3_FILE_OVERWRITE = False  # keep distinct uploads that share a name
+    STORAGES["default"] = {"BACKEND": "storages.backends.s3.S3Storage"}
 
 
 # --- Authentication: third-party only (Google / Apple) via django-allauth ---

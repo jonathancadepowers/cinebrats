@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
-        ('ops', '0062_faq_backfill_slugs_and_suggest'),
+        ('ops', '0063_faq_backfill_slugs_and_suggest'),
     ]
 
     operations = [

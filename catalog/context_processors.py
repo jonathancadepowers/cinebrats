@@ -2,7 +2,18 @@
 
 import random
 
+from django.conf import settings
 from django.templatetags.static import static
+
+
+def analytics(request):
+    """Umami analytics config for the tracker snippet. A blank website id keeps
+    the tracker (and all event calls) inert — so nothing loads until configured."""
+    return {
+        "umami_website_id": settings.UMAMI_WEBSITE_ID,
+        "umami_src": settings.UMAMI_SRC,
+    }
+
 
 # Public-domain film clips shown as a moving sliver in the top rail. One is
 # picked at random per page load. Add more paths (under static/) to widen the

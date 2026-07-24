@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
-        ('catalog', '0035_collectionfilm_added_via_campaign_and_more'),
+        ('catalog', '0038_collectionfilm_added_via_campaign_and_more'),
         ('campaigns', '0002_seed_reasons_and_settings'),
     ]
 

@@ -24,7 +24,7 @@ def dedupe_slugs(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("catalog", "0033_collection_created_at"),
+        ("catalog", "0036_heroimage_source_url"),
     ]
 
     operations = [

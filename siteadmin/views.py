@@ -8,6 +8,7 @@ from itertools import groupby
 
 from allauth.socialaccount.models import SocialAccount
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.management import call_command, get_commands, load_command_class
@@ -66,6 +67,23 @@ def dashboard(request):
         "open_nominations": current_poll.nominations.count() if current_poll else 0,
     }
     return render(request, "siteadmin/dashboard.html", {"counts": counts})
+
+
+@staff_required
+def links_list(request):
+    """A curated set of links out to related external tools. The Umami analytics
+    link is built from UMAMI_WEBSITE_ID so it always points at the current site."""
+    links = []
+    if settings.UMAMI_WEBSITE_ID:
+        links.append(
+            {
+                "name": "Umami Analytics",
+                "desc": "Traffic, referrers, funnels, and event dashboards for CineBrats.",
+                "url": f"https://cloud.umami.is/analytics/us/websites/{settings.UMAMI_WEBSITE_ID}",
+                "icon": "bi-graph-up-arrow",
+            }
+        )
+    return render(request, "siteadmin/links.html", {"links": links})
 
 
 # ---------------------------------------------------------------- Users --------
@@ -1209,11 +1227,15 @@ def job_run(request, name):
     duration = round((timezone.now() - started).total_seconds(), 2)
     output = buf.getvalue().strip()
 
-    Log.objects.create(
-        source=name,
-        result=Log.Result.SUCCESS if ok else Log.Result.ERROR,
-        message=("\n".join(p for p in (output, err) if p)).strip()[:5000],
-    )
+    # Some jobs record their own ops.Log row (so their SCHEDULED runs are tracked,
+    # not just admin-button runs). If the command already logged during this run,
+    # don't write a duplicate.
+    if not Log.objects.filter(source=name, created_at__gte=started).exists():
+        Log.objects.create(
+            source=name,
+            result=Log.Result.SUCCESS if ok else Log.Result.ERROR,
+            message=("\n".join(p for p in (output, err) if p)).strip()[:5000],
+        )
     return JsonResponse(
         {"ok": ok, "output": output, "error": err, "duration": duration}
     )
@@ -1225,9 +1247,29 @@ def job_run(request, name):
 
 
 class HeroImageForm(forms.ModelForm):
+    # Provenance link — REQUIRED in the form (the model field is blank-able only
+    # so the column migrates onto existing rows). Kept as a rights record.
+    source_url = forms.URLField(
+        required=True,
+        widget=forms.URLInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "https://… (where this image is from)",
+            }
+        ),
+    )
+
     class Meta:
         model = HeroImage
-        fields = ["image", "credit", "alt", "focus", "is_active"]
+        fields = [
+            "image",
+            "credit",
+            "credit_color",
+            "source_url",
+            "alt",
+            "focus",
+            "is_active",
+        ]
         widgets = {
             "image": forms.ClearableFileInput(
                 attrs={"class": "form-control", "accept": "image/*"}
@@ -1237,6 +1279,10 @@ class HeroImageForm(forms.ModelForm):
                     "class": "form-control",
                     "placeholder": "The Cabinet of Dr. Caligari · 1920",
                 }
+            ),
+            # Standard native color picker for the overlaid credit text.
+            "credit_color": forms.TextInput(
+                attrs={"type": "color", "class": "form-control form-control-color"}
             ),
             "alt": forms.TextInput(attrs={"class": "form-control"}),
             "focus": forms.TextInput(
@@ -1269,6 +1315,7 @@ def hero_images_list(request):
             "credit": m["credit"],
             "alt": m["alt"],
             "focus": m["focus"],
+            "source": m.get("source", ""),
         }
         for m in HERO_MEDIA
     ]

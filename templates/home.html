@@ -107,6 +107,13 @@
       transition:color .2s ease,border-color .2s ease}
     .signin a:hover{color:var(--panel-ink);border-color:var(--panel-ink)}
 
+    .legalnote{font-size:.68rem;line-height:1.4;color:var(--panel-ink);opacity:.4;
+      /* tuck directly under the "Already a member?" line (cancel the panel gap) */
+      margin-top:calc(.35rem - var(--gap));animation:fade 1.6s 1.3s ease-out both}
+    .legalnote a{color:inherit;text-decoration:none;border-bottom:1px solid var(--panel-line);
+      padding-bottom:1px;transition:color .2s ease,border-color .2s ease}
+    .legalnote a:hover{opacity:1;border-color:var(--panel-ink)}
+
     /* hairline between the sign-in line and the scrolling reel:
        subtle ink, tapering to nothing at both ends */
     .sep{height:2px;width:100%;border:0;margin-top:4px;flex-shrink:0;
@@ -259,6 +266,7 @@
     @media (prefers-reduced-motion:reduce){*{animation:none!important}
       .pitch,.pitch__card{transition:opacity .01s linear}}
   </style>
+  {% include 'partials/_analytics.html' %}
 </head>
 <body>
   <main class="stage">
@@ -275,7 +283,7 @@
       {% endif %}
       <div class="frame__grain"></div>
       <div class="frame__vignette"></div>
-      <div class="credit">{{ hero.credit }}</div>
+      <div class="credit"{% if hero.credit_color %} style="color:{{ hero.credit_color }}"{% endif %}>{{ hero.credit }}</div>
     </div>
 
     <aside class="panel">
@@ -285,16 +293,17 @@
       <p class="sub">Measure your film literacy. Chart a path to go deeper. Only for the obsessed.</p>
 
       <div class="cta">
-        <a class="btn" href="{% provider_login_url 'google' %}">
+        <a class="btn" href="{% provider_login_url 'google' %}" data-signup="google" data-signup-loc="hero">
           <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
           Continue with Google
         </a>
-        <a class="btn" href="{% provider_login_url 'apple' %}">
+        <a class="btn" href="{% provider_login_url 'apple' %}" data-signup="apple" data-signup-loc="hero">
           <svg viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
           Continue with Apple
         </a>
       </div>
-      <p class="signin">Already a member? <a href="{% provider_login_url 'google' %}">Sign in</a></p>
+      <p class="signin">Already a member? <a href="{% provider_login_url 'google' %}" data-signup="google" data-signup-loc="signin">Sign in</a></p>
+      <p class="legalnote">By continuing, you agree to our <a href="/guide/">Terms &amp; Privacy</a>.</p>
 
       <div class="sep" aria-hidden="true"></div>
 
@@ -352,11 +361,11 @@
       </ol>
 
       <div class="pitch__cta">
-        <a class="pitch__btn pitch__btn--google" href="{% provider_login_url 'google' %}">
+        <a class="pitch__btn pitch__btn--google" href="{% provider_login_url 'google' %}" data-signup="google" data-signup-loc="pitch">
           <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
           Continue with Google
         </a>
-        <a class="pitch__btn pitch__btn--apple" href="{% provider_login_url 'apple' %}">
+        <a class="pitch__btn pitch__btn--apple" href="{% provider_login_url 'apple' %}" data-signup="apple" data-signup-loc="pitch">
           <svg viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
           Continue with Apple
         </a>
@@ -395,17 +404,39 @@
       // settled yet, clientWidth is 0 — and because each nowrap line still has
       // a nonzero scrollWidth, pruning then would delete EVERY line and leave
       // the reel blank (the intermittent "empty reel" bug). So skip it.
-      const avail = track.parentNode.clientWidth;
-      if (avail > 0) {
+      const availW = track.parentNode.clientWidth;
+      if (availW > 0) {
         Array.prototype.slice.call(set.children).forEach(function (line) {
-          if (line.scrollWidth - avail > 1) line.remove();
+          if (line.scrollWidth - availW > 1) line.remove();
         });
       }
-      // Re-stripe the survivors so the bold/plain alternation stays even.
-      Array.prototype.slice.call(set.children).forEach(function (line, k) {
-        line.classList.toggle("bold", k % 2 === 1);
-      });
-      track.appendChild(set.cloneNode(true));  // seamless -50% loop
+      if (!set.children.length) return;  // nothing survived — leave reel empty
+
+      // Fill the window: one "half" of the track must be at least as tall as
+      // the reel, or the seamless translateY(-50%) loop scrolls into empty
+      // space and the reel goes blank (few films on a tall panel). So repeat
+      // the set until it fills, THEN duplicate the whole half for the loop.
+      const reelH = track.parentNode.clientHeight || 0;
+      let guard = 0;
+      while (reelH > 0 && track.scrollHeight < reelH * 1.15 && guard++ < 40) {
+        track.appendChild(set.cloneNode(true));
+      }
+
+      // Even bold/plain striping across every line of the assembled half.
+      Array.prototype.slice.call(track.querySelectorAll(".reel__line")).forEach(
+        function (line, k) { line.classList.toggle("bold", k % 2 === 1); }
+      );
+
+      // Duplicate the half once → track = 2×half; -50% now loops seamlessly.
+      const halfH = track.scrollHeight;
+      track.insertAdjacentHTML("beforeend", track.innerHTML);
+
+      // Pace it by height so the scroll stays visible and even regardless of
+      // how many films fill the reel (~12px/s — a slow, ambient drift), rather
+      // than a fixed 140s that reads as static when the content is short.
+      if (halfH > 0) {
+        track.style.animationDuration = Math.max(40, Math.round(halfH / 12)) + "s";
+      }
     }
 
     // Build after the webfont loads AND a layout frame has run, so the gutter
@@ -582,7 +613,18 @@
       if (anim) anim.start();
       var c = modal.querySelector("[data-close-pitch]");
       if (c) c.focus();
+      window.cbTrack && cbTrack("pitch_opened");
     }
+    // sign-up clicks (Google/Apple, hero + modal) -> one funnel event with
+    // provider + placement (hero | pitch | signin) so hero/pitch conversions and
+    // returning sign-ins can be told apart in Umami's Properties breakdown.
+    document.addEventListener("click", function (e) {
+      var s = e.target.closest && e.target.closest("[data-signup]");
+      if (s) window.cbTrack && cbTrack("signup_click", {
+        provider: s.getAttribute("data-signup"),
+        placement: s.getAttribute("data-signup-loc") || ""
+      });
+    });
     function close() {
       modal.classList.remove("is-open");
       modal.setAttribute("aria-hidden", "true");

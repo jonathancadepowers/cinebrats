@@ -1,0 +1,15 @@
+{% comment %}
+Umami analytics — cookieless, first-party page + event tracking. Loads ONLY when
+UMAMI_WEBSITE_ID is configured (blank locally -> nothing loads, no tracking).
+Exposes window.cbTrack(name, props) — a null-safe wrapper so event calls never
+error when the tracker is absent (e.g. blocked, or not yet configured).
+{% endcomment %}
+{% if umami_website_id %}
+<script defer src="{{ umami_src }}" data-website-id="{{ umami_website_id }}"></script>
+{% endif %}
+<script>
+  // Safe no-op if Umami isn't loaded (unconfigured / blocked) — callers stay simple.
+  window.cbTrack = function (name, props) {
+    try { if (window.umami && name) window.umami.track(name, props || {}); } catch (e) {}
+  };
+</script>

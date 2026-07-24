@@ -53,5 +53,5 @@ def backwards(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("ops", "0061_faq_slug")]
+    dependencies = [("ops", "0062_faq_slug")]
     operations = [migrations.RunPython(forwards, backwards)]

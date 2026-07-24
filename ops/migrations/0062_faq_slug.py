@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('ops', '0060_faq_drop_three_lenses'),
+        ('ops', '0061_faq_legal'),
     ]
 
     operations = [

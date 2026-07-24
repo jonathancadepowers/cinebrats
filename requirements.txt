@@ -31,6 +31,8 @@ urllib3==2.7.0
 gunicorn==23.0.0
 whitenoise==6.11.0
 Pillow==12.3.0
+django-storages==1.14.6
+boto3==1.43.56
 dj-database-url==3.0.1
 anthropic==0.117.0
 openai==2.46.0

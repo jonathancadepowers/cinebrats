@@ -16,9 +16,13 @@ class TestNavAndGuideFab:
         assert 'class="guidefab"' in body
         assert 'href="/guide/"' in body
 
-    def test_guide_fab_hidden_on_the_guide_page(self, member_client):
-        body = member_client.get(reverse("guide")).content.decode()
-        assert 'class="guidefab"' not in body  # no self-link on the guide itself
+    def test_guide_fab_hidden_on_guide_and_home(self, member_client):
+        # no self-link on the guide itself
+        guide = member_client.get(reverse("guide")).content.decode()
+        assert 'class="guidefab"' not in guide
+        # and hidden on the member home page (an explicit exclusion)
+        home = member_client.get(reverse("member_home")).content.decode()
+        assert 'class="guidefab"' not in home
 
     def test_community_page_renders(self, member_client):
         resp = member_client.get(reverse("community"))

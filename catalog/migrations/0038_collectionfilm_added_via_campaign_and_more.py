@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('catalog', '0034_alter_collection_slug'),
+        ('catalog', '0037_alter_collection_slug'),
     ]
 
     operations = [

@@ -69,7 +69,7 @@ def unseed(apps, schema_editor):
 class Migration(migrations.Migration):
     dependencies = [
         ("campaigns", "0001_initial"),
-        ("ops", "0063_infranotification"),
+        ("ops", "0064_infranotification"),
     ]
 
     operations = [

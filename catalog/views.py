@@ -49,6 +49,7 @@ HERO_MEDIA = [
         "credit": "The Cabinet of Dr. Caligari · 1920",
         "alt": "Conrad Veidt as Cesare in The Cabinet of Dr. Caligari, 1920",
         "focus": "32% 26%",
+        "source": "https://publicdomainreview.org/collection/the-cabinet-of-dr-caligari-1920/",
     },
     {
         "kind": "video",
@@ -56,6 +57,15 @@ HERO_MEDIA = [
         "credit": "Popeye the Sailor Meets Sinbad the Sailor · 1936",
         "alt": "A scene from Popeye the Sailor Meets Sinbad the Sailor, 1936",
         "focus": "50% 40%",
+        "source": "https://archive.org/details/popeye-the-sailor-meets-sindbad-the-sailor-1936",
+    },
+    {
+        "kind": "video",
+        "src": "media/dud-leaves-home.mp4",
+        "credit": "Us Fellers: Dud Leaves Home · 1919",
+        "alt": "A scene from the animated short Us Fellers: Dud Leaves Home, 1919",
+        "focus": "50% 50%",
+        "source": "https://www.loc.gov/item/00694010/",
     },
 ]
 
@@ -101,6 +111,7 @@ class HomeView(TemplateView):
                 "credit": m["credit"],
                 "alt": m["alt"],
                 "focus": m["focus"],
+                "credit_color": m.get("credit_color", ""),
             }
             for m in HERO_MEDIA
         ]
@@ -111,6 +122,7 @@ class HomeView(TemplateView):
                 "credit": h.credit,
                 "alt": h.alt or h.credit,
                 "focus": h.focus or "50% 50%",
+                "credit_color": h.credit_color,
             }
             for h in HeroImage.objects.filter(is_active=True)
         )
@@ -156,7 +168,7 @@ class NavDemoView(TemplateView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        order = {"movements": 0, "auteurs": 1, "lists": 2, "genres": 3, "periods": 4}
+        order = {"movements": 0, "auteurs": 1, "lists": 2}
         lenses = sorted(
             Lens.objects.prefetch_related("collections"),
             key=lambda L: order.get(L.slug, 9),
@@ -230,8 +242,6 @@ _LENS_COLORS = {
     "movements": "#a34a2e",  # rust
     "auteurs": "#7d4f9e",  # purple
     "lists": "#e08a2e",  # gold
-    "genres": "#2f7a8c",  # teal
-    "periods": "#3f8f5b",  # green
 }
 
 
@@ -241,8 +251,6 @@ _LENS_HEADER_GRAYS = {
     "lists": "#b0aa9e",  # light warm gray
     "movements": "#837d72",  # mid warm gray
     "auteurs": "#5f5a51",  # dark warm gray
-    "genres": "#6f6a61",
-    "periods": "#4f4b43",
 }
 
 

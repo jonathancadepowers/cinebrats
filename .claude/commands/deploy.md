@@ -16,7 +16,7 @@ stage is green** (or explicitly advisory). End with the per-stage report.
 - **Remotes:** `origin` → GitHub · `heroku` → Heroku. Heroku deploys the **`main`** branch.
 - **Release phase** (`Procfile`) runs `python manage.py migrate --noinput` automatically on every Heroku deploy — you do **not** run migrations manually.
 - **Python tools live in the venv** — call them as `./.venv/bin/ruff`, `./.venv/bin/pytest`, etc. `qlty` and `heroku` are global.
-- Health target: the marketing homepage `/` returns **200** *and* its HTML contains the string **`CineBrats`** — that proves the app actually rendered (templates + DB queries ran), not a Heroku error/maintenance page. (Don't assert on `/canon/`'s status — its auth gating differs between prod and local, so it's not a reliable signal.)
+- Health target: the marketing homepage `/` at **`https://cinebrats.com/`** returns **200** *and* its HTML contains the string **`CineBrats`** — that proves the app actually rendered (templates + DB queries ran), not a Heroku error/maintenance page. **Check `cinebrats.com`, NOT the `herokuapp.com` origin URL:** the origin is locked to Cloudflare (`OriginVerifyMiddleware` + the `X-Origin-Verify` shared-secret header), so a direct hit to the herokuapp URL now returns **403** by design — hitting `cinebrats.com` also verifies the whole Cloudflare→origin chain. (Don't assert on `/canon/`'s status — its auth gating differs between prod and local, so it's not a reliable signal.)
 
 ## Arguments
 
@@ -109,8 +109,9 @@ Then:
 2. **Release status:** `heroku releases -a cinebrats -n 1` — confirm the newest release is the one you just pushed and it isn't in a failed state.
 3. **Dynos:** `heroku ps -a cinebrats` — confirm the `web` dyno is `up`.
 4. **HTTP health** (curl's own retry handles dyno warm-up — do **not** use shell `sleep`):
-   - Status: `curl -sS -o /dev/null -w "%{http_code}" --retry 6 --retry-all-errors --retry-delay 5 --max-time 30 https://cinebrats-377693e7cf40.herokuapp.com/` → expect **200**.
-   - Render signature: `curl -sS --max-time 30 https://cinebrats-377693e7cf40.herokuapp.com/ | grep -q CineBrats` → must find `CineBrats` in the HTML. A 200 whose body is a Heroku error/maintenance page (no signature) is a **failed** health check, not a pass.
+   - Status: `curl -sS -o /dev/null -w "%{http_code}" --retry 6 --retry-all-errors --retry-delay 5 --max-time 30 https://cinebrats.com/` → expect **200**. (Through Cloudflare — the herokuapp origin URL is locked and returns 403 directly.)
+   - Render signature: `curl -sS --max-time 30 https://cinebrats.com/ | grep -q CineBrats` → must find `CineBrats` in the HTML. A 200 whose body is a Heroku error/maintenance page (no signature) is a **failed** health check, not a pass.
+   - **Origin lockdown:** `curl -sS -o /dev/null -w "%{http_code}" --max-time 30 https://cinebrats-377693e7cf40.herokuapp.com/` → expect **403**. This hits the Heroku origin **directly** (bypassing Cloudflare, so no `X-Origin-Verify` header); `OriginVerifyMiddleware` must deny it. A **200** means the lockdown is OFF — the `ORIGIN_SHARED_SECRET` config var is unset, or the Cloudflare Transform Rule / secret drifted. **Advisory, not blocking** (the site still works via Cloudflare; the origin is just exposed): report it as ⚠️ and tell the user to re-set `ORIGIN_SHARED_SECRET` and confirm the Cloudflare "Origin verify header" Transform Rule still injects the matching value.
 5. **Log scan:** `heroku logs -a cinebrats -n 150` — scan for boot/runtime errors (`H10`, `H14`, `R10`, tracebacks, `at=error`). Clean ⇒ healthy.
 6. **Canon-integrity check (orphan films):** `heroku run --no-tty -a cinebrats -- python manage.py prune_orphan_films --check`. Runs read-only against prod and **exits non-zero if any *unflagged* orphan exists** — a film in zero collections that isn't flagged `orphaned_via_campaign` (per CLAUDE.md, films are never deleted; a campaign-orphaned film is flagged + excluded and is fine, but an unflagged orphan — e.g. from an admin collection-delete — needs review). Treat a non-zero exit as **advisory, not blocking** (data issue, not a code regression): report the count in ⑧ and tell the user to resolve each by **re-adding the film to a collection** (the command never deletes anything). Exit 0 ⇒ canon clean.
 7. **Config-completeness check:** `heroku run --no-tty -a cinebrats -- python manage.py check_config --check`. Runs read-only against prod (post-migrate, so this deploy's seeds are already applied) and **exits non-zero if any `seeded` config item is missing** — a Setting/Prompt/Scoring-weights/Reason/Profile-question/FAQ row that a migration should have created but didn't land. `env` items (per-environment secrets — LLM API keys) are reported but **never fail** the gate (they're legitimately blank in a fresh environment until you set them). Treat a non-zero exit as **advisory, not blocking** (config issue, not a code regression): report the counts in ⑨ and tell the user to resolve each (seeded → investigate the migration + re-run; env → paste the key in `/admin` → LLMs). Exit 0 ⇒ all seeded config present. (Single source of truth: `ops/config_manifest.py`; same data drives the `/admin` → **Config Health** page.)
@@ -135,7 +136,7 @@ App: cinebrats · Branch: <branch> · <UTC timestamp>
 ④ CLAUDE.md   <status>  +<added> ~<updated> -<removed>  (or “no change”)
 ⑤ GitHub      <status>  <short-sha> "<subject>" → origin/<branch>
 ⑥ Heroku      <status>  release v<N> · migrate ok · web up
-⑦ Health      <status>  / → <code> · body 'CineBrats' ✓ · logs clean
+⑦ Health      <status>  / → <code> · body 'CineBrats' ✓ · origin direct → 403 (locked) · logs clean
 ⑧ Canon       <status>  unflagged orphan films: <count> (0 = clean; >0 ⚠️ re-add each to a collection)
 ⑨ Config      <status>  seeded missing: <count> (0 = all present; >0 ⚠️ a migration didn't land) · env not set: <count> (per-env secrets)
 

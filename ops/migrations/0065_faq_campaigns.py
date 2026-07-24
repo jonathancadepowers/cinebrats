@@ -36,6 +36,6 @@ def backwards(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("ops", "0063_infranotification")]
+    dependencies = [("ops", "0064_infranotification")]
 
     operations = [migrations.RunPython(forwards, backwards)]

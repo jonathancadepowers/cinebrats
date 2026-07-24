@@ -1,0 +1,21 @@
+{# Site legal footer line: a subtle non-commercial / non-affiliation notice plus #}
+{# a link to the Guide, where the full privacy policy, terms, and IP/takedown #}
+{# notices live. Sits just below the TMDB attribution on every base.html page. #}
+<footer class="sitefoot">
+  <span class="sitefoot__txt">© 2026 CineBrats — an independent, non-commercial project, made by film lovers for film lovers. Not affiliated with any studio, publication, or rights holder.</span>
+  <a class="sitefoot__link" href="/guide/">Privacy, terms &amp; legal</a>
+</footer>
+<style>
+  /* one shared footer row: TMDB attribution + this legal line, no wrap. Scrolls
+     inside itself on a narrow viewport rather than wrapping or widening the page. */
+  .footbar{display:flex;align-items:center;flex-wrap:nowrap;white-space:nowrap;
+    overflow-x:auto;gap:.4rem;padding:.8rem 1.15rem;border-top:1px solid rgba(0,0,0,.08)}
+  .sitefoot{display:flex;align-items:center;justify-content:flex-start;gap:.5rem;
+    flex:0 0 auto;white-space:nowrap;font-size:.6rem;line-height:1.5;
+    letter-spacing:.01em;color:rgba(55,52,45,.5)}
+  .sitefoot__txt{flex:0 0 auto}
+  .sitefoot__link{flex:0 0 auto;color:rgba(55,52,45,.72);text-decoration:none;
+    border-bottom:1px solid rgba(158,27,27,.45);padding-bottom:1px;
+    transition:color .15s,border-color .15s}
+  .sitefoot__link:hover{color:#9e1b1b;border-color:#9e1b1b}
+</style>

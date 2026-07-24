@@ -809,6 +809,7 @@
 
   // ---- onboarding step 1 -> 2 (hit 10 films): update the UI live, no reload --
   var onbState = {{ user.onboarding_state|default:0 }};
+  var sessionLogs = 0;   // films logged in THIS logger page view (for the funnel flag)
   var ARROW_SVG = '<svg class="lg-point" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zm-4.5-6.5H5.707l2.147-2.146a.5.5 0 1 0-.708-.708l-3 3a.5.5 0 0 0 0 .708l3 3a.5.5 0 0 0 .708-.708L5.707 8.5H11.5a.5.5 0 0 0 0-1"/></svg>';
   function enterGoalsPhase(){
     onbRender();                       // strip already reflects the live count (green/done at 10)
@@ -816,7 +817,7 @@
     var lead = document.querySelector('[data-lead]');
     if (lead) lead.innerHTML = ARROW_SVG + 'Keep logging films until you get bored. Then, head over to <a class="lg-lead-link" href="/canon/?goals=open">Canon</a> and <em>set my goals</em>.';
     var tb = document.querySelector('[data-onb-toast-body]');
-    if (tb) tb.innerHTML = '<b>Set my goals.</b> On <a class="cb-onb-toast__link" href="/canon/?goals=open">Canon</a>, define what film Collections I want to complete.';
+    if (tb) tb.innerHTML = '<b>Set your goals.</b> On <a class="cb-onb-toast__link" href="/canon/?goals=open">Canon</a>, define what film Collections you want to complete.';
     var toast = document.querySelector('[data-onb-toast]');
     if (toast){ toast.classList.remove('is-on'); void toast.offsetWidth; toast.classList.add('is-on'); }
   }
@@ -827,7 +828,7 @@
     var lead = document.querySelector('[data-lead]');
     if (lead) lead.innerHTML = ARROW_SVG + 'Drag a film onto the scale below. The location you drop it defines my <em>personal rating</em>.';
     var tb = document.querySelector('[data-onb-toast-body]');
-    if (tb) tb.innerHTML = '<b>Welcome to CineBrats.</b> Start by ranking the films I\'ve already seen. For now, rank at least 10.';
+    if (tb) tb.innerHTML = '<b>Welcome to CineBrats.</b> Start by ranking the films you\'ve already seen. For now, rank at least 10.';
     var toast = document.querySelector('[data-onb-toast]');
     if (toast){ toast.classList.remove('is-on'); void toast.offsetWidth; toast.classList.add('is-on'); }
   }
@@ -835,7 +836,12 @@
   function applyOnbState(ns){
     if (ns == null || ns === onbState) return;
     var prev = onbState; onbState = ns;
-    if (ns === 2 && prev < 2) enterGoalsPhase();
+    if (ns === 2 && prev < 2){
+      enterGoalsPhase();
+      // funnel: reached 10 films. same_session = all 10 logged in this one logger
+      // page view (i.e. without leaving and coming back) -> answers "before leaving".
+      window.cbTrack && cbTrack('reached_10_films', { same_session: sessionLogs >= 10 });
+    }
     else if (ns === 1 && prev >= 2) exitGoalsPhase();
   }
 
@@ -855,7 +861,7 @@
       if (window.CBScore) CBScore.roll(j.score, j.pct);   // glow + fireworks (score rose) handled centrally
       if (idx>-1) pool.splice(idx,1);
       deplete(rated, -1);                          // a seen film exhausts its collections
-      onbCount += 1; onbRender();
+      onbCount += 1; sessionLogs += 1; onbRender();
       applyOnbState(j.onboarding_state);          // live 1 -> 2 when crossing 10 films
       render();                                   // pool now short one
       undoCtx = { ratedId:id, rated:rated, index:(idx>-1?idx:0), replacement:null };

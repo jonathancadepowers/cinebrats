@@ -49,9 +49,14 @@ so copy it from `$main` when absent in `$here` (never overwrite):
 
 ## Step 3 — Python environment
 
-- If `$here/.venv` is missing: `python3 -m venv "$here/.venv"`.
-- Install deps (quiet): `"$here/.venv/bin/pip" install -q -r "$here/requirements.txt" -r "$here/requirements-dev.txt"`.
-- If a dep install fails, surface the error and stop (the env is unusable without it).
+**Share the main venv by symlink** — it's the interpreter + packages and is
+path-independent, so a worktree on the same repo runs fine against it, the deps
+are guaranteed identical to main, and it's instant (a fresh `pip install` can also
+fail here — `requirements-dev.txt` pins versions the clean index can't fetch).
+- If `$here/.venv` is missing: `ln -s "$main/.venv" "$here/.venv"`.
+- Verify: `"$here/.venv/bin/python" -c "import django, pytest"` — must succeed.
+- **Only if** you're deliberately changing dependencies on this branch: replace the
+  symlink with a real venv (`rm "$here/.venv"; python3 -m venv "$here/.venv"; "$here/.venv/bin/pip" install -r "$here/requirements.txt" -r "$here/requirements-dev.txt"`) so the two don't share site-packages.
 
 ## Step 4 — Give this worktree its OWN Postgres database
 
@@ -86,7 +91,7 @@ Print a tight summary:
 Worktree ready: <here>
   Branch:     <branch>
   Database:   <db>  (isolated; migrations applied)
-  Python:     .venv ready, deps installed
+  Python:     .venv → shared with main (django + pytest importable)
   Run it:     ./.venv/bin/python manage.py runserver 0.0.0.0:<port>
 ```
 Then two reminders: **deploy only from your main checkout** (never run `/deploy`

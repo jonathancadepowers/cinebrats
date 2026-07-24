@@ -22,7 +22,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('campaigns', '0009_seed_max_active_setting'),
-        ('ops', '0063_infranotification'),
+        ('ops', '0064_infranotification'),
     ]
 
     operations = [

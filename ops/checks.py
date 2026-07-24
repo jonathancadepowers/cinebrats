@@ -25,6 +25,9 @@ FEATURE_ENV = (
     "APPLE_KEY_ID",
     "APPLE_PRIVATE_KEY",
     "APPLE_DOMAIN_ASSOCIATION",  # Apple domain-verification file
+    "UMAMI_WEBSITE_ID",  # Umami analytics tracker (off if unset)
+    "ORIGIN_SHARED_SECRET",  # origin lockdown — direct-origin access blocked if set
+    "AWS_STORAGE_BUCKET_NAME",  # durable media (banner uploads) — S3/R2; local & ephemeral without it
 )
 
 

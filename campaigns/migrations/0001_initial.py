@@ -13,7 +13,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ('ai', '0014_manual_synthesis_strict_count'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
-        ('catalog', '0034_alter_collection_slug'),
+        ('catalog', '0037_alter_collection_slug'),
     ]
 
     operations = [
