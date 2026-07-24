@@ -80,6 +80,14 @@ class HeroBannerTests(TestCase):
         self.assertEqual(r.status_code, 200)  # re-renders the form, not a redirect
         self.assertFalse(HeroImage.objects.filter(credit="No source").exists())
 
+    def test_banners_page_lists_pd_sources(self):
+        # the reference modal of public-domain asset sources is available on the page
+        c = Client()
+        c.force_login(self.staff)
+        body = c.get("/admin/banners/").content.decode()
+        self.assertIn("pdSourcesModal", body)
+        self.assertIn("publicdomainreview.org", body)
+
     def test_banner_console_requires_staff(self):
         member = U.objects.create_user(email="m@example.com", password="x")
         c = Client()

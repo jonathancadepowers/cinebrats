@@ -9,7 +9,10 @@
       {{ images|length }} uploaded banner{{ images|length|pluralize }} · these join the built-in
       stills in the homepage&rsquo;s random rotation
     </p>
-    <a href="{% url 'siteadmin:hero_image_create' %}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-upload"></i> Upload banner</a>
+    <div class="ms-auto d-flex gap-2">
+      <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#pdSourcesModal"><i class="bi bi-bookmark"></i> Where to find assets</button>
+      <a href="{% url 'siteadmin:hero_image_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-upload"></i> Upload banner</a>
+    </div>
   </div>
 
   <div class="card border-0 shadow-sm">
@@ -83,6 +86,61 @@
           {% endif %}
         </tbody>
       </table>
+    </div>
+  </div>
+
+  {# Bookmarked public-domain sources for old-film stills & clips (reference list). #}
+  <div class="modal fade" id="pdSourcesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Where to find public-domain film assets</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-secondary small mb-3">
+            Curated sources for public-domain stills &amp; clips from old films. Always confirm a
+            given work&rsquo;s public-domain status before using it, and record the source URL on the banner.
+          </p>
+          <div class="list-group">
+            <a href="https://archive.org/details/feature_films" target="_blank" rel="noopener" class="list-group-item list-group-item-action">
+              <div class="fw-semibold">Internet Archive — Feature Films <i class="bi bi-box-arrow-up-right small text-secondary"></i></div>
+              <div class="small text-secondary">The largest trove of public-domain films — download source files to cut clips or grab frames.</div>
+            </a>
+            <a href="https://archive.org/details/silent_films" target="_blank" rel="noopener" class="list-group-item list-group-item-action">
+              <div class="fw-semibold">Internet Archive — Silent Films <i class="bi bi-box-arrow-up-right small text-secondary"></i></div>
+              <div class="small text-secondary">Pre-1929 silent cinema — nearly all public domain in the US.</div>
+            </a>
+            <a href="https://www.loc.gov/collections/national-screening-room/" target="_blank" rel="noopener" class="list-group-item list-group-item-action">
+              <div class="fw-semibold">Library of Congress — National Screening Room <i class="bi bi-box-arrow-up-right small text-secondary"></i></div>
+              <div class="small text-secondary">Curated public-domain films with clean scans (this is where &ldquo;Dud Leaves Home&rdquo; came from).</div>
+            </a>
+            <a href="https://www.loc.gov/free-to-use/" target="_blank" rel="noopener" class="list-group-item list-group-item-action">
+              <div class="fw-semibold">Library of Congress — Free to Use <i class="bi bi-box-arrow-up-right small text-secondary"></i></div>
+              <div class="small text-secondary">Rights-cleared image sets, including film stills and posters.</div>
+            </a>
+            <a href="https://www.archives.gov/research/motion-pictures" target="_blank" rel="noopener" class="list-group-item list-group-item-action">
+              <div class="fw-semibold">U.S. National Archives (NARA) — Motion Pictures <i class="bi bi-box-arrow-up-right small text-secondary"></i></div>
+              <div class="small text-secondary">Government films, newsreels, and photo/exhibit records (source of the Griffith exhibit).</div>
+            </a>
+            <a href="https://commons.wikimedia.org/wiki/Category:Films" target="_blank" rel="noopener" class="list-group-item list-group-item-action">
+              <div class="fw-semibold">Wikimedia Commons — Films <i class="bi bi-box-arrow-up-right small text-secondary"></i></div>
+              <div class="small text-secondary">High-res film stills, posters, and lobby cards — filter License = Public domain.</div>
+            </a>
+            <a href="https://publicdomainreview.org/" target="_blank" rel="noopener" class="list-group-item list-group-item-action">
+              <div class="fw-semibold">The Public Domain Review <i class="bi bi-box-arrow-up-right small text-secondary"></i></div>
+              <div class="small text-secondary">Curated public-domain gems, each linking back to the source archive.</div>
+            </a>
+            <a href="https://lantern.mediahist.org/" target="_blank" rel="noopener" class="list-group-item list-group-item-action">
+              <div class="fw-semibold">Media History Digital Library — Lantern <i class="bi bi-box-arrow-up-right small text-secondary"></i></div>
+              <div class="small text-secondary">Scanned vintage film magazines packed with production stills.</div>
+            </a>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
     </div>
   </div>
 
