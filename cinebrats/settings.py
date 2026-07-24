@@ -299,6 +299,32 @@ STORAGES = {
     },
 }
 
+# --- Durable media storage (S3-compatible object storage) -------------------
+# The FileSystemStorage above is only viable in dev: on Heroku the dyno disk is
+# ephemeral AND Django won't serve /media/ when DEBUG is off, so uploaded banners
+# 404 and vanish on restart. When an object-storage bucket is configured we swap
+# the DEFAULT file store to django-storages' S3 backend. It works with AWS S3 and
+# any S3-compatible service (e.g. Cloudflare R2 — which just also sets
+# AWS_S3_ENDPOINT_URL). Unset (dev, tests, CI) → storage stays local, so nothing
+# external is required to run.
+AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_STORAGE_BUCKET_NAME", "")
+if AWS_STORAGE_BUCKET_NAME:
+    AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID", "")
+    AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY", "")
+    # Real region for AWS (e.g. "us-east-1"); "auto" for Cloudflare R2.
+    AWS_S3_REGION_NAME = os.environ.get("AWS_S3_REGION_NAME") or None
+    # Unset for AWS S3; the R2 endpoint for Cloudflare R2
+    # (https://<accountid>.r2.cloudflarestorage.com).
+    AWS_S3_ENDPOINT_URL = os.environ.get("AWS_S3_ENDPOINT_URL") or None
+    # Public host that actually serves the objects (a custom domain / R2 public
+    # bucket URL / CloudFront). Required for R2 (its API endpoint isn't public);
+    # optional for a public AWS bucket, which serves from the default S3 URL.
+    AWS_S3_CUSTOM_DOMAIN = os.environ.get("AWS_S3_CUSTOM_DOMAIN") or None
+    AWS_QUERYSTRING_AUTH = False  # banners are public → clean, unsigned URLs
+    AWS_DEFAULT_ACL = None  # modern buckets block per-object ACLs
+    AWS_S3_FILE_OVERWRITE = False  # keep distinct uploads that share a name
+    STORAGES["default"] = {"BACKEND": "storages.backends.s3.S3Storage"}
+
 
 # --- Authentication: third-party only (Google / Apple) via django-allauth ---
 # Auth is social-only and passwordless: sign-in creates a member account on the
