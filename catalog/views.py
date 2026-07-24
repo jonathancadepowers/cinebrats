@@ -56,6 +56,13 @@ HERO_MEDIA = [
         "alt": "A scene from Popeye the Sailor Meets Sinbad the Sailor, 1936",
         "focus": "50% 40%",
     },
+    {
+        "kind": "video",
+        "src": "media/dud-leaves-home.mp4",
+        "credit": "Us Fellers: Dud Leaves Home · 1919",
+        "alt": "A scene from the animated short Us Fellers: Dud Leaves Home, 1919",
+        "focus": "50% 50%",
+    },
 ]
 
 

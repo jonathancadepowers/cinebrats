@@ -47,9 +47,11 @@ class LoginRequiredMiddleware:
     ``AuthenticationMiddleware`` so ``request.user`` is populated.
     """
 
-    # url_names anonymous users may reach (the homepage, public profiles, and the
-    # profile timeline's "load more" endpoint that a public profile page calls).
-    PUBLIC_URL_NAMES = {"home", "profile", "profile_timeline"}
+    # url_names anonymous users may reach (the homepage, public profiles, the
+    # profile timeline's "load more" endpoint that a public profile page calls,
+    # and the Guide — which carries the privacy policy / terms / legal notices
+    # that must be publicly reachable, e.g. for Google/Apple sign-in compliance).
+    PUBLIC_URL_NAMES = {"home", "profile", "profile_timeline", "guide"}
     # path prefixes anonymous users may reach (auth flows + assets).
     PUBLIC_PREFIXES = ("/accounts/", "/static/", "/media/", "/.well-known/")
 

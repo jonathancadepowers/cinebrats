@@ -214,7 +214,10 @@
     {% block content %}{% endblock %}
   </div>
 
-  {% include 'partials/_tmdb_attribution.html' %}
+  <div class="footbar">
+    {% include 'partials/_tmdb_attribution.html' %}
+    {% include 'partials/_site_footer.html' %}
+  </div>
 
   <script>
   // Close the top-bar nav dropdown when clicking outside it.
@@ -351,6 +354,30 @@
   <a class="guidefab" href="/guide/" data-umami-event="guide-open" data-tip="The nitty gritty details on how CineBrats works." aria-label="The nitty gritty details on how CineBrats works.">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9.2a3 3 0 0 1 5.82 1c0 2-3 2.6-3 4"/><path d="M12 17h.01"/></svg>
   </a>
+  <script>
+  // The Guide (?) fab is position:fixed, so it would otherwise sit pinned over
+  // the footer's horizontal rule. Let it "scroll past" the line: once the footer
+  // scrolls into view, ride the fab up so it stays a hair above the rule instead
+  // of overlapping it.
+  (function(){
+    var fab = document.querySelector('.guidefab');
+    var footer = document.querySelector('.footbar');
+    if (!fab || !footer) return;
+    var GAP = 10;  // px kept between the fab and the footer's top rule
+    var base = parseFloat(getComputedStyle(fab).bottom) || 0;
+    var ticking = false;
+    function update(){
+      ticking = false;
+      var intrude = window.innerHeight - footer.getBoundingClientRect().top;
+      var lift = Math.max(0, intrude + GAP - base);
+      fab.style.transform = lift ? 'translateY(-' + lift + 'px)' : '';
+    }
+    function onScroll(){ if (!ticking){ ticking = true; requestAnimationFrame(update); } }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    update();
+  })();
+  </script>
   {% endif %}
   {% include 'partials/_message_toasts.html' %}
   {% include 'partials/_tooltips.html' %}

@@ -30,7 +30,9 @@
           <tr class="table-light">
             <td>
               {% if b.kind == "video" %}
-                <video src="{{ b.url }}" muted preload="metadata"
+                {# #t=4 seeks the preview a few seconds in so it shows a real frame, #}
+                {# not the black fade-in that frame 0 renders as. #}
+                <video src="{{ b.url }}#t=4" muted preload="metadata"
                        style="width:150px;height:84px;object-fit:cover;object-position:{{ b.focus }};border-radius:4px;background:#111"></video>
               {% else %}
                 <img src="{{ b.url }}" alt="{{ b.alt|default:b.credit }}"

@@ -37,7 +37,10 @@ class AccessControlTests(TestCase):
         )
 
     def test_anon_protected_pages_redirect_home(self):
-        for path in ("/canon/", "/logger/", "/settings/", "/guide/", "/home/"):
+        # NB: /guide/ is intentionally public (it carries the privacy/terms/legal
+        # notices, which must be reachable without an account) — see the access
+        # matrix in tests/test_access_matrix.py.
+        for path in ("/canon/", "/logger/", "/settings/", "/home/"):
             r = self.client.get(path)
             self.assertEqual(r.status_code, 302, path)
             self.assertEqual(r.headers["Location"], "/", path)

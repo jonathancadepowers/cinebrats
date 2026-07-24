@@ -107,6 +107,13 @@
       transition:color .2s ease,border-color .2s ease}
     .signin a:hover{color:var(--panel-ink);border-color:var(--panel-ink)}
 
+    .legalnote{font-size:.68rem;line-height:1.4;color:var(--panel-ink);opacity:.4;
+      /* tuck directly under the "Already a member?" line (cancel the panel gap) */
+      margin-top:calc(.35rem - var(--gap));animation:fade 1.6s 1.3s ease-out both}
+    .legalnote a{color:inherit;text-decoration:none;border-bottom:1px solid var(--panel-line);
+      padding-bottom:1px;transition:color .2s ease,border-color .2s ease}
+    .legalnote a:hover{opacity:1;border-color:var(--panel-ink)}
+
     /* hairline between the sign-in line and the scrolling reel:
        subtle ink, tapering to nothing at both ends */
     .sep{height:2px;width:100%;border:0;margin-top:4px;flex-shrink:0;
@@ -296,11 +303,11 @@
         </a>
       </div>
       <p class="signin">Already a member? <a href="{% provider_login_url 'google' %}" data-signup="google" data-signup-loc="signin">Sign in</a></p>
+      <p class="legalnote">By continuing, you agree to our <a href="/guide/">Terms &amp; Privacy</a>.</p>
 
       <div class="sep" aria-hidden="true"></div>
 
       <div class="reel"><div class="reel__track" id="reel-track"></div></div>
-      {% include 'partials/_tmdb_attribution.html' with variant='panel' %}
     </aside>
   </main>
 
@@ -397,17 +404,39 @@
       // settled yet, clientWidth is 0 — and because each nowrap line still has
       // a nonzero scrollWidth, pruning then would delete EVERY line and leave
       // the reel blank (the intermittent "empty reel" bug). So skip it.
-      const avail = track.parentNode.clientWidth;
-      if (avail > 0) {
+      const availW = track.parentNode.clientWidth;
+      if (availW > 0) {
         Array.prototype.slice.call(set.children).forEach(function (line) {
-          if (line.scrollWidth - avail > 1) line.remove();
+          if (line.scrollWidth - availW > 1) line.remove();
         });
       }
-      // Re-stripe the survivors so the bold/plain alternation stays even.
-      Array.prototype.slice.call(set.children).forEach(function (line, k) {
-        line.classList.toggle("bold", k % 2 === 1);
-      });
-      track.appendChild(set.cloneNode(true));  // seamless -50% loop
+      if (!set.children.length) return;  // nothing survived — leave reel empty
+
+      // Fill the window: one "half" of the track must be at least as tall as
+      // the reel, or the seamless translateY(-50%) loop scrolls into empty
+      // space and the reel goes blank (few films on a tall panel). So repeat
+      // the set until it fills, THEN duplicate the whole half for the loop.
+      const reelH = track.parentNode.clientHeight || 0;
+      let guard = 0;
+      while (reelH > 0 && track.scrollHeight < reelH * 1.15 && guard++ < 40) {
+        track.appendChild(set.cloneNode(true));
+      }
+
+      // Even bold/plain striping across every line of the assembled half.
+      Array.prototype.slice.call(track.querySelectorAll(".reel__line")).forEach(
+        function (line, k) { line.classList.toggle("bold", k % 2 === 1); }
+      );
+
+      // Duplicate the half once → track = 2×half; -50% now loops seamlessly.
+      const halfH = track.scrollHeight;
+      track.insertAdjacentHTML("beforeend", track.innerHTML);
+
+      // Pace it by height so the scroll stays visible and even regardless of
+      // how many films fill the reel (~12px/s — a slow, ambient drift), rather
+      // than a fixed 140s that reads as static when the content is short.
+      if (halfH > 0) {
+        track.style.animationDuration = Math.max(40, Math.round(halfH / 12)) + "s";
+      }
     }
 
     // Build after the webfont loads AND a layout frame has run, so the gutter

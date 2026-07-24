@@ -9,8 +9,10 @@ test here rather than shipping as a silent access hole.
 
 import pytest
 
-# Public: reachable by everyone, including anonymous visitors.
-PUBLIC_ROUTES = ["/"]
+# Public: reachable by everyone, including anonymous visitors. The Guide is
+# public because it carries the privacy policy / terms / legal notices, which
+# must be reachable without an account (e.g. for Google/Apple sign-in review).
+PUBLIC_ROUTES = ["/", "/guide/"]
 
 # Member-only: any authenticated user; anonymous is bounced to the homepage.
 MEMBER_ROUTES = [
@@ -18,7 +20,6 @@ MEMBER_ROUTES = [
     "/canon/",
     "/logger/",
     "/settings/",
-    "/guide/",
     "/community/",
 ]
 

@@ -7,7 +7,7 @@ from django.test import Client, TestCase, override_settings
 from PIL import Image
 
 from catalog.models import HeroImage
-from catalog.views import HomeView
+from catalog.views import HERO_MEDIA, HomeView
 
 U = get_user_model()
 
@@ -48,7 +48,7 @@ class HeroBannerTests(TestCase):
         self.assertTrue(obj.image.storage.exists(obj.image.name))
 
         cands = HomeView()._hero_candidates()
-        self.assertEqual(len(cands), 3)  # 2 built-in + 1 uploaded
+        self.assertEqual(len(cands), len(HERO_MEDIA) + 1)  # built-ins + 1 uploaded
         self.assertTrue(any(x["url"] == obj.image.url for x in cands))
 
         # public homepage renders for an anonymous visitor
@@ -58,7 +58,9 @@ class HeroBannerTests(TestCase):
 
     def test_inactive_banner_excluded_from_rotation(self):
         HeroImage.objects.create(image=_png(), credit="Hidden", is_active=False)
-        self.assertEqual(len(HomeView()._hero_candidates()), 2)  # built-ins only
+        self.assertEqual(
+            len(HomeView()._hero_candidates()), len(HERO_MEDIA)
+        )  # built-ins only
 
     def test_banner_console_requires_staff(self):
         member = U.objects.create_user(email="m@example.com", password="x")
