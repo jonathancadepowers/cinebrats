@@ -48,6 +48,7 @@ HERO_MEDIA = [
         "credit": "The Cabinet of Dr. Caligari · 1920",
         "alt": "Conrad Veidt as Cesare in The Cabinet of Dr. Caligari, 1920",
         "focus": "32% 26%",
+        "source": "https://publicdomainreview.org/collection/the-cabinet-of-dr-caligari-1920/",
     },
     {
         "kind": "video",
@@ -55,6 +56,7 @@ HERO_MEDIA = [
         "credit": "Popeye the Sailor Meets Sinbad the Sailor · 1936",
         "alt": "A scene from Popeye the Sailor Meets Sinbad the Sailor, 1936",
         "focus": "50% 40%",
+        "source": "https://archive.org/details/popeye-the-sailor-meets-sindbad-the-sailor-1936",
     },
     {
         "kind": "video",
