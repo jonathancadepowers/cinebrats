@@ -57,6 +57,14 @@ class TestCanonCollectionFilter:
         assert 'data-val="added"' in body  # Add Date sort option
         assert "data-cf-almostdone" in body  # Almost-completed filter toggle
 
+    def test_auteurs_colls_carry_lens_marker_for_az_bar(self, member_client):
+        # The A–Z jump bar JS finds the auteurs container via data-lens="auteurs".
+        lens = LensFactory(slug="auteurs", name="Auteurs")
+        for i in range(5):
+            _auteur_collection(lens, f"Person {i}")
+        body = member_client.get(reverse("canon")).content.decode()
+        assert 'data-lens="auteurs"' in body
+
     def test_empty_state_markup_present_per_lens(self, member_client):
         # Each Lens box carries a hidden empty-state (shown client-side when a
         # filter leaves no collections) with a link that reopens the filter.
