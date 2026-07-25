@@ -45,10 +45,12 @@
   /* when expanded, the last paragraph goes inline so the toggle trails its text */
   .cdesc.is-open .cdesc__body > :last-child{display:inline}
   /* the toggle reads inline, right after the visible text — never its own line */
-  .cdesc__toggle{display:inline;margin:0 0 0 .4rem;background:none;border:0;padding:0;cursor:pointer;
-    font-family:var(--mono);font-size:.72rem;font-weight:600;letter-spacing:.08em;
-    text-transform:uppercase;color:var(--accent);opacity:.85;white-space:nowrap;transition:opacity .15s}
-  .cdesc__toggle:hover,.cdesc__toggle:focus-visible{opacity:1;text-decoration:underline;outline:none}
+  /* matches the table column-header type; sits tight to the last word, nudged up 1px */
+  .cdesc__toggle{display:inline;margin:0 0 0 .25rem;background:none;border:0;padding:0;cursor:pointer;
+    font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.13em;
+    text-transform:uppercase;color:var(--ink-2);line-height:1.35;
+    position:relative;top:-1px;white-space:nowrap;transition:color .15s}
+  .cdesc__toggle:hover,.cdesc__toggle:focus-visible{color:var(--ink);text-decoration:underline;outline:none}
   .cfilm{display:grid;
     grid-template-columns:37px minmax(0,1fr) 5.5rem 4.5rem 9rem 9rem;
     align-items:center;gap:1.1rem;padding:.5rem 1.15rem;border-top:1px solid var(--faint)}
