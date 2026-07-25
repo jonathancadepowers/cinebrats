@@ -77,3 +77,13 @@ class AccessControlTests(TestCase):
     def test_staff_can_reach_admin(self):
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get("/admin/").status_code, 200)
+
+    def test_admin_link_in_avatar_dropdown_for_staff(self):
+        self.client.force_login(self.staff)
+        html = self.client.get("/settings/").content.decode()
+        self.assertIn('href="/admin/"', html)
+
+    def test_no_admin_link_in_avatar_dropdown_for_members(self):
+        self.client.force_login(self.member)
+        html = self.client.get("/settings/").content.decode()
+        self.assertNotIn('href="/admin/"', html)

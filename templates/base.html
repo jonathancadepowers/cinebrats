@@ -30,9 +30,12 @@
     body{background:var(--canvas);color:var(--ink);font-family:var(--sans);
       font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;
       background-image:radial-gradient(var(--faint) .5px,transparent .5px);
-      background-size:22px 22px;background-position:-11px -11px}
+      background-size:22px 22px;background-position:-11px -11px;
+      /* sticky footer: fill the viewport so .footbar sits at the bottom on
+         short pages (e.g. /settings) instead of floating with a gap below */
+      display:flex;flex-direction:column;min-height:100vh}
     a{color:inherit}
-    .wrap{max-width:1120px;margin:0 auto;
+    .wrap{max-width:1120px;margin:0 auto;flex:1 0 auto;
       padding:7rem clamp(1.5rem,4vw,3.5rem) clamp(1.5rem,4vw,3.5rem)}
 
     /* reusable bits */
@@ -199,6 +202,7 @@
           <div class="menu__email">{{ user.email }}</div>
           <a href="{% url 'my_profile' %}">Profile</a>
           <a href="/settings/">Settings</a>
+          {% if user.is_staff %}<a href="{% url 'siteadmin:dashboard' %}">Admin</a>{% endif %}
           <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
         </div>
       </details>
