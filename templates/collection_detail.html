@@ -46,11 +46,15 @@
   .cdesc.is-open .cdesc__body > :last-child{display:inline}
   /* the toggle reads inline, right after the visible text — never its own line */
   /* matches the table column-header type; sits tight to the last word, nudged up 1px */
-  .cdesc__toggle{display:inline;margin:0 0 0 calc(.25rem - 1px);background:none;border:0;padding:0;cursor:pointer;
+  .cdesc__toggle{display:inline-flex;align-items:center;gap:.28em;
+    margin:0 0 0 calc(.25rem - 1px);background:none;border:0;padding:0;cursor:pointer;
     font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.13em;
     text-transform:uppercase;color:var(--accent);line-height:1.35;
-    position:relative;top:-1px;white-space:nowrap;transition:opacity .15s}
-  .cdesc__toggle:hover,.cdesc__toggle:focus-visible{opacity:.8;text-decoration:underline;outline:none}
+    position:relative;top:-1px;white-space:nowrap;vertical-align:baseline;transition:opacity .15s}
+  .cdesc__toggle:hover,.cdesc__toggle:focus-visible{opacity:.8;outline:none}
+  .cdesc__toggle:hover .cdesc__toggle__txt,.cdesc__toggle:focus-visible .cdesc__toggle__txt{text-decoration:underline}
+  .cdesc__toggle__ico{width:1.05em;height:1.05em;flex:0 0 auto;transition:transform .15s}
+  .cdesc.is-open .cdesc__toggle__ico{transform:rotate(180deg)}
   .cfilm{display:grid;
     grid-template-columns:37px minmax(0,1fr) 5.5rem 4.5rem 9rem 9rem;
     align-items:center;gap:1.1rem;padding:.5rem 1.15rem;border-top:1px solid var(--faint)}
@@ -399,7 +403,8 @@ document.addEventListener('click', function(e){
   var box = btn.closest('.cdesc');
   if (!box) return;
   var open = box.classList.toggle('is-open');
-  btn.textContent = open ? 'Show less' : 'Show more';
+  var txt = btn.querySelector('.cdesc__toggle__txt');
+  if (txt) txt.textContent = open ? 'Show less' : 'Show more';
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 });
 </script>
