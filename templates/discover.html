@@ -2051,8 +2051,18 @@ window.CBToast = (function(){
     if (chip.classList.toggle('is-on')) selDecades.add(d); else selDecades.delete(d);
     apply();
   });
-  if (hideDone) hideDone.addEventListener('change', function(){ hideCompleted = hideDone.checked; apply(); });
-  if (almostDoneEl) almostDoneEl.addEventListener('change', function(){ almostDone = almostDoneEl.checked; apply(); });
+  // "Almost completed" and "Hide completed" are mutually exclusive — with the
+  // former on, the latter is a no-op — so checking one clears the other.
+  if (hideDone) hideDone.addEventListener('change', function(){
+    hideCompleted = hideDone.checked;
+    if (hideCompleted && almostDoneEl){ almostDoneEl.checked = false; almostDone = false; }
+    apply();
+  });
+  if (almostDoneEl) almostDoneEl.addEventListener('change', function(){
+    almostDone = almostDoneEl.checked;
+    if (almostDone && hideDone){ hideDone.checked = false; hideCompleted = false; }
+    apply();
+  });
   if (clearBtn) clearBtn.addEventListener('click', function(){
     selDecades.clear(); hideCompleted = false; almostDone = false;
     cf.querySelectorAll('.cfilter__chip.is-on').forEach(function(c){ c.classList.remove('is-on'); });
