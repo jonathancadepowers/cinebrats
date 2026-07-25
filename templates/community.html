@@ -45,11 +45,12 @@
   /* Body text matches /canon's body (.goalfilm__prose): --sans, .92rem. */
   /* Leaderboard list — avatar + name (flush left), value flush right. No rank gutter.
      The list flex-fills its panel and each row grows equally (flex:1) so its height
-     exactly matches the Recent Activity panel, with hairline separators centered
-     in the even breathing room between rows. */
+     matches the Recent Activity panel, with hairline separators centered in the even
+     breathing room between rows. Rows are capped (max-height) so that with only a few
+     members they settle at a natural height instead of ballooning to fill the panel. */
   .lb{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;flex:1 1 auto}
-  .lb__row{flex:1 1 0;display:grid;grid-template-columns:1.3rem auto 1fr auto;align-items:center;
-    gap:.55rem;border-top:1px solid rgba(26,23,18,.08)}
+  .lb__row{flex:1 1 0;max-height:4rem;display:grid;grid-template-columns:1.3rem auto 1fr auto;
+    align-items:center;gap:.55rem;border-top:1px solid rgba(26,23,18,.08)}
   .lb__row:first-child{border-top:0}
   .lb__rank{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.72rem;
     color:var(--ink-2);opacity:.55;text-align:right}
