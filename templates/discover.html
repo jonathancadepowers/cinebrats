@@ -2028,6 +2028,17 @@ window.CBToast = (function(){
         empty.hidden = anyVisible;
         list.appendChild(empty);   // keep the message last, after the sorted cards
       }
+      // keep each Lens header's (count) in sync with the filtered set (skips the
+      // All Films box, which has no .coll cards). Counts the filter-matching set,
+      // not the current page.
+      if (kids.length){
+        var lensBox = list.closest('.lensdef');
+        var countEl = lensBox && lensBox.querySelector('.lensdef__count');
+        if (countEl){
+          var vis = kids.filter(function(c){ return !c.classList.contains('is-filtered-out'); }).length;
+          countEl.textContent = '(' + vis + ')';
+        }
+      }
     });
     // a filter/sort change changes the visible set → reset to page 1, re-paginate
     lists.forEach(function(list){ list.__page = 0; paginate(list); });
