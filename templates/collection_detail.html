@@ -33,6 +33,17 @@
     background:color-mix(in srgb,var(--faint) 14%,transparent);
     font-size:clamp(.95rem,1.4vw,1.08rem);line-height:1.5;color:var(--ink)}
   .coll__films-desc-i{width:1.02em;height:1.02em;flex:0 0 auto;margin-top:.14em;color:var(--ink)}
+  /* full description: first paragraph shown by default, the rest behind a toggle */
+  .cdesc__wrap{flex:1 1 auto;min-width:0}
+  .cdesc__body.prose > *{margin:0 0 .7rem}
+  .cdesc__body.prose > *:last-child{margin-bottom:0}
+  .cdesc__body.prose a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+  .cdesc:not(.is-open) .cdesc__body > :not(:first-child){display:none}
+  .cdesc:not(.is-open) .cdesc__body > :first-child{margin-bottom:0}
+  .cdesc__toggle{margin-top:.55rem;background:none;border:0;padding:0;cursor:pointer;
+    font-family:var(--mono);font-size:.72rem;font-weight:600;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--accent);opacity:.85;transition:opacity .15s}
+  .cdesc__toggle:hover,.cdesc__toggle:focus-visible{opacity:1;text-decoration:underline;outline:none}
   .cfilm{display:grid;
     grid-template-columns:37px minmax(0,1fr) 5.5rem 4.5rem 9rem 9rem;
     align-items:center;gap:1.1rem;padding:.5rem 1.15rem;border-top:1px solid var(--faint)}
@@ -372,6 +383,20 @@
 
 {% block scripts %}
   {% include 'partials/_film_modal_js.html' %}
+<script>
+// Collection description: toggle the full text (first paragraph shown by
+// default). Delegated, so it survives the films-region live-refresh swap.
+document.addEventListener('click', function(e){
+  var btn = e.target.closest('.cdesc__toggle');
+  if (!btn) return;
+  var box = btn.closest('.cdesc');
+  if (!box) return;
+  var open = box.classList.toggle('is-open');
+  btn.textContent = open ? 'Show less' : 'Show more';
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+</script>
+
 <script>
 (function(){
   var panel = document.getElementById('campaigns-panel');

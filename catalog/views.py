@@ -381,8 +381,14 @@ def collection_films_context(collection, user):
         row["collection_count"] = len(coll_names[f.id])
         rows.append(row)
 
+    # Full editorial description (minus the Sources section) shown above the
+    # films — first paragraph by default, the rest behind a toggle. desc_has_more
+    # (>1 paragraph) decides whether the toggle button renders.
+    desc_body = _description_body(collection.description)
     return {
         "collection": collection,
+        "desc_body": desc_body,
+        "desc_has_more": len([p for p in desc_body.split("\n\n") if p.strip()]) > 1,
         "meta": {
             "films_count": len(films),
             "span": span,
