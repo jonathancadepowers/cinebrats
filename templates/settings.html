@@ -579,22 +579,16 @@
 
 <script>
   // Collapsible boxes — every /settings card, and every tracking sub-box, is
-  // collapsed by default; its header toggles it. The floating Save FAB shows only
-  // while the Profile card (the form it submits) is open.
+  // collapsed by default; its header toggles it. (The Save FAB is always visible
+  // and submits the Profile form via form=, so it needs no show/hide wiring.)
   (function(){
-    var fab = document.querySelector('.set-fab');
-    var profileForm = document.getElementById('profile-form');
-    var profileCard = profileForm ? profileForm.querySelector('.setcard') : null;
-    if (fab) fab.hidden = true;
-
-    function wire(box, head, onToggle){
+    function wire(box, head){
       head.setAttribute('role', 'button');
       head.setAttribute('tabindex', '0');
       head.setAttribute('aria-expanded', 'false');
       function toggle(){
         var open = box.classList.toggle('is-open');
         head.setAttribute('aria-expanded', open ? 'true' : 'false');
-        if (onToggle) onToggle(open);
       }
       head.addEventListener('click', toggle);
       head.addEventListener('keydown', function(e){
@@ -604,11 +598,11 @@
 
     document.querySelectorAll('.setcard').forEach(function(card){
       var h = card.querySelector(':scope > .setcard__h');
-      if (h) wire(card, h, (card === profileCard && fab) ? function(open){ fab.hidden = !open; } : null);
+      if (h) wire(card, h);
     });
     document.querySelectorAll('.trk-sub').forEach(function(sub){
       var h = sub.querySelector(':scope > .trk-sub__h');
-      if (h) wire(sub, h, null);
+      if (h) wire(sub, h);
     });
 
     // Per sub-box pager — ‹ Prev · Page X of Y · Next › swaps the box's event
