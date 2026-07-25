@@ -35,7 +35,10 @@
          short pages (e.g. /settings) instead of floating with a gap below */
       display:flex;flex-direction:column;min-height:100vh}
     a{color:inherit}
-    .wrap{max-width:1120px;margin:0 auto;flex:1 0 auto;
+    /* width:100% is required because body is a flex column — without it a
+       flex item with margin:0 auto shrink-to-fits to its content width
+       (collapsing narrow pages like /settings) instead of filling to max-width */
+    .wrap{width:100%;max-width:1120px;margin:0 auto;flex:1 0 auto;
       padding:7rem clamp(1.5rem,4vw,3.5rem) clamp(1.5rem,4vw,3.5rem)}
 
     /* reusable bits */
