@@ -295,6 +295,19 @@
   a.coll__icolink:hover{box-shadow:0 0 0 2px rgba(158,27,27,.55);transform:translateY(-1px)}
   .coll__name{font-weight:600;font-size:1.05rem;line-height:1;letter-spacing:-.01em;
     text-transform:uppercase;color:var(--ink)}
+  /* the title links to the collection's /c/ page: subtle underline + link icon */
+  a.coll__namelink{display:inline-flex;align-items:center;gap:.34rem;min-width:0;
+    text-decoration:none;color:inherit}
+  a.coll__namelink .coll__name{text-decoration:underline;text-decoration-color:rgba(43,42,40,.3);
+    text-underline-offset:3px;text-decoration-thickness:1px;
+    transition:text-decoration-color .15s,color .15s}
+  a.coll__namelink:hover .coll__name,a.coll__namelink:focus-visible .coll__name{
+    color:var(--accent);text-decoration-color:var(--accent)}
+  a.coll__namelink:focus-visible{outline:none}
+  .coll__namelink__ico{width:.72rem;height:.72rem;flex:0 0 auto;opacity:.4;
+    transition:opacity .15s,color .15s}
+  a.coll__namelink:hover .coll__namelink__ico,a.coll__namelink:focus-visible .coll__namelink__ico{
+    opacity:.95;color:var(--accent)}
   /* subtle year span after a Movement/Auteur collection's title */
   .coll__span{font-family:var(--mono);font-size:.66rem;font-weight:400;color:var(--ink-2);
     opacity:.65;letter-spacing:.02em;white-space:nowrap;flex:0 0 auto;position:relative;top:-.5px;left:-3px}
@@ -895,7 +908,7 @@
           <span class="coll__title">
             <a class="coll__ico coll__icolink" href="{% url 'canon' %}#{{ c.slug }}"
                aria-label="Permalink to {{ c.name }}">{{ c.icon_svg|safe }}</a>
-            <span class="coll__name">{{ c.name }}</span>{% if c.span %}<span class="coll__span">({{ c.span }})</span>{% endif %}
+            <a class="coll__namelink" href="{% url 'collection_detail' c.slug %}" aria-label="Open the {{ c.name }} collection page"><span class="coll__name">{{ c.name }}</span><svg class="coll__namelink__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5"/><path d="M19 5l-8 8"/><path d="M19 14v3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3"/></svg></a>{% if c.span %}<span class="coll__span">({{ c.span }})</span>{% endif %}
           </span>
           <div class="coll__stats{% if c.not_seen == 0 and c.seen %} is-complete{% endif %}">
             <span class="coll__stat coll__stat--seen"><b>{{ c.seen }}</b> seen</span>
@@ -1232,6 +1245,12 @@
       if (history.replaceState) history.replaceState(null, '', a.getAttribute('href'));
       openColl(coll);
     });
+  });
+  // the title links to the collection's /c/ page — let it navigate normally, but
+  // stop the click from toggling the <summary> (and, on coll--static cards, from
+  // hitting the summary's preventDefault, which would otherwise cancel the nav).
+  document.querySelectorAll('a.coll__namelink').forEach(function(a){
+    a.addEventListener('click', function(e){ e.stopPropagation(); });
   });
   // Any in-page "#<collection-slug>" link (the spotlight's "Learn more", the My
   // Goals collection links, and anything added later) scrolls to + expands that
