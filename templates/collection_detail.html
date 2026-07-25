@@ -46,7 +46,7 @@
   .cdesc.is-open .cdesc__body > :last-child{display:inline}
   /* the toggle reads inline, right after the visible text — never its own line */
   /* matches the table column-header type; sits tight to the last word, nudged up 1px */
-  .cdesc__toggle{display:inline;margin:0 0 0 .25rem;background:none;border:0;padding:0;cursor:pointer;
+  .cdesc__toggle{display:inline;margin:0 0 0 calc(.25rem - 2px);background:none;border:0;padding:0;cursor:pointer;
     font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.13em;
     text-transform:uppercase;color:var(--ink-2);line-height:1.35;
     position:relative;top:-1px;white-space:nowrap;transition:color .15s}
