@@ -858,7 +858,8 @@
       var newScore = scoreNum(j.score);
       if (!isNaN(newScore)) curScore = newScore;
       var delta = isNaN(newScore) ? 0 : Math.max(0, newScore - oldScore);
-      if (window.CBScore) CBScore.roll(j.score, j.pct);   // glow + fireworks (score rose) handled centrally
+      // score glow + fireworks (when it rose) handled centrally by base.html
+      document.dispatchEvent(new CustomEvent('cb:film-logged', { detail:{ filmId:id, rating:rating.toFixed(2), resp:j } }));
       if (idx>-1) pool.splice(idx,1);
       deplete(rated, -1);                          // a seen film exhausts its collections
       onbCount += 1; sessionLogs += 1; onbRender();
@@ -890,12 +891,10 @@
     post('/films/'+ctx.ratedId+'/unlog/', {}, function(j){
       undoBtn.disabled = false;
       if (!j || !j.ok) return;
-      var ns = scoreNum(j.score); if (!isNaN(ns)) curScore = ns;
-      onbCount = Math.max(0, onbCount - 1); onbRender();
-      applyOnbState(j.onboarding_state);          // live 2 -> 1 if this drops below 10
-      removeLogged(ctx.ratedId);
+      // score glow + logged-list removal + onboarding sync handled centrally by
+      // base.html and the cb:film-unlogged listener above (same path as a modal unlog)
+      document.dispatchEvent(new CustomEvent('cb:film-unlogged', { detail:{ filmId:ctx.ratedId, resp:j } }));
       deplete(ctx.rated, +1);                     // un-logging restores its collections
-      if (window.CBScore) CBScore.roll(j.score, j.pct);
       // pull the replacement back out, restore the rated film to its slot
       if (ctx.replacement){ var ri = poolIndex(ctx.replacement.film_id); if (ri>-1) pool.splice(ri,1); }
       var at = Math.min(ctx.index, pool.length);
