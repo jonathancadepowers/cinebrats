@@ -31,18 +31,23 @@
   .coll__films-desc{display:flex;align-items:flex-start;gap:.55rem;
     padding:.85rem 1.15rem;border-bottom:1px solid var(--faint);
     background:color-mix(in srgb,var(--faint) 14%,transparent);
-    font-size:clamp(.95rem,1.4vw,1.08rem);line-height:1.5;color:var(--ink)}
+    font-size:clamp(calc(.95rem - 2px),1.4vw,calc(1.08rem - 2px));line-height:1.5;color:var(--ink)}
   .coll__films-desc-i{width:1.02em;height:1.02em;flex:0 0 auto;margin-top:.14em;color:var(--ink)}
   /* full description: first paragraph shown by default, the rest behind a toggle */
   .cdesc__wrap{flex:1 1 auto;min-width:0}
+  .cdesc__body{display:inline}
   .cdesc__body.prose > *{margin:0 0 .7rem}
   .cdesc__body.prose > *:last-child{margin-bottom:0}
   .cdesc__body.prose a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+  /* first paragraph shown by default; the rest expand behind the toggle */
   .cdesc:not(.is-open) .cdesc__body > :not(:first-child){display:none}
-  .cdesc:not(.is-open) .cdesc__body > :first-child{margin-bottom:0}
-  .cdesc__toggle{margin-top:.55rem;background:none;border:0;padding:0;cursor:pointer;
+  .cdesc:not(.is-open) .cdesc__body > :first-child{display:inline;margin:0}
+  /* when expanded, the last paragraph goes inline so the toggle trails its text */
+  .cdesc.is-open .cdesc__body > :last-child{display:inline}
+  /* the toggle reads inline, right after the visible text — never its own line */
+  .cdesc__toggle{display:inline;margin:0 0 0 .4rem;background:none;border:0;padding:0;cursor:pointer;
     font-family:var(--mono);font-size:.72rem;font-weight:600;letter-spacing:.08em;
-    text-transform:uppercase;color:var(--accent);opacity:.85;transition:opacity .15s}
+    text-transform:uppercase;color:var(--accent);opacity:.85;white-space:nowrap;transition:opacity .15s}
   .cdesc__toggle:hover,.cdesc__toggle:focus-visible{opacity:1;text-decoration:underline;outline:none}
   .cfilm{display:grid;
     grid-template-columns:37px minmax(0,1fr) 5.5rem 4.5rem 9rem 9rem;
