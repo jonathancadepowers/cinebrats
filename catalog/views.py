@@ -6,20 +6,17 @@ from decimal import Decimal, InvalidOperation
 from itertools import groupby
 from urllib.parse import quote_plus
 
-from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Avg, Count, Prefetch, ProtectedError
+from django.db.models import Avg, Count
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.templatetags.static import static
-from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
 from django.utils.safestring import mark_safe
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from django.views.generic import TemplateView
-from django.views.generic.edit import CreateView, DeleteView, UpdateView
 
 from accounts.models import RATING_MAX, RATING_MIN, Goal, UserFilm
 from scoring.scoring import (
@@ -32,11 +29,7 @@ from scoring.scoring import (
     user_totals,
 )
 
-from .forms import CollectionForm, LensForm
 from .models import Collection, CollectionFilm, Film, HeroImage, Lens
-
-SETTINGS_URL = reverse_lazy("settings_overview")
-
 
 # Rotating hero media for the landing page's left frame. These are the built-in,
 # committed public-domain stills/clips (referenced as static files). Admins can
@@ -1394,88 +1387,3 @@ class LabView(TemplateView):
             }
         )
         return ctx
-
-
-class SettingsOverview(TemplateView):
-    template_name = "settings/overview.html"
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx["lenses"] = Lens.objects.order_by("name").prefetch_related(
-            Prefetch("collections", queryset=Collection.objects.order_by("name"))
-        )
-        return ctx
-
-
-# --- Lenses ---------------------------------------------------------------
-
-
-class LensCreate(CreateView):
-    model = Lens
-    form_class = LensForm
-    template_name = "settings/lens_form.html"
-    success_url = SETTINGS_URL
-
-
-class LensUpdate(UpdateView):
-    model = Lens
-    form_class = LensForm
-    template_name = "settings/lens_form.html"
-    success_url = SETTINGS_URL
-
-
-class LensDelete(DeleteView):
-    model = Lens
-    template_name = "settings/lens_confirm_delete.html"
-    success_url = SETTINGS_URL
-
-    def form_valid(self, form):
-        # Collections FK to Lens is on_delete=PROTECT, so deleting a Lens that
-        # still has Collections raises ProtectedError. Surface it cleanly.
-        try:
-            return super().form_valid(form)
-        except ProtectedError:
-            messages.error(
-                self.request,
-                f"Can’t delete “{self.object}”: it still has Collections. "
-                "Delete or move them first.",
-            )
-            return redirect(SETTINGS_URL)
-
-
-# --- Collections ----------------------------------------------------------
-
-
-class CollectionCreate(CreateView):
-    model = Collection
-    form_class = CollectionForm
-    template_name = "settings/collection_form.html"
-    success_url = SETTINGS_URL
-
-    def get_initial(self):
-        initial = super().get_initial()
-        lens_id = self.request.GET.get("lens")
-        if lens_id:
-            initial["lens"] = lens_id
-        return initial
-
-
-class CollectionUpdate(UpdateView):
-    model = Collection
-    form_class = CollectionForm
-    template_name = "settings/collection_form.html"
-    success_url = SETTINGS_URL
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        memberships = self.object.memberships.select_related("film").order_by(
-            "film__release_date"
-        )
-        ctx["members"] = memberships
-        return ctx
-
-
-class CollectionDelete(DeleteView):
-    model = Collection
-    template_name = "settings/collection_confirm_delete.html"
-    success_url = SETTINGS_URL

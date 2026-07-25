@@ -142,7 +142,6 @@ urlpatterns = [
     path("onboarding/dismiss/", onboarding_dismiss, name="onboarding_dismiss"),
     # editorial Lens/Collection CRUD (moved off /settings/ so that's the user
     # account-settings page); its named URLs are unchanged.
-    path("manage/", include("catalog.urls")),
     # staff-only admin console (its own Bootstrap UI); Django's built-in admin
     # moved to /django-admin/ so this can live at /admin/.
     path("admin/", include("siteadmin.urls")),
