@@ -17,7 +17,7 @@
     background:var(--canvas);box-shadow:inset 0 0 0 1px var(--accent)}
   .avatar-opt input:focus-visible + .avatar-opt__tile{outline:2px solid var(--accent);outline-offset:2px}
   .set{max-width:none}
-  .set-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1.2rem;margin-bottom:1.5rem}
+  .set-head{margin-bottom:1.5rem}
   .set-head__titles{min-width:0}
   .set-title{font-size:clamp(2.2rem,6vw,3.4rem);font-weight:800;line-height:1.02;
     letter-spacing:-.02em;margin:0;color:var(--ink)}
@@ -27,10 +27,11 @@
   /* one form spanning several cards — lays its cards out like .set-cards so it
      drops seamlessly into that column, with a single Save button at the end */
   .set-multi{display:flex;flex-direction:column;gap:1.2rem}
-  /* Save control — anchored top-right in the page header, clear of the
-     bottom-right guide (?) fab and the top-right avatar menu. Submits
-     #profile-form via form=. */
-  .set-fab{flex:none;
+  /* Save control — fixed to the viewport's top-right corner, just under the
+     navbar, so it stays put while scrolling. z-index sits below the avatar
+     dropdown (z30) so opening that menu covers it instead of clashing.
+     Submits #profile-form via form=. */
+  .set-fab{position:fixed;top:5rem;right:clamp(1rem,3vw,1.6rem);z-index:20;
     width:52px;height:52px;border-radius:50%;
     display:inline-flex;align-items:center;justify-content:center;
     background:var(--ink);color:var(--canvas);border:1px solid var(--ink);
@@ -39,7 +40,7 @@
   .set-fab:hover{opacity:.92;transform:translateY(-2px);box-shadow:0 10px 26px rgba(0,0,0,.28)}
   .set-fab:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(28,110,98,.4),0 8px 22px rgba(0,0,0,.24)}
   .set-fab svg{width:22px;height:22px}
-  @media (max-width:520px){.set-fab{width:46px;height:46px}}
+  @media (max-width:520px){.set-fab{top:4.4rem;width:46px;height:46px}}
   .setcard{border:1px solid var(--faint);border-radius:8px;background:var(--panel);
     padding:clamp(1.3rem,3vw,1.9rem)}
   .setcard__h{display:flex;align-items:center;gap:.55rem;
