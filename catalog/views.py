@@ -839,6 +839,10 @@ class DiscoverView(TemplateView):
                         ),
                         "min_year": min(years) if years else 0,
                         "max_year": max(years) if years else 0,
+                        # average release year across the collection's films (drives
+                        # the "Release Date" sort); Collection.created_at drives "Add Date"
+                        "avg_year": round(sum(years) / len(years)) if years else 0,
+                        "created_at": col.created_at,
                         "is_spine": col.is_spine,  # pinned first in its lens
                         # A collection's year span, shown after its title — for
                         # Movements/Auteurs only (a List spans everything, so it's

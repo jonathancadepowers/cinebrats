@@ -762,7 +762,8 @@
         <div class="cfilter__segs">
           <div class="cfilter__seg" data-cf-sort role="group" aria-label="Sort by">
             <button type="button" class="cfilter__opt is-on" data-val="alpha">Alphabetically</button>
-            <button type="button" class="cfilter__opt" data-val="decade">Decade</button>
+            <button type="button" class="cfilter__opt" data-val="release">Release Date</button>
+            <button type="button" class="cfilter__opt" data-val="added">Add Date</button>
           </div>
           <div class="cfilter__seg" data-cf-dir role="group" aria-label="Sort direction">
             <button type="button" class="cfilter__opt is-on" data-val="asc" aria-label="Ascending">↑</button>
@@ -779,6 +780,7 @@
       </div>
       {% endif %}
       <div class="cfilter__sec">
+        <label class="cfilter__row cfilter__row--toggle"><input type="checkbox" data-cf-almostdone><span>Almost completed (1 film left)</span></label>
         <label class="cfilter__row cfilter__row--toggle"><input type="checkbox" data-cf-hidecompleted><span>Hide completed collections</span></label>
       </div>
     </div>
@@ -888,7 +890,7 @@
     {% if L.collections %}
     <div class="colls">
       {% for c in L.collections %}
-      <details class="coll{% if L.slug != 'lists' %} coll--static{% endif %}" id="{{ c.slug }}"{% if L.slug != 'lists' %} open{% endif %} data-sort-name="{{ c.sort_name }}" data-min-year="{{ c.min_year }}" data-max-year="{{ c.max_year }}" data-decades="{% for d in c.decades %}{{ d }} {% endfor %}"{% if c.completed %} data-completed="1"{% endif %}{% if c.is_spine %} data-spine="1"{% endif %}>
+      <details class="coll{% if L.slug != 'lists' %} coll--static{% endif %}" id="{{ c.slug }}"{% if L.slug != 'lists' %} open{% endif %} data-sort-name="{{ c.sort_name }}" data-min-year="{{ c.min_year }}" data-max-year="{{ c.max_year }}" data-avg-year="{{ c.avg_year }}" data-created="{{ c.created_at|date:'U' }}" data-remaining="{{ c.not_seen }}" data-decades="{% for d in c.decades %}{{ d }} {% endfor %}"{% if c.completed %} data-completed="1"{% endif %}{% if c.is_spine %} data-spine="1"{% endif %}>
         <summary class="coll__head">
           <span class="coll__title">
             <a class="coll__ico coll__icolink" href="{% url 'canon' %}#{{ c.slug }}"
@@ -1917,21 +1919,23 @@ window.CBToast = (function(){
   var dot = cf.querySelector('[data-cf-dot]');
   var hideDone = cf.querySelector('[data-cf-hidecompleted]');
   var clearBtn = cf.querySelector('[data-cf-clear]');
+  var almostDoneEl = cf.querySelector('[data-cf-almostdone]');
 
   var sortMode = 'alpha', sortDir = 'asc';
-  var selDecades = new Set(), hideCompleted = false;
+  var selDecades = new Set(), hideCompleted = false, almostDone = false;
 
   function decadesOf(card){ return (card.getAttribute('data-decades') || '').split(/\s+/).filter(Boolean); }
   function num(card, attr){ return parseInt(card.getAttribute(attr), 10) || 0; }
-  function anyActive(){ return selDecades.size || hideCompleted; }
+  function anyActive(){ return selDecades.size || hideCompleted || almostDone; }
   function cmp(a, b){
     // the spine List is always pinned first, whatever the sort.
     var as = a.hasAttribute('data-spine'), bs = b.hasAttribute('data-spine');
     if (as !== bs) return as ? -1 : 1;
-    if (sortMode === 'decade'){
-      var r = (sortDir === 'asc')
-        ? num(a, 'data-min-year') - num(b, 'data-min-year')
-        : num(b, 'data-max-year') - num(a, 'data-max-year');
+    // "Release Date" = avg release year of the collection's films; "Add Date" =
+    // when the collection was added to CineBrats (Collection.created_at, unix secs).
+    if (sortMode === 'release' || sortMode === 'added'){
+      var attr = sortMode === 'release' ? 'data-avg-year' : 'data-created';
+      var r = (sortDir === 'asc') ? num(a, attr) - num(b, attr) : num(b, attr) - num(a, attr);
       return r || (a.getAttribute('data-sort-name') || '').localeCompare(b.getAttribute('data-sort-name') || '');
     }
     var c = (a.getAttribute('data-sort-name') || '').localeCompare(b.getAttribute('data-sort-name') || '');
@@ -2008,6 +2012,7 @@ window.CBToast = (function(){
     cards.forEach(function(card){
       var ok = true;
       if (selDecades.size) ok = decadesOf(card).some(function(d){ return selDecades.has(d); });
+      if (ok && almostDone && num(card, 'data-remaining') !== 1) ok = false;
       if (ok && hideCompleted && card.getAttribute('data-completed') === '1') ok = false;
       card.classList.toggle('is-filtered-out', !ok);
     });
@@ -2047,10 +2052,12 @@ window.CBToast = (function(){
     apply();
   });
   if (hideDone) hideDone.addEventListener('change', function(){ hideCompleted = hideDone.checked; apply(); });
+  if (almostDoneEl) almostDoneEl.addEventListener('change', function(){ almostDone = almostDoneEl.checked; apply(); });
   if (clearBtn) clearBtn.addEventListener('click', function(){
-    selDecades.clear(); hideCompleted = false;
+    selDecades.clear(); hideCompleted = false; almostDone = false;
     cf.querySelectorAll('.cfilter__chip.is-on').forEach(function(c){ c.classList.remove('is-on'); });
     if (hideDone) hideDone.checked = false;
+    if (almostDoneEl) almostDoneEl.checked = false;
     apply();
   });
 

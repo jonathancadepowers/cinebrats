@@ -41,8 +41,21 @@ class TestCanonCollectionFilter:
         # per-collection filter/sort data is stamped on each card
         assert "data-sort-name=" in body
         assert "data-min-year=" in body
+        # data for the Release Date / Add Date sorts + the Almost-completed filter
+        assert "data-avg-year=" in body
+        assert "data-created=" in body
+        assert "data-remaining=" in body
         # the director filter was removed
         assert "data-cf-directors" not in body
+
+    def test_panel_has_release_add_date_sorts_and_almost_completed(self, member_client):
+        lens = LensFactory(slug="auteurs", name="Auteurs")
+        for i in range(5):
+            _auteur_collection(lens, f"Person {i}")
+        body = member_client.get(reverse("canon")).content.decode()
+        assert 'data-val="release"' in body  # Release Date sort option
+        assert 'data-val="added"' in body  # Add Date sort option
+        assert "data-cf-almostdone" in body  # Almost-completed filter toggle
 
     def test_empty_state_markup_present_per_lens(self, member_client):
         # Each Lens box carries a hidden empty-state (shown client-side when a
