@@ -1,6 +1,7 @@
 # Fast checks on staged files at commit time.
-#   Install the git hook once:  pre-commit install
-#   Run against everything:      pre-commit run --all-files
+#   Install the commit hook once:  pre-commit install
+#   Install the pre-push hook once: pre-commit install --hook-type pre-push
+#   Run against everything:         pre-commit run --all-files
 minimum_pre_commit_version: "3.5.0"
 
 repos:
@@ -15,6 +16,22 @@ repos:
     rev: v1.36.4
     hooks:
       - id: djlint-django       # Django template lint
+
+  # Deploy safety: block a push to the Heroku remote while an AI collection
+  # build is running on prod (a deploy restarts the web dyno and kills it).
+  # Enforces /deploy's active-builds check at push time so a raw `git push
+  # heroku` can't bypass it. Only fires on the heroku remote; override with
+  # `git push --no-verify`. Requires: pre-commit install --hook-type pre-push
+  - repo: local
+    hooks:
+      - id: no-deploy-during-build
+        name: Block Heroku deploy while an AI build is running
+        entry: scripts/pre_push_active_builds.sh
+        language: script
+        stages: [pre-push]
+        always_run: true
+        pass_filenames: false
+        verbose: true
 
 # Dependency CVEs (pip-audit) and secret scanning are handled on-demand by Qlty
 # (osv-scanner / trivy / trufflehog) and in CI, not on every commit. Run manually:

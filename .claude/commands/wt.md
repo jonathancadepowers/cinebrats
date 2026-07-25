@@ -57,6 +57,11 @@ fail here — `requirements-dev.txt` pins versions the clean index can't fetch).
 - Verify: `"$here/.venv/bin/python" -c "import django, pytest"` — must succeed.
 - **Only if** you're deliberately changing dependencies on this branch: replace the
   symlink with a real venv (`rm "$here/.venv"; python3 -m venv "$here/.venv"; "$here/.venv/bin/pip" install -r "$here/requirements.txt" -r "$here/requirements-dev.txt"`) so the two don't share site-packages.
+- **Install the git hooks** (idempotent; worktrees share the common `.git/hooks`):
+  `cd "$here" && "$here/.venv/bin/pre-commit" install && "$here/.venv/bin/pre-commit" install --hook-type pre-push`.
+  The `pre-push` hook (`scripts/pre_push_active_builds.sh`) refuses a push to the
+  `heroku` remote while an AI collection build is running on prod — so a deploy
+  can't restart the dyno and kill it.
 
 ## Step 4 — Give this worktree its OWN Postgres database
 
