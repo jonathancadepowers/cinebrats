@@ -30,6 +30,11 @@
                 {% for e in form.order.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
               </div>
             </div>
+            <div class="mb-3 form-check">
+              {{ form.hidden }}
+              <label class="form-check-label" for="{{ form.hidden.id_for_label }}">Hidden <span class="text-secondary fw-normal">— keep this Q/A but don't show it on the public /guide page</span></label>
+              {% for e in form.hidden.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
             <div class="mb-3">
               <label class="form-label" for="{{ form.icon.id_for_label }}">Icon <span class="text-secondary fw-normal">— inline SVG, shown before the question</span></label>
               <div class="d-flex gap-2 align-items-start">

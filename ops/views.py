@@ -26,6 +26,10 @@ class FaqListView(ListView):
     template_name = "faq.html"
     context_object_name = "faqs"
 
+    def get_queryset(self):
+        # hidden entries stay in the DB/admin but never render on /guide
+        return super().get_queryset().filter(hidden=False)
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         # Substitute live catalog figures into any FAQ answer that references

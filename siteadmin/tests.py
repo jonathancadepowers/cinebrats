@@ -55,3 +55,37 @@ class GuideAdminTests(TestCase):
         c = Client()
         c.force_login(member)
         self.assertEqual(c.get("/admin/guide/").status_code, 302)  # redirected away
+
+
+class GuideHiddenTests(TestCase):
+    """A Q/A marked hidden stays in the DB/admin but drops off public /guide."""
+
+    def test_hidden_faq_excluded_from_public_guide(self):
+        Faq.objects.create(question="Visible question", answer="A", order=1)
+        Faq.objects.create(question="Secret question", answer="A", order=2, hidden=True)
+        body = Client().get("/guide/").content.decode()  # /guide is public
+        assert "Visible question" in body
+        assert "Secret question" not in body
+
+    def test_admin_can_toggle_hidden(self):
+        staff = U.objects.create_user(email="h@example.com", password="x")
+        staff.is_staff = True
+        staff.is_active = True
+        staff.save()
+        c = Client()
+        c.force_login(staff)
+        faq = Faq.objects.create(question="Toggle me", answer="A", order=1)
+        # check the box → hidden
+        c.post(
+            f"/admin/guide/{faq.pk}/",
+            {"question": "Toggle me", "order": 1, "answer": "A", "hidden": "on"},
+        )
+        faq.refresh_from_db()
+        assert faq.hidden is True
+        # omit the box → visible again
+        c.post(
+            f"/admin/guide/{faq.pk}/",
+            {"question": "Toggle me", "order": 1, "answer": "A"},
+        )
+        faq.refresh_from_db()
+        assert faq.hidden is False

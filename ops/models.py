@@ -151,6 +151,9 @@ class Faq(models.Model):
     # Stable permalink anchor: /guide/#<slug>. Auto-minted from the question on
     # create, never regenerated (so shared links stay valid if the wording tweaks).
     slug = models.SlugField(max_length=60, unique=True, null=True, blank=True)
+    # When True, the entry is kept in the DB (and the admin) but not shown on the
+    # public /guide page — a soft, reversible way to pull a Q/A without deleting it.
+    hidden = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["order", "id"]

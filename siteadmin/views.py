@@ -1362,10 +1362,11 @@ def hero_image_delete(request, pk):
 class FaqForm(forms.ModelForm):
     class Meta:
         model = Faq
-        fields = ["question", "order", "icon", "answer"]
+        fields = ["question", "order", "hidden", "icon", "answer"]
         widgets = {
             "question": forms.TextInput(attrs={"class": "form-control"}),
             "order": forms.NumberInput(attrs={"class": "form-control"}),
+            "hidden": forms.CheckboxInput(attrs={"class": "form-check-input"}),
             "icon": forms.Textarea(
                 attrs={
                     "class": "form-control font-monospace",

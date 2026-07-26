@@ -26,7 +26,7 @@
           {% for faq in faqs %}
           <tr>
             <td class="text-secondary font-monospace">{{ faq.order }}</td>
-            <td><a href="{% url 'siteadmin:faq_edit' faq.pk %}" class="text-decoration-none fw-semibold">{{ faq.question }}</a></td>
+            <td><a href="{% url 'siteadmin:faq_edit' faq.pk %}" class="text-decoration-none fw-semibold">{{ faq.question }}</a>{% if faq.hidden %} <span class="badge bg-secondary-subtle text-secondary-emphasis border ms-1">Hidden</span>{% endif %}</td>
             <td class="text-end">
               <div class="d-inline-flex gap-2">
                 <a href="{% url 'siteadmin:faq_edit' faq.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
