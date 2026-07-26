@@ -22,6 +22,23 @@
      exact same container /canon uses */
   .prof__name{font-size:clamp(2.2rem,6vw,3.4rem);font-weight:800;line-height:1.02;
     letter-spacing:-.02em;margin:0}
+  /* owner-only Share control (below the name) */
+  .prof-share{position:relative;display:inline-block;margin:1rem 0 0}
+  .prof-share__btn{display:inline-flex;align-items:center;gap:.5rem;cursor:pointer;
+    font-family:var(--mono);font-size:.72rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+    background:var(--ink);color:var(--canvas);border:1px solid var(--ink);border-radius:99px;
+    padding:.5rem .95rem;transition:opacity .13s}
+  .prof-share__btn:hover{opacity:.9}
+  .prof-share__btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .prof-share__btn svg{width:15px;height:15px;flex:0 0 auto}
+  .prof-share__menu{position:absolute;left:0;top:calc(100% + .45rem);z-index:30;min-width:210px;
+    background:var(--panel);border:1px solid var(--faint);border-radius:8px;padding:.35rem;
+    box-shadow:0 12px 30px rgba(0,0,0,.16);display:flex;flex-direction:column}
+  .prof-share__menu[hidden]{display:none}
+  .prof-share__menu > *{display:block;text-align:left;width:100%;box-sizing:border-box;
+    font-family:var(--mono);font-size:.78rem;letter-spacing:.02em;color:var(--ink);
+    background:none;border:0;padding:.55rem .7rem;border-radius:5px;cursor:pointer;text-decoration:none}
+  .prof-share__menu > *:hover,.prof-share__menu > *:focus-visible{background:rgba(26,23,18,.06);outline:none}
 
   /* top area: a left block (metrics stacked over the goal tiles) beside the
      shaded aesthetic box on the right */
@@ -394,6 +411,23 @@
   <span class="pagetag">{{ display_name }}</span>
   <h1 class="prof__name">{{ profile_header }}</h1>
 
+  {% if is_owner and not profile_user.profile_private %}
+  <div class="prof-share" data-share
+       data-share-url="{{ request.scheme }}://{{ request.get_host }}{% url 'profile' handle %}"
+       data-share-msg="I've seen {{ pct|floatformat:0 }}% of the CineBrats canon. Beat me:">
+    <button type="button" class="prof-share__btn" data-share-toggle aria-haspopup="menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+      Share my profile
+    </button>
+    <div class="prof-share__menu" data-share-menu role="menu" hidden>
+      <button type="button" role="menuitem" data-share-native hidden>Share…</button>
+      <button type="button" role="menuitem" data-share-copy>Copy link</button>
+      <a role="menuitem" href="{% url 'profile_card' handle %}" download="cinebrats-{{ handle }}.png" data-share-download>Download score card</a>
+    </div>
+  </div>
+  {% endif %}
+
   <div class="prof__top" id="live-top">
     <div class="prof__left">
       <div class="prof__metrics">
@@ -695,6 +729,49 @@
 
 {% block scripts %}
 {% include 'partials/_film_modal_js.html' %}
+
+<script>
+// Owner-only Share control. Lives outside the #live-top swap region, so direct
+// listeners survive a log/unlog refresh. Copy link / download card / native share.
+(function(){
+  var box = document.querySelector('[data-share]');
+  if (!box) return;
+  var btn = box.querySelector('[data-share-toggle]');
+  var menu = box.querySelector('[data-share-menu]');
+  var url = box.getAttribute('data-share-url');
+  var msg = box.getAttribute('data-share-msg');
+  var nativeBtn = box.querySelector('[data-share-native]');
+  var copyBtn = box.querySelector('[data-share-copy]');
+  var dlBtn = box.querySelector('[data-share-download]');
+  if (navigator.share && nativeBtn) nativeBtn.hidden = false;
+  function toast(m){ if (window.CBToast) window.CBToast(m, '', '', 'add'); }
+  function open(v){ menu.hidden = !v; btn.setAttribute('aria-expanded', v ? 'true' : 'false'); }
+  btn.addEventListener('click', function(e){ e.stopPropagation(); open(menu.hidden); });
+  menu.addEventListener('click', function(e){ e.stopPropagation(); });
+  document.addEventListener('click', function(){ open(false); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') open(false); });
+  copyBtn.addEventListener('click', function(){
+    var text = msg + ' ' + url;
+    function ok(){ toast('Link copied.'); }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(ok, fallback);
+    } else { fallback(); }
+    function fallback(){
+      var t = document.createElement('textarea');
+      t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); ok(); } catch (e) {}
+      t.remove();
+    }
+    open(false);
+  });
+  if (nativeBtn) nativeBtn.addEventListener('click', function(){
+    if (navigator.share) navigator.share({ title: 'CineBrats', text: msg, url: url }).catch(function(){});
+    open(false);
+  });
+  if (dlBtn) dlBtn.addEventListener('click', function(){ open(false); });
+})();
+</script>
 
 <script>
   // Score timeline "Load more" — delegated so a swapped-in button (after the

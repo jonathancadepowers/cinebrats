@@ -59,6 +59,32 @@ class TestProfileOG:
 
 
 @pytest.mark.django_db
+class TestShareControl:
+    # Assert on the button's visible label — it appears only in the gated markup,
+    # not in the always-rendered share <script> (which references the selectors).
+    LABEL = "Share my profile"
+
+    def test_owner_public_sees_share(self, client):
+        u = UserFactory(profile_slug="sharer", profile_private=False)
+        client.force_login(u)
+        body = client.get(f"/{u.profile_slug}/").content.decode()
+        assert self.LABEL in body
+        assert 'download="cinebrats-sharer.png"' in body  # the download link
+
+    def test_non_owner_has_no_share(self, client):
+        owner = UserFactory(profile_slug="owner1", profile_private=False)
+        client.force_login(UserFactory())
+        body = client.get(f"/{owner.profile_slug}/").content.decode()
+        assert self.LABEL not in body
+
+    def test_owner_private_has_no_share(self, client):
+        u = UserFactory(profile_slug="privo", profile_private=True)
+        client.force_login(u)
+        body = client.get(f"/{u.profile_slug}/").content.decode()
+        assert self.LABEL not in body
+
+
+@pytest.mark.django_db
 class TestPrivacyToggle:
     def test_toggle_sets_private(self, client):
         u = UserFactory(profile_private=False, first_name="Sam")
