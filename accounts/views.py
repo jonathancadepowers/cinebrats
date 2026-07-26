@@ -1,16 +1,17 @@
 import json
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 
 from allauth.socialaccount.models import SocialAccount
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.db.models import Avg, Count, Max
-from django.http import JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -20,6 +21,7 @@ from django.views.generic import TemplateView
 from django_countries import countries
 
 from accounts import avatars
+from accounts.card import render_card
 from accounts.models import (
     IMDB_NAME_ID_RE,
     LETTERBOXD_USERNAME_RE,
@@ -37,6 +39,7 @@ from catalog.tmdb import (
     search_movie,
     search_person,
 )
+from scoring.models import UserScore
 from scoring.scoring import (
     catalog_index,
     catalog_stats,
@@ -326,6 +329,9 @@ class ProfileView(TemplateView):
         ctx = super().get_context_data(**kwargs)
         User = get_user_model()
         profile = get_object_or_404(User, profile_slug=self.kwargs["slug"])
+        # A private profile is visible only to its owner; everyone else 404s.
+        if profile.profile_private and self.request.user.pk != profile.pk:
+            raise Http404()
         # onboarding step 3 -> 4: owner reaches their own profile for the first time
         # (state 4 = the same "explore" toast, now closeable via an X)
         if (
@@ -797,6 +803,8 @@ def profile_timeline(request, slug):
 
     User = get_user_model()
     profile = get_object_or_404(User, profile_slug=slug)
+    if profile.profile_private and request.user.pk != profile.pk:
+        raise Http404()
     try:
         page = int(request.GET.get("page") or 1)
     except (TypeError, ValueError):
@@ -806,6 +814,80 @@ def profile_timeline(request, slug):
     for r in rows:
         r["when"] = date_filter(r["when"], "M j, Y")
     return JsonResponse({"rows": rows, "has_more": has_more, "page": page})
+
+
+def _card_data(profile):
+    """The figures the shareable score card shows — mirrors the profile page so
+    the card and the page never disagree."""
+    score, score_pct = user_score(profile)
+    top_pct, _ahead, tier_label = percentile_and_tier(profile, score)
+    seen_ids = set(
+        UserFilm.objects.filter(user=profile)
+        .exclude(film__orphaned_via_campaign=True)
+        .values_list("film_id", flat=True)
+    )
+    # decade coverage (same computation as ProfileView, condensed to pct only)
+    film_years = dict(
+        Film.objects.filter(orphaned_via_campaign=False).values_list(
+            "id", "release_date__year"
+        )
+    )
+    total_by_decade = Counter((y // 10) * 10 for y in film_years.values() if y)
+    seen_by_decade = Counter(
+        (film_years[fid] // 10) * 10 for fid in seen_ids if film_years.get(fid)
+    )
+    decades = []
+    if total_by_decade:
+        end = (timezone.now().year // 10) * 10
+        for dec in range(min(total_by_decade), end + 1, 10):
+            total = total_by_decade.get(dec, 0)
+            decades.append(
+                {
+                    "pct": round(100 * seen_by_decade.get(dec, 0) / total)
+                    if total
+                    else None
+                }
+            )
+    # collections fully seen (same rule as the profile: all members in seen_ids)
+    members_by_col = defaultdict(set)
+    for fid, cid in CollectionFilm.objects.values_list("film_id", "collection_id"):
+        members_by_col[cid].add(fid)
+    completed = sum(1 for ids in members_by_col.values() if ids and ids <= seen_ids)
+    return {
+        "name": profile.get_full_name() or profile.first_name or profile.profile_slug,
+        "tier": tier_label or "",
+        "score": fmt_points(score),
+        "pct": round(score_pct),
+        "films": len(seen_ids),
+        "collections": completed,
+        "top_pct": top_pct,
+        "slug": profile.profile_slug,
+        "decades": decades,
+    }
+
+
+@require_GET
+def profile_card(request, slug):
+    """PNG score card for a profile's OG:image + the Share/download flow. Private
+    profiles 404 for non-owners. Cached by the owner's score version, so it
+    refreshes whenever their score changes but is otherwise free to serve."""
+    User = get_user_model()
+    profile = get_object_or_404(User, profile_slug=slug)
+    if profile.profile_private and request.user.pk != profile.pk:
+        raise Http404()
+    ver = (
+        UserScore.objects.filter(user=profile)
+        .values_list("updated_at", flat=True)
+        .first()
+    )
+    key = f"pcard:{profile.pk}:{ver.timestamp() if ver else 0}"
+    png = cache.get(key)
+    if png is None:
+        png = render_card(_card_data(profile))
+        cache.set(key, png, 60 * 60 * 24 * 7)  # a week (key changes when score does)
+    resp = HttpResponse(png, content_type="image/png")
+    resp["Cache-Control"] = "public, max-age=86400"
+    return resp
 
 
 # --- "About Me" settings ----------------------------------------------------
@@ -1002,8 +1084,16 @@ def account_settings(request):
             chosen_avatar = request.POST.get("avatar", "")
             if avatars.is_valid(chosen_avatar):
                 user.avatar = chosen_avatar
+            # Privacy: a checkbox; present in POST → private, absent → public.
+            user.profile_private = bool(request.POST.get("profile_private"))
             user.save(
-                update_fields=["first_name", "last_name", "profile_header", "avatar"]
+                update_fields=[
+                    "first_name",
+                    "last_name",
+                    "profile_header",
+                    "avatar",
+                    "profile_private",
+                ]
             )
             about_ok = _save_about(request, user, silent=True)
             _save_questions(request, user, silent=True)

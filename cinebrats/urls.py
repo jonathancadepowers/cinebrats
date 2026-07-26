@@ -33,6 +33,7 @@ from accounts.views import (
     onboarding_dismiss,
     person_imdb,
     person_search,
+    profile_card,
     profile_timeline,
     tracking_group_feed,
 )
@@ -147,6 +148,10 @@ urlpatterns = [
     path("admin/", include("siteadmin.urls")),
     path("accounts/", include("allauth.urls")),
     path("django-admin/", admin.site.urls),
+    # Shareable score card (OG:image). Two segments, so it wins over the
+    # single-segment profile catch-all below regardless of order — kept above it
+    # for clarity.
+    path("<slug:slug>/card.png", profile_card, name="profile_card"),
     # Public profile at /<slug>. MUST stay last: it's a root-level catch-all,
     # so every named route above wins first. Reserved slugs (accounts.models
     # .RESERVED_SLUGS) are never auto-assigned, so a user can't claim one.

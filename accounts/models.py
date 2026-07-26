@@ -164,6 +164,10 @@ class User(AbstractUser):
     # Whether the user participates in Goals. When off, /canon and the profile
     # hide all goals UI/data for this user.
     goals_enabled = models.BooleanField(default=True)
+    # Public by default. When True, the public profile (/<slug>), its shareable
+    # score card, and its OG unfurl are visible only to the owner — everyone
+    # else gets a 404.
+    profile_private = models.BooleanField(default=False)
     # New-user onboarding progress. An integer state, 0–5 only. A freshly
     # created user starts at 1 (the first onboarding step). Steps: 1 rank films,
     # 2 set goals, 3 explore (profile/settings toast), 4 same toast but closeable

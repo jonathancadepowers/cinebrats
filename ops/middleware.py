@@ -51,7 +51,7 @@ class LoginRequiredMiddleware:
     # profile timeline's "load more" endpoint that a public profile page calls,
     # and the Guide — which carries the privacy policy / terms / legal notices
     # that must be publicly reachable, e.g. for Google/Apple sign-in compliance).
-    PUBLIC_URL_NAMES = {"home", "profile", "profile_timeline", "guide"}
+    PUBLIC_URL_NAMES = {"home", "profile", "profile_timeline", "profile_card", "guide"}
     # path prefixes anonymous users may reach (auth flows + assets).
     PUBLIC_PREFIXES = ("/accounts/", "/static/", "/media/", "/.well-known/")
 

@@ -71,6 +71,9 @@
     text-transform:uppercase;letter-spacing:.15em;color:var(--ink-2)}
   .set-sub__desc{margin:.5rem 0 1rem;font-size:.86rem;line-height:1.5;color:var(--ink-2)}
   .set-sub__h + .set-form{margin-top:.9rem}
+  .set-toggle{display:inline-flex;align-items:center;gap:.6rem;cursor:pointer;
+    font-size:.95rem;color:var(--ink)}
+  .set-toggle input{width:1.05rem;height:1.05rem;flex:0 0 auto;accent-color:var(--accent);cursor:pointer}
 
   /* settings table — one row per setting (name + description | control) */
   .set-table{width:100%;border-collapse:collapse}
@@ -387,6 +390,16 @@
                        placeholder="{{ profile_header_default }}" data-header-input>
                 <span class="set-count" data-header-count>0 / {{ profile_header_max }}</span>
               </div>
+            </div>
+          </div>
+
+          <div class="set-sub">
+            <h3 class="set-sub__h">Privacy</h3>
+            <div class="set-form">
+              <label class="set-toggle">
+                <input type="checkbox" name="profile_private" {% if user.profile_private %}checked{% endif %}>
+                <span>Make my profile private</span>
+              </label>
             </div>
           </div>
 
