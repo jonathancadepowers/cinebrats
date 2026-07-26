@@ -263,6 +263,35 @@
       .credit,.reel{display:none}
       body{overflow:auto}
     }
+
+    /* ---- phones (standard project breakpoint) — tighten padding, scale the
+       hero type down, make CTAs full-width & comfortably tappable, and fit the
+       pitch modal to the viewport. Desktop (>=641px) is untouched. ---- */
+    @media (max-width:640px){
+      .stage{min-height:100svh;height:auto}
+      .frame{flex:0 0 38svh}
+      .panel{padding:1.6rem 1.25rem 2.2rem}
+      .panel h1{font-size:1.9rem;margin-top:0}
+      .panel .sub{font-size:1.02rem}
+      /* full-width, comfortably tappable sign-in buttons */
+      .cta{max-width:none}
+      .btn{padding:.95rem 1.15rem;font-size:1rem}
+
+      /* pitch modal: near-full-width, capped height, reduced padding */
+      .pitch{padding:.75rem}
+      .pitch__card{max-width:none;max-height:calc(100svh - 1.5rem);
+        padding:1.5rem 1.15rem}
+      .pitch__title{font-size:1.35rem}
+      .pitch__lead{font-size:.92rem}
+      .pstage__box{width:5.6rem}
+      .pitch__btn{padding:.9rem 1rem;font-size:.95rem}
+    }
+    @media (max-width:400px){
+      .panel h1{font-size:1.7rem}
+      .pstage__deck{gap:.32rem}
+      .pstep__chip{padding:.5rem .55rem;letter-spacing:.08em}
+      .pstep__t{padding:.5rem .6rem;font-size:.82rem}
+    }
     @media (prefers-reduced-motion:reduce){*{animation:none!important}
       .pitch,.pitch__card{transition:opacity .01s linear}}
   </style>

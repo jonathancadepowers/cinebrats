@@ -1,5 +1,6 @@
-"""Guide moved from the navbar to a fixed ? button (bottom-right); a new
-Community link takes its navbar slot."""
+"""The Guide link occupies the navbar slot (replacing Community); the fixed
+? guide fab has been removed from every page. The Community page itself still
+exists and is directly reachable — it's just no longer linked from the navbar."""
 
 import pytest
 from django.urls import reverse
@@ -7,24 +8,27 @@ from django.urls import reverse
 
 @pytest.mark.django_db
 class TestNavAndGuideFab:
-    def test_navbar_swaps_guide_for_community(self, member_client):
+    def test_navbar_has_guide_not_community(self, member_client):
         body = member_client.get(reverse("canon")).content.decode()
-        # Community is now in the navbar, linking to its page
-        assert 'href="/community/"' in body
-        assert "Community" in body
-        # the fixed Guide (?) button is present and points at the guide
-        assert 'class="guidefab"' in body
+        # Guide now occupies the navbar slot, linking to the guide page
         assert 'href="/guide/"' in body
+        assert 'data-umami-event="nav-guide"' in body
+        # Community is no longer in the navbar
+        assert 'data-umami-event="nav-community"' not in body
+        assert 'href="/community/"' not in body
 
-    def test_guide_fab_hidden_on_guide_and_home(self, member_client):
-        # no self-link on the guide itself
+    def test_guide_fab_removed_everywhere(self, member_client):
+        # the fixed ? fab is gone from a normal member page...
+        canon = member_client.get(reverse("canon")).content.decode()
+        assert 'class="guidefab"' not in canon
+        # ...and remains absent on the guide page and member home
         guide = member_client.get(reverse("guide")).content.decode()
         assert 'class="guidefab"' not in guide
-        # and hidden on the member home page (an explicit exclusion)
         home = member_client.get(reverse("member_home")).content.decode()
         assert 'class="guidefab"' not in home
 
-    def test_community_page_renders(self, member_client):
+    def test_community_page_still_reachable(self, member_client):
+        # de-linked from the nav, but the page itself is untouched
         resp = member_client.get(reverse("community"))
         assert resp.status_code == 200
         assert "Community" in resp.content.decode()

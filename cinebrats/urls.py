@@ -34,6 +34,7 @@ from accounts.views import (
     person_imdb,
     person_search,
     profile_card,
+    profile_card_instagram,
     profile_timeline,
     tracking_group_feed,
 )
@@ -152,6 +153,11 @@ urlpatterns = [
     # single-segment profile catch-all below regardless of order — kept above it
     # for clarity.
     path("<slug:slug>/card.png", profile_card, name="profile_card"),
+    path(
+        "<slug:slug>/card-instagram.png",
+        profile_card_instagram,
+        name="profile_card_instagram",
+    ),
     # Public profile at /<slug>. MUST stay last: it's a root-level catch-all,
     # so every named route above wins first. Reserved slugs (accounts.models
     # .RESERVED_SLUGS) are never auto-assigned, so a user can't claim one.

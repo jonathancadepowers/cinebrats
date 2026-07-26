@@ -21,7 +21,7 @@ from django.views.generic import TemplateView
 from django_countries import countries
 
 from accounts import avatars
-from accounts.card import render_card
+from accounts.card import render_card, render_instagram_card
 from accounts.models import (
     IMDB_NAME_ID_RE,
     LETTERBOXD_USERNAME_RE,
@@ -44,7 +44,6 @@ from scoring.scoring import (
     catalog_index,
     catalog_stats,
     fmt_points,
-    percentile_and_tier,
     user_score,
 )
 from scoring.timeline import user_timeline
@@ -345,8 +344,6 @@ class ProfileView(TemplateView):
         score, score_pct = user_score(profile)  # score_pct: % of catalog max
         stats = catalog_stats()
         max_score = stats["max_score"]
-        # standing among all members (percentile + named tier), from the cache
-        tier_top_pct, tier_ahead_pct, tier_label = percentile_and_tier(profile, score)
         # Campaign-orphaned films are out of the canon — excluded from every
         # count/surface on the profile (heatmap, watched grid, completion checks).
         seen_ids = set(
@@ -577,11 +574,13 @@ class ProfileView(TemplateView):
                 "score": fmt_points(score),
                 "max_score": fmt_points(max_score),
                 "pct": score_pct,  # score as % of the catalog maximum
-                "tier_label": tier_label,
-                "tier_top_pct": tier_top_pct,
-                "tier_ahead_pct": tier_ahead_pct,
                 "films_count": len(seen_ids),
                 "canon_film_count": stats["film_count"],  # total films in the canon
+                "canon_films_pct": (  # films seen as % of the whole canon
+                    round(100 * len(seen_ids) / stats["film_count"])
+                    if stats["film_count"]
+                    else None
+                ),
                 "collections_completed": completed,
                 "collection_count": stats["collection_count"],  # total collections
                 "decade_coverage": decade_coverage,
@@ -820,7 +819,6 @@ def _card_data(profile):
     """The figures the shareable score card shows — mirrors the profile page so
     the card and the page never disagree."""
     score, score_pct = user_score(profile)
-    top_pct, _ahead, tier_label = percentile_and_tier(profile, score)
     seen_ids = set(
         UserFilm.objects.filter(user=profile)
         .exclude(film__orphaned_via_campaign=True)
@@ -855,12 +853,10 @@ def _card_data(profile):
     completed = sum(1 for ids in members_by_col.values() if ids and ids <= seen_ids)
     return {
         "name": profile.get_full_name() or profile.first_name or profile.profile_slug,
-        "tier": tier_label or "",
         "score": fmt_points(score),
         "pct": round(score_pct),
         "films": len(seen_ids),
         "collections": completed,
-        "top_pct": top_pct,
         "slug": profile.profile_slug,
         "decades": decades,
     }
@@ -884,6 +880,48 @@ def profile_card(request, slug):
     png = cache.get(key)
     if png is None:
         png = render_card(_card_data(profile))
+        cache.set(key, png, 60 * 60 * 24 * 7)  # a week (key changes when score does)
+    resp = HttpResponse(png, content_type="image/png")
+    resp["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
+def _instagram_card_data(profile):
+    """Figures for the Instagram share card — mirrors the profile's film/score
+    counts so the card never disagrees with the page."""
+    score, _pct = user_score(profile)
+    seen = (
+        UserFilm.objects.filter(user=profile)
+        .exclude(film__orphaned_via_campaign=True)
+        .values_list("film_id", flat=True)
+        .distinct()
+        .count()
+    )
+    return {
+        "films": seen,
+        "canon_total": catalog_stats()["film_count"],
+        "score": fmt_points(score),
+        "slug": profile.profile_slug,
+    }
+
+
+@require_GET
+def profile_card_instagram(request, slug):
+    """Portrait 1080x1350 Instagram share card. Private profiles 404 for
+    non-owners. Cached by the owner's score version, like the OG card."""
+    User = get_user_model()
+    profile = get_object_or_404(User, profile_slug=slug)
+    if profile.profile_private and request.user.pk != profile.pk:
+        raise Http404()
+    ver = (
+        UserScore.objects.filter(user=profile)
+        .values_list("updated_at", flat=True)
+        .first()
+    )
+    key = f"igcard:{profile.pk}:{ver.timestamp() if ver else 0}"
+    png = cache.get(key)
+    if png is None:
+        png = render_instagram_card(_instagram_card_data(profile))
         cache.set(key, png, 60 * 60 * 24 * 7)  # a week (key changes when score does)
     resp = HttpResponse(png, content_type="image/png")
     resp["Cache-Control"] = "public, max-age=86400"

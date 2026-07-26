@@ -87,8 +87,8 @@ class TestConfigManifest:
 
         from ops.models import Setting
 
-        Setting.objects.filter(key="cinephilia_tiers").delete()
-        with pytest.raises(CommandError, match="cinephilia_tiers"):
+        Setting.objects.filter(key="campaign_votes_required").delete()
+        with pytest.raises(CommandError, match="campaign_votes_required"):
             call_command("check_config", "--check", stdout=io.StringIO())
 
     def test_blank_llm_key_is_env_and_never_fails_gate(self):

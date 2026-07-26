@@ -48,7 +48,6 @@ REQUIRED_SETTINGS = (
     "campaign_voting_window_days",
     "campaign_max_active_per_collection",
     "campaign_max_active_per_user",
-    "cinephilia_tiers",
 )
 
 # Settings the app reads but that degrade gracefully to a code-level fallback, so

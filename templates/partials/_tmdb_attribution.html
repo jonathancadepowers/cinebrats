@@ -21,4 +21,10 @@
   /* optical nudge: the text's x-height band reads slightly high against the
      taller logo mark when both boxes are center-aligned — drop it a hair. */
   .tmdb-attr__txt{position:relative;top:.5px}
+  /* Phones: allow the attribution to take a full row and wrap its disclaimer
+     text (paired with the .footbar wrap in _site_footer). <=640px only. */
+  @media (max-width:640px){
+    .tmdb-attr{flex:1 1 100%;white-space:normal;align-items:flex-start}
+    .tmdb-attr__txt{white-space:normal;top:0}
+  }
 </style>

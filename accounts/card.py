@@ -57,7 +57,7 @@ def _tracked_width(draw, text, font, tracking):
 
 
 def render_card(data: dict) -> bytes:
-    """data: name, tier, score, pct (int %), films, collections, top_pct (int|None),
+    """data: name, score, pct (int %), films, collections,
     slug, decades (list of {'pct': int|None})."""
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
@@ -82,13 +82,12 @@ def render_card(data: dict) -> bytes:
     d.text((cx, cy - 2), initial, font=_archivo(38, "Bold"), fill=CANVAS, anchor="mm")
 
     # --- identity block -----------------------------------------------------
-    _tracked(d, (PAD, 170), data["tier"].upper(), _mono(27, True), ACCENT, 4)
     name = data["name"].upper()
     name_font = _archivo(72, "ExtraBold")
     # shrink the name to fit if it's long
     while d.textlength(name, font=name_font) > W - 2 * PAD and name_font.size > 40:
         name_font = _archivo(name_font.size - 4, "ExtraBold")
-    d.text((PAD, 200), name, font=name_font, fill=CANVAS, anchor="la")
+    d.text((PAD, 182), name, font=name_font, fill=CANVAS, anchor="la")
 
     # --- score (left) + % of canon (right) ----------------------------------
     base = 405  # shared baseline for the two big figures
@@ -116,8 +115,6 @@ def render_card(data: dict) -> bytes:
         f"{f_n} FILM{'' if f_n == 1 else 'S'} SEEN",
         f"{c_n} COLLECTION{'' if c_n == 1 else 'S'} COMPLETED",
     ]
-    if data.get("top_pct") is not None:
-        bits.append(f"TOP {data['top_pct']}%")
     _tracked(d, (PAD, 476), "   ·   ".join(bits), _mono(22), MUTED, 2)
 
     # --- decades coverage strip ---------------------------------------------
@@ -140,6 +137,121 @@ def render_card(data: dict) -> bytes:
 
     # --- url (bottom) -------------------------------------------------------
     _tracked(d, (PAD, 562), f"cinebrats.com/{data['slug']}", _mono(24, True), CANVAS, 1)
+
+    out = io.BytesIO()
+    img.save(out, format="PNG", optimize=True)
+    return out.getvalue()
+
+
+# --- Instagram share card (portrait 1080x1350) ------------------------------
+# A deliberately simpler, message-forward card for an Instagram feed post: the
+# whole pitch is baked into the image (Instagram can't pre-fill a caption from a
+# web share), so the image alone carries the hook.
+IW, IH = 1080, 1350
+IPAD = 96
+
+
+def _draw_wrapped_rich(d, x, y, tokens, reg, emph, reg_fill, emph_fill, max_w, line_h):
+    """Draw word-wrapped text where each token is ``(word, emphasized?)``.
+    Emphasized words use the ``emph`` font + ``emph_fill``. Returns the y after
+    the last line."""
+    space_w = d.textlength(" ", font=reg)
+    lines, cur, cur_w = [], [], 0.0
+    for word, is_emph in tokens:
+        f = emph if is_emph else reg
+        ww = d.textlength(word, font=f)
+        add = ww if not cur else space_w + ww
+        if cur and cur_w + add > max_w:
+            lines.append(cur)
+            cur, cur_w = [], 0.0
+            add = ww
+        cur.append((word, is_emph))
+        cur_w += add
+    if cur:
+        lines.append(cur)
+    cy = y
+    for line in lines:
+        cx = x
+        for i, (word, is_emph) in enumerate(line):
+            f = emph if is_emph else reg
+            if i:
+                cx += space_w
+            d.text(
+                (cx, cy),
+                word,
+                font=f,
+                fill=emph_fill if is_emph else reg_fill,
+                anchor="la",
+            )
+            cx += d.textlength(word, font=f)
+        cy += line_h
+    return cy
+
+
+def render_instagram_card(data: dict) -> bytes:
+    """data: films (int), canon_total (int), score (str, pre-formatted), slug."""
+    img = Image.new("RGB", (IW, IH), BG)
+    d = ImageDraw.Draw(img)
+
+    # accent left edge
+    d.rectangle([0, 0, 11, IH], fill=ACCENT)
+
+    # --- wordmark (top-left) ------------------------------------------------
+    wm = _archivo(40, "ExtraBold")
+    x = IPAD
+    x += _tracked(d, (x, IPAD), "CINE", wm, CANVAS, 2)
+    x += 3
+    x += _tracked(d, (x, IPAD), "·", wm, ACCENT, 2)
+    x += 3
+    _tracked(d, (x, IPAD), "BRATS", wm, CANVAS, 2)
+
+    max_w = IW - 2 * IPAD
+
+    # --- headline: "I'M A FILM DORK." (period in accent) --------------------
+    head = "I'M A FILM DORK"
+    hf = _archivo(118, "ExtraBold")
+    while d.textlength(head + ".", font=hf) > max_w and hf.size > 60:
+        hf = _archivo(hf.size - 4, "ExtraBold")
+    hy = 505
+    d.text((IPAD, hy), head, font=hf, fill=CANVAS, anchor="la")
+    d.text(
+        (IPAD + d.textlength(head, font=hf), hy), ".", font=hf, fill=ACCENT, anchor="la"
+    )
+
+    # --- body: the pitch, with the figures emphasized in accent -------------
+    reg = _archivo(48, "Medium")
+    emph = _archivo(48, "ExtraBold")
+    tokens = [
+        ("I've", False),
+        ("seen", False),
+        (str(data["films"]), True),
+        ("of", False),
+        ("the", False),
+        (str(data["canon_total"]), True),
+        ("greatest", False),
+        ("films", False),
+        ("of", False),
+        ("all", False),
+        ("time.", False),
+        ("My", False),
+        ("Cinephilia", False),
+        ("Score", False),
+        ("is", False),
+        (f"{data['score']}.", True),
+    ]
+    _draw_wrapped_rich(
+        d, IPAD, hy + 190, tokens, reg, emph, MUTED, CANVAS, max_w, line_h=66
+    )
+
+    # --- url (bottom) -------------------------------------------------------
+    _tracked(
+        d,
+        (IPAD, IH - IPAD - 34),
+        f"cinebrats.com/{data['slug']}",
+        _mono(30, True),
+        CANVAS,
+        1,
+    )
 
     out = io.BytesIO()
     img.save(out, format="PNG", optimize=True)

@@ -6,14 +6,14 @@
 {# Rich link unfurl: pasting a public profile URL expands into the score card. #}
 <meta property="og:type" content="profile">
 <meta property="og:site_name" content="CineBrats">
-<meta property="og:title" content="{{ display_name }} — {{ tier_label }} · {{ pct|floatformat:0 }}% of the CineBrats canon">
+<meta property="og:title" content="{{ display_name }} — {{ pct|floatformat:0 }}% of the CineBrats canon">
 <meta property="og:description" content="{{ score }} Cinephilia Score · {{ films_count }} films seen. See how much of the canon you've seen.">
 <meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{% url 'profile' handle %}">
 <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% url 'profile_card' handle %}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="{{ display_name }} — {{ tier_label }} · {{ pct|floatformat:0 }}% of the CineBrats canon">
+<meta name="twitter:title" content="{{ display_name }} — {{ pct|floatformat:0 }}% of the CineBrats canon">
 <meta name="twitter:description" content="{{ score }} Cinephilia Score · {{ films_count }} films seen.">
 <meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{% url 'profile_card' handle %}">
 {% endif %}
@@ -39,6 +39,10 @@
     font-family:var(--mono);font-size:.78rem;letter-spacing:.02em;color:var(--ink);
     background:none;border:0;padding:.55rem .7rem;border-radius:5px;cursor:pointer;text-decoration:none}
   .prof-share__menu > *:hover,.prof-share__menu > *:focus-visible{background:rgba(26,23,18,.06);outline:none}
+  .prof-share__menu button[data-share-instagram],
+  .prof-share__menu button[data-share-x]{display:flex;align-items:center;gap:.55rem}
+  .prof-share__menu button[data-share-instagram] svg,
+  .prof-share__menu button[data-share-x] svg{width:16px;height:16px;flex:0 0 auto}
 
   /* top area: a left block (metrics stacked over the goal tiles) beside the
      shaded aesthetic box on the right */
@@ -68,13 +72,6 @@
   /* small "of N" suffix (e.g. "139 of 250") */
   .metric__of{font-family:var(--mono);font-size:.72rem;font-weight:400;
     letter-spacing:0;color:var(--ink-2);white-space:nowrap}
-  /* the named standing (e.g. "WELL-VERSED") — the show-off headline, in accent */
-  .metric__tier{font-family:var(--sans);font-size:clamp(1rem,1.85vw,1.3rem);font-weight:800;
-    letter-spacing:-.01em;line-height:1.03;color:var(--accent);text-transform:uppercase;white-space:nowrap;
-    /* same value-block height as the numbers so every label lines up, and
-       center the tier within it so it sits on the same line as the numbers */
-    display:flex;align-items:center;min-height:clamp(1.7rem,3.3vw,2.3rem)}
-  .metric__tier--none{color:var(--ink-2)}
   .metric__label{font-family:var(--mono);font-size:.64rem;
     font-weight:500;text-transform:uppercase;letter-spacing:.15em;color:var(--ink-2)}
 
@@ -126,9 +123,23 @@
     /* stacked: the box flows normally again (no fixed height) */
     .aesthetic{position:static;overflow:visible}
     .prof__top{grid-template-columns:1fr;gap:1.6rem}
-    .prof__metrics{grid-template-columns:1fr;gap:1.7rem}
-    .metric{padding:0}
-    .metric + .metric{border-left:0;border-top:1px solid var(--faint);padding-top:1.7rem}
+    /* two metric columns on a phone (three is too tight): a vertical rule down
+       the middle of each pair, a comfortable gap between rows */
+    .prof__metrics{grid-template-columns:1fr 1fr;column-gap:1rem;row-gap:1.5rem}
+    .metric{padding:0 0 0 1rem;border-left:1px solid var(--faint)}
+    .metric:nth-child(3n+1){padding-left:1rem;border-left:1px solid var(--faint)}
+    .metric:nth-child(2n+1){padding-left:0;border-left:0}
+    .metric + .metric{border-top:0;padding-top:0}
+    /* About Me: identity stacked over the taste questions (was two columns) */
+    .about{grid-template-columns:1fr;row-gap:1rem}
+    .about__q{padding-left:0;border-left:0;border-top:1px solid rgba(26,23,18,.12);padding-top:1rem}
+    .about__hint{white-space:normal}
+  }
+  @media (max-width:400px){
+    /* one metric per row on the smallest phones */
+    .prof__metrics{grid-template-columns:1fr;row-gap:1.4rem}
+    .metric,.metric:nth-child(2n+1),.metric:nth-child(3n+1){padding-left:0;border-left:0}
+    .metric + .metric{border-top:1px solid var(--faint);padding-top:1.4rem}
   }
 
   /* goal mosaics — the collection tiles the user is chasing, filling the space
@@ -402,6 +413,28 @@
     font-size:1.15rem;line-height:1;cursor:pointer;padding:0 .1rem}
   .signup-cta__x:hover{opacity:1}
   @media (prefers-reduced-motion:reduce){.signup-cta{animation:none}}
+
+  /* ── Mobile (phone) refinements for the remaining sections ── */
+  @media (max-width:640px){
+    /* tighter box padding reclaims horizontal room on a phone */
+    .favbox{padding:1.2rem 1rem}
+    /* Share popover: never spill past the right edge */
+    .prof-share__menu{max-width:calc(100vw - 2rem)}
+    /* Decade heatmap: shorter cells; drop the in-cell % (cells get too thin to
+       hold it) — the exact figure still shows on tap/hover via the tooltip */
+    .cov__cell{height:34px}
+    .cov__pct{display:none}
+    /* Collections Completed: poster stack + info on top, stats wrap below */
+    .doneitem{flex-wrap:wrap;gap:1rem}
+    .donestats{width:100%;margin-left:0;padding-left:0;justify-content:flex-start;gap:2rem}
+    /* All Films chips: let long titles wrap rather than force a wide row */
+    .allfilm{white-space:normal;overflow-wrap:anywhere}
+    /* Timeline: stack the label above the score delta so neither is squeezed */
+    .spine__top{flex-direction:column;gap:.25rem}
+    .spine__amt{align-self:flex-start}
+    /* Top Ten: long titles wrap instead of pushing the meta off-screen */
+    .toprow__title{min-width:0;overflow-wrap:anywhere}
+  }
 </style>
 {% include 'partials/_film_modal_css.html' %}
 {% endblock %}
@@ -414,16 +447,28 @@
   {% if is_owner and not profile_user.profile_private %}
   <div class="prof-share" data-share
        data-share-url="{{ request.scheme }}://{{ request.get_host }}{% url 'profile' handle %}"
-       data-share-msg="I've seen {{ pct|floatformat:0 }}% of the CineBrats canon. Beat me:">
+       data-share-msg="I've seen {{ pct|floatformat:0 }}% of the CineBrats canon. Beat me:"
+       data-ig-card="{% url 'profile_card_instagram' handle %}"
+       data-ig-file="cinebrats-{{ handle }}-instagram.png"
+       data-ig-caption="I'm a film dork. See how much of the film canon you've seen 🎬 {{ request.scheme }}://{{ request.get_host }}{% url 'profile' handle %}"
+       data-x-text="I'm a film dork. I've seen {{ films_count }} of the {{ canon_film_count }} greatest films of all time — Cinephilia Score {{ score }}. How much of the canon have you seen?">
     <button type="button" class="prof-share__btn" data-share-toggle aria-haspopup="menu" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
       Share my profile
     </button>
     <div class="prof-share__menu" data-share-menu role="menu" hidden>
-      <button type="button" role="menuitem" data-share-native hidden>Share…</button>
+      <button type="button" role="menuitem" data-share-x>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+        Share to X
+      </button>
+      <button type="button" role="menuitem" data-share-instagram>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg>
+        Share to Instagram
+      </button>
       <button type="button" role="menuitem" data-share-copy>Copy link</button>
       <a role="menuitem" href="{% url 'profile_card' handle %}" download="cinebrats-{{ handle }}.png" data-share-download>Download score card</a>
+      <button type="button" role="menuitem" data-share-native hidden>Share…</button>
     </div>
   </div>
   {% endif %}
@@ -431,16 +476,7 @@
   <div class="prof__top" id="live-top">
     <div class="prof__left">
       <div class="prof__metrics">
-        {# Row 1 — standing · score · % of max #}
-        <div class="metric metric--tier">
-          {% if tier_label %}
-          <div class="metric__tier"><span class="metric__v" data-tip="{% if is_owner %}My standing among all CineBrats members, by Cinephilia Score.{% else %}Standing among all CineBrats members, by Cinephilia Score.{% endif %}" tabindex="0">{{ tier_label }}</span></div>
-          <div class="metric__label">Top {{ tier_top_pct }}% &middot; Ahead of {{ tier_ahead_pct }}%</div>
-          {% else %}
-          <div class="metric__tier metric__tier--none"><span class="metric__v" data-tip="{% if is_owner %}My standing among all CineBrats members, by Cinephilia Score.{% else %}Standing among all CineBrats members, by Cinephilia Score.{% endif %}" tabindex="0">&mdash;</span></div>
-          <div class="metric__label">Standing</div>
-          {% endif %}
-        </div>
+        {# Row 1 — score · % of max · % of canon films seen #}
         <div class="metric metric--score">
           <div class="metric__num"><span class="metric__v" data-tip="{% if is_owner %}My total Cinephilia Score — the weighted measure of the canon I've seen.{% else %}Total Cinephilia Score — the weighted measure of the canon seen.{% endif %}" tabindex="0">{{ score }}</span></div>
           <div class="metric__label">My Cinephilia Score</div>
@@ -448,6 +484,10 @@
         <div class="metric">
           <div class="metric__num"><span class="metric__v" data-tip="{% if is_owner %}My score as a share of the maximum possible from the entire canon.{% else %}Score as a share of the maximum possible from the entire canon.{% endif %}" tabindex="0">{{ pct }}%</span></div>
           <div class="metric__label">% of Max Score Achieved</div>
+        </div>
+        <div class="metric">
+          <div class="metric__num">{% if canon_films_pct is not None %}<span class="metric__v" data-tip="{% if is_owner %}The share of all canon films I've seen.{% else %}The share of all canon films this member has seen.{% endif %}" tabindex="0">{{ canon_films_pct }}%</span>{% else %}<span class="metric__v" data-tip="{% if is_owner %}The share of all canon films I've seen.{% else %}The share of all canon films this member has seen.{% endif %}" tabindex="0">—</span>{% endif %}</div>
+          <div class="metric__label">% of Canon Films Seen</div>
         </div>
         {# Row 2 — films · collections · avg rating #}
         <div class="metric">
@@ -743,16 +783,26 @@
   var nativeBtn = box.querySelector('[data-share-native]');
   var copyBtn = box.querySelector('[data-share-copy]');
   var dlBtn = box.querySelector('[data-share-download]');
+  var igBtn = box.querySelector('[data-share-instagram]');
+  var xBtn = box.querySelector('[data-share-x]');
+  var xText = box.getAttribute('data-x-text') || msg;
+  var igCard = box.getAttribute('data-ig-card');
+  var igFileName = box.getAttribute('data-ig-file') || 'cinebrats-instagram.png';
+  var igCaption = box.getAttribute('data-ig-caption') || url;
   if (navigator.share && nativeBtn) nativeBtn.hidden = false;
   function toast(m){ if (window.CBToast) window.CBToast(m, '', '', 'add'); }
-  function open(v){ menu.hidden = !v; btn.setAttribute('aria-expanded', v ? 'true' : 'false'); }
+  function open(v){
+    menu.hidden = !v;
+    btn.setAttribute('aria-expanded', v ? 'true' : 'false');
+    if (v) prefetchIg();  // warm the IG image so the share click can fire sync
+  }
   btn.addEventListener('click', function(e){ e.stopPropagation(); open(menu.hidden); });
   menu.addEventListener('click', function(e){ e.stopPropagation(); });
   document.addEventListener('click', function(){ open(false); });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape') open(false); });
-  copyBtn.addEventListener('click', function(){
-    var text = msg + ' ' + url;
-    function ok(){ toast('Link copied.'); }
+
+  function copyText(text, okMsg){
+    function ok(){ if (okMsg) toast(okMsg); }
     if (navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(ok, fallback);
     } else { fallback(); }
@@ -763,13 +813,61 @@
       try { document.execCommand('copy'); ok(); } catch (e) {}
       t.remove();
     }
-    open(false);
-  });
+  }
+
+  copyBtn.addEventListener('click', function(){ copyText(msg + ' ' + url, 'Link copied.'); open(false); });
   if (nativeBtn) nativeBtn.addEventListener('click', function(){
     if (navigator.share) navigator.share({ title: 'CineBrats', text: msg, url: url }).catch(function(){});
     open(false);
   });
   if (dlBtn) dlBtn.addEventListener('click', function(){ open(false); });
+
+  // X (Twitter): the intent composer pre-fills the tweet text + the profile URL;
+  // when posted, the URL auto-unfurls the OG score card (already 1200x630, X's
+  // summary_large_image spec). Works on desktop and mobile.
+  if (xBtn) xBtn.addEventListener('click', function(){
+    var intent = 'https://twitter.com/intent/tweet?text=' +
+      encodeURIComponent(xText) + '&url=' + encodeURIComponent(url);
+    window.open(intent, '_blank', 'noopener');
+    open(false);
+  });
+
+  // Instagram: on a phone, hand the (message-baked-in) image to the OS share
+  // sheet — Instagram can't pre-fill a caption, so the image carries the pitch.
+  // On desktop (where IG can't be posted to) fall back to download + copy caption.
+  var igFile = null, igFilePromise = null;
+  function canShareFiles(file){
+    try { return !!(navigator.canShare && navigator.canShare({ files: [file] })); }
+    catch (e) { return false; }
+  }
+  function prefetchIg(){
+    if (igFilePromise || !igCard) return;
+    igFilePromise = fetch(igCard, { cache: 'no-store' })
+      .then(function(r){ return r.blob(); })
+      .then(function(b){ igFile = new File([b], igFileName, { type: 'image/png' }); return igFile; });
+  }
+  function igDownload(){
+    var a = document.createElement('a');
+    a.href = igCard; a.download = igFileName;
+    document.body.appendChild(a); a.click(); a.remove();
+    copyText(igCaption, null);
+    toast('Card saved. Post it from your phone — caption copied.');
+  }
+  function igShare(file){
+    if (canShareFiles(file)){
+      navigator.share({ files: [file], title: 'CineBrats' }).catch(function(err){
+        if (!err || err.name !== 'AbortError') igDownload();  // ignore user-dismiss
+      });
+    } else {
+      igDownload();
+    }
+  }
+  if (igBtn) igBtn.addEventListener('click', function(){
+    open(false);
+    if (igFile) { igShare(igFile); return; }  // ready → fire within the gesture
+    prefetchIg();
+    igFilePromise.then(igShare).catch(igDownload);
+  });
 })();
 </script>
 

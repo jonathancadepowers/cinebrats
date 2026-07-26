@@ -43,6 +43,34 @@ class TestProfileCard:
 
 
 @pytest.mark.django_db
+class TestInstagramCard:
+    def test_ig_card_png_for_public(self, client):
+        u = UserFactory(profile_slug="igguy", profile_private=False)
+        r = client.get(f"/{u.profile_slug}/card-instagram.png")
+        assert r.status_code == 200
+        assert r["Content-Type"] == "image/png"
+        assert r.content[:8] == b"\x89PNG\r\n\x1a\n"  # valid PNG
+
+    def test_ig_card_is_portrait_1080x1350(self, client):
+        import io
+
+        from PIL import Image
+
+        u = UserFactory(profile_slug="igsize", profile_private=False)
+        r = client.get(f"/{u.profile_slug}/card-instagram.png")
+        assert Image.open(io.BytesIO(r.content)).size == (1080, 1350)
+
+    def test_ig_card_404_for_private_to_anon(self, client):
+        u = UserFactory(profile_slug="ighidden", profile_private=True)
+        assert client.get(f"/{u.profile_slug}/card-instagram.png").status_code == 404
+
+    def test_ig_card_200_for_private_owner(self, client):
+        u = UserFactory(profile_slug="igowner", profile_private=True)
+        client.force_login(u)
+        assert client.get(f"/{u.profile_slug}/card-instagram.png").status_code == 200
+
+
+@pytest.mark.django_db
 class TestProfileOG:
     def test_public_profile_has_og_unfurl(self, client):
         u = UserFactory(profile_slug="oggy", profile_private=False)
@@ -70,6 +98,25 @@ class TestShareControl:
         body = client.get(f"/{u.profile_slug}/").content.decode()
         assert self.LABEL in body
         assert 'download="cinebrats-sharer.png"' in body  # the download link
+
+    def test_owner_public_sees_instagram_share(self, client):
+        u = UserFactory(profile_slug="igsharer", profile_private=False)
+        client.force_login(u)
+        body = client.get(f"/{u.profile_slug}/").content.decode()
+        assert "Share to Instagram" in body
+        assert "data-share-instagram" in body
+        # the Instagram card URL + caption are wired onto the control
+        assert "/igsharer/card-instagram.png" in body
+        assert "data-ig-caption=" in body
+
+    def test_owner_public_sees_x_share(self, client):
+        u = UserFactory(profile_slug="xsharer", profile_private=False)
+        client.force_login(u)
+        body = client.get(f"/{u.profile_slug}/").content.decode()
+        assert "Share to X" in body
+        assert "data-share-x" in body
+        # the tweet text is wired onto the control (JS builds the intent URL)
+        assert "data-x-text=" in body
 
     def test_non_owner_has_no_share(self, client):
         owner = UserFactory(profile_slug="owner1", profile_private=False)

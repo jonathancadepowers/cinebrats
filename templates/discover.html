@@ -303,19 +303,16 @@
   a.coll__icolink:hover{box-shadow:0 0 0 2px rgba(158,27,27,.55);transform:translateY(-1px)}
   .coll__name{font-weight:600;font-size:1.05rem;line-height:1;letter-spacing:-.01em;
     text-transform:uppercase;color:var(--ink)}
-  /* the title links to the collection's /c/ page: subtle underline + link icon */
-  a.coll__namelink{display:inline-flex;align-items:center;gap:.34rem;min-width:0;
-    text-decoration:none;color:inherit}
-  a.coll__namelink .coll__name{text-decoration:underline;text-decoration-color:rgba(43,42,40,.3);
+  /* the title opens the collection's Dossier modal: subtle underline affordance */
+  .coll__namelink{display:inline-flex;align-items:center;gap:.34rem;min-width:0;
+    text-decoration:none;color:inherit;background:none;border:0;padding:0;margin:0;
+    font:inherit;text-align:left;cursor:pointer}
+  .coll__namelink .coll__name{text-decoration:underline;text-decoration-color:rgba(43,42,40,.3);
     text-underline-offset:3px;text-decoration-thickness:1px;
     transition:text-decoration-color .15s,color .15s}
-  a.coll__namelink:hover .coll__name,a.coll__namelink:focus-visible .coll__name{
+  .coll__namelink:hover .coll__name,.coll__namelink:focus-visible .coll__name{
     color:var(--accent);text-decoration-color:var(--accent)}
-  a.coll__namelink:focus-visible{outline:none}
-  .coll__namelink__ico{width:.72rem;height:.72rem;flex:0 0 auto;opacity:.4;
-    transition:opacity .15s,color .15s}
-  a.coll__namelink:hover .coll__namelink__ico,a.coll__namelink:focus-visible .coll__namelink__ico{
-    opacity:.95;color:var(--accent)}
+  .coll__namelink:focus-visible{outline:none}
   /* subtle year span after a Movement/Auteur collection's title */
   .coll__span{font-family:var(--mono);font-size:.66rem;font-weight:400;color:var(--ink-2);
     opacity:.65;letter-spacing:.02em;white-space:nowrap;flex:0 0 auto;position:relative;top:-.5px;left:-3px}
@@ -356,6 +353,10 @@
      the "completed" pill takes its place; goal management moves to the goals box */
   .coll__stats.is-complete .coll__goal{display:none}
   .coll__stats.is-complete .coll__stat--done{display:inline-flex}
+  /* CRITERIA: an interactive chip-button (accent red) that opens the modal */
+  .coll__crit{cursor:pointer;font-family:var(--mono);background:var(--accent);
+    border-color:var(--accent);color:var(--canvas);transition:background .15s,border-color .15s}
+  .coll__crit:hover{background:#851616;border-color:#851616}
   /* Goal toggle: outline when not a goal, filled red (with a solid star) when it is */
   .coll__goal{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;font-family:var(--mono);
     font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);white-space:nowrap;
@@ -403,6 +404,82 @@
     border-radius:6px;cursor:pointer;transition:background .15s,color .15s}
   .modal__close:hover{background:rgba(26,23,18,.06);color:var(--ink)}
   .modal__inner{padding:clamp(1.6rem,3.2vw,2.8rem)}
+  .crit__kicker{display:inline-block;font-family:var(--mono);font-size:.62rem;font-weight:600;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--canvas);background:var(--accent);
+    padding:.34rem .6rem;border-radius:3px}
+  .crit__name{font-weight:700;text-transform:uppercase;letter-spacing:-.01em;line-height:1.1;
+    font-size:clamp(1.4rem,3vw,2rem);margin:.7rem 0 1.4rem;color:var(--ink)}
+  /* top bar: header + metrics on the left, poster montage on the right */
+  .crit__top{display:flex;flex-wrap:nowrap;align-items:flex-end;justify-content:space-between;
+    gap:1.6rem 2.2rem;padding-bottom:1.7rem;margin-bottom:1.9rem;border-bottom:1px solid var(--faint)}
+  .crit__head{flex:0 1 auto;min-width:0}
+  .crit__metrics{display:flex;flex-wrap:wrap;gap:1.3rem 2.6rem;margin:0}
+  .crit__metric dt{font-family:var(--mono);font-size:.6rem;letter-spacing:.13em;text-transform:uppercase;
+    color:var(--ink-2);margin-bottom:.4rem}
+  .crit__metric dd{font-weight:200;font-size:1.7rem;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
+  /* Link-style metric — used for the Analysis / video-essay outbound.
+     Renders text-sized so the string doesn't compete visually with the
+     display-numeric metrics, with a subtle underline + external-link
+     icon that shows the value is clickable. */
+  .crit__metric--link dd{
+    font-weight:400;font-size:.98rem;line-height:1.3;
+    font-variant-numeric:normal;
+    padding-top:.35rem;
+  }
+  .crit__metric--link dd a{
+    color:var(--ink);
+    text-decoration:none;
+    border-bottom:1px solid var(--faint);
+    padding-bottom:1px;
+    display:inline-flex;align-items:baseline;gap:.36em;
+    transition:border-color .15s ease,color .15s ease;
+  }
+  .crit__metric--link dd a:hover{
+    border-bottom-color:var(--ink);
+    color:var(--ink);
+  }
+  .crit__metric--link dd .ext-icon{
+    width:.72em;height:.72em;
+    stroke:currentColor;fill:none;stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round;
+    opacity:.55;
+    flex:0 0 auto;
+    align-self:center;
+  }
+  .crit__metric--link dd a:hover .ext-icon{opacity:.85}
+  /* poster montage — an elegant overlapping fanned stack. The row fills the
+     space left of the metrics; JS shows as many posters as fit (see below). */
+  .crit__posters{flex:1 1 0;min-width:0;display:flex;align-items:flex-end;justify-content:flex-end;
+    overflow:hidden;padding-top:9px}
+  .crit__posters img{position:relative;width:46px;height:68px;object-fit:cover;border-radius:4px;
+    box-shadow:0 6px 18px rgba(0,0,0,.22);
+    margin-left:-18px;transition:transform .22s ease,box-shadow .22s ease,z-index 0s}
+  .crit__posters img:first-child{margin-left:0}
+
+  /* editorial prose (rendered markdown) */
+  .prose{font-size:1.02rem;line-height:1.62}
+  .prose p{margin:0 0 1rem}
+  .prose em{font-style:italic}
+  .prose strong{font-weight:600}
+  .prose ul{list-style:none;margin:0 0 1.1rem;padding:0}
+  .prose li{position:relative;padding-left:1.1rem;margin:.5rem 0;font-size:1.02rem}
+  .prose li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:5px;
+    background:var(--accent);border-radius:50%}
+  .prose a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--accent);padding-bottom:1px}
+  .prose a:hover{background:rgba(158,27,27,.12)}
+  /* boxed Sources section (canvas, to sit on the panel modal) */
+  .sources{margin-top:2rem;background:var(--canvas);border:1px solid var(--faint);
+    border-radius:7px;padding:clamp(1.3rem,3vw,2rem)}
+  .sources__cap{font-family:var(--mono);font-size:.7rem;font-weight:600;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--ink-2);margin-bottom:1.1rem}
+  .sources ul{list-style:none;margin:0;padding:0;
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.55rem 2rem}
+  .sources li{position:relative;padding-left:1rem;font-size:.92rem;line-height:1.4}
+  .sources li::before{content:"";position:absolute;left:0;top:.6em;width:4px;height:4px;
+    background:var(--accent);border-radius:50%}
+  .sources a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--faint);padding-bottom:1px}
+  .sources a:hover{border-bottom-color:var(--accent)}
+  .sources__blurb{font-size:.92rem;line-height:1.55;color:var(--ink-2);margin-bottom:1.3rem;max-width:46rem}
 
   /* random-collection slot machine modal */
   .modal__panel--random{width:min(480px,100%)}
@@ -668,6 +745,66 @@
   .goalfilm__remove text{font-family:var(--mono);font-weight:600;fill:#a9a49a;
     transition:fill .12s}
   .goalfilm__remove:hover text{fill:var(--accent)}
+
+  /* ============================================================
+     MOBILE (phones) — additive only. Desktop (>=641px) is untouched;
+     640px is the project's standard phone breakpoint. Coexists with the
+     existing (max-width:760px / 560px / 520px) rules above.
+     ============================================================ */
+  @media (max-width:640px){
+    /* --- page frame: tighter padding, no sideways scroll --- */
+    .statbox,.lensdef,.goals{padding:1.2rem 1.05rem}
+    .lensdef,.goals{margin-top:1.8rem}
+    /* reserve room on the title for the fixed top-right tools so they don't
+       overlap it (the tools stay pinned; the heading just wraps clear of them) */
+    .disco__title{font-size:clamp(1.7rem,7.5vw,2.4rem);padding-right:8rem}
+
+    /* --- pinned canon tools: a touch bigger to tap, tighter gap --- */
+    .canontools{gap:.35rem}
+    .canontools__btn,.cfilter__btn{width:36px;height:36px}
+
+    /* --- stat box: smaller numbers; still horizontally scrollable --- */
+    .statbox{gap:1.3rem}
+    .facts{gap:1.1rem 1.6rem}
+    .fact dd{font-size:1.6rem}
+
+    /* --- lens / goal chips: legible on small screens --- */
+    .lensdef__title,.goals__chip{font-size:.6rem}
+
+    /* --- A–Z jump bar: wrap to two rows of 13 instead of 26 cramped cols --- */
+    .azbar{grid-template-columns:repeat(13,1fr);gap:3px}
+    .azbar__l{font-size:.8rem;padding:.4rem 0}
+
+    /* --- collection cards: tighter, and tiles WRAP so a long title can never
+       force the page to scroll sideways (they're nowrap on desktop) --- */
+    summary.coll__head{padding:.95rem 1rem;gap:.55rem .7rem}
+    .coll__body{padding:0 1rem 1.1rem}
+    .coll__tile,.tl-film{white-space:normal}
+
+    /* --- All Films timeline: drop the decorative spark + its fixed-width meta
+       (both fight the narrow decade header on phones) --- */
+    .tl{padding-left:1.2rem}
+    .tl-years{padding:1rem 1rem}
+    .tl-spark{display:none}
+    .tl-decade__meta{min-width:0}
+
+    /* --- MODALS: full-width sheets (film / dossier / random / search) --- */
+    .modal{padding:.6rem}
+    .modal__panel,
+    .modal__panel--random,
+    .modal__panel--search,
+    .modal__panel--film{width:100%;max-width:none;max-height:92vh;overflow-y:auto}
+    .modal__panel--search{margin-top:5vh}
+    .modal__inner{padding:1.1rem}
+    .modal__inner.rnd{padding:1.3rem 1.1rem 1.1rem}
+
+    /* dossier modal: header + poster fan STACK instead of colliding (nowrap on desktop) */
+    .crit__top{flex-wrap:wrap;gap:1.2rem 1.6rem}
+    .crit__posters{flex-basis:100%;justify-content:flex-start;padding-top:0}
+    .crit__metrics{gap:1rem 1.8rem}
+    .crit__metric dd{font-size:1.4rem}
+    .crit__name{margin:.6rem 0 1rem}
+  }
 </style>
 {% endblock %}
 
@@ -836,12 +973,13 @@
           <span class="coll__title">
             <a class="coll__ico coll__icolink" href="{% url 'canon' %}#{{ c.slug }}"
                aria-label="Permalink to {{ c.name }}">{{ c.icon_svg|safe }}</a>
-            <a class="coll__namelink" href="{% url 'collection_detail' c.slug %}" aria-label="Open the {{ c.name }} collection page"><span class="coll__name">{{ c.name }}</span><svg class="coll__namelink__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5"/><path d="M19 5l-8 8"/><path d="M19 14v3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3"/></svg></a>{% if c.span %}<span class="coll__span">({{ c.span }})</span>{% endif %}
+            <button type="button" class="coll__namelink" data-criteria="{{ c.id }}" aria-haspopup="dialog" aria-label="Open the {{ c.name }} dossier"><span class="coll__name">{{ c.name }}</span></button>{% if c.span %}<span class="coll__span">({{ c.span }})</span>{% endif %}
           </span>
           <div class="coll__stats{% if c.not_seen == 0 and c.seen %} is-complete{% endif %}">
             <span class="coll__stat coll__stat--seen"><b>{{ c.seen }}</b> seen</span>
             <span class="coll__stat coll__stat--unseen"><b>{{ c.not_seen }}</b> not seen</span>
             <span class="coll__stat coll__stat--done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>I've Completed this Collection</span>
+            <button type="button" class="coll__stat coll__crit" data-criteria="{{ c.id }}" aria-haspopup="dialog">Dossier</button>
             {% if user.is_authenticated and user.goals_enabled %}
             <button type="button" class="coll__goal{% if c.is_goal %} is-on{% endif %}" data-goal="{{ c.id }}" data-umami-event="goal-toggle" aria-pressed="{% if c.is_goal %}true{% else %}false{% endif %}"{% if not c.is_goal and goals_full %} hidden{% endif %}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg>
@@ -925,6 +1063,14 @@
     </div>
   </details>
   {% endif %}
+
+  <div class="modal" id="criteria-modal" role="dialog" aria-modal="true" aria-label="Dossier" hidden>
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel">
+      <button type="button" class="modal__close" data-close aria-label="Close">&times;</button>
+      <div class="modal__inner" id="criteria-body"></div>
+    </div>
+  </div>
 
   {# Random-collection slot machine — opened from the shuffle icon in the top-right tools. #}
   {% if show_random %}
@@ -1060,6 +1206,58 @@
     </div>
   </div>
 
+  {# Hidden source content for each collection's Criteria modal (cloned in on click). #}
+  <div id="crit-store" hidden>
+    {% for L in lens_blocks %}{% for c in L.collections %}
+    <div id="crit-{{ c.id }}">
+      <div class="crit__top">
+        <div class="crit__head">
+          <div class="crit__kicker">Dossier</div>
+          <h2 class="crit__name">{{ c.name }}</h2>
+          {% if c.metrics %}
+          <dl class="crit__metrics">
+            {% for m in c.metrics %}
+              <div class="crit__metric{% if m.href %} crit__metric--link{% endif %}">
+                <dt>{{ m.label }}</dt>
+                <dd>
+                  {% if m.href %}
+                    <a href="{{ m.href }}" target="_blank" rel="noopener">
+                      <span>{{ m.value }}</span>
+                      <svg class="ext-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M14 4h6v6"></path>
+                        <path d="M20 4l-9 9"></path>
+                        <path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"></path>
+                      </svg>
+                    </a>
+                  {% elif m.tip %}
+                    <span class="tip-rich__wrap" tabindex="0">{{ m.value }}<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Also appears in</span><ul>{% for n in m.tip %}<li>{{ n }}</li>{% endfor %}</ul></span></span>
+                  {% else %}
+                    {{ m.value }}
+                  {% endif %}
+                </dd>
+              </div>
+            {% endfor %}
+          </dl>
+          {% endif %}
+        </div>
+        {% if c.posters %}
+        <div class="crit__posters">
+          {% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      {% if c.desc_body %}<div class="prose">{{ c.desc_body|markdown }}</div>{% endif %}
+      {% if c.source_links %}
+      <div class="sources">
+        <div class="sources__cap">Sources for this {{ c.lens_singular }}</div>
+        <p class="sources__blurb">The published rankings this {{ c.lens_singular }} is drawn from — the inputs our analysis weighs against one another.</p>
+        <ul>{% for s in c.source_links %}<li><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.name }}</a></li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}{% endfor %}
+  </div>
+
   {% if user.is_authenticated %}
   {# Toast for goal add/remove — bottom-left, auto-dismissing. #}
   <div class="toast" data-toast aria-live="polite"></div>
@@ -1113,12 +1311,6 @@
       openColl(coll);
     });
   });
-  // the title links to the collection's /c/ page — let it navigate normally, but
-  // stop the click from toggling the <summary> (and, on coll--static cards, from
-  // hitting the summary's preventDefault, which would otherwise cancel the nav).
-  document.querySelectorAll('a.coll__namelink').forEach(function(a){
-    a.addEventListener('click', function(e){ e.stopPropagation(); });
-  });
   // Any in-page "#<collection-slug>" link (the spotlight's "Learn more", the My
   // Goals collection links, and anything added later) scrolls to + expands that
   // collection — no jump-then-smooth double. Delegated, so dynamically-rendered
@@ -1136,13 +1328,49 @@
 })();
 
 // Movements/Auteurs collections stay permanently expanded — swallow the <summary>
-// toggle so they can't collapse. Header links/buttons (permalink, title link,
+// toggle so they can't collapse. Header links/buttons (permalink, Dossier, title,
 // Add-to-Goals) still fire; preventDefault only blocks the disclosure toggle.
 document.querySelectorAll('details.coll--static > summary').forEach(function(s){
   s.addEventListener('click', function(e){ e.preventDefault(); });
 });
 </script>
 <script>
+// Criteria modal: open from any [data-criteria] trigger — the Dossier chip and
+// the collection title both carry it — without toggling the collection's
+// <details>, injecting that collection's content; close via backdrop / close
+// button / Escape.
+(function(){
+  var modal = document.getElementById('criteria-modal');
+  if (!modal) return;
+  var body = document.getElementById('criteria-body'),
+      panel = modal.querySelector('.modal__panel');
+  function close(){ modal.hidden = true; body.innerHTML = ''; }
+  // Show as many fanned posters as fill the row's width (keeps the fan tight to
+  // the metrics instead of a small cluster with lots of empty space).
+  function fitPosters(){
+    var pc = body.querySelector('.crit__posters');
+    if (!pc) return;
+    var imgs = pc.querySelectorAll('img');
+    if (!imgs.length) return;
+    var w = imgs[0].offsetWidth || 46, step = w - 18;   // overlap step
+    var maxN = Math.max(1, Math.floor((pc.clientWidth - w) / step) + 1);
+    imgs.forEach(function(im, i){ im.style.display = i < maxN ? '' : 'none'; });
+  }
+  document.querySelectorAll('[data-criteria]').forEach(function(btn){
+    btn.addEventListener('click', function(e){
+      e.preventDefault(); e.stopPropagation();
+      var src = document.getElementById('crit-' + btn.getAttribute('data-criteria'));
+      body.innerHTML = src ? src.innerHTML : '';
+      modal.hidden = false;
+      if (panel) panel.scrollTop = 0;
+      fitPosters();
+    });
+  });
+  window.addEventListener('resize', function(){ if (!modal.hidden) fitPosters(); });
+  modal.querySelectorAll('[data-close]').forEach(function(el){ el.addEventListener('click', close); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !modal.hidden) close(); });
+})();
+
 // Shared toast — the site-wide standard (bottom-left pill). Call
 // CBToast(prefix, boldName, suffix, kind) — kind 'remove' uses the muted dot.
 window.CBToast = (function(){

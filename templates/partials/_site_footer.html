@@ -18,4 +18,12 @@
     border-bottom:1px solid rgba(158,27,27,.45);padding-bottom:1px;
     transition:color .15s,border-color .15s}
   .sitefoot__link:hover{color:#9e1b1b;border-color:#9e1b1b}
+  /* Phones: let the footer wrap into a small stacked block (TMDB attribution
+     row, then the legal line) instead of a cramped horizontal-scroll strip.
+     Scoped to <=640px so desktop is unchanged. */
+  @media (max-width:640px){
+    .footbar{flex-wrap:wrap;white-space:normal;overflow-x:visible;
+      row-gap:.55rem;column-gap:1rem;padding:.85rem 1.1rem 1.3rem}
+    .sitefoot{flex:1 1 100%;white-space:normal;font-size:.62rem}
+  }
 </style>

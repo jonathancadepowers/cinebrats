@@ -122,6 +122,33 @@
   .faq__a .pre-wrap:hover .copy-btn,.faq__a .pre-wrap .copy-btn:focus-visible{opacity:1}
   .faq__a .copy-btn:hover{color:var(--canvas);border-color:rgba(244,239,230,.5)}
   .faq__a .copy-btn.copied{opacity:1;color:#7fc79b;border-color:#7fc79b}
+
+  /* --- safe additive guards (cannot change desktop layout) --- */
+  /* long URLs / emails in legal prose must break rather than force page scroll */
+  .faq__a p,.faq__a li{overflow-wrap:anywhere}
+  .faq__a a{overflow-wrap:anywhere;word-break:break-word}
+
+  /* ---- mobile: collapse paddings, scale headings, keep everything within the viewport (desktop ≥641px untouched) ---- */
+  @media (max-width:640px){
+    .faq-head{margin-bottom:1.1rem}
+    .faq-title{font-size:clamp(1.7rem,8vw,2.2rem)}
+    .faq-list{gap:.55rem}
+    /* tighten the toggle row + keep it a comfortable tap target */
+    .faq__q{gap:.6rem;padding:.95rem 1rem;font-size:1rem;min-height:44px}
+    .faq__head{gap:.55rem}
+    .faq__chev{margin-left:.4rem}
+    /* permalink chain reveals on hover only — no hover on touch, so hide it to save room */
+    .faq__perma{display:none}
+    .faq__a{padding:1.1rem 1rem 1.2rem;padding-top:1.1rem;font-size:.95rem}
+    .faq__a h2,.faq__a h3,.faq__a h4{margin:1.3rem 0 .5rem}
+    .faq__a pre{padding:.85rem .9rem;margin:1.1rem 0}
+    .faq__a pre code{font-size:.72rem}
+    .faq__a .cbtree{padding:1rem;margin:1.1rem 0}
+    .faq__a .formula{padding:1.1rem .8rem}
+    .faq__a .scoreformat .val{font-size:1.2rem}
+    /* copy button always visible on touch (no hover to reveal it) */
+    .faq__a .pre-wrap .copy-btn{opacity:1}
+  }
 </style>
 {% endblock %}
 

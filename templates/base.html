@@ -161,14 +161,33 @@
     .toast--remove .toast__dot{background:var(--ink-2)}
     .toast--ok .toast__dot{background:#1c6e62}
     .toast--error .toast__dot{background:#9e1b1b}
-    /* Fixed, subtle Guide (?) button, bottom-right — same stroke-icon family as
-       the /canon search/sparkles/filter tools. */
-    .guidefab{position:fixed;z-index:60;bottom:clamp(.4rem,1.5vw,.7rem);right:clamp(.4rem,1.5vw,.8rem);
-      width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;
-      color:var(--ink-2);opacity:.32;transition:opacity .14s ease,color .14s ease}
-    .guidefab:hover,.guidefab:focus-visible{opacity:1;color:var(--accent);outline:none}
-    .guidefab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;
-      stroke-linecap:round;stroke-linejoin:round}
+
+    /* ---- Mobile (phones): compact the fixed top bar + page padding. Everything
+       here is scoped to <=640px, so desktop (>=641px) is unchanged. The bar packs
+       chip + nav + a decorative barcode + the score readout + avatar, which
+       overflows a phone; drop the two non-essential bits (barcode, score readout)
+       and tighten spacing so chip + nav + avatar always fit. ---- */
+    @media (max-width:640px){
+      html{scroll-padding-top:4.75rem}
+      .wrap{padding:4.75rem 1.1rem 2rem}
+      .topbar{padding:.5rem .9rem;gap:.55rem}
+      .topbar__left{gap:.85rem}
+      .chip{font-size:.64rem;letter-spacing:.12em;padding:.5rem .55rem .5rem .7rem}
+      .topnav{gap:1rem}
+      .topnav a{font-size:.64rem;letter-spacing:.1em}
+      /* barcode is pure decoration; the score readout is one tap away via the
+         avatar → Profile, so both are dropped on phones to guarantee a clean bar */
+      .bar__bc{display:none}
+      .scoremeta{display:none}
+      .topbar__right{gap:.7rem}
+      /* keep the avatar dropdown within the viewport on the narrowest phones */
+      .menu__panel{min-width:min(250px,calc(100vw - 1.6rem))}
+    }
+    @media (max-width:380px){
+      .topnav{gap:.75rem}
+      .topnav a{font-size:.6rem;letter-spacing:.06em}
+      .chip{font-size:.6rem;letter-spacing:.08em}
+    }
   </style>
   {% block head %}{% endblock %}
   {% include 'partials/_analytics.html' %}
@@ -181,7 +200,7 @@
         {% block topnav %}
           <a href="/logger/" data-umami-event="nav-logger"{% if request.path == '/logger/' %} class="nav-active"{% endif %}>Logger</a>
           <a href="/canon/" id="nav-canon" data-umami-event="nav-canon"{% if request.path == '/canon/' %} class="nav-active"{% endif %}>Canon</a>
-          <a href="/community/" data-umami-event="nav-community"{% if request.path == '/community/' %} class="nav-active"{% endif %}>Community</a>
+          <a href="/guide/" data-umami-event="nav-guide"{% if request.path == '/guide/' %} class="nav-active"{% endif %}>Guide</a>
         {% endblock %}
       </nav>
     </div>
@@ -357,35 +376,6 @@
   document.addEventListener('cb:film-logged', cbScoreFromLogEvent);
   document.addEventListener('cb:film-unlogged', cbScoreFromLogEvent);
   </script>
-  {% if user.is_authenticated and request.path != '/guide/' and request.path != '/home/' and request.path != '/' and request.path|slice:':7' != '/admin/' %}
-  <a class="guidefab" href="/guide/" data-umami-event="guide-open" data-tip="The nitty gritty details on how CineBrats works." aria-label="The nitty gritty details on how CineBrats works.">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9.2a3 3 0 0 1 5.82 1c0 2-3 2.6-3 4"/><path d="M12 17h.01"/></svg>
-  </a>
-  <script>
-  // The Guide (?) fab is position:fixed, so it would otherwise sit pinned over
-  // the footer's horizontal rule. Let it "scroll past" the line: once the footer
-  // scrolls into view, ride the fab up so it stays a hair above the rule instead
-  // of overlapping it.
-  (function(){
-    var fab = document.querySelector('.guidefab');
-    var footer = document.querySelector('.footbar');
-    if (!fab || !footer) return;
-    var GAP = 10;  // px kept between the fab and the footer's top rule
-    var base = parseFloat(getComputedStyle(fab).bottom) || 0;
-    var ticking = false;
-    function update(){
-      ticking = false;
-      var intrude = window.innerHeight - footer.getBoundingClientRect().top;
-      var lift = Math.max(0, intrude + GAP - base);
-      fab.style.transform = lift ? 'translateY(-' + lift + 'px)' : '';
-    }
-    function onScroll(){ if (!ticking){ ticking = true; requestAnimationFrame(update); } }
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
-    update();
-  })();
-  </script>
-  {% endif %}
   {% include 'partials/_message_toasts.html' %}
   {% include 'partials/_tooltips.html' %}
   {% include 'partials/_localize_timestamps.html' %}

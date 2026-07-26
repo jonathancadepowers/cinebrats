@@ -249,6 +249,42 @@
     max-width:24rem}
   .lg-scale__mark--50 .lg-scale__mark-desc{margin-left:auto;margin-right:auto}
   .lg-scale__mark--100 .lg-scale__mark-desc{margin-left:auto}
+
+  /* ─────────────  Mobile (≤640px) — additive only; desktop unchanged  ───────────── */
+  @media (max-width:640px){
+    /* tighter page + section paddings so nothing crowds a narrow viewport */
+    .logger{gap:.8rem;padding:.5rem 0 3rem}
+    .lg-hero{padding-bottom:.1rem}
+    .lg-pool{padding:1.1rem 1rem;min-height:0}
+    .lg-pool__head{margin-bottom:.9rem}
+    .lg-info{padding:1.2rem 1.1rem;min-height:0}
+    .lg-scale{padding:1.2rem 1.1rem 1.6rem}
+    .lg-logged{padding:1.1rem 1rem}
+
+    /* poster deck: smaller gap (with matching slot width) so 5 posters stay a
+       single row and each poster is a touch larger — never overflows the page */
+    .lg-pool__row{gap:.5rem}
+    .lg-slot{flex-basis:calc((100% - 2rem) / 5);max-width:calc((100% - 2rem) / 5)}
+
+    /* leads/titles scale down a little for small screens */
+    .lg-info__lead{font-size:1.14rem;margin-bottom:1.1rem}
+    .lg-film__title{font-size:1.25rem}
+    .lg-confirm__msg{font-size:1.08rem}
+
+    /* filter dropdown button: comfortable tap target, 16px text (no iOS zoom) */
+    .lg-dd__btn{font-size:16px;padding:.7rem .85rem}
+    .lg-dd__opt{font-size:16px;padding:.6rem .7rem}
+
+    /* rating scale: the three mark blocks stack into one readable column,
+       all left-aligned (the desktop 3-across grid would be far too cramped) */
+    .lg-scale__marks{grid-template-columns:1fr;gap:1rem;margin-top:.9rem}
+    .lg-scale__mark--0,
+    .lg-scale__mark--50,
+    .lg-scale__mark--100{text-align:left}
+    .lg-scale__mark-desc{max-width:none}
+    .lg-scale__mark--50 .lg-scale__mark-desc,
+    .lg-scale__mark--100 .lg-scale__mark-desc{margin-left:0;margin-right:0}
+  }
 </style>
 {% include 'partials/_film_modal_css.html' %}
 

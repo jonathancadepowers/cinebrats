@@ -137,4 +137,15 @@
   /* display:block above beats the UA [hidden] rule — restore it so the unlog
      link stays hidden until a film is actually logged */
   .logfold__unlog[hidden]{display:none}
+
+  /* ---- Mobile: near-full-width panel + comfortable height on phones. Scoped
+     to <=640px so desktop is unchanged. Keep in sync with the inline modal copy
+     in discover.html. ---- */
+  @media (max-width:640px){
+    .modal{padding:.6rem}
+    .modal__panel{width:100%;max-width:none;max-height:92vh;overflow-y:auto}
+    .modal__inner{padding:1.1rem}
+    .film__title{font-size:1.18rem}
+    .rateslider{padding:2.4rem .7rem 2.2rem}
+  }
 </style>
