@@ -9,7 +9,7 @@
     display:grid;gap:1.1rem;
     grid-template-columns:minmax(0,2.35fr) minmax(0,1fr);
     grid-template-areas:"pool info" "scale scale" "logged logged"}
-  @media (max-width:820px){.logger{grid-template-columns:1fr;
+  @media (max-width:820px){.logger{grid-template-columns:minmax(0,1fr);
     grid-template-areas:"pool" "info" "scale" "logged"}}
 
   .lg-box{background:var(--panel);border:1px solid var(--faint);border-radius:12px;position:relative}
