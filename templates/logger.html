@@ -414,6 +414,51 @@
   </section>
 </div>
 
+{% if user.mobile_welcome_pending %}
+{# One-time welcome for phone signups (shown instead of the toast onboarding). #}
+<div class="lg-welcome" data-welcome>
+  <div class="lg-welcome__backdrop"></div>
+  <div class="lg-welcome__card" role="dialog" aria-modal="true" aria-labelledby="lgw-title">
+    <h2 class="lg-welcome__title" id="lgw-title">Welcome to CineBrats</h2>
+    <p class="lg-welcome__lead">Two quick things to get you going:</p>
+    <ol class="lg-welcome__steps">
+      <li><b>Log the films you've already seen.</b> It's what brings your Cinephilia Score up to its true value.</li>
+      <li><b>Head over to the Canon.</b> Review the Lists, Movements, and Auteurs in our canon — then set your CineBrats goals.</li>
+    </ol>
+    <button type="button" class="lg-welcome__btn" data-welcome-go>Get Started</button>
+  </div>
+</div>
+<style>
+  .lg-welcome{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:1.2rem}
+  .lg-welcome[hidden]{display:none}
+  .lg-welcome__backdrop{position:absolute;inset:0;background:rgba(26,23,18,.55)}
+  .lg-welcome__card{position:relative;width:min(30rem,100%);max-height:calc(100dvh - 2.4rem);overflow-y:auto;
+    background:var(--panel);border:1px solid var(--faint);border-radius:14px;
+    padding:1.9rem 1.6rem;box-shadow:0 24px 64px rgba(0,0,0,.3)}
+  .lg-welcome__title{font-family:var(--serif);font-size:1.75rem;line-height:1.08;margin:0 0 .35rem;color:var(--ink)}
+  .lg-welcome__lead{margin:0 0 1.15rem;color:var(--ink-2);font-size:.95rem}
+  .lg-welcome__steps{margin:0 0 1.7rem;padding-left:1.25rem;display:flex;flex-direction:column;gap:.95rem}
+  .lg-welcome__steps li{font-size:1rem;line-height:1.5;color:var(--ink)}
+  .lg-welcome__steps b{font-weight:700}
+  .lg-welcome__btn{display:block;width:100%;font-family:var(--mono);font-size:.78rem;font-weight:600;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--canvas);background:var(--accent);
+    border:1px solid var(--accent);border-radius:9px;padding:.95rem;cursor:pointer;transition:background .15s}
+  .lg-welcome__btn:hover{background:#851616;border-color:#851616}
+</style>
+<script>
+  (function(){
+    var w = document.querySelector('[data-welcome]'); if (!w) return;
+    var go = w.querySelector('[data-welcome-go]');
+    go.addEventListener('click', function(){
+      w.hidden = true;   // stays on the Logger
+      var m = document.cookie.match(/csrftoken=([^;]+)/);
+      fetch("{% url 'mobile_welcome_ack' %}", { method: 'POST',
+        headers: { 'X-CSRFToken': m ? m[1] : '', 'X-Requested-With': 'fetch' } }).catch(function(){});
+    });
+  })();
+</script>
+{% endif %}
+
 <script id="lg-pool-data" type="application/json">{{ pool_json }}</script>
 {{ collection_remaining|json_script:"lg-collremaining" }}
 <script src="{% static 'js/interact.min.js' %}"></script>

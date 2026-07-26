@@ -67,6 +67,20 @@ def onboarding_dismiss(request):
     return redirect(request.POST.get("next") or "/")
 
 
+@login_required
+@require_POST
+def mobile_welcome_ack(request):
+    """Dismiss the mobile "Welcome" modal for good (Get Started): clear the
+    pending flag and finish onboarding (state 5, terminal) so no toasts ever show
+    — even on a later desktop login."""
+    request.user.mobile_welcome_pending = False
+    request.user.onboarding_state = 5
+    request.user.save(update_fields=["mobile_welcome_pending", "onboarding_state"])
+    if request.headers.get("x-requested-with"):
+        return JsonResponse({"ok": True})
+    return redirect(request.POST.get("next") or "/logger/")
+
+
 # --- My Top Ten (profile favorites) ----------------------------------------
 # fav_films is stored positionally: index i == rank i+1, None for an empty slot.
 # TMDB-id-only (no metadata persisted); the display is hydrated live + cached.

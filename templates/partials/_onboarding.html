@@ -1,4 +1,4 @@
-{% if user.is_authenticated and user.onboarding_state >= 1 and user.onboarding_state <= 4 %}
+{% if user.is_authenticated and user.onboarding_state >= 1 and user.onboarding_state <= 4 and not user.mobile_welcome_pending %}
 <style>
   .cb-onb-toast{position:fixed;left:1.4rem;bottom:1.4rem;z-index:90;width:270px;max-width:calc(100vw - 2.8rem);
     background:#1a1712;color:#f5efe3;font-family:var(--sans);font-size:.86rem;line-height:1.4;

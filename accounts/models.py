@@ -177,6 +177,10 @@ class User(AbstractUser):
     onboarding_state = models.PositiveSmallIntegerField(
         default=1, validators=[MaxValueValidator(5)]
     )
+    # Set when the account is created on a phone: such users skip the toast-based
+    # onboarding and instead get a one-time "Welcome" modal on /logger. Cleared
+    # (with onboarding_state → 5) when they tap "Get Started" in that modal.
+    mobile_welcome_pending = models.BooleanField(default=False)
 
     @property
     def age_decade(self):

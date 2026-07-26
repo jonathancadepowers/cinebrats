@@ -47,6 +47,8 @@ Never use the native `title=""` attribute for tooltips — use these.
     var active = null;
 
     function show(el) {
+      // opt-out on phones (e.g. the top-bar score, which is just a link there)
+      if (el.hasAttribute("data-tip-nomobile") && window.matchMedia("(max-width:640px)").matches) return;
       var text = el.getAttribute("data-tip");
       if (!text) return;
       host.textContent = text;
@@ -82,7 +84,11 @@ Never use the native `title=""` attribute for tooltips — use these.
       el.addEventListener("mouseleave", hide);
       el.addEventListener("focus", function () { show(el); });
       el.addEventListener("blur", hide);
-      el.addEventListener("click", function () { active === el ? hide() : show(el); });
+      // A tap synthesizes mouseenter/focus (which show the tip) and THEN a click —
+      // a toggle here would hide the tip the same tap just opened (it flashed and
+      // vanished on touch). So click only ever shows; dismissal is tap-away (the
+      // document handler below), blur, or scroll.
+      el.addEventListener("click", function () { show(el); });
     }
 
     function scan() { document.querySelectorAll("[data-tip]").forEach(wire); }

@@ -2389,7 +2389,11 @@ window.CBToast = (function(){
     resultsEl.innerHTML = html || '<div class="srch__none">No matches for “' + esc(q) + '”.</div>';
   }
 
-  function open(){ modal.hidden = false; input.value = ''; render(''); setTimeout(function(){ input.focus(); }, 30); }
+  // Focus synchronously inside the click gesture so iOS actually opens the
+  // keyboard (a deferred focus() is ignored on iOS); the rAF re-focus is a
+  // fallback for browsers that drop the first focus as the modal reveals.
+  function open(){ modal.hidden = false; input.value = ''; render('');
+    input.focus(); requestAnimationFrame(function(){ input.focus(); }); }
   function close(){ modal.hidden = true; }
 
   openBtn.addEventListener('click', open);

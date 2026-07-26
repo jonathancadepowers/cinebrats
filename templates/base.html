@@ -214,7 +214,7 @@
       <div class="scoremeta">
         <span class="scorelabel">My Cinephilia<br>Score:</span>
         <a class="scoreband" href="{% url 'my_profile' %}" data-umami-event="nav-score-profile" aria-label="View my profile">
-          <span class="val" data-tip="Every film/collection I complete increases my score. Not all are equal.">{{ user_score }}</span><span class="pct" data-tip="My percentage of the max possible score.">{{ user_pct }}</span>
+          <span class="val" data-tip="Every film/collection I complete increases my score. Not all are equal." data-tip-nomobile>{{ user_score }}</span><span class="pct" data-tip="My percentage of the max possible score." data-tip-nomobile>{{ user_pct }}</span>
         </a>
       </div>
       <details class="menu">

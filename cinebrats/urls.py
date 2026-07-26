@@ -29,6 +29,7 @@ from accounts.views import (
     favorites_clear,
     favorites_search,
     favorites_set,
+    mobile_welcome_ack,
     my_profile,
     onboarding_dismiss,
     person_imdb,
@@ -142,6 +143,7 @@ urlpatterns = [
         name="tracking_group_feed",
     ),
     path("onboarding/dismiss/", onboarding_dismiss, name="onboarding_dismiss"),
+    path("onboarding/mobile-welcome/", mobile_welcome_ack, name="mobile_welcome_ack"),
     # editorial Lens/Collection CRUD (moved off /settings/ so that's the user
     # account-settings page); its named URLs are unchanged.
     # staff-only admin console (its own Bootstrap UI); Django's built-in admin
