@@ -771,8 +771,15 @@
     .disco__title{font-size:clamp(1.7rem,7.5vw,2.4rem);padding-right:8rem}
 
     /* --- pinned canon tools: a touch bigger to tap, tighter gap --- */
-    .canontools{gap:.35rem}
+    /* translateZ(0) promotes the fixed toolbar to its own compositing layer so
+       iOS Safari keeps it pinned to the viewport (a flex-container <body> — used
+       for the sticky footer — otherwise lets position:fixed descendants scroll
+       with the page on iOS). */
+    .canontools{gap:.35rem;transform:translateZ(0)}
     .canontools__btn,.cfilter__btn{width:36px;height:36px}
+    /* the filter/sort popover is too fiddly on a phone — hide it here (search +
+       random stay); the underlying DOM filtering JS is unaffected */
+    .cfilter{display:none}
 
     /* --- stat box: smaller numbers; still horizontally scrollable --- */
     .statbox{gap:1.3rem}
@@ -784,9 +791,8 @@
     /* box-header descriptions wrap in full instead of truncating to one line */
     .lensdef__body,.goals__desc{white-space:normal;overflow:visible;text-overflow:clip}
 
-    /* --- A–Z jump bar: wrap to two rows of 13 instead of 26 cramped cols --- */
-    .azbar{grid-template-columns:repeat(13,1fr);gap:3px}
-    .azbar__l{font-size:.8rem;padding:.4rem 0}
+    /* --- A–Z jump bar: hidden on phones (too cramped to be useful there) --- */
+    .azbar{display:none}
 
     /* --- collection cards: tighter, and tiles WRAP so a long title can never
        force the page to scroll sideways (they're nowrap on desktop) --- */
@@ -827,6 +833,9 @@
     .crit__posters{flex-basis:100%;justify-content:flex-start;padding-top:0}
     .crit__metrics{gap:1rem 1.8rem}
     .crit__metric dd{font-size:1.4rem}
+    /* the link metric (Analysis) baseline-aligns to the numeric metrics via a
+       padding-top on desktop; stacked on mobile that just reads as a gap — drop it */
+    .crit__metric--link dd{padding-top:0}
     .crit__name{margin:.6rem 0 1rem}
   }
 </style>
