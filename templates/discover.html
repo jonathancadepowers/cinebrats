@@ -817,13 +817,14 @@
     .modal__inner{padding:1.1rem}
     .modal__inner.rnd{padding:1.3rem 1.1rem 1.1rem}
 
-    /* film-modal actions collapse to "Log it" + a "More" dropdown (no sideways scroll) */
-    .actions{position:relative;overflow:visible;flex-wrap:wrap}
+    /* film-modal actions collapse to "Log it" + a "More" list (no sideways scroll) */
+    .actions{overflow:visible;flex-wrap:wrap}
     .act--more{display:inline-flex}
-    .actions__extra{display:none;position:absolute;top:calc(100% + .3rem);left:0;z-index:6;
-      flex-direction:column;min-width:11.5rem;gap:.15rem;background:var(--panel);
-      border:1px solid var(--faint);border-radius:8px;padding:.35rem;
-      box-shadow:0 12px 28px rgba(0,0,0,.2)}
+    /* the extra actions drop IN-FLOW (full width, below the row) so they're part
+       of the modal's scroll — never clipped or stranded below the fold */
+    .actions__extra{display:none;flex-basis:100%;width:100%;margin-top:.4rem;
+      flex-direction:column;gap:.15rem;background:var(--panel);
+      border:1px solid var(--faint);border-radius:8px;padding:.35rem}
     .actions__extra.is-open{display:flex}
     .actions__extra .act{width:100%;justify-content:flex-start;border:0;background:none}
     .actions__extra .act:hover{background:rgba(26,23,18,.06)}
@@ -1738,6 +1739,10 @@ window.CBToast = (function(){
       var willOpen = !extra.classList.contains('is-open');
       extra.classList.toggle('is-open', willOpen);
       moreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      // the list opens below the fold on phones — scroll it into view
+      if (willOpen) requestAnimationFrame(function(){
+        extra.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
     });
     extra.addEventListener('click', closeExtra);   // close after choosing an action
     fm.addEventListener('click', function(e){

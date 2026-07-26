@@ -97,7 +97,9 @@ class TestShareControl:
         client.force_login(u)
         body = client.get(f"/{u.profile_slug}/").content.decode()
         assert self.LABEL in body
-        assert 'download="cinebrats-sharer.png"' in body  # the download link
+        # the download link serves the Instagram card
+        assert 'download="cinebrats-sharer-instagram.png"' in body
+        assert "/sharer/card-instagram.png" in body
 
     def test_owner_public_sees_instagram_share(self, client):
         u = UserFactory(profile_slug="igsharer", profile_private=False)
@@ -115,8 +117,9 @@ class TestShareControl:
         body = client.get(f"/{u.profile_slug}/").content.decode()
         assert "Share to X" in body
         assert "data-share-x" in body
-        # the tweet text is wired onto the control (JS builds the intent URL)
-        assert "data-x-text=" in body
+        # the figures the JS assembles into the tweet are wired onto the control
+        assert "data-x-films=" in body
+        assert "data-x-max=" in body
 
     def test_non_owner_has_no_share(self, client):
         owner = UserFactory(profile_slug="owner1", profile_private=False)

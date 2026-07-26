@@ -328,6 +328,10 @@ window.CBToast = (function(){
       var willOpen = !extra.classList.contains('is-open');
       extra.classList.toggle('is-open', willOpen);
       moreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      // the list opens below the fold on phones — scroll it into view
+      if (willOpen) requestAnimationFrame(function(){
+        extra.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
     });
     extra.addEventListener('click', closeExtra);   // close after choosing an action
     fm.addEventListener('click', function(e){

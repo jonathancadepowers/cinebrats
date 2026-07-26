@@ -103,14 +103,12 @@
   .faq__a .formula__note{margin-top:.85rem;font-family:var(--mono);font-size:.72rem;
     letter-spacing:.02em;color:var(--ink-2);white-space:normal}
 
-  /* how a Cinephilia Score is displayed — score chip + "of max" chip */
-  .faq__a .scoreformat{margin:1.4rem 0;display:flex;justify-content:center;align-items:center;
-    gap:.5rem;flex-wrap:wrap;line-height:1}
-  .faq__a .scoreformat .val{background:var(--ink);color:var(--canvas);font-size:1.4rem;
-    font-weight:700;letter-spacing:-.01em;padding:.42rem .74rem;border-radius:6px}
-  .faq__a .scoreformat .pct{color:#8a6a1f;background:rgba(185,141,51,.1);
-    border:1.5px solid rgba(185,141,51,.5);font-size:1rem;font-weight:600;
-    letter-spacing:.01em;padding:.42rem .64rem;border-radius:6px}
+  /* the Cinephilia Score shown exactly as it appears in the top nav bar — a dark
+     bar so the cream score chip + gold % pill (base.html's .scoreband styles)
+     read the same here on the light Guide page */
+  .faq__a .scoredemo{margin:1.4rem 0;display:flex;justify-content:center}
+  .faq__a .scoredemo .scoreband{background:#000;padding:.55rem .7rem;border-radius:10px;cursor:default}
+  .faq__a .scoredemo .scoreband:hover{opacity:1}
 
   /* copy-to-clipboard button on prompt blocks */
   .faq__a .pre-wrap{position:relative}
@@ -145,7 +143,6 @@
     .faq__a pre code{font-size:.72rem}
     .faq__a .cbtree{padding:1rem;margin:1.1rem 0}
     .faq__a .formula{padding:1.1rem .8rem}
-    .faq__a .scoreformat .val{font-size:1.2rem}
     /* copy button always visible on touch (no hover to reveal it) */
     .faq__a .pre-wrap .copy-btn{opacity:1}
   }
@@ -166,7 +163,7 @@
           <a class="faq__perma" href="#{{ faq.slug }}" data-perma aria-label="Permalink to this question"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6"/><path d="M11 6.5l1-1a3.5 3.5 0 0 1 5 5l-1 1"/><path d="M13 17.5l-1 1a3.5 3.5 0 0 1-5-5l1-1"/></svg></a>
           <svg class="faq__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
         </summary>
-        <div class="faq__a">{{ faq.answer|markdown }}</div>
+        <div class="faq__a">{{ faq.answer|markdown_extlinks }}</div>
       </details>
     {% empty %}
       <p>No questions yet.</p>
