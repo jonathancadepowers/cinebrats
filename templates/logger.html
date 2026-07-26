@@ -263,10 +263,10 @@
     .lg-scale{padding:1.2rem 1.1rem 1.6rem}
     .lg-logged{padding:1.1rem 1rem}
 
-    /* the idle info panel is redundant on mobile (its instruction becomes the pool
-       hint, its filter moves to the pool header) — hide it, but keep the box for
-       the drag/confirm states */
-    .lg-info[data-pane="idle"]{display:none}
+    /* the info panel is redundant on mobile: its instruction becomes the pool
+       hint, its filter moves to the pool header, and drag/drop feedback comes via
+       the toast — so hide it entirely (idle, drag, and confirm states alike) */
+    .lg-info{display:none}
     /* drag hint above the posters, left-aligned */
     .lg-pool__help{display:block;margin:0 0 .9rem;font-family:var(--sans);
       font-size:.9rem;line-height:1.4;color:var(--ink-2);text-align:left}
@@ -823,7 +823,29 @@
       pane('idle');
     }
   }
+  // Open the shared film modal for a pool card, building the data-* payload it
+  // reads from the film's full pool record.
+  function openPoolModal(target){
+    var card = target && target.closest ? target.closest('.lg-card') : null;
+    var id = card && card.dataset ? card.dataset.filmId : null;
+    if (!id || !window.CBFilmModal) return false;
+    var f = null;
+    for (var i = 0; i < pool.length; i++){ if (String(pool[i].film_id) === String(id)){ f = pool[i]; break; } }
+    if (!f) return false;
+    var el = document.createElement('div'), ds = el.dataset;
+    ds.filmId = id; ds.poster = f.poster_url || ''; ds.title = f.title || '';
+    ds.alt = f.alt || ''; ds.dir = f.director || ''; ds.country = f.country || '';
+    ds.year = f.year || ''; ds.desc = f.desc || ''; ds.points = f.points || '';
+    ds.tmdb = f.tmdb_url || ''; ds.reviews = f.reviews_url || ''; ds.trailer = f.trailer_url || '';
+    ds.analysis = f.analysis_url || ''; ds.watch = f.watch_url || '';
+    ds.collections = f.collections_json || '[]';
+    window.CBFilmModal.open(el);
+    return true;
+  }
   interact('.lg-card').on('tap', function(ev){
+    // Mobile: a tap opens the film modal (a drag still rates — that's the separate
+    // draggable gesture). Desktop keeps tap-to-carry.
+    if (window.matchMedia('(max-width:640px)').matches && openPoolModal(ev.target)) return;
     if (carrying) return;                 // already holding one — ignore
     beginCarry(ev.target, ev.clientX, ev.clientY);
   });

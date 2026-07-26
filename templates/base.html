@@ -175,11 +175,15 @@
       .chip{font-size:.64rem;letter-spacing:.12em;padding:.5rem .55rem .5rem .7rem}
       .topnav{gap:1rem}
       .topnav a{font-size:.64rem;letter-spacing:.1em}
-      /* barcode is pure decoration; the score readout is one tap away via the
-         avatar → Profile, so both are dropped on phones to guarantee a clean bar */
+      /* barcode is pure decoration — dropped on phones. The Cinephilia Score DOES
+         show (score value only, no % chip); hide its verbose label and the Guide
+         nav link to make room. The score keeps its glow/swell + fireworks (the
+         CBScore/CBFireworks JS targets .scoreband regardless of viewport). */
       .bar__bc{display:none}
-      .scoremeta{display:none}
-      .topbar__right{gap:.7rem}
+      .scorelabel{display:none}
+      .scoreband .pct{display:none}
+      .topnav a[data-umami-event="nav-guide"]{display:none}
+      .topbar__right{gap:.6rem}
       /* keep the avatar dropdown within the viewport on the narrowest phones */
       .menu__panel{min-width:min(250px,calc(100vw - 1.6rem))}
     }
