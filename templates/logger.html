@@ -291,6 +291,25 @@
     .lg-dd__btn{font-size:16px;padding:.7rem .85rem}
     .lg-dd__opt{font-size:16px;padding:.6rem .7rem}
 
+    /* On phones the header button is compact, so the anchored menu inherited a
+       tiny width and long names wrapped 3 lines. Promote it to a bottom sheet:
+       full-width, comfortable rows, a grabber, a dimmed backdrop. */
+    .lg-dd__menu--sheet{
+      left:0!important;right:0!important;top:auto!important;bottom:0!important;
+      width:auto!important;max-height:72vh;
+      border-radius:18px 18px 0 0;border-bottom:0;
+      padding:.4rem .7rem calc(.7rem + env(safe-area-inset-bottom));
+      box-shadow:0 -18px 46px rgba(26,23,18,.28);
+      animation:lgSheetIn .22s cubic-bezier(.22,.61,.36,1)}
+    .lg-dd__menu--sheet::before{content:'';display:block;width:36px;height:4px;
+      border-radius:2px;background:var(--faint);margin:.5rem auto .55rem}
+    .lg-dd__menu--sheet .lg-dd__grouplbl{font-size:.6rem;padding:.7rem .75rem .3rem}
+    .lg-dd__menu--sheet .lg-dd__opt{font-size:16px;padding:.85rem .8rem;border-radius:9px}
+    @keyframes lgSheetIn{from{transform:translateY(100%)}to{transform:translateY(0)}}
+    .lg-dd__backdrop{position:fixed;inset:0;z-index:219;background:rgba(26,23,18,.45);
+      animation:lgFadeIn .2s ease}
+    @keyframes lgFadeIn{from{opacity:0}to{opacity:1}}
+
     /* rating scale: the three mark blocks stack into one readable column,
        all left-aligned (the desktop 3-across grid would be far too cramped) */
     .lg-scale__marks{grid-template-columns:1fr;gap:1rem;margin-top:.9rem}
@@ -423,7 +442,7 @@
     <p class="lg-welcome__lead">Two quick things to get you going:</p>
     <ol class="lg-welcome__steps">
       <li><b>Log the films you've already seen.</b> It's what brings your Cinephilia Score up to its true value.</li>
-      <li><b>Head over to the Canon.</b> Review the Lists, Movements, and Auteurs in our canon — then set your CineBrats goals.</li>
+      <li><b>Head over to the Canon page.</b> Review the Lists, Movements, and Auteurs in our canon — then set your CineBrats goals.</li>
     </ol>
     <button type="button" class="lg-welcome__btn" data-welcome-go>Get Started</button>
   </div>
@@ -1076,16 +1095,38 @@
     // THAT element, not the viewport — which threw the menu off-screen. As a direct
     // body child it's truly viewport-fixed, and the pane's overflow:hidden can't clip it.
     document.body.appendChild(ddMenu);
-    // the menu is position:fixed, anchored to the button each time it opens
+    var ddIsMobile = function(){ return window.matchMedia('(max-width:640px)').matches; };
+    var ddBackdrop = null;
+    function ddSetBackdrop(show){
+      if (show){
+        if (!ddBackdrop){
+          ddBackdrop = document.createElement('div');
+          ddBackdrop.className = 'lg-dd__backdrop';
+          ddBackdrop.addEventListener('click', function(){ ddSetOpen(false); });
+        }
+        document.body.appendChild(ddBackdrop);
+      } else if (ddBackdrop && ddBackdrop.parentNode){
+        ddBackdrop.parentNode.removeChild(ddBackdrop);
+      }
+    }
+    // the menu is position:fixed. On desktop it's anchored under the button; on
+    // phones it becomes a full-width bottom sheet (the compact header button is
+    // too narrow to host a readable menu), so clear the inline anchor there.
     function ddPosition(){
+      if (ddIsMobile()){
+        ddMenu.classList.add('lg-dd__menu--sheet');
+        ddMenu.style.left = ''; ddMenu.style.top = ''; ddMenu.style.width = '';
+        return;
+      }
+      ddMenu.classList.remove('lg-dd__menu--sheet');
       var r = ddBtn.getBoundingClientRect();
       ddMenu.style.left  = r.left + 'px';
       ddMenu.style.top   = (r.bottom + 6) + 'px';
       ddMenu.style.width = r.width + 'px';
     }
     function ddSetOpen(open){
-      if (open){ ddPosition(); ddMenu.hidden = false; }
-      else { ddMenu.hidden = true; }
+      if (open){ ddPosition(); ddMenu.hidden = false; ddSetBackdrop(ddIsMobile()); }
+      else { ddMenu.hidden = true; ddSetBackdrop(false); }
       filterEl.classList.toggle('is-open', open);
       ddBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (open){ window.addEventListener('scroll', ddPosition, true); window.addEventListener('resize', ddPosition); }

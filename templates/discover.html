@@ -88,14 +88,6 @@
   /* collections inside the lens box — each in its own card */
   .colls{margin-top:1.7rem;padding-top:1.6rem;border-top:1px solid var(--faint);
     display:flex;flex-direction:column;gap:1.1rem}
-  /* A–Z jump bar (Auteurs lens): 26 evenly-spaced letters across the top */
-  .azbar{display:grid;grid-template-columns:repeat(26,1fr);gap:2px;margin:-.2rem 0 .3rem}
-  .azbar__l{font-family:var(--mono);font-size:.72rem;font-weight:600;text-align:center;
-    background:none;border:0;padding:.32rem 0;cursor:pointer;color:var(--ink-2);border-radius:3px;
-    transition:color .12s,background .12s}
-  .azbar__l:hover:not([disabled]){color:var(--accent);background:rgba(158,27,27,.08)}
-  .azbar__l:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-  .azbar__l[disabled]{color:var(--faint);opacity:.55;cursor:default}
   /* One global collection filter/sort — a subtle funnel fixed at the top-right,
      just under the nav bar, opening a popout that drives EVERY lens at once.
      Filters COLLECTIONS; a shown collection keeps all its films. */
@@ -155,30 +147,11 @@
   .cfilter__clear:hover{color:var(--accent);opacity:1}
   .cfilter__clear svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
   .coll.is-filtered-out{display:none}
-  .coll.is-paged-out{display:none}
   .colls__empty{margin:0;padding:.4rem 0 .2rem;font-size:.95rem;line-height:1.6;color:var(--ink-2)}
   .colls__empty[hidden]{display:none}
   .colls__empty-link{border:0;background:none;padding:0;font:inherit;color:var(--accent);
     cursor:pointer;text-decoration:underline;text-underline-offset:2px}
   .colls__empty-link:hover{opacity:.8}
-  /* Per-lens pagination — 5 collections a page, injected client-side. */
-  .collpager{display:flex;align-items:center;justify-content:center;gap:1.1rem;
-    /* the .colls flex-gap (1.1rem) sits above the pager and the lens box's bottom
-       padding (2.2rem) below it; pull the thin control in so it isn't marooned. */
-    margin:calc(.8rem - 1.1rem) 0 calc(.8rem - 2.2rem);
-    font-family:var(--mono);font-size:.7rem;letter-spacing:.05em;
-    text-transform:uppercase;color:var(--ink-2)}
-  .collpager[hidden]{display:none}
-  .collpager__btn{display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--faint);
-    border-radius:6px;background:var(--panel);color:var(--ink-2);padding:.36rem .72rem;
-    font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;
-    transition:border-color .12s,color .12s,opacity .12s}
-  .collpager__btn:hover:not([disabled]){border-color:var(--accent);color:var(--ink)}
-  .collpager__btn[disabled]{opacity:.32;cursor:default}
-  .collpager__btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;
-    stroke-linecap:round;stroke-linejoin:round}
-  .collpager__status{min-width:6rem;text-align:center}
-  .collpager__status b{color:var(--ink);font-weight:600}
   /* Collection spotlight — one not-yet-completed collection featured at the top of
      a big lens box, re-picked each page load, to pull the user toward something new. */
   /* All Films timeline: chronological, bracketed by decade, with a left spine */
@@ -357,19 +330,23 @@
   .coll__crit{cursor:pointer;font-family:var(--mono);background:var(--accent);
     border-color:var(--accent);color:var(--canvas);transition:background .15s,border-color .15s}
   .coll__crit:hover{background:#851616;border-color:#851616}
-  /* Goal toggle: outline when not a goal, filled red (with a solid star) when it is */
+  /* Goal control — the primary "add to my goals" CTA. The default (not yet a
+     goal) state is a BOLD filled green pill with a star + shadow so it reads
+     unmistakably as an action (users missed the old muted outline chip); the
+     active state is a calmer tinted "added" confirmation, clearly distinct. */
   .coll__goal{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;font-family:var(--mono);
-    font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);white-space:nowrap;
-    background:transparent;border:1px solid rgba(26,23,18,.22);border-radius:3px;padding:.34rem .6rem;
-    transition:color .15s,border-color .15s,background .15s}
-  .coll__goal svg{width:12px;height:12px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.5;
+    font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;
+    color:#fff;background:var(--goal);border:1px solid var(--goal);border-radius:3px;
+    padding:.34rem .6rem;transition:background .15s,border-color .15s,color .15s}
+  .coll__goal svg{width:12px;height:12px;flex:0 0 auto;fill:currentColor;stroke:currentColor;stroke-width:1.5;
     stroke-linejoin:round}
-  .coll__goal:hover{border-color:var(--ink);color:var(--ink)}
-  .coll__goal.is-on{background:var(--goal);border-color:var(--goal);color:var(--canvas)}
+  .coll__goal:hover{background:var(--goal-dark);border-color:var(--goal-dark);color:#fff}
+  /* already a goal: quieter confirmed state (tinted, not filled) */
+  .coll__goal.is-on{background:rgba(28,110,98,.12);border-color:rgba(28,110,98,.4);color:var(--goal)}
   .coll__goal.is-on svg{fill:currentColor}
-  .coll__goal.is-on:hover{background:var(--goal-dark);border-color:var(--goal-dark);color:var(--canvas)}
+  .coll__goal.is-on:hover{background:rgba(28,110,98,.2);border-color:var(--goal);color:var(--goal)}
   .coll__goal[disabled]{opacity:.4;cursor:not-allowed}
-  .coll__goal[disabled]:hover{border-color:rgba(26,23,18,.22);color:var(--ink-2);background:transparent}
+  .coll__goal[disabled]:hover{background:var(--goal);border-color:var(--goal);color:#fff}
   /* the display:inline-flex above would override the plain [hidden] attribute,
      so force it — this is what hides "Add to Goals" at the goal cap, live too */
   .coll__goal[hidden]{display:none}
@@ -761,10 +738,6 @@
   @media (max-width:640px){
     /* --- page frame: tighter padding, no sideways scroll --- */
     .statbox,.lensdef,.goals{padding:1.2rem 1.05rem}
-    /* the pager's negative bottom margin is tuned to the desktop 2.2rem box
-       padding; with the smaller mobile padding it overshot and spilled below the
-       box — retune so it sits inside, just above the box's bottom edge */
-    .collpager{margin:calc(.5rem - 1.1rem) 0 .2rem}
     .lensdef,.goals{margin-top:1.8rem}
     /* reserve room on the title for the fixed top-right tools so they don't
        overlap it (the tools stay pinned; the heading just wraps clear of them) */
@@ -791,21 +764,16 @@
     /* box-header descriptions wrap in full instead of truncating to one line */
     .lensdef__body,.goals__desc{white-space:normal;overflow:visible;text-overflow:clip}
 
-    /* --- A–Z jump bar: hidden on phones (too cramped to be useful there) --- */
-    .azbar{display:none}
-
     /* --- collection cards: tighter, and tiles WRAP so a long title can never
        force the page to scroll sideways (they're nowrap on desktop) --- */
     summary.coll__head{padding:.95rem 1rem;gap:.55rem .7rem}
     .coll__body{padding:0 1rem 1.1rem}
     .coll__tile,.tl-film{white-space:normal}
 
-    /* --- All Films timeline: drop the decorative spark + its fixed-width meta
-       (both fight the narrow decade header on phones) --- */
-    .tl{padding-left:1.2rem}
-    .tl-years{padding:1rem 1rem}
-    .tl-spark{display:none}
-    .tl-decade__meta{min-width:0}
+    /* --- All Films section: hidden entirely on phones (the long chronological
+       timeline is desktop-oriented; the lens boxes above are the mobile focus).
+       Still in the DOM, so the search modal can find its films. --- */
+    #all-films{display:none}
 
     /* --- MODALS: full-width sheets (film / dossier / random / search) --- */
     .modal{padding:.6rem}
@@ -1313,7 +1281,6 @@
     if (!coll) return;
     var lens = coll.closest('details.lensdef');
     if (lens) lens.open = true;
-    if (window.canonReveal) window.canonReveal(coll);   // page to it if paginated
     coll.open = true;
     // Top-align (not center) so the section title shows; scroll-padding-top on
     // <html> keeps it below the fixed topbar.
@@ -1371,6 +1338,25 @@
 // Add-to-Goals) still fire; preventDefault only blocks the disclosure toggle.
 document.querySelectorAll('details.coll--static > summary').forEach(function(s){
   s.addEventListener('click', function(e){ e.preventDefault(); });
+});
+
+// Collection title behavior: while the section is COLLAPSED, the title just
+// expands it (like clicking anywhere else in the box); once it's EXPANDED — or a
+// permanently-open Movements/Auteurs box — the title opens the Dossier. This is
+// registered before the [data-criteria] handler below, and stops the event when
+// collapsing-expanding, so a collapse→expand click never also opens the modal.
+document.querySelectorAll('.coll__namelink').forEach(function(btn){
+  btn.addEventListener('click', function(e){
+    var coll = btn.closest('details.coll');
+    if (!coll) return;
+    var expanded = coll.classList.contains('coll--static') || coll.open;
+    if (!expanded){
+      e.preventDefault();
+      e.stopImmediatePropagation();   // expand only — don't open the Dossier
+      coll.open = true;
+    }
+    // else: fall through to the [data-criteria] handler → opens the Dossier
+  });
 });
 </script>
 <script>
@@ -2080,105 +2066,8 @@ window.CBToast = (function(){
     return sortDir === 'asc' ? c : -c;
   }
 
-  // ---- pagination: each lens shows PAGE_SIZE collections per page ----------
-  var PAGE_SIZE = 3;
-  function visibleCards(list){
-    return Array.prototype.slice.call(list.querySelectorAll(':scope > .coll'))
-      .filter(function(c){ return !c.classList.contains('is-filtered-out'); });
-  }
-  function pagerFor(list){
-    if (list.__pager) return list.__pager;
-    var p = document.createElement('div'); p.className = 'collpager'; p.hidden = true;
-    var prev = document.createElement('button');
-    prev.type = 'button'; prev.className = 'collpager__btn collpager__btn--prev';
-    prev.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Prev';
-    var status = document.createElement('span'); status.className = 'collpager__status';
-    var next = document.createElement('button');
-    next.type = 'button'; next.className = 'collpager__btn collpager__btn--next';
-    next.innerHTML = 'Next<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-    prev.addEventListener('click', function(){ setPage(list, (list.__page || 0) - 1); });
-    next.addEventListener('click', function(){ setPage(list, (list.__page || 0) + 1); });
-    p.appendChild(prev); p.appendChild(status); p.appendChild(next);
-    p.__prev = prev; p.__next = next; p.__status = status;
-    list.__pager = p;
-    return p;
-  }
-  function paginate(list){
-    // only lens boxes with real collection cards paginate (skips e.g. All Films)
-    if (!list.querySelector(':scope > .coll')) return;
-    var vis = visibleCards(list);
-    var pages = Math.max(1, Math.ceil(vis.length / PAGE_SIZE));
-    var page = Math.min(Math.max(0, list.__page || 0), pages - 1);
-    list.__page = page;
-    vis.forEach(function(c, i){
-      var on = i >= page * PAGE_SIZE && i < (page + 1) * PAGE_SIZE;
-      c.classList.toggle('is-paged-out', !on);
-    });
-    var pager = pagerFor(list);
-    list.appendChild(pager);            // keep the pager last, below the cards
-    if (vis.length <= PAGE_SIZE){ pager.hidden = true; return; }
-    pager.hidden = false;
-    pager.__status.innerHTML = 'Page <b>' + (page + 1) + '</b> of ' + pages;
-    pager.__prev.disabled = page <= 0;
-    pager.__next.disabled = page >= pages - 1;
-  }
-  function setPage(list, p){
-    // Keep the pager (the button just clicked) visually anchored across the swap
-    // so paging never jumps the viewport: measure it, repaint, then correct scroll
-    // by however much it moved — the control stays put under the cursor.
-    var pager = list.__pager;
-    var before = pager ? pager.getBoundingClientRect().top : 0;
-    list.__page = p;
-    paginate(list);
-    if (pager){
-      var delta = pager.getBoundingClientRect().top - before;
-      if (delta) window.scrollBy({ top: delta, behavior: 'instant' });
-    }
-  }
-  // Reveal hook for the permalink handler + random-collection modal: page to the
-  // collection's page so a deep-link (#slug) can surface a card pagination hides.
-  window.canonReveal = function(coll){
-    var list = coll && coll.closest('.colls');
-    if (!list) return;
-    var idx = visibleCards(list).indexOf(coll);
-    if (idx < 0) return;                 // filtered out — nothing to page to
-    list.__page = Math.floor(idx / PAGE_SIZE);
-    paginate(list);
-  };
-
-  // ---- A–Z jump bar (Auteurs only) -----------------------------------------
-  // A row of A–Z above the auteur cards; clicking a letter pages to the first
-  // auteur whose last name (data-sort-name) starts with it. Letters with no
-  // currently-visible auteur are disabled (kept in sync by apply()).
-  var azList = document.querySelector('.colls[data-lens="auteurs"]');
-  var azBtns = {};
-  if (azList){
-    var azbar = document.createElement('div');
-    azbar.className = 'azbar';
-    azbar.setAttribute('aria-label', 'Jump to auteurs by last name');
-    'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(function(ch){
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'azbar__l'; b.textContent = ch;
-      b.addEventListener('click', function(){
-        var vis = visibleCards(azList);
-        for (var i = 0; i < vis.length; i++){
-          var s = (vis[i].getAttribute('data-sort-name') || '').trim().toUpperCase();
-          if (s.charAt(0) === ch){ setPage(azList, Math.floor(i / PAGE_SIZE)); return; }
-        }
-      });
-      azBtns[ch] = b; azbar.appendChild(b);
-    });
-    azList.insertBefore(azbar, azList.firstChild);
-  }
-  function updateAZ(){
-    if (!azList) return;
-    var seen = {};
-    visibleCards(azList).forEach(function(c){
-      var ch = (c.getAttribute('data-sort-name') || '').trim().toUpperCase().charAt(0);
-      if (ch) seen[ch] = true;
-    });
-    for (var ch in azBtns){ azBtns[ch].disabled = !seen[ch]; }
-  }
+  // All collections in a lens are shown at once (no pagination, no A–Z bar):
+  // filter/sort just reorders + show/hides the cards in place.
 
   function apply(){
     cards.forEach(function(card){
@@ -2212,9 +2101,6 @@ window.CBToast = (function(){
         }
       }
     });
-    // a filter/sort change changes the visible set → reset to page 1, re-paginate
-    lists.forEach(function(list){ list.__page = 0; paginate(list); });
-    updateAZ();   // keep the A–Z bar's enabled letters in sync with the filter
   }
 
   function wireSeg(sel, cb){
