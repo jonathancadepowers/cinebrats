@@ -32,8 +32,11 @@ window.CBToast = (function(){
     also: document.getElementById('fm-also'), alsoChips: document.getElementById('fm-also-chips')
   };
   var curFilmId = null, curTitle = '', curSeen = false, curRating = NaN;
-  function close(){ fm.hidden = true; closeFold(); }
+  var moreBtn = fm.querySelector('[data-actions-more]'), extra = fm.querySelector('[data-actions-extra]');
+  function closeExtra(){ if (extra) extra.classList.remove('is-open'); if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false'); }
+  function close(){ fm.hidden = true; closeFold(); closeExtra(); }
   function open(t){
+    closeExtra();
     var d = t.dataset;
     if (d.poster){ el.poster.src = d.poster; el.poster.alt = (d.title || '') + ' poster'; el.poster.style.display = ''; }
     else { el.poster.removeAttribute('src'); el.poster.style.display = 'none'; }
@@ -318,6 +321,19 @@ window.CBToast = (function(){
 
   fm.querySelectorAll('[data-close]').forEach(function(el2){ el2.addEventListener('click', close); });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !fm.hidden) close(); });
+  // "More" actions dropdown (mobile): toggle open, close on outside click / pick
+  if (moreBtn && extra){
+    moreBtn.addEventListener('click', function(e){
+      e.stopPropagation();
+      var willOpen = !extra.classList.contains('is-open');
+      extra.classList.toggle('is-open', willOpen);
+      moreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    extra.addEventListener('click', closeExtra);   // close after choosing an action
+    fm.addEventListener('click', function(e){
+      if (!e.target.closest('[data-actions-more]') && !e.target.closest('[data-actions-extra]')) closeExtra();
+    });
+  }
   // expose so other UIs (e.g. the Logger's "Films You've Logged" list) can open it
   window.CBFilmModal = { open: open };
 })();

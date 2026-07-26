@@ -61,6 +61,10 @@
   .act--log.is-seen{background:var(--goal);border-color:var(--goal)}
   .act--log.is-seen:hover{background:var(--goal-dark);border-color:var(--goal-dark);color:#fff}
   .act--log.is-open{filter:brightness(.9)}
+  /* the "More" toggle is desktop-hidden; its dropdown group renders inline on
+     desktop via display:contents, and collapses to a menu on phones (see @640) */
+  .act--more{display:none}
+  .actions__extra{display:contents}
   @media (max-width:520px){ .film{grid-template-columns:104px 1fr;gap:1.1rem} }
 
   /* ---- "Log it" barn-door fold: a rating panel that unfolds below the row ---- */
@@ -79,6 +83,9 @@
   .rateslider{position:relative;padding:2.4rem 1.2rem 2.2rem}
   .rateslider__scale{display:flex;align-items:center}
   .rateslider__track{position:relative;flex:1 1 auto;height:3px;border-radius:3px;background:var(--faint)}
+  /* a drag on the thumb/track/stops must set the rating, never scroll the page
+     (without this, touch devices treat the drag as a scroll and cancel it) */
+  .rateslider__track,.rateslider__thumb,.rateslider__stop{touch-action:none}
   /* live value readout, floating above the thumb */
   .rateslider__value{position:absolute;top:-2rem;transform:translateX(-50%);font-family:var(--mono);
     font-size:.7rem;font-weight:600;letter-spacing:.02em;color:var(--canvas);background:var(--goal);
@@ -147,5 +154,15 @@
     .modal__inner{padding:1.1rem}
     .film__title{font-size:1.18rem}
     .rateslider{padding:2.4rem .7rem 2.2rem}
+    /* actions collapse to "Log it" + a "More" dropdown (no more sideways scroll) */
+    .actions{position:relative;overflow:visible;flex-wrap:wrap}
+    .act--more{display:inline-flex}
+    .actions__extra{display:none;position:absolute;top:calc(100% + .3rem);left:0;z-index:6;
+      flex-direction:column;min-width:11.5rem;gap:.15rem;background:var(--panel);
+      border:1px solid var(--faint);border-radius:8px;padding:.35rem;
+      box-shadow:0 12px 28px rgba(0,0,0,.2)}
+    .actions__extra.is-open{display:flex}
+    .actions__extra .act{width:100%;justify-content:flex-start;border:0;background:none}
+    .actions__extra .act:hover{background:rgba(26,23,18,.06)}
   }
 </style>

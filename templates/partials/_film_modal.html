@@ -19,16 +19,21 @@
             <div class="actions">
               <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
-              <a class="act" id="fm-reviews" href="#" target="_blank" rel="noopener" data-umami-event="film-reviews">
-                <svg viewBox="0 0 24 24"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6 1 5.2-4.7-2.6-4.7 2.6 1-5.2L4.5 9.6l5.2-.7z"/></svg>Reviews</a>
-              <a class="act" id="fm-credits" href="#" target="_blank" rel="noopener" data-umami-event="film-credits">
-                <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M8 5v14M16 5v14M3.5 9.5h4.5M16 9.5h4.5M3.5 14.5h4.5M16 14.5h4.5"/></svg>Credits</a>
-              <a class="act" id="fm-trailer" href="#" target="_blank" rel="noopener" data-umami-event="film-trailer">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>Trailer</a>
-              <a class="act" id="fm-analysis" href="#" target="_blank" rel="noopener" data-umami-event="film-analysis">
-                <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M20 20l-5.2-5.2"/></svg>Analysis</a>
-              <a class="act" id="fm-watch" href="#" target="_blank" rel="noopener" data-umami-event="film-watch">
-                <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>Watch</a>
+              {# On phones (CSS) the buttons below collapse into this "More" dropdown; on desktop it's hidden and they render inline. #}
+              <button type="button" class="act act--more" data-actions-more aria-haspopup="true" aria-expanded="false">
+                <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
+              <div class="actions__extra" data-actions-extra>
+                <a class="act" id="fm-reviews" href="#" target="_blank" rel="noopener" data-umami-event="film-reviews">
+                  <svg viewBox="0 0 24 24"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6 1 5.2-4.7-2.6-4.7 2.6 1-5.2L4.5 9.6l5.2-.7z"/></svg>Reviews</a>
+                <a class="act" id="fm-credits" href="#" target="_blank" rel="noopener" data-umami-event="film-credits">
+                  <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M8 5v14M16 5v14M3.5 9.5h4.5M16 9.5h4.5M3.5 14.5h4.5M16 14.5h4.5"/></svg>Credits</a>
+                <a class="act" id="fm-trailer" href="#" target="_blank" rel="noopener" data-umami-event="film-trailer">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>Trailer</a>
+                <a class="act" id="fm-analysis" href="#" target="_blank" rel="noopener" data-umami-event="film-analysis">
+                  <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M20 20l-5.2-5.2"/></svg>Analysis</a>
+                <a class="act" id="fm-watch" href="#" target="_blank" rel="noopener" data-umami-event="film-watch">
+                  <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>Watch</a>
+              </div>
             </div>
           </div>
         </article>

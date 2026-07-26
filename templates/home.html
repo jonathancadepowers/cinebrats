@@ -272,6 +272,9 @@
       .frame{flex:0 0 38svh}
       .panel{padding:1.6rem 1.25rem 2.2rem}
       .panel h1{font-size:1.9rem;margin-top:0}
+      /* keep the "?" attached to "Cinephilia Score" so it never orphans to its
+         own line when the heading wraps on a phone */
+      .panel h1 .hero-q{white-space:nowrap}
       .panel .sub{font-size:1.02rem}
       /* full-width, comfortably tappable sign-in buttons */
       .cta{max-width:none}
@@ -318,7 +321,7 @@
     <aside class="panel">
       <div class="mast"><span class="chip">CINE<i>·</i>BRATS</span></div>
 
-      <h1>What&rsquo;s your <button type="button" class="score scorelink" data-open-pitch aria-haspopup="dialog">Cinephilia&nbsp;Score</button>?</h1>
+      <h1>What&rsquo;s your <span class="hero-q"><button type="button" class="score scorelink" data-open-pitch aria-haspopup="dialog">Cinephilia&nbsp;Score</button>?</span></h1>
       <p class="sub">Measure your film literacy. Chart a path to go deeper. Only for the obsessed.</p>
 
       <div class="cta">
