@@ -32,6 +32,8 @@
   .lg-pool__refresh.is-busy{pointer-events:none}
   .lg-pool__refresh.is-busy svg{animation:lgSpin .6s linear infinite}
   @keyframes lgSpin{to{transform:rotate(360deg)}}
+  /* mobile-only drag hint above the posters (the idle info panel is hidden there) */
+  .lg-pool__help{display:none}
   .lg-pool__row{display:flex;gap:1.05rem;width:100%;align-items:flex-start;flex:1 1 auto}
   /* Slots are a FIXED width — one fifth of the row (5 posters + 4 × 1.05rem gaps)
      — so posters stay the same size no matter how few films are in the deck; the
@@ -261,6 +263,20 @@
     .lg-scale{padding:1.2rem 1.1rem 1.6rem}
     .lg-logged{padding:1.1rem 1rem}
 
+    /* the idle info panel is redundant on mobile (its instruction becomes the pool
+       hint, its filter moves to the pool header) — hide it, but keep the box for
+       the drag/confirm states */
+    .lg-info[data-pane="idle"]{display:none}
+    /* drag hint above the posters, left-aligned */
+    .lg-pool__help{display:block;margin:0 0 .9rem;font-family:var(--sans);
+      font-size:.9rem;line-height:1.4;color:var(--ink-2);text-align:left}
+    /* the "Show films from" dropdown, relocated (by JS) into the pool header,
+       sits to the left of the refresh icon; drop its stacked label, go compact */
+    .lg-pool__head .lg-filter{flex-direction:row;align-items:center;margin-left:auto;min-width:0}
+    .lg-pool__head .lg-filter__lbl{display:none}
+    .lg-pool__head .lg-dd__btn{padding:.42rem .6rem;font-size:.82rem}
+    .lg-pool__label{flex:0 0 auto}
+
     /* poster deck: smaller gap (with matching slot width) so 5 posters stay a
        single row and each poster is a touch larger — never overflows the page */
     .lg-pool__row{gap:.5rem}
@@ -303,11 +319,12 @@
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2z"/><path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466"/></svg>
       </button>
     </div>
+    <p class="lg-pool__help">Drag a film down onto the rating scale to log &amp; rate it.</p>
     <div class="lg-pool__row" id="lg-pool" data-pool></div>
   </section>
 
   <!-- 2 · context panel -->
-  <section class="lg-box lg-info{% if user.onboarding_state == 1 or user.onboarding_state == 2 %} has-onb{% endif %}" id="lg-info" aria-live="polite">
+  <section class="lg-box lg-info{% if user.onboarding_state == 1 or user.onboarding_state == 2 %} has-onb{% endif %}" id="lg-info" data-pane="idle" aria-live="polite">
     {% if user.onboarding_state == 1 or user.onboarding_state == 2 %}
     <div class="lg-onb{% if rating_count >= 10 %} lg-onb--done is-max{% endif %}" data-onb data-onb-count="{{ rating_count|default:0 }}" data-onb-target="10">
       <div class="lg-onb__row">
@@ -489,6 +506,7 @@
   var confirmTimer = null;
   function pane(name){
     clearTimeout(confirmTimer);   // any pane switch cancels a pending auto-revert
+    infoEl.dataset.pane = name;   // drives the mobile "hide the idle panel" rule
     infoEl.querySelectorAll('.lg-info__pane').forEach(function(p){
       p.classList.remove('is-leaving');
       p.hidden = (p.getAttribute('data-pane') !== name); });
@@ -680,8 +698,13 @@
     if (!proxy) return;
     var bottomY = cy - LIFT;
     // never let the poster's bottom drop onto the rating line or the green value
-    // box floating just above it — clamp it to stay clearly above both
-    var ceil = rulerEl.getBoundingClientRect().top - 44;
+    // box floating just above it — clamp it to stay clearly above both. On phones
+    // the poster is small, so a fixed top-offset left a big gap; there we clamp the
+    // poster's BOTTOM to sit just above the ruler instead (close, but not on it).
+    var rulerTop = rulerEl.getBoundingClientRect().top;
+    var ceil = window.matchMedia('(max-width:640px)').matches
+      ? rulerTop - 14 - (proxy.offsetHeight || 0)   // poster bottom ~14px above the line
+      : rulerTop - 44;
     if (bottomY > ceil) bottomY = ceil;
     proxy.style.left = cx + 'px';
     proxy.style.top  = bottomY + 'px';
@@ -1064,6 +1087,30 @@
     }
     setTimeout(wiggleLoop, 800 + Math.random() * 2200);
   })();
+})();
+</script>
+
+<script>
+// Mobile: the idle info panel is hidden (CSS), so relocate its "Show films from"
+// dropdown into the pool header (left of the refresh icon). Restore on desktop.
+// Moving the node keeps its existing dropdown listeners intact.
+(function(){
+  var filter = document.querySelector('.lg-filter');
+  var head = document.querySelector('.lg-pool__head');
+  var refresh = head && head.querySelector('.lg-pool__refresh');
+  if (!filter || !head || !refresh) return;
+  var origParent = filter.parentNode, origNext = filter.nextSibling;
+  var mq = window.matchMedia('(max-width:640px)');
+  function place(){
+    if (mq.matches){
+      if (filter.parentNode !== head) head.insertBefore(filter, refresh);
+    } else if (filter.parentNode !== origParent){
+      origParent.insertBefore(filter, origNext);
+    }
+  }
+  place();
+  if (mq.addEventListener) mq.addEventListener('change', place);
+  else if (mq.addListener) mq.addListener(place);
 })();
 </script>
 

@@ -159,7 +159,7 @@ _INNER = {slug: svg for slug, _label, svg in AVATARS}
 # (top-bar badge, picker, feeds). Icons already centered are omitted.
 CENTER_OFFSETS = {
     "saucer": (0, -0.85),
-    "robot": (0, 1),
+    "robot": (0, -0.5),
     "skull": (0, 0.75),
     "pumpkin": (0, 0.87),
     "monster": (0, 0.5),
