@@ -186,6 +186,23 @@
   .trk-pager__status{font-family:var(--mono);font-size:.62rem;font-weight:600;text-transform:uppercase;
     letter-spacing:.1em;color:var(--ink-2);font-variant-numeric:tabular-nums}
   .trk-pager__status b{color:var(--ink)}
+
+  /* ---- Scoring Simulator: read-only "what-if" calculator ---- */
+  .sim__now{margin:0 0 1.3rem;font-size:.95rem;line-height:1.5;color:var(--ink-2)}
+  .sim__now b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .sim__block{margin-bottom:1.4rem}
+  .sim__label{display:block;font-weight:600;font-size:.92rem;margin-bottom:.55rem;color:var(--ink)}
+  .sim__select,.sim__input{font:inherit;font-size:16px;color:var(--ink);background:var(--canvas);
+    border:1px solid var(--faint);border-radius:8px;padding:.55rem .7rem;max-width:100%}
+  .sim__select{width:100%;max-width:26rem}
+  .sim__input{width:11rem}
+  .sim__pctwrap{display:inline-flex;align-items:center;gap:.45rem}
+  .sim__pctsign{font-size:1rem;color:var(--ink-2)}
+  .sim__out{margin:.65rem 0 0;font-size:.95rem;line-height:1.5;color:var(--ink-2)}
+  .sim__out:empty{margin:0}
+  .sim__out b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .sim__note{margin:1rem 0 0;font-size:.82rem;line-height:1.5;color:var(--ink-2);opacity:.85}
+  .sim__note b{color:var(--ink);font-variant-numeric:tabular-nums}
 </style>
 {% endblock %}
 
@@ -406,6 +423,68 @@
         </div>
       </section>
     </form>
+
+    {# ---- Scoring Simulator: read-only "what-if" calculator (no form, JS only) ---- #}
+    <section class="setcard">
+      <h2 class="setcard__h">
+        <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>
+        </svg>
+        Scoring Simulator
+      </h2>
+      <p class="setcard__desc">Play with how your Cinephilia Score could grow &mdash; nothing here changes your real score.</p>
+      <div class="setcard__body">
+        <div class="sim" data-sim
+             data-score="{{ simulator.current_score|floatformat:4 }}"
+             data-max="{{ simulator.max_score|floatformat:4 }}"
+             data-pct="{{ simulator.current_pct }}"
+             data-avg="{{ simulator.avg_film_value|floatformat:4 }}">
+
+          <p class="sim__now">Right now: <b data-sim-score></b> <span data-sim-pct></span></p>
+
+          {# A — complete a Collection (exact per-Collection delta) #}
+          <div class="sim__block">
+            <label class="sim__label" for="sim-coll">If I complete a Collection&hellip;</label>
+            <select id="sim-coll" class="sim__select" data-sim-coll>
+              <option value="">Choose a Collection&hellip;</option>
+              {% regroup simulator.collections by lens as sim_lens_groups %}
+              {% for grp in sim_lens_groups %}
+                <optgroup label="{{ grp.grouper }}">
+                  {% for c in grp.list %}
+                    <option value="{{ c.id }}" data-name="{{ c.name }}"
+                            data-gain="{{ c.gain|floatformat:4 }}" data-unseen="{{ c.unseen }}">{{ c.name }}{% if c.complete %} &check;{% endif %}</option>
+                  {% endfor %}
+                </optgroup>
+              {% endfor %}
+            </select>
+            <p class="sim__out" data-sim-coll-out></p>
+          </div>
+
+          {# B — reach a target score #}
+          <div class="sim__block">
+            <label class="sim__label" for="sim-target-score">To reach a target score&hellip;</label>
+            <input id="sim-target-score" class="sim__input" type="number" min="0" step="1"
+                   inputmode="decimal" placeholder="e.g. 500" data-sim-target-score>
+            <p class="sim__out" data-sim-score-out></p>
+          </div>
+
+          {# C — reach a target % of the canon #}
+          <div class="sim__block">
+            <label class="sim__label" for="sim-target-pct">To reach a target % of the canon&hellip;</label>
+            <span class="sim__pctwrap">
+              <input id="sim-target-pct" class="sim__input" type="number" min="0" max="100" step="1"
+                     inputmode="decimal" placeholder="e.g. 25" data-sim-target-pct>
+              <span class="sim__pctsign">%</span>
+            </span>
+            <p class="sim__out" data-sim-pct-out></p>
+          </div>
+
+          <p class="sim__note">Film estimates use the canon-wide average of <b data-sim-avg></b> per film
+            and don&rsquo;t count completion bonuses, so they&rsquo;re a ballpark.</p>
+        </div>
+      </div>
+    </section>
 
     {# ---- Things You're Tracking ---- #}
     <section class="setcard">
@@ -660,6 +739,105 @@
       }
       if (prev) prev.addEventListener('click', function(){ go(cur - 1); });
       if (next) next.addEventListener('click', function(){ go(cur + 1); });
+    });
+  })();
+</script>
+
+<script>
+  // Scoring Simulator — a read-only "what-if" calculator. All math is client-side
+  // off figures the server embedded on [data-sim]; nothing is ever saved. Points
+  // are formatted like the rest of the site (two decimals + thousands separators).
+  (function(){
+    var root = document.querySelector('[data-sim]');
+    if (!root) return;
+    var cur    = parseFloat(root.dataset.score) || 0,
+        max    = parseFloat(root.dataset.max)   || 0,
+        avg    = parseFloat(root.dataset.avg)   || 0,
+        curPct = parseInt(root.dataset.pct, 10) || 0;
+
+    function fmt(x){
+      return (Math.round(x * 100) / 100)
+        .toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function pctOf(s){ return max ? Math.round(100 * s / max) : 0; }
+    // Build a line safely (dynamic bits become <b>text</b>, escaped as text nodes).
+    function out(el, parts){
+      el.textContent = '';
+      parts.forEach(function(p){
+        if (p.b){ var b = document.createElement('b'); b.textContent = p.t; el.appendChild(b); }
+        else el.appendChild(document.createTextNode(p.t));
+      });
+    }
+    function films(n){ return n + (n === 1 ? ' more film' : ' more films'); }
+
+    var elScore = root.querySelector('[data-sim-score]'),
+        elPct   = root.querySelector('[data-sim-pct]'),
+        elAvg   = root.querySelector('[data-sim-avg]');
+    if (elScore) elScore.textContent = fmt(cur);
+    if (elPct)   elPct.textContent   = '(' + curPct + '% of the canon)';
+    if (elAvg)   elAvg.textContent   = fmt(avg) + ' points';
+
+    // A — complete a Collection: exact delta from the option's data-gain.
+    var sel = root.querySelector('[data-sim-coll]'),
+        collOut = root.querySelector('[data-sim-coll-out]');
+    if (sel && collOut) sel.addEventListener('change', function(){
+      var o = sel.options[sel.selectedIndex];
+      if (!o || !o.value){ collOut.textContent = ''; return; }
+      var name = o.dataset.name || o.textContent.trim(),
+          gain = parseFloat(o.dataset.gain) || 0,
+          unseen = parseInt(o.dataset.unseen, 10) || 0;
+      if (gain <= 0 || unseen === 0){
+        out(collOut, [{ t: 'You’ve already completed ' }, { t: name, b: 1 }, { t: ' — no change to your score.' }]);
+        return;
+      }
+      var after = cur + gain;
+      out(collOut, [
+        { t: 'Completing ' }, { t: name, b: 1 },
+        { t: ' (' + films(unseen).replace('more ', '') + ' left) would add ' },
+        { t: '+' + fmt(gain), b: 1 }, { t: ' — taking you from ' },
+        { t: fmt(cur), b: 1 }, { t: ' to ' }, { t: fmt(after), b: 1 },
+        { t: ' (' + curPct + '% → ' + pctOf(after) + '% of the canon).' }
+      ]);
+    });
+
+    // B — target score: films needed at the average film value.
+    var tScore = root.querySelector('[data-sim-target-score]'),
+        scoreOut = root.querySelector('[data-sim-score-out]');
+    if (tScore && scoreOut) tScore.addEventListener('input', function(){
+      var target = parseFloat(tScore.value);
+      if (isNaN(target)){ scoreOut.textContent = ''; return; }
+      if (target <= cur){
+        out(scoreOut, [{ t: 'You’re already at ' }, { t: fmt(cur), b: 1 }, { t: ' — you’ve passed that.' }]);
+        return;
+      }
+      if (avg <= 0){ scoreOut.textContent = ''; return; }
+      var need = Math.ceil((target - cur) / avg);
+      out(scoreOut, [
+        { t: 'About ' }, { t: films(need), b: 1 },
+        { t: ' to reach a score of ' }, { t: fmt(target), b: 1 }, { t: '.' }
+      ]);
+    });
+
+    // C — target % of the canon: convert to a score, then films needed.
+    var tPct = root.querySelector('[data-sim-target-pct]'),
+        pctOut = root.querySelector('[data-sim-pct-out]');
+    if (tPct && pctOut) tPct.addEventListener('input', function(){
+      var p = parseFloat(tPct.value);
+      if (isNaN(p)){ pctOut.textContent = ''; return; }
+      if (p > 100) p = 100;
+      if (p < 0) p = 0;
+      var target = (p / 100) * max;
+      if (target <= cur){
+        out(pctOut, [{ t: 'You’re already at ' }, { t: curPct + '%', b: 1 }, { t: ' — you’ve passed that.' }]);
+        return;
+      }
+      if (avg <= 0){ pctOut.textContent = ''; return; }
+      var need = Math.ceil((target - cur) / avg);
+      out(pctOut, [
+        { t: 'About ' }, { t: films(need), b: 1 },
+        { t: ' to reach ' }, { t: p + '% of the canon', b: 1 },
+        { t: ' (a score of ' }, { t: fmt(target), b: 1 }, { t: ').' }
+      ]);
     });
   })();
 </script>

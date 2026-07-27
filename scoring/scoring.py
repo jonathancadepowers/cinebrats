@@ -216,6 +216,60 @@ def points_to_finish(idx, cid, seen):
     return gain
 
 
+def simulator_data(user, idx=None, seen=None):
+    """Read-only "what-if" figures for the Scoring Simulator (/settings). Nothing
+    here is persisted — it's purely a calculator the user plays with:
+
+    - ``current_score`` / ``max_score`` / ``current_pct`` — where they stand now.
+    - ``avg_film_value`` — the mean value of a canon film (Σ value ÷ film count),
+      used to estimate "how many films to reach a target" (a linear estimate that
+      deliberately ignores completion bonuses — the caller notes this).
+    - ``collections`` — every Collection with films, each carrying the exact score
+      ``gain`` from finishing it (``points_to_finish``: unseen-film values + the
+      completion bonus) so the UI can show a precise per-Collection delta.
+    """
+    idx = idx if idx is not None else get_canon_index()
+    seen = seen if seen is not None else _seen_ids(user)
+    t = user_totals(user, idx, seen)
+    value = idx["value"]
+    n = len(value)
+    avg = (sum(value.values()) / n) if n else 0.0
+
+    names = {
+        c["id"]: c
+        for c in Collection.objects.select_related("lens").values(
+            "id", "name", "lens__name"
+        )
+    }
+    colls = []
+    for cid, size in idx["coll_size"].items():
+        meta = names.get(cid)
+        if not meta or not size:
+            continue
+        unseen = len(idx["coll_films"].get(cid, set()) - seen)
+        colls.append(
+            {
+                "id": cid,
+                "name": meta["name"],
+                "lens": meta["lens__name"] or "",
+                "gain": points_to_finish(idx, cid, seen),
+                "unseen": unseen,
+                "complete": unseen == 0,
+            }
+        )
+    # sorted by lens then name so {% regroup %} groups cleanly into <optgroup>s
+    colls.sort(key=lambda c: (c["lens"], c["name"].lower()))
+    return {
+        "current_score": t["score"],
+        "max_score": t["max_score"],
+        "current_pct": t["pct"],
+        "avg_film_value": avg,
+        "seen_count": t["seen_count"],
+        "film_count": t["film_count"],
+        "collections": colls,
+    }
+
+
 def goal_progress(user, seen=None):
     """Percent of films across the user's goal Collections they've seen ("—" when
     no goals). Real memberships only."""

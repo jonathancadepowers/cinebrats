@@ -40,7 +40,13 @@ from scoring.models import (
     ScoringWeightsVersion,
     UserScore,
 )
-from scoring.scoring import catalog_index, fmt_points, get_canon_index, user_totals
+from scoring.scoring import (
+    catalog_index,
+    fmt_points,
+    get_canon_index,
+    simulator_data,
+    user_totals,
+)
 from scoring.timeline import user_timeline
 
 LOCMEM = {
@@ -623,3 +629,64 @@ class FmtPointsTests(SimpleTestCase):
     def test_accepts_decimal_and_string(self):
         self.assertEqual(fmt_points(Decimal("1097.064")), "1,097.06")
         self.assertEqual(fmt_points("2500"), "2,500.00")
+
+
+@override_settings(CACHES=LOCMEM)
+class SimulatorTests(CanonMixin, TestCase):
+    """The read-only /settings Scoring Simulator payload (scoring.simulator_data)."""
+
+    def setUp(self):
+        self._canon()
+        # One movement Collection of 3 films; every film is worth 1 + √1 = 2.0.
+        self.col = self.collection(self.movements, name="Wave")
+        self.films = [self.film() for _ in range(3)]
+        for f in self.films:
+            self.add(self.col, f)
+        CanonVersion.bump()
+        self.root3 = 3**0.5  # completion bonus √(size 3)
+
+    def test_avg_and_current_score_from_zero(self):
+        u = self.user("z@x.com")
+        d = simulator_data(u)
+        # every film value is 2.0, so the average is 2.0
+        self.assertAlmostEqual(d["avg_film_value"], 2.0, delta=TOL)
+        self.assertAlmostEqual(d["current_score"], 0.0, delta=TOL)
+        # ceiling = 3 films × 2.0 + completion √3
+        self.assertAlmostEqual(d["max_score"], 6 + self.root3, delta=TOL)
+
+    def test_collection_gain_full_then_partial_then_complete(self):
+        u = self.user("g@x.com")
+        # from zero: finishing the collection earns all 3 films + the bonus
+        d = simulator_data(u)
+        row = next(c for c in d["collections"] if c["id"] == self.col.id)
+        self.assertAlmostEqual(row["gain"], 6 + self.root3, delta=TOL)
+        self.assertEqual(row["unseen"], 3)
+        self.assertFalse(row["complete"])
+
+        # after one film: current score 2.0 (no bonus yet), gain drops by that film
+        mutations.log_film(u, self.films[0], Decimal("0.5"))
+        d = simulator_data(u)
+        self.assertAlmostEqual(d["current_score"], 2.0, delta=TOL)
+        row = next(c for c in d["collections"] if c["id"] == self.col.id)
+        self.assertAlmostEqual(
+            row["gain"], 4 + self.root3, delta=TOL
+        )  # 2 unseen + bonus
+        self.assertEqual(row["unseen"], 2)
+
+        # completed: no gain left, flagged complete
+        for f in self.films[1:]:
+            mutations.log_film(u, f, Decimal("0.5"))
+        d = simulator_data(u)
+        row = next(c for c in d["collections"] if c["id"] == self.col.id)
+        self.assertAlmostEqual(row["gain"], 0.0, delta=TOL)
+        self.assertTrue(row["complete"])
+
+    def test_settings_page_renders_simulator(self):
+        u = self.user("r@x.com")
+        self.client.force_login(u)
+        body = self.client.get("/settings/").content.decode()
+        self.assertIn("Scoring Simulator", body)
+        self.assertIn("data-sim", body)
+        self.assertIn("data-sim-target-score", body)
+        # the Collection appears as a pickable option
+        self.assertIn(self.col.name, body)

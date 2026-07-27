@@ -44,6 +44,7 @@ from scoring.scoring import (
     catalog_index,
     catalog_stats,
     fmt_points,
+    simulator_data,
     user_score,
 )
 from scoring.timeline import user_timeline
@@ -1229,5 +1230,7 @@ def account_settings(request):
             "current_avatar": user.avatar,
             # "Things You're Tracking": one collapsible sub-box of activity per type.
             "tracking_groups": groups_for(user),
+            # Scoring Simulator: read-only "what-if" figures (never persisted).
+            "simulator": simulator_data(user),
         },
     )
