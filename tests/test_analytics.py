@@ -27,7 +27,9 @@ class TestTrackerLoading:
 @pytest.mark.django_db
 class TestFunnelEventsWired:
     def test_homepage_signup_and_pitch(self, client):
-        body = client.get("/").content.decode()  # anon marketing landing
+        body = client.get(
+            "/welcome/"
+        ).content.decode()  # marketing landing moved to /welcome
         assert 'data-signup="google"' in body and 'data-signup="apple"' in body
         assert "signup_click" in body and "pitch_opened" in body
 

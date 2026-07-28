@@ -433,6 +433,13 @@
   </section>
 </div>
 
+{% if not user.is_authenticated %}
+{# Guest mode: scoring island so a logged-out visitor's browser computes a live
+   Cinephilia Score as they rate the pooled films (saved to their account on sign-in). #}
+{{ guest_canon|json_script:"guest-canon" }}
+<script>if (window.cbTrack) cbTrack('public_logger_view');</script>
+{% endif %}
+
 {% if user.mobile_welcome_pending %}
 {# One-time welcome for phone signups (shown instead of the toast onboarding). #}
 <div class="lg-welcome" data-welcome>
@@ -996,6 +1003,33 @@
     var idx = poolIndex(id);
     var rated = idx>-1 ? pool[idx] : { film_id:id, title:cardEl.dataset.title };
     var oldScore = curScore;
+    // GUEST: rate locally (browser). Compute the live-score delta from CBGuest,
+    // run the same confirm/replenish UI, no POST. Saved to the account on sign-in.
+    if (window.CBGuest){
+      var before = CBGuest.score(); var b = before ? before.total : 0;
+      CBGuest.rate(id, rating);                    // store + live score band
+      var after = CBGuest.score(); var a = after ? after.total : 0;
+      curScore = a;
+      if (idx>-1) pool.splice(idx,1);
+      deplete(rated, -1);
+      onbCount += 1; sessionLogs += 1; onbRender();
+      render();
+      undoCtx = { ratedId:id, rated:rated, index:(idx>-1?idx:0), replacement:null };
+      txt('[data-c-title]', rated.title || '');
+      txt('[data-c-rating]', rating.toFixed(2));
+      txt('[data-c-delta]', Math.max(0, a - b).toFixed(2));
+      prependLogged(rated, rating.toFixed(2));
+      pane('confirm');
+      scheduleRevert();
+      fetchFilms(1, function(films){
+        var f = films[0]; if (!f) return;
+        undoCtx.replacement = f;
+        var at = Math.min(undoCtx.index, pool.length);
+        pool.splice(at, 0, f);
+        render(f.film_id);
+      });
+      return;
+    }
     post('/films/'+id+'/log/', { rating: rating.toFixed(2) }, function(j){
       if (!j || !j.ok){
         cardEl.classList.remove('is-dragging'); pane('idle'); return;   // restore on failure
@@ -1032,7 +1066,20 @@
   var undoBtn = infoEl.querySelector('[data-undo]');
   if (undoBtn) undoBtn.addEventListener('click', function(){
     if (!undoCtx) { pane('idle'); return; }
-    var ctx = undoCtx; undoBtn.disabled = true;
+    var ctx = undoCtx;
+    // GUEST: undo the local rating, restore the pool slot (no POST).
+    if (window.CBGuest){
+      CBGuest.unrate(ctx.ratedId);
+      deplete(ctx.rated, +1);
+      onbCount = Math.max(0, onbCount - 1); sessionLogs = Math.max(0, sessionLogs - 1); onbRender();
+      if (ctx.replacement){ var gri = poolIndex(ctx.replacement.film_id); if (gri>-1) pool.splice(gri,1); }
+      var gat = Math.min(ctx.index, pool.length);
+      pool.splice(gat, 0, ctx.rated);
+      render(ctx.rated.film_id);
+      undoCtx = null; pane('idle');
+      return;
+    }
+    undoBtn.disabled = true;
     post('/films/'+ctx.ratedId+'/unlog/', {}, function(j){
       undoBtn.disabled = false;
       if (!j || !j.ok) return;

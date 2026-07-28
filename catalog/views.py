@@ -1023,6 +1023,12 @@ class DiscoverView(TemplateView):
                 "goal_max": MAX_GOALS,
             }
         )
+        # Guest mode: logged-out visitors get the compact scoring payload so their
+        # browser can compute a live Cinephilia Score as they rate films locally.
+        if not user.is_authenticated:
+            from scoring.scoring import guest_scoring_payload
+
+            ctx["guest_canon"] = guest_scoring_payload()
         return ctx
 
 
@@ -1137,6 +1143,77 @@ def unlog_film(request, film_id):
     return JsonResponse(resp)
 
 
+@login_required
+@require_POST
+def guest_import(request):
+    """Flush a guest's browser-saved (guest-mode) ratings + goals into their
+    account on first sign-in. Idempotent + safe: films already logged and goals
+    already set are left untouched (existing DB value wins), goals honor the
+    ``MAX_GOALS`` cap, and unknown/invalid ids are ignored. Body is JSON:
+    ``{"films": {film_id: rating}, "goals": [collection_id, ...]}``."""
+    import json
+
+    try:
+        data = json.loads(request.body.decode() or "{}")
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"ok": False}, status=400)
+    films = data.get("films") if isinstance(data.get("films"), dict) else {}
+    goals = data.get("goals") if isinstance(data.get("goals"), list) else []
+    user = request.user
+
+    from scoring.mutations import log_film as _log_film
+
+    def _int(x):
+        try:
+            return int(x)
+        except (TypeError, ValueError):
+            return None
+
+    seen = set(UserFilm.objects.filter(user=user).values_list("film_id", flat=True))
+    valid_films = set(
+        Film.objects.filter(
+            id__in=[i for i in (_int(k) for k in films) if i is not None]
+        ).values_list("id", flat=True)
+    )
+    imported_films = 0
+    for k, rating in films.items():
+        fid = _int(k)
+        if fid is None or fid in seen or fid not in valid_films:
+            continue
+        try:
+            r = Decimal(str(rating)).quantize(Decimal("0.01"))
+        except (InvalidOperation, ValueError):
+            continue
+        r = min(max(r, RATING_MIN), RATING_MAX)
+        _log_film(user, Film.objects.get(id=fid), r)
+        seen.add(fid)
+        imported_films += 1
+
+    have_goals = set(
+        Goal.objects.filter(user=user).values_list("collection_id", flat=True)
+    )
+    used_slots = set(Goal.objects.filter(user=user).values_list("slot", flat=True))
+    valid_colls = set(
+        Collection.objects.filter(
+            id__in=[i for i in (_int(g) for g in goals) if i is not None]
+        ).values_list("id", flat=True)
+    )
+    imported_goals = 0
+    for g in goals:
+        cid = _int(g)
+        if cid is None or cid in have_goals or cid not in valid_colls:
+            continue
+        slot = next((s for s in range(1, MAX_GOALS + 1) if s not in used_slots), None)
+        if slot is None:
+            break  # at the cap
+        Goal.objects.create(user=user, collection_id=cid, slot=slot)
+        have_goals.add(cid)
+        used_slots.add(slot)
+        imported_goals += 1
+
+    return JsonResponse({"ok": True, "films": imported_films, "goals": imported_goals})
+
+
 # --- Logger (/logger/) — fast drag-to-rate onboarding ----------------------
 
 
@@ -1204,8 +1281,10 @@ def _pick_unseen(user, n, collection_id=None, exclude_ids=()):
         Film.objects.filter(id__in=member_ids)
         .exclude(poster_path__isnull=True)
         .exclude(poster_path="")
-        .exclude(seen_by__user=user)
     )
+    # A guest (AnonymousUser) has no seen records — everything is "unseen".
+    if user.is_authenticated:
+        qs = qs.exclude(seen_by__user=user)
     # "Haven't seen" skips are client-side only (in-memory, reset on refresh); the
     # Logger passes them here as exclude_ids. Nothing is persisted per-user.
     if exclude_ids:
@@ -1213,20 +1292,21 @@ def _pick_unseen(user, n, collection_id=None, exclude_ids=()):
     return list(qs.order_by("?")[:n])
 
 
-@method_decorator(login_required, name="dispatch")
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 class LoggerView(TemplateView):
-    """Fast drag-to-rate onboarding page. Section 1 = a pool of random unseen
-    posters; Section 3 = the 0–1 grading scale (drop = rating); Section 2 =
-    context-dependent help / film info / confirmation."""
+    """Fast drag-to-rate page — the PUBLIC front door (also at ``/``). A guest can
+    rate the pooled films (kept in the browser via guest mode) before signing in.
+    Section 1 = a pool of random unseen posters; Section 3 = the 0–1 grading scale
+    (drop = rating); Section 2 = context-dependent help / film info / confirmation."""
 
     template_name = "logger.html"
     POOL = 5
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        user = self.request.user
         idx = catalog_index()
-        films = _pick_unseen(self.request.user, self.POOL)
+        films = _pick_unseen(user, self.POOL)
         coll_map, coll_ids = _logger_collections([f.id for f in films])
         pool = _logger_payload(films, idx, coll_map, coll_ids)
         ctx["pool_films"] = pool
@@ -1250,11 +1330,16 @@ class LoggerView(TemplateView):
                 }
             )
         ctx["filter_lens_groups"] = lens_groups
-        # every film the user has logged, most-recently-logged first (full modal payload)
-        logged = list(
-            UserFilm.objects.filter(user=self.request.user)
-            .select_related("film")
-            .order_by("-created_at")
+        # every film the user has logged, most-recently-logged first (full modal
+        # payload). A guest has none server-side (their ratings live in the browser).
+        logged = (
+            list(
+                UserFilm.objects.filter(user=user)
+                .select_related("film")
+                .order_by("-created_at")
+            )
+            if user.is_authenticated
+            else []
         )
         seen_ids = {uf.film_id for uf in logged}
         lcoll, lcoll_ids = _logger_collections([uf.film_id for uf in logged])
@@ -1275,18 +1360,27 @@ class LoggerView(TemplateView):
         # every collection in the dropdown gets an entry (0 if fully seen)
         ctx["collection_remaining"] = {c.id: remaining.get(c.id, 0) for c in colls}
         # the film modal's rating slider needs the user's overall average
-        agg = UserFilm.objects.filter(user=self.request.user).aggregate(
-            n=Count("id"), a=Avg("rating")
+        agg = (
+            UserFilm.objects.filter(user=user).aggregate(n=Count("id"), a=Avg("rating"))
+            if user.is_authenticated
+            else {"n": 0, "a": None}
         )
         ctx["rating_count"] = agg["n"]
         ctx["rating_avg"] = round(float(agg["a"]), 2) if agg["a"] is not None else None
+        # Guest mode: the scoring payload so a logged-out visitor's browser can
+        # compute a live Cinephilia Score as they rate the pooled films.
+        if not user.is_authenticated:
+            from scoring.scoring import guest_scoring_payload
+
+            ctx["guest_canon"] = guest_scoring_payload()
         return ctx
 
 
-@login_required
 def logger_films(request):
     """JSON: a fresh batch of random unseen films (poster + info). Used to refill
-    the pool after a rating and to repopulate it when the filter changes."""
+    the pool after a rating and to repopulate it when the filter changes. Public
+    so guests can replenish the Logger pool as they rate (auth-safe via
+    ``_pick_unseen``)."""
     try:
         n = max(1, min(int(request.GET.get("n", 1)), 12))
     except (TypeError, ValueError):

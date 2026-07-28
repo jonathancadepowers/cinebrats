@@ -48,6 +48,7 @@ from catalog.views import (
     LoggerView,
     NavDemoView,
     collection_films,
+    guest_import,
     log_film,
     logger_films,
     toggle_goal,
@@ -61,7 +62,12 @@ from ops.views import FaqListView, apple_domain_association
 _border_demo = "border_demo/page.html"
 
 urlpatterns = [
-    path("", HomeView.as_view(), name="home"),
+    # The Logger IS the front door: root renders the (public) drag-to-rate Logger
+    # so a logged-out visitor can start rating films (guest mode, saved on sign-in)
+    # immediately. The Canon stays publicly browsable at /canon/. The old marketing
+    # landing is preserved (not deleted) at /welcome/, used for "learn more".
+    path("", LoggerView.as_view(), name="home"),
+    path("welcome/", HomeView.as_view(), name="welcome"),
     # Sign in with Apple domain verification (served from an env var).
     path(
         ".well-known/apple-developer-domain-association.txt",
@@ -91,6 +97,8 @@ urlpatterns = [
     path("goals/<int:collection_id>/toggle/", toggle_goal, name="toggle_goal"),
     path("films/<int:film_id>/log/", log_film, name="log_film"),
     path("films/<int:film_id>/unlog/", unlog_film, name="unlog_film"),
+    # Post-sign-in flush of a guest's browser-saved ratings/goals.
+    path("guest/import/", guest_import, name="guest_import"),
     path("guide/", FaqListView.as_view(), name="guide"),
     path("community/", community, name="community"),
     path("campaigns/", include("campaigns.urls")),

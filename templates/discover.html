@@ -807,6 +807,9 @@
     .crit__metric--link dd{padding-top:0}
     .crit__name{margin:.6rem 0 1rem}
   }
+
+  /* the logged-out point-of-intent sign-in film action reuses the log button look */
+  .act--signin{text-decoration:none}
 </style>
 {% endblock %}
 
@@ -982,7 +985,9 @@
             <span class="coll__stat coll__stat--unseen"><b>{{ c.not_seen }}</b> not seen</span>
             <span class="coll__stat coll__stat--done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>I've Completed this Collection</span>
             <button type="button" class="coll__stat coll__crit" data-criteria="{{ c.id }}" aria-haspopup="dialog">Dossier</button>
-            {% if user.is_authenticated and user.goals_enabled %}
+            {# Goal toggle: members (with goals on) POST; guests toggle locally via
+               CBGuest. Shown to guests always; members only when goals_enabled. #}
+            {% if not user.is_authenticated or user.goals_enabled %}
             <button type="button" class="coll__goal{% if c.is_goal %} is-on{% endif %}" data-goal="{{ c.id }}" data-umami-event="goal-toggle" aria-pressed="{% if c.is_goal %}true{% else %}false{% endif %}"{% if not c.is_goal and goals_full %} hidden{% endif %}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg>
               <span class="coll__goal__txt">{% if c.is_goal %}Goal{% else %}Add to Goals{% endif %}</span>
@@ -1138,6 +1143,8 @@
             <p class="film__points" id="fm-points" hidden></p>
             <p class="film__just" id="fm-just"></p>
             <div class="actions">
+              {# Everyone (incl. logged-out guests) can rate: for members the save
+                 POSTs; for guests it writes to CBGuest (localStorage) + live score. #}
               <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
               {# On phones (CSS) the buttons below collapse into this "More" dropdown; on desktop it's hidden and they render inline. #}
@@ -1265,9 +1272,12 @@
     {% endfor %}{% endfor %}
   </div>
 
-  {% if user.is_authenticated %}
-  {# Toast for goal add/remove — bottom-left, auto-dismissing. #}
+  {# Bottom-left toast — used by log/rate/goal feedback for members AND guests. #}
   <div class="toast" data-toast aria-live="polite"></div>
+  {% if not user.is_authenticated %}
+  {# Client-side scoring data so a guest's browser can compute a live score.
+     (The welcome/sign-in nudge is the persistent site-wide guest toast in base.html.) #}
+  {{ guest_canon|json_script:"guest-canon" }}
   {% endif %}
 {% endblock %}
 
@@ -1449,7 +1459,7 @@ window.CBToast = (function(){
     if (d.country) bits.push('<span>' + esc(d.country) + '</span>');
     if (d.year) bits.push('<span>' + esc(d.year) + '</span>');
     el.meta.innerHTML = bits.join('<span class="sep">·</span>');
-    el.just.textContent = d.desc || '';
+    el.just.innerHTML = d.desc || '';   // desc is editor/AI-authored (may contain links) — render as safe HTML
     if (d.points){ el.points.innerHTML = 'CineBrats Points: <b>' + esc(d.points) + '</b>'; el.points.hidden = false; }
     else { el.points.hidden = true; }
     // "Collections:" — every collection this film belongs to (hidden if none).
@@ -1629,6 +1639,17 @@ window.CBToast = (function(){
   if (unlogBtn){
     unlogBtn.addEventListener('click', function(){
       if (!curFilmId || unlogBtn.disabled) return;
+      // GUEST: remove the local rating (no account yet).
+      if (window.CBGuest){
+        document.querySelectorAll('[data-film-id="' + curFilmId + '"]').forEach(function(el){
+          el.setAttribute('data-seen', ''); el.setAttribute('data-rating', '');
+        });
+        applyUnlogUpdates({});           // tiles + card counts
+        CBGuest.unrate(curFilmId);       // remove + live score + reflect
+        window.CBToast('Unlogged ', curTitle, ' — removed.', 'remove');
+        close();
+        return;
+      }
       unlogBtn.disabled = true;
       fetch('/films/' + curFilmId + '/unlog/', { method: 'POST', headers: { 'X-CSRFToken': csrf() } })
         .then(function(r){ return r.json().catch(function(){ return {}; }); })
@@ -1682,6 +1703,19 @@ window.CBToast = (function(){
     saveBtn.addEventListener('click', function(){
       if (!curFilmId || saveBtn.disabled) return;
       var rating = val;
+      // GUEST: rate locally (no account yet) — store, mark seen, bump the live
+      // score. Persisted in the browser until they sign in.
+      if (window.CBGuest){
+        var firstTime = !CBGuest.isSeen(curFilmId);
+        applyLogUpdates({ created: firstTime });   // tiles + card counts (statbox is member-only, no-ops)
+        document.querySelectorAll('[data-film-id="' + curFilmId + '"]').forEach(function(el){
+          el.setAttribute('data-seen', '1'); el.setAttribute('data-rating', rating.toFixed(2));
+        });
+        CBGuest.rate(curFilmId, rating);            // store + live score + reflect
+        window.CBToast('Rated ', curTitle, ' — ' + rating.toFixed(2) + '. Sign in to save it.', 'add');
+        close();
+        return;
+      }
       saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
       var body = 'rating=' + encodeURIComponent(rating.toFixed(2));
       fetch('/films/' + curFilmId + '/log/', {
@@ -2305,4 +2339,24 @@ window.CBToast = (function(){
   });
 })();
 </script>
+
+{% if not user.is_authenticated %}
+<script>
+  // Public-canon (logged-out) funnel + guest goal toggling.
+  (function(){
+    if (window.cbTrack) cbTrack('public_canon_view');
+
+    // GUEST goals: the member goal engine bails for anon (no My Goals box), so
+    // wire the collection "Add to Goals" buttons to CBGuest here (local, 3 max).
+    document.addEventListener('click', function(e){
+      var b = e.target.closest && e.target.closest('.coll__goal[data-goal]');
+      if (!b || !window.CBGuest) return;
+      e.preventDefault(); e.stopPropagation();
+      var res = CBGuest.toggleGoal(b.getAttribute('data-goal'));   // flips button via reflectGoals
+      if (res.full){ if (window.CBToast) CBToast('I can hold 3 goals at once. Remove one first.', '', '', 'remove'); return; }
+      if (window.CBToast) CBToast(res.on ? 'Added to my goals. ' : 'Removed from my goals. ', '', 'Sign in to save it.', res.on ? 'add' : 'remove');
+    });
+  })();
+</script>
+{% endif %}
 {% endblock %}

@@ -12,13 +12,11 @@ import pytest
 # Public: reachable by everyone, including anonymous visitors. The Guide is
 # public because it carries the privacy policy / terms / legal notices, which
 # must be reachable without an account (e.g. for Google/Apple sign-in review).
-PUBLIC_ROUTES = ["/", "/guide/"]
+PUBLIC_ROUTES = ["/", "/canon/", "/logger/", "/welcome/", "/guide/"]
 
 # Member-only: any authenticated user; anonymous is bounced to the homepage.
 MEMBER_ROUTES = [
     "/home/",
-    "/canon/",
-    "/logger/",
     "/settings/",
     "/community/",
 ]

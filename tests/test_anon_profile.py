@@ -12,10 +12,13 @@ class TestAnonymousProfileView:
         assert resp.status_code == 200  # public profiles are anon-viewable
         body = resp.content.decode()
         assert "data-signup-cta" in body  # the sign-up pitch toast
-        assert "Join free" in body and 'href="/"' in body  # links to the homepage
+        assert (
+            "Join free" in body and 'href="/welcome/"' in body
+        )  # links to /welcome sign-in
         assert "data-signup-x" in body  # dismissible
-        # the member-only routes get neutralized client-side (script is present)
-        assert 'querySelectorAll(\'a[href^="/canon"]' in body
+        # /logger stays member-only so its links are neutralized; /canon is now
+        # public, so it is deliberately NOT neutralized (anon can browse it).
+        assert 'querySelectorAll(\'a[href^="/logger"]' in body
         # ...but the navbar is left untouched (the topbar is skipped)
         assert "if (a.closest('.topbar')) return;" in body
         # the guide FAB (links to member-only /guide/) is hidden for anon

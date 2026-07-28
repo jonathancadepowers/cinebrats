@@ -53,6 +53,13 @@ class LoginRequiredMiddleware:
     # that must be publicly reachable, e.g. for Google/Apple sign-in compliance).
     PUBLIC_URL_NAMES = {
         "home",
+        # The Logger is the public front door (also at "/"); the Canon is publicly
+        # browsable. Guests rate films locally (guest mode) on both, saved on
+        # sign-in. logger_films is the Logger's pool-replenish JSON endpoint.
+        "logger",
+        "logger_films",
+        "canon",
+        "welcome",
         "profile",
         "profile_timeline",
         "profile_card",

@@ -1,0 +1,108 @@
+{% load socialaccount %}
+{# Site-wide sign-in / "What is CineBrats?" modal for LOGGED-OUT visitors.
+   Opened by any element with [data-open-signin], or programmatically via
+   window.CBSignin.open(). Shows the guest's locally-saved progress (films rated
+   + goals set, filled live by the guest module) so signing in reads as "save
+   what you've built". Included from base.html for anonymous users only. #}
+<div class="sgn" id="signin-modal" role="dialog" aria-modal="true" aria-labelledby="sgn-title" hidden>
+  <div class="sgn__scrim" data-signin-close></div>
+  <div class="sgn__card" role="document">
+    <button type="button" class="sgn__x" data-signin-close aria-label="Close">&times;</button>
+    <span class="sgn__tag">What is CineBrats?</span>
+    <h2 class="sgn__title" id="sgn-title">The curated map of the film canon &mdash; and how much of it you&rsquo;ve seen.</h2>
+    <p class="sgn__lead">Rate the films you&rsquo;ve seen, watch your <b>Cinephilia&nbsp;Score</b> climb, and set goals to work through the canon. It&rsquo;s free.</p>
+
+    {# Guest progress line — shown only once they've rated/goal'd something. #}
+    <p class="sgn__progress" data-guest-progress hidden>
+      You&rsquo;ve rated <b data-guest-films>0</b> <span data-guest-films-word>films</span>
+      and set <b data-guest-goals>0</b> <span data-guest-goals-word>goals</span>.
+      <strong>Sign in to save them.</strong>
+    </p>
+
+    <div class="sgn__cta">
+      <a class="sgn__btn sgn__btn--google" href="{% provider_login_url 'google' %}" data-signup="google" data-signup-loc="signin-modal">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        Continue with Google
+      </a>
+      <a class="sgn__btn sgn__btn--apple" href="{% provider_login_url 'apple' %}" data-signup="apple" data-signup-loc="signin-modal">
+        <svg viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
+        Continue with Apple
+      </a>
+    </div>
+    <p class="sgn__legal">By continuing, you agree to our <a href="/guide/">Terms &amp; Privacy</a>.</p>
+  </div>
+</div>
+
+<style>
+  .sgn{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:1.2rem}
+  .sgn[hidden]{display:none}
+  .sgn__scrim{position:absolute;inset:0;background:rgba(26,23,18,.62);backdrop-filter:blur(2px)}
+  .sgn__card{position:relative;width:min(31rem,100%);max-height:calc(100dvh - 2.4rem);overflow-y:auto;
+    background:var(--panel,#f4f3f1);color:var(--ink,#1a1712);border:1px solid var(--faint,#dcd9d2);
+    border-radius:16px;padding:1.9rem 1.7rem 1.6rem;box-shadow:0 30px 80px rgba(0,0,0,.4);
+    animation:sgnIn .28s cubic-bezier(.22,.61,.36,1)}
+  @keyframes sgnIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+  .sgn__x{position:absolute;top:.7rem;right:.9rem;background:none;border:0;font-size:1.7rem;line-height:1;
+    color:var(--ink-2,#6b665c);cursor:pointer;padding:.1rem .3rem}
+  .sgn__x:hover{color:var(--ink,#1a1712)}
+  .sgn__tag{display:inline-block;font-family:var(--mono,monospace);font-size:.6rem;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--canvas,#ecebe8);background:var(--accent,#9e1b1b);padding:.3rem .55rem;border-radius:3px}
+  .sgn__title{font-family:var(--serif,Georgia,serif);font-size:1.5rem;line-height:1.14;margin:.9rem 0 .5rem}
+  .sgn__lead{margin:0 0 1.1rem;font-size:.96rem;line-height:1.55;color:var(--ink-2,#6b665c)}
+  .sgn__lead b{color:var(--ink,#1a1712)}
+  .sgn__progress{margin:0 0 1.1rem;padding:.7rem .85rem;border-radius:9px;background:rgba(28,110,98,.1);
+    border:1px solid rgba(28,110,98,.28);font-size:.92rem;line-height:1.5;color:var(--ink,#1a1712)}
+  .sgn__progress[hidden]{display:none}
+  .sgn__progress b{color:var(--goal,#1c6e62)}
+  .sgn__cta{display:flex;flex-direction:column;gap:.6rem}
+  .sgn__btn{display:flex;align-items:center;justify-content:center;gap:.6rem;text-decoration:none;
+    font-family:var(--sans,system-ui);font-size:.98rem;font-weight:600;padding:.72rem 1rem;border-radius:10px;
+    border:1px solid var(--ink,#1a1712);transition:transform .1s,box-shadow .15s}
+  .sgn__btn svg{width:20px;height:20px;flex:0 0 auto}
+  .sgn__btn--google{background:#fff;color:#1a1712}
+  .sgn__btn--apple{background:#000;color:#fff;border-color:#000}
+  .sgn__btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,0,0,.18)}
+  .sgn__legal{margin:.9rem 0 0;font-size:.76rem;color:var(--ink-2,#6b665c);text-align:center}
+  .sgn__legal a{color:var(--ink-2,#6b665c);text-decoration:underline;text-underline-offset:2px}
+  @media (max-width:640px){.sgn{padding:.6rem}.sgn__card{padding:1.6rem 1.2rem 1.3rem}.sgn__title{font-size:1.32rem}
+    .sgn__btn{font-size:16px}}
+</style>
+
+<script>
+  // Site-wide sign-in modal controller. Exposes window.CBSignin.{open,close}.
+  (function(){
+    var modal = document.getElementById('signin-modal');
+    if (!modal) return;
+    var lastFocus = null;
+    function open(){
+      lastFocus = document.activeElement;
+      // refresh the guest-progress line from local state before showing
+      if (window.CBGuest && CBGuest.refreshSigninProgress) CBGuest.refreshSigninProgress();
+      modal.hidden = false;
+      document.body.style.overflow = 'hidden';
+      var x = modal.querySelector('[data-signin-close]');
+      if (x) x.focus();
+      if (window.cbTrack) cbTrack('signin_modal_opened');
+    }
+    function close(){
+      modal.hidden = true;
+      document.body.style.overflow = '';
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+    window.CBSignin = { open: open, close: close };
+    // any [data-open-signin] trigger opens it (delegated so dynamic bits work)
+    document.addEventListener('click', function(e){
+      var t = e.target.closest && e.target.closest('[data-open-signin]');
+      if (t){ e.preventDefault(); open(); }
+    });
+    modal.querySelectorAll('[data-signin-close]').forEach(function(el){ el.addEventListener('click', close); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !modal.hidden) close(); });
+    // one funnel event for the Google/Apple clicks inside the modal
+    modal.addEventListener('click', function(e){
+      var s = e.target.closest && e.target.closest('[data-signup]');
+      if (s && window.cbTrack) cbTrack('signup_click', {
+        provider: s.getAttribute('data-signup'), placement: s.getAttribute('data-signup-loc') || 'signin-modal'
+      });
+    });
+  })();
+</script>

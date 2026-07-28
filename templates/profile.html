@@ -1106,15 +1106,16 @@
 {% if not user.is_authenticated %}
 {# Logged-out visitor of a public profile: pitch + neutralize member-only links. #}
 <div class="signup-cta" data-signup-cta role="status">
-  <span>Master the film canon on CineBrats. <a href="/">Join free →</a></span>
+  <span>Master the film canon on CineBrats. <a href="{% url 'welcome' %}">Join free &rarr;</a></span>
   <button type="button" class="signup-cta__x" data-signup-x aria-label="Dismiss">&times;</button>
 </div>
 <script>
 (function(){
-  // These routes are member-only (the middleware would bounce a logged-out
-  // visitor to the homepage), so don't present them as clickable links.
+  // /logger is member-only (the middleware bounces a logged-out visitor), so
+  // don't present it as a clickable link. (/canon is now PUBLIC — leave those
+  // links live so a logged-out visitor can click through and browse the canon.)
   function neutralize(root){
-    (root || document).querySelectorAll('a[href^="/canon"], a[href^="/logger"]').forEach(function(a){
+    (root || document).querySelectorAll('a[href^="/logger"]').forEach(function(a){
       if (a.closest('.topbar')) return;   // leave the navbar exactly as it is
       var s = document.createElement('span'); s.className = 'prof-dead'; s.textContent = a.textContent;
       a.replaceWith(s);
@@ -1133,6 +1134,18 @@
   });
   var x = document.querySelector('[data-signup-x]'), cta = document.querySelector('[data-signup-cta]');
   if (x && cta) x.addEventListener('click', function(){ cta.remove(); });
+
+  // Account/Settings links (About Me box, and the avatar menu when present) open
+  // the sign-in modal instead of bouncing an anonymous visitor.
+  document.querySelectorAll('a[href^="/settings"]').forEach(function(a){
+    if (a.closest('.topbar')) return;
+    a.setAttribute('href', '#'); a.setAttribute('data-open-signin', '');
+  });
+  // Product decision: a logged-out visitor viewing ANY profile gets the sign-in /
+  // site-explanation modal right away (the profile shows underneath once closed).
+  function openSignin(){ if (window.CBSignin) window.CBSignin.open(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openSignin);
+  else openSignin();
 })();
 </script>
 {% endif %}

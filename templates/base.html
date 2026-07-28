@@ -199,10 +199,11 @@
 <body>
   <header class="topbar">
     <div class="topbar__left">
-      <a class="chip" href="/canon/">CINE<i>·</i><b>BRATS</b></a>
+      <a class="chip" href="/">CINE<i>·</i><b>BRATS</b></a>
       <nav class="topnav">
         {% block topnav %}
-          <a href="/logger/" data-umami-event="nav-logger"{% if request.path == '/logger/' %} class="nav-active"{% endif %}>Logger</a>
+          {# Logger is the public front door now — shown to everyone. #}
+          <a href="/logger/" data-umami-event="nav-logger"{% if request.path == '/logger/' or request.path == '/' %} class="nav-active"{% endif %}>Logger</a>
           <a href="/canon/" id="nav-canon" data-umami-event="nav-canon"{% if request.path == '/canon/' %} class="nav-active"{% endif %}>Canon</a>
           <a href="/guide/" data-umami-event="nav-guide"{% if request.path == '/guide/' %} class="nav-active"{% endif %}>Guide</a>
         {% endblock %}
@@ -234,7 +235,15 @@
       </details>
     </div>
     {% else %}
-    <a class="banner__signin" href="/">Sign in</a>
+    <div class="topbar__right">
+      {# Live guest score — shown once a logged-out visitor has rated a film on the
+         canon (filled by CBGuest); clicking it opens the sign-in modal to save. #}
+      <a class="scoreband scoreband--guest" data-guest-score data-open-signin href="#" hidden
+         aria-label="Your score so far — sign in to save it">
+        <span class="val" data-guest-score-val>0.00</span><span class="pct" data-guest-score-pct>0%</span>
+      </a>
+      <a class="banner__signin" href="#" data-open-signin data-umami-event="signin-topbar">Sign in</a>
+    </div>
     {% endif %}
   </header>
 
@@ -384,6 +393,38 @@
   {% include 'partials/_tooltips.html' %}
   {% include 'partials/_localize_timestamps.html' %}
   {% include 'partials/_campaign_toasts.html' %}
+  {% if not user.is_authenticated %}
+    {# Guest mode: local rate/goal state + live score, the site-wide sign-in modal
+       (opened by any [data-open-signin]), and the persistent guest toast. #}
+    {% include 'partials/_guest_mode.html' %}
+    {% include 'partials/_signin_modal.html' %}
+    {% include 'partials/_guest_toast.html' %}
+  {% else %}
+  <script>
+    // Post-sign-in flush: if this browser has guest-mode ratings/goals saved from
+    // before the user signed in, save them to the account once, then clear.
+    (function(){
+      var FKEY = 'cb_guest_films', GKEY = 'cb_guest_goals', films, goals;
+      try { films = JSON.parse(localStorage.getItem(FKEY)) || {}; goals = JSON.parse(localStorage.getItem(GKEY)) || []; }
+      catch (e) { return; }
+      var nf = Object.keys(films).length, ng = (goals || []).length;
+      if (nf + ng === 0) return;
+      function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
+      fetch('/guest/import/', { method: 'POST',
+        headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ films: films, goals: goals }) })
+        .then(function(r){ return r.json().catch(function(){ return {}; }); })
+        .then(function(j){
+          try { localStorage.removeItem(FKEY); localStorage.removeItem(GKEY); } catch (e) {}
+          if (j && j.ok && (j.films || j.goals) && window.CBToast){
+            var g = j.goals ? (' and ' + j.goals + ' goal' + (j.goals === 1 ? '' : 's')) : '';
+            CBToast('Welcome! Saved your ' + j.films + ' rating' + (j.films === 1 ? '' : 's') + g + '.', '', '', 'add');
+          }
+        })
+        .catch(function(){});
+    })();
+  </script>
+  {% endif %}
   {% block scripts %}{% endblock %}
   <script>
   // Toast stacking: every bottom-left toast (.cb-onb-toast + .toast — the latter
@@ -393,11 +434,11 @@
   // onboarding toast sits at the base; transient toasts stack above it.
   (function(){
     var EDGE = 22, GAP = 10;   // px; EDGE ~= 1.4rem
-    function toasts(){ return Array.prototype.slice.call(document.querySelectorAll('.cb-onb-toast, .toast')); }
+    function toasts(){ return Array.prototype.slice.call(document.querySelectorAll('.guest-toast, .cb-onb-toast, .toast')); }
+    // base -> up: persistent guest toast, then onboarding, then transient toasts
+    function rank(t){ return t.classList.contains('guest-toast') ? 0 : t.classList.contains('cb-onb-toast') ? 1 : 2; }
     function layout(){
-      var list = toasts().sort(function(a, b){
-        return (a.classList.contains('cb-onb-toast') ? 0 : 1) - (b.classList.contains('cb-onb-toast') ? 0 : 1);
-      });
+      var list = toasts().sort(function(a, b){ return rank(a) - rank(b); });
       var bottom = EDGE;
       list.forEach(function(t){
         if (!t.classList.contains('is-on')) return;   // skip hidden toasts — no reserved gap

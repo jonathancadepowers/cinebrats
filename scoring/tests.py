@@ -690,3 +690,101 @@ class SimulatorTests(CanonMixin, TestCase):
         self.assertIn("data-sim-target-score", body)
         # the Collection appears as a pickable option
         self.assertIn(self.col.name, body)
+
+
+@override_settings(CACHES=LOCMEM)
+class GuestScoringPayloadTests(CanonMixin, TestCase):
+    """The compact client-side scoring payload for guest mode."""
+
+    def setUp(self):
+        self._canon()
+
+    def test_payload_shape_and_values(self):
+        from scoring.scoring import guest_scoring_payload
+
+        m = self.collection(self.movements, name="Wave")
+        fs = [self.film() for _ in range(2)]
+        for f in fs:
+            self.add(m, f)
+        CanonVersion.bump()
+        p = guest_scoring_payload()
+        # each film worth 1 + sqrt(1) = 2.0, keyed by str id
+        for f in fs:
+            self.assertAlmostEqual(p["films"][str(f.id)], 2.0, delta=TOL)
+        # one collection, films as sorted str ids, completion bonus sqrt(2)
+        self.assertEqual(len(p["collections"]), 1)
+        c = p["collections"][0]
+        self.assertEqual(sorted(c["films"]), sorted(str(f.id) for f in fs))
+        self.assertAlmostEqual(c["bonus"], 2**0.5, delta=TOL)
+        # ceiling = 2 films x 2.0 + sqrt(2)
+        self.assertAlmostEqual(p["max"], 4 + 2**0.5, delta=TOL)
+
+
+@override_settings(CACHES=LOCMEM)
+class GuestImportTests(CanonMixin, TestCase):
+    """POST /guest/import/ flushes a guest's local ratings/goals into the account."""
+
+    def setUp(self):
+        self._canon()
+        self.col = self.collection(self.movements, name="Wave")
+        self.films = [self.film() for _ in range(3)]
+        for f in self.films:
+            self.add(self.col, f)
+        CanonVersion.bump()
+        self.u = self.user("g@x.com")
+        self.client.force_login(self.u)
+
+    def _post(self, payload):
+        import json
+
+        return self.client.post(
+            "/guest/import/", data=json.dumps(payload), content_type="application/json"
+        )
+
+    def test_imports_ratings_and_goals(self):
+        r = self._post(
+            {
+                "films": {str(self.films[0].id): "0.75", str(self.films[1].id): "0.50"},
+                "goals": [str(self.col.id)],
+            }
+        )
+        self.assertEqual(r.status_code, 200)
+        j = r.json()
+        self.assertEqual(j["films"], 2)
+        self.assertEqual(j["goals"], 1)
+        self.assertEqual(UserFilm.objects.filter(user=self.u).count(), 2)
+        uf = UserFilm.objects.get(user=self.u, film=self.films[0])
+        self.assertAlmostEqual(float(uf.rating), 0.75, delta=TOL)
+        from accounts.models import Goal
+
+        self.assertTrue(Goal.objects.filter(user=self.u, collection=self.col).exists())
+
+    def test_skips_already_logged_and_ignores_invalid(self):
+        mutations.log_film(self.u, self.films[0], Decimal("0.20"))  # pre-existing
+        r = self._post(
+            {
+                "films": {str(self.films[0].id): "0.90", "999999": "0.5", "abc": "0.5"},
+                "goals": ["999999"],
+            }
+        )
+        j = r.json()
+        self.assertEqual(j["films"], 0)  # existing skipped, invalid ignored
+        self.assertEqual(j["goals"], 0)
+        uf = UserFilm.objects.get(user=self.u, film=self.films[0])
+        self.assertAlmostEqual(float(uf.rating), 0.20, delta=TOL)  # NOT clobbered
+
+    def test_goal_cap_enforced(self):
+        cols = [self.collection(self.movements, name=f"C{i}") for i in range(4)]
+        for c in cols:
+            self.add(c, self.film())
+        CanonVersion.bump()
+        r = self._post({"films": {}, "goals": [str(c.id) for c in cols]})
+        self.assertEqual(r.json()["goals"], 3)  # capped at MAX_GOALS
+        from accounts.models import Goal
+
+        self.assertEqual(Goal.objects.filter(user=self.u).count(), 3)
+
+    def test_requires_login(self):
+        self.client.logout()
+        r = self._post({"films": {}, "goals": []})
+        self.assertIn(r.status_code, (301, 302))  # anon bounced

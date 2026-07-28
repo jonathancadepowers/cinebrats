@@ -216,6 +216,29 @@ def points_to_finish(idx, cid, seen):
     return gain
 
 
+def guest_scoring_payload(idx=None):
+    """Compact scoring data for guest mode so a logged-out visitor's browser can
+    compute the exact Cinephilia Score locally as they rate films: per-film point
+    value, each Collection's completion bonus + film ids, and the max-score
+    ceiling. Ids are strings (to match localStorage keys). Not user-specific."""
+    idx = idx if idx is not None else get_canon_index()
+    w = idx["weights"]
+    collections = []
+    for cid, films in idx["coll_films"].items():
+        size = idx["coll_size"].get(cid, 0)
+        if not size:
+            continue
+        bonus = _completion_weight(
+            w, idx["coll_lens"].get(cid, ""), idx["coll_spine"].get(cid, False)
+        ) * sqrt(size)
+        collections.append({"bonus": bonus, "films": sorted(str(f) for f in films)})
+    return {
+        "films": {str(fid): v for fid, v in idx["value"].items()},
+        "collections": collections,
+        "max": idx["max_score"],
+    }
+
+
 def simulator_data(user, idx=None, seen=None):
     """Read-only "what-if" figures for the Scoring Simulator (/settings). Nothing
     here is persisted — it's purely a calculator the user plays with:

@@ -638,7 +638,7 @@
     // ---- open / close ---------------------------------------------------------
     var opener = null;
     function open(e) {
-      opener = e.currentTarget;
+      opener = (e && e.currentTarget) ? e.currentTarget : null;
       modal.classList.add("is-open");
       modal.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
@@ -674,6 +674,9 @@
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && modal.classList.contains("is-open")) close();
     });
+    // Deep-link from the public canon ("What is CineBrats?") -> land here with the
+    // pitch already open: /welcome/?pitch=1
+    if (/[?&]pitch=1\b/.test(location.search)) open();
   })();
   </script>
 

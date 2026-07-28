@@ -40,7 +40,9 @@ class AccessControlTests(TestCase):
         # NB: /guide/ is intentionally public (it carries the privacy/terms/legal
         # notices, which must be reachable without an account) — see the access
         # matrix in tests/test_access_matrix.py.
-        for path in ("/canon/", "/logger/", "/settings/", "/home/"):
+        # NB: /canon/ and /logger/ are now PUBLIC (the Logger is the front door) —
+        # covered by the anon 200 tests, not here.
+        for path in ("/settings/", "/home/"):
             r = self.client.get(path)
             self.assertEqual(r.status_code, 302, path)
             self.assertEqual(r.headers["Location"], "/", path)

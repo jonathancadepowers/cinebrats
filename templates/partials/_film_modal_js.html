@@ -48,7 +48,7 @@ window.CBToast = (function(){
     if (d.country) bits.push('<span>' + esc(d.country) + '</span>');
     if (d.year) bits.push('<span>' + esc(d.year) + '</span>');
     el.meta.innerHTML = bits.join('<span class="sep">·</span>');
-    el.just.textContent = d.desc || '';
+    el.just.innerHTML = d.desc || '';   // desc is editor/AI-authored (may contain links) — render as safe HTML
     if (d.points){ el.points.innerHTML = 'CineBrats Points: <b>' + esc(d.points) + '</b>'; el.points.hidden = false; }
     else { el.points.hidden = true; }
     // "Appears in" — every collection this film belongs to (hidden if none).

@@ -1,0 +1,95 @@
+{# Guest mode (LOGGED-OUT visitors): rate films + set goals, kept in the browser
+   (localStorage) until sign-in, when they're flushed to the account. Exposes
+   window.CBGuest. The live Cinephilia Score is computed from the #guest-canon
+   data island, which is present only on the canon page (film values + per-
+   collection completion bonuses + the max-score ceiling). Included from
+   base.html for anonymous users only. #}
+<script>
+  (function(){
+    var FKEY = 'cb_guest_films', GKEY = 'cb_guest_goals', GOAL_MAX = 3;
+    function load(k, d){ try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+    function save(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    var films = load(FKEY, {});   // { filmId(str): rating(number) }
+    var goals = load(GKEY, []);   // [ collectionId(str) ]
+
+    // canon scoring data island — only on the canon page
+    var canon = null;
+    var isl = document.getElementById('guest-canon');
+    if (isl) { try { canon = JSON.parse(isl.textContent); } catch (e) {} }
+
+    function filmCount(){ return Object.keys(films).length; }
+    function goalCount(){ return goals.length; }
+    function isSeen(id){ return Object.prototype.hasOwnProperty.call(films, String(id)); }
+    function ratingOf(id){ return films[String(id)]; }
+    function hasGoal(id){ return goals.indexOf(String(id)) > -1; }
+
+    function rate(id, rating){ films[String(id)] = rating; save(FKEY, films); afterChange(); }
+    function unrate(id){ delete films[String(id)]; save(FKEY, films); afterChange(); }
+    function toggleGoal(id){
+      id = String(id);
+      var i = goals.indexOf(id);
+      if (i > -1) { goals.splice(i, 1); }
+      else { if (goals.length >= GOAL_MAX) return { full: true, on: false }; goals.push(id); }
+      save(GKEY, goals); afterChange();
+      return { full: false, on: goals.indexOf(id) > -1 };
+    }
+
+    function score(){
+      if (!canon) return null;
+      var seen = {}; Object.keys(films).forEach(function(k){ seen[k] = 1; });
+      var fp = 0; Object.keys(films).forEach(function(k){ fp += (canon.films[k] || 0); });
+      var cp = 0; (canon.collections || []).forEach(function(c){
+        if (c.films.length && c.films.every(function(fid){ return seen[fid]; })) cp += c.bonus;
+      });
+      var total = fp + cp;
+      return { total: total, pct: canon.max ? Math.round(100 * total / canon.max) : 0 };
+    }
+    function fmt(x){ return (Math.round(x * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+    function updateTopbar(){
+      var band = document.querySelector('[data-guest-score]');
+      if (!band) return;
+      var s = score();
+      if (!s || filmCount() === 0) { band.hidden = true; return; }
+      band.hidden = false;
+      var v = band.querySelector('[data-guest-score-val]'); if (v) v.textContent = fmt(s.total);
+      var p = band.querySelector('[data-guest-score-pct]'); if (p) p.textContent = s.pct + '%';
+    }
+    function refreshSigninProgress(){
+      var fc = filmCount(), gc = goalCount();
+      document.querySelectorAll('[data-guest-films]').forEach(function(e){ e.textContent = fc; });
+      document.querySelectorAll('[data-guest-goals]').forEach(function(e){ e.textContent = gc; });
+      document.querySelectorAll('[data-guest-films-word]').forEach(function(e){ e.textContent = fc === 1 ? 'film' : 'films'; });
+      document.querySelectorAll('[data-guest-goals-word]').forEach(function(e){ e.textContent = gc === 1 ? 'goal' : 'goals'; });
+      var box = document.querySelector('[data-guest-progress]');
+      if (box) box.hidden = (fc + gc) === 0;
+    }
+    function reflectTiles(){
+      document.querySelectorAll('[data-film-id]').forEach(function(t){
+        var id = t.getAttribute('data-film-id');
+        if (id != null && isSeen(id)) {
+          t.classList.add('coll__tile--seen');
+          t.setAttribute('data-seen', '1');
+          t.setAttribute('data-rating', (+ratingOf(id)).toFixed(2));   // presets the modal slider
+        }
+      });
+    }
+    function reflectGoals(){
+      document.querySelectorAll('[data-goal]').forEach(function(b){
+        var on = hasGoal(b.getAttribute('data-goal'));
+        b.classList.toggle('is-on', on);
+        var t = b.querySelector('.coll__goal__txt'); if (t) t.textContent = on ? 'Goal' : 'Add to Goals';
+      });
+    }
+    function afterChange(){ updateTopbar(); refreshSigninProgress(); reflectTiles(); reflectGoals(); }
+
+    window.CBGuest = {
+      rate: rate, unrate: unrate, toggleGoal: toggleGoal,
+      isSeen: isSeen, ratingOf: ratingOf, hasGoal: hasGoal,
+      filmCount: filmCount, goalCount: goalCount, score: score, fmt: fmt,
+      films: function(){ return films; }, goals: function(){ return goals; },
+      refreshSigninProgress: refreshSigninProgress, update: afterChange
+    };
+    afterChange();   // initial paint (reflect any state saved in a prior visit)
+  })();
+</script>
