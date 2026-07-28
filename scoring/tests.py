@@ -752,6 +752,12 @@ class GuestImportTests(CanonMixin, TestCase):
         j = r.json()
         self.assertEqual(j["films"], 2)
         self.assertEqual(j["goals"], 1)
+        # the response carries the FRESH score/% so the client can update the nav
+        # bar (server-rendered as 0 before this flush ran) without a page reload
+        self.assertIn("score", j)
+        self.assertIn("pct", j)
+        self.assertNotEqual(j["score"], "0.00")  # reflects the just-saved films
+        self.assertTrue(j["pct"].endswith("%"))
         self.assertEqual(UserFilm.objects.filter(user=self.u).count(), 2)
         uf = UserFilm.objects.get(user=self.u, film=self.films[0])
         self.assertAlmostEqual(float(uf.rating), 0.75, delta=TOL)
@@ -788,6 +794,61 @@ class GuestImportTests(CanonMixin, TestCase):
         self.client.logout()
         r = self._post({"films": {}, "goals": []})
         self.assertIn(r.status_code, (301, 302))  # anon bounced
+
+    def test_import_is_additive_for_a_returning_user(self):
+        # A guest who ALREADY has an account signs in: their guest work must MERGE
+        # into their existing data, never replace it. Pre-seed the account with a
+        # rated film, a goal, a non-default setting, and finished onboarding.
+        from accounts.models import Goal
+
+        mutations.log_film(self.u, self.films[0], Decimal("0.30"))  # existing rating
+        existing_goal = Goal.objects.create(user=self.u, collection=self.col, slot=1)
+        second_col = self.collection(self.movements, name="Wave2")
+        self.add(second_col, self.film())
+        CanonVersion.bump()
+        self.u.profile_private = True  # a user setting that must survive
+        self.u.onboarding_state = 3  # already fully onboarded
+        self.u.save(update_fields=["profile_private", "onboarding_state"])
+
+        r = self._post(
+            {
+                "films": {
+                    str(self.films[0].id): "0.95",  # collides -> must NOT clobber
+                    str(self.films[1].id): "0.60",  # new -> added
+                },
+                "goals": [str(self.col.id), str(second_col.id)],  # 1 dup, 1 new
+            }
+        )
+        j = r.json()
+        self.assertEqual(j["films"], 1)  # only the new film imported
+        self.assertEqual(j["goals"], 1)  # only the new goal imported
+
+        # existing rating preserved (guest 0.95 did not overwrite 0.30)
+        self.assertAlmostEqual(
+            float(UserFilm.objects.get(user=self.u, film=self.films[0]).rating),
+            0.30,
+            delta=TOL,
+        )
+        # new guest film added alongside it
+        self.assertAlmostEqual(
+            float(UserFilm.objects.get(user=self.u, film=self.films[1]).rating),
+            0.60,
+            delta=TOL,
+        )
+        self.assertEqual(UserFilm.objects.filter(user=self.u).count(), 2)
+
+        # existing goal untouched (same pk, same slot) + new goal added
+        existing_goal.refresh_from_db()
+        self.assertEqual(existing_goal.slot, 1)
+        self.assertEqual(Goal.objects.filter(user=self.u).count(), 2)
+        self.assertTrue(
+            Goal.objects.filter(user=self.u, collection=second_col).exists()
+        )
+
+        # settings untouched; onboarding never regressed
+        self.u.refresh_from_db()
+        self.assertTrue(self.u.profile_private)
+        self.assertEqual(self.u.onboarding_state, 3)
 
     def test_onboarding_state_reflects_guest_activity(self):
         # 10+ films clears the logging step (->2); the goal cap clears goals (->3)

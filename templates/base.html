@@ -414,9 +414,14 @@
         .then(function(r){ return r.json().catch(function(){ return {}; }); })
         .then(function(j){
           try { localStorage.removeItem(FKEY); localStorage.removeItem(GKEY); } catch (e) {}
-          if (j && j.ok && (j.films || j.goals) && window.CBToast){
-            var g = j.goals ? (' and ' + j.goals + ' goal' + (j.goals === 1 ? '' : 's')) : '';
-            CBToast('Welcome! Saved your ' + j.films + ' rating' + (j.films === 1 ? '' : 's') + g + '.', '', '', 'add');
+          if (j && j.ok && (j.films || j.goals)){
+            // The nav score was rendered before this flush, so it still reads 0 —
+            // roll it up to the freshly-saved value (and celebrate the jump).
+            if (j.score != null && window.CBScore) CBScore.roll(j.score, j.pct);
+            if (window.CBToast){
+              var g = j.goals ? (' and ' + j.goals + ' goal' + (j.goals === 1 ? '' : 's')) : '';
+              CBToast('Welcome! Saved your ' + j.films + ' rating' + (j.films === 1 ? '' : 's') + g + '.', '', '', 'add');
+            }
           }
         })
         .catch(function(){});

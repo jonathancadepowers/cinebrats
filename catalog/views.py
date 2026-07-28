@@ -1241,12 +1241,20 @@ def guest_import(request):
         user.onboarding_state = target_state
         user.save(update_fields=["onboarding_state"])
 
+    # The page was server-rendered BEFORE this flush ran, so its top-bar score
+    # still shows the pre-import (zero) value. Return the fresh score/% so the
+    # client can roll the nav band to the real number without a reload.
+    from scoring.scoring import user_score as _user_score
+
+    score, pct = _user_score(user)
     return JsonResponse(
         {
             "ok": True,
             "films": imported_films,
             "goals": imported_goals,
             "onboarding_state": user.onboarding_state,
+            "score": fmt_points(score),
+            "pct": f"{pct}%",
         }
     )
 
