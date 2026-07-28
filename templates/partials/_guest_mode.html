@@ -76,12 +76,25 @@
         var t = b.querySelector('.coll__goal__txt'); if (t) t.textContent = on ? 'Goal' : 'Add to Goals';
       });
     }
-    function afterChange(){ updateTopbar(); refreshSigninProgress(); reflectTiles(); reflectGoals(); }
+    function afterChange(){
+      updateTopbar(); refreshSigninProgress(); reflectTiles(); reflectGoals();
+      document.dispatchEvent(new CustomEvent('cb:guest-change'));   // My Goals box re-renders off this
+    }
+    // Score-band celebration for a guest log/unlog: glow/swell ALWAYS; fireworks
+    // ONLY when the score rose (a fresh log). Mirrors base.html CBScore for members.
+    function fx(rose){
+      var band = document.querySelector('.scoreband');
+      if (!band) return;
+      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      band.classList.remove('is-bump'); void band.offsetWidth; band.classList.add('is-bump');
+      setTimeout(function(){ band.classList.remove('is-bump'); }, 1900);
+      if (rose && window.CBFireworks) CBFireworks.burst(band);
+    }
 
     window.CBGuest = {
       rate: rate, unrate: unrate, toggleGoal: toggleGoal,
       isSeen: isSeen, ratingOf: ratingOf, hasGoal: hasGoal,
-      filmCount: filmCount, goalCount: goalCount, score: score, fmt: fmt,
+      filmCount: filmCount, goalCount: goalCount, score: score, fmt: fmt, fx: fx,
       films: function(){ return films; }, goals: function(){ return goals; },
       refreshSigninProgress: refreshSigninProgress, update: afterChange
     };

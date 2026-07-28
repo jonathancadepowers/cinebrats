@@ -655,6 +655,21 @@ class DiscoverView(TemplateView):
                         f"I've set {_num_chip(set_n)} goal{'' if set_n == 1 else 's'}. "
                         f"I can set {_num_chip(rem_n)} more." + progress
                     )
+        else:
+            # Guest mode: ship recs for EVERY Collection (any can become a goal) so
+            # the My Goals box renders client-side off CBGuest's local goals. The
+            # columns/slots/desc are built in the browser (goal_columns stays []).
+            for col in Collection.objects.all():
+                ordered = sorted(
+                    col.memberships.select_related("film"),
+                    key=lambda m: m.film.release_date or date.max,
+                )
+                goal_recs[str(col.pk)] = {
+                    "name": col.name,
+                    "slug": col.slug,
+                    "films": [str(m.film_id) for m in ordered],
+                }
+            held = [None] * MAX_GOALS
 
         # Every browsable Lens (in _LENS_ORDER), with its Collections prefetched.
         lenses = sorted(
@@ -1211,7 +1226,29 @@ def guest_import(request):
         used_slots.add(slot)
         imported_goals += 1
 
-    return JsonResponse({"ok": True, "films": imported_films, "goals": imported_goals})
+    # Place the just-converted user at the onboarding step matching what they did
+    # as a guest (so they see the right onboarding toast): logged 10+ films clears
+    # the logging step (→2); set the goal cap clears the goals step (→3). Never
+    # regress a user already further along.
+    films_total = UserFilm.objects.filter(user=user).count()
+    goals_total = Goal.objects.filter(user=user).count()
+    target_state = user.onboarding_state
+    if films_total >= 10:
+        target_state = max(target_state, 2)
+    if goals_total >= MAX_GOALS:
+        target_state = max(target_state, 3)
+    if target_state != user.onboarding_state:
+        user.onboarding_state = target_state
+        user.save(update_fields=["onboarding_state"])
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "films": imported_films,
+            "goals": imported_goals,
+            "onboarding_state": user.onboarding_state,
+        }
+    )
 
 
 # --- Logger (/logger/) — fast drag-to-rate onboarding ----------------------

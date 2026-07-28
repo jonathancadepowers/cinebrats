@@ -1025,6 +1025,7 @@
       CBGuest.rate(id, rating);                    // store + live score band
       var after = CBGuest.score(); var a = after ? after.total : 0;
       curScore = a;
+      CBGuest.fx(a > b + 0.005);        // glow + fireworks (score rose)
       if (idx>-1) pool.splice(idx,1);
       deplete(rated, -1);
       onbCount += 1; sessionLogs += 1; onbRender();
@@ -1087,6 +1088,7 @@
     // GUEST: undo the local rating, restore the pool slot (no POST).
     if (window.CBGuest){
       CBGuest.unrate(ctx.ratedId);
+      CBGuest.fx(false);               // glow only (score dropped)
       deplete(ctx.rated, +1);
       onbCount = Math.max(0, onbCount - 1); sessionLogs = Math.max(0, sessionLogs - 1); onbRender();
       if (ctx.replacement){ var gri = poolIndex(ctx.replacement.film_id); if (gri>-1) pool.splice(gri,1); }

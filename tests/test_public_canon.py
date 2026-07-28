@@ -59,6 +59,9 @@ class TestPublicCanon:
         assert "Sign in to rate" not in body
         assert 'id="guest-canon"' in body
         assert "window.CBGuest" in body  # guest state/score engine present
+        # the My Goals box + its recs render for guests too (client-side off CBGuest)
+        assert "data-goals-box" in body
+        assert 'id="goal-recs"' in body
 
     def test_member_canon_has_real_log_and_no_nudge(self, member_client):
         body = member_client.get("/canon/").content.decode()

@@ -232,6 +232,19 @@ window.CBToast = (function(){
   if (unlogBtn){
     unlogBtn.addEventListener('click', function(){
       if (!curFilmId || unlogBtn.disabled) return;
+      // GUEST: remove the local rating, no POST, then close.
+      if (window.CBGuest){
+        document.querySelectorAll('[data-film-id="' + curFilmId + '"]').forEach(function(el){
+          el.setAttribute('data-seen', ''); el.setAttribute('data-rating', '');
+        });
+        applyUnlogUpdates({});
+        CBGuest.unrate(curFilmId);
+        CBGuest.fx(false);               // glow only (score dropped)
+        if (window.CBrefreshGoals) window.CBrefreshGoals();
+        window.CBToast('Unlogged ', curTitle, ' — removed.', 'remove');
+        close();
+        return;
+      }
       unlogBtn.disabled = true;
       fetch('/films/' + curFilmId + '/unlog/', { method: 'POST', headers: { 'X-CSRFToken': csrf() } })
         .then(function(r){ return r.json().catch(function(){ return {}; }); })
@@ -285,6 +298,20 @@ window.CBToast = (function(){
     saveBtn.addEventListener('click', function(){
       if (!curFilmId || saveBtn.disabled) return;
       var rating = val;
+      // GUEST: rate locally (localStorage) + live score, no POST, then close.
+      if (window.CBGuest){
+        var firstTime = !CBGuest.isSeen(curFilmId);
+        applyLogUpdates({ created: firstTime });
+        document.querySelectorAll('[data-film-id="' + curFilmId + '"]').forEach(function(el){
+          el.setAttribute('data-seen', '1'); el.setAttribute('data-rating', rating.toFixed(2));
+        });
+        CBGuest.rate(curFilmId, rating);
+        CBGuest.fx(firstTime);           // glow + fireworks (score rose)
+        if (window.CBrefreshGoals) window.CBrefreshGoals();
+        window.CBToast('Rated ', curTitle, ' — ' + rating.toFixed(2) + '. Sign in to save it.', 'add');
+        close();
+        return;
+      }
       saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
       var body = 'rating=' + encodeURIComponent(rating.toFixed(2));
       fetch('/films/' + curFilmId + '/log/', {

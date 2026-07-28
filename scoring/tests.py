@@ -788,3 +788,30 @@ class GuestImportTests(CanonMixin, TestCase):
         self.client.logout()
         r = self._post({"films": {}, "goals": []})
         self.assertIn(r.status_code, (301, 302))  # anon bounced
+
+    def test_onboarding_state_reflects_guest_activity(self):
+        # 10+ films clears the logging step (->2); the goal cap clears goals (->3)
+        from accounts.models import Goal
+
+        self.u.onboarding_state = 1
+        self.u.save(update_fields=["onboarding_state"])
+        big = self.collection(self.movements, name="Big")
+        extra = [self.film() for _ in range(10)]
+        for f in extra:
+            self.add(big, f)
+        cols = [self.collection(self.movements, name=f"G{i}") for i in range(3)]
+        for c in cols:
+            self.add(c, self.film())
+        CanonVersion.bump()
+        r = self._post(
+            {
+                "films": {str(f.id): "0.5" for f in extra},
+                "goals": [str(c.id) for c in cols],
+            }
+        )
+        j = r.json()
+        self.assertEqual(j["films"], 10)
+        self.assertEqual(j["goals"], 3)
+        self.u.refresh_from_db()
+        self.assertEqual(self.u.onboarding_state, 3)  # 10 films + 3 goals -> done
+        self.assertEqual(Goal.objects.filter(user=self.u).count(), 3)

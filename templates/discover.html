@@ -899,7 +899,8 @@
     </div>
   </div>
 
-  {% if user.is_authenticated and user.goals_enabled %}
+  {% comment %}My Goals box: members (goals on) or any guest (renders client-side off CBGuest local goals).{% endcomment %}
+  {% if user.is_authenticated and user.goals_enabled or not user.is_authenticated %}
   {{ goal_recs|json_script:"goal-recs" }}
   {{ goal_slots|json_script:"goal-slots" }}
   <details class="goals" data-goals-box data-goal-max="{{ goal_max }}" open>
@@ -1643,6 +1644,7 @@ window.CBToast = (function(){
         });
         applyUnlogUpdates({});           // tiles + card counts
         CBGuest.unrate(curFilmId);       // remove + live score + reflect
+        CBGuest.fx(false);               // glow only (score dropped)
         window.CBToast('Unlogged ', curTitle, ' — removed.', 'remove');
         close();
         return;
@@ -1709,6 +1711,7 @@ window.CBToast = (function(){
           el.setAttribute('data-seen', '1'); el.setAttribute('data-rating', rating.toFixed(2));
         });
         CBGuest.rate(curFilmId, rating);            // store + live score + reflect
+        CBGuest.fx(firstTime);                       // glow + fireworks (score rose)
         window.CBToast('Rated ', curTitle, ' — ' + rating.toFixed(2) + '. Sign in to save it.', 'add');
         close();
         return;
@@ -1789,6 +1792,15 @@ window.CBToast = (function(){
   try { slots = JSON.parse(document.getElementById('goal-slots').textContent)
                   .map(function(x){ return x == null ? null : String(x); }); } catch (e) {}
   var busy = false;
+  // GUEST: goals live in localStorage (CBGuest), not on the server — mirror them
+  // into the fixed slots and re-render whenever guest state changes.
+  var GUEST = !!window.CBGuest;
+  function syncGuestSlots(){
+    var g = CBGuest.goals();
+    slots = [];
+    for (var i = 0; i < MAX; i++) slots.push(g[i] != null ? String(g[i]) : null);
+  }
+  if (GUEST) syncGuestSlots();
 
   function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
   function nameOf(id){ return recs[id] && recs[id].name ? recs[id].name : 'Collection'; }
@@ -1935,6 +1947,13 @@ window.CBToast = (function(){
 
   function cardFor(id){ return cardButtons.filter(function(b){ return b.dataset.goal === String(id); })[0]; }
   function post(id){
+    if (GUEST){
+      id = String(id);
+      var res = CBGuest.toggleGoal(id);   // persists + fires cb:guest-change -> re-render
+      if (res.full){ toast('I can hold ' + MAX + ' goals at once. Remove one first.', '', '', 'remove'); return; }
+      toast(res.on ? 'Added ' : 'Removed ', nameOf(id), res.on ? ' to my goals. Sign in to save it.' : ' from my goals.', res.on ? 'add' : 'remove');
+      return;
+    }
     if (busy) return;
     id = String(id); busy = true;
     fetch('/goals/' + id + '/toggle/', { method: 'POST', headers: { 'X-CSRFToken': csrf() } })
@@ -1986,6 +2005,12 @@ window.CBToast = (function(){
   // Re-evaluate every goal recommendation (e.g. after a film is logged seen, so
   // the just-seen film stops being recommended). Reads live tile seen-state.
   window.CBrefreshGoals = render;
+  // GUEST: render the box from local goals on load, and re-render on any guest
+  // change (rate/unrate updates progress; toggle updates the columns).
+  if (GUEST){
+    render();
+    document.addEventListener('cb:guest-change', function(){ syncGuestSlots(); render(); });
+  }
 })();
 
 // All Films timeline filters: by director + seen/not-seen. Filtering opens the
@@ -2339,20 +2364,10 @@ window.CBToast = (function(){
 
 {% if not user.is_authenticated %}
 <script>
-  // Public-canon (logged-out) funnel + guest goal toggling.
+  // Public-canon (logged-out) funnel. (Guest goal buttons are wired by the My
+  // Goals IIFE above, which now renders for guests too.)
   (function(){
     if (window.cbTrack) cbTrack('public_canon_view');
-
-    // GUEST goals: the member goal engine bails for anon (no My Goals box), so
-    // wire the collection "Add to Goals" buttons to CBGuest here (local, 3 max).
-    document.addEventListener('click', function(e){
-      var b = e.target.closest && e.target.closest('.coll__goal[data-goal]');
-      if (!b || !window.CBGuest) return;
-      e.preventDefault(); e.stopPropagation();
-      var res = CBGuest.toggleGoal(b.getAttribute('data-goal'));   // flips button via reflectGoals
-      if (res.full){ if (window.CBToast) CBToast('I can hold 3 goals at once. Remove one first.', '', '', 'remove'); return; }
-      if (window.CBToast) CBToast(res.on ? 'Added to my goals. ' : 'Removed from my goals. ', '', 'Sign in to save it.', res.on ? 'add' : 'remove');
-    });
   })();
 </script>
 {% endif %}
