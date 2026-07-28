@@ -433,9 +433,11 @@
   </section>
 </div>
 
+{# Bottom-left confirmation toast for log/unlog (esp. mobile, where the info panel is hidden) — members and guests. #}
+<div class="toast" data-toast aria-live="polite"></div>
+
 {% if not user.is_authenticated %}
-{# Guest mode: scoring island so a logged-out visitor's browser computes a live
-   Cinephilia Score as they rate the pooled films (saved to their account on sign-in). #}
+{% comment %}Guest mode: scoring island so a logged-out visitor's browser computes a live Cinephilia Score as they rate the pooled films (saved to their account on sign-in).{% endcomment %}
 {{ guest_canon|json_script:"guest-canon" }}
 <script>if (window.cbTrack) cbTrack('public_logger_view');</script>
 {% endif %}
@@ -565,6 +567,19 @@
 
   // ---- helpers ----------------------------------------------------------
   function csrf(){ var m = document.cookie.match(/csrftoken=([^;]+)/); return m ? m[1] : ''; }
+  // Bottom-left confirmation toast on log/unlog — the info/confirm pane is hidden
+  // on mobile, so this is the feedback there (and a consistent confirmation on
+  // desktop too). Members and guests alike.
+  var lgToastEl = document.querySelector('[data-toast]'), lgToastTimer;
+  function lgToast(msg, kind){
+    if (!lgToastEl) return;
+    lgToastEl.className = 'toast' + (kind === 'remove' ? ' toast--remove' : '');
+    lgToastEl.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>';
+    lgToastEl.lastChild.textContent = msg;
+    void lgToastEl.offsetWidth; lgToastEl.classList.add('is-on');
+    clearTimeout(lgToastTimer);
+    lgToastTimer = setTimeout(function(){ lgToastEl.classList.remove('is-on'); }, 4200);
+  }
   function post(url, data, cb){
     fetch(url, { method:'POST',
       headers:{ 'X-CSRFToken':csrf(), 'Content-Type':'application/x-www-form-urlencoded' },
@@ -1020,6 +1035,7 @@
       txt('[data-c-delta]', Math.max(0, a - b).toFixed(2));
       prependLogged(rated, rating.toFixed(2));
       pane('confirm');
+      lgToast('Rated ' + (rated.title || 'this film') + ' — ' + rating.toFixed(2) + '. Sign in to save it.', 'add');
       scheduleRevert();
       fetchFilms(1, function(films){
         var f = films[0]; if (!f) return;
@@ -1051,6 +1067,7 @@
       txt('[data-c-delta]', delta.toFixed(2));
       prependLogged(rated, rating.toFixed(2));
       pane('confirm');
+      lgToast('Logged ' + (rated.title || 'this film') + ' — rated ' + rating.toFixed(2) + '.', 'add');
       scheduleRevert();
       // fade a fresh film into the freed slot
       fetchFilms(1, function(films){
@@ -1076,6 +1093,7 @@
       var gat = Math.min(ctx.index, pool.length);
       pool.splice(gat, 0, ctx.rated);
       render(ctx.rated.film_id);
+      lgToast('Unlogged ' + (ctx.rated.title || 'this film') + '.', 'remove');
       undoCtx = null; pane('idle');
       return;
     }
@@ -1092,6 +1110,7 @@
       var at = Math.min(ctx.index, pool.length);
       pool.splice(at, 0, ctx.rated);
       render(ctx.rated.film_id);
+      lgToast('Unlogged ' + (ctx.rated.title || 'this film') + '.', 'remove');
       undoCtx = null; pane('idle');
     });
   });

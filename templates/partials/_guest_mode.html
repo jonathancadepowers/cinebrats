@@ -1,9 +1,4 @@
-{# Guest mode (LOGGED-OUT visitors): rate films + set goals, kept in the browser
-   (localStorage) until sign-in, when they're flushed to the account. Exposes
-   window.CBGuest. The live Cinephilia Score is computed from the #guest-canon
-   data island, which is present only on the canon page (film values + per-
-   collection completion bonuses + the max-score ceiling). Included from
-   base.html for anonymous users only. #}
+{% comment %}Guest mode (LOGGED-OUT visitors): rate films + set goals, kept in the browser (localStorage) until sign-in, when they're flushed to the account. Exposes window.CBGuest. The live Cinephilia Score is computed from the #guest-canon data island, present on the Logger + Canon pages (film values + per-collection completion bonuses + the max-score ceiling). Included from base.html for anonymous users only.{% endcomment %}
 <script>
   (function(){
     var FKEY = 'cb_guest_films', GKEY = 'cb_guest_goals', GOAL_MAX = 3;

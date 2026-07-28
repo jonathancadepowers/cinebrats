@@ -25,6 +25,14 @@ class TestPublicLoggerHomepage:
     def test_logger_path_anon_200(self, client):
         assert client.get("/logger/").status_code == 200
 
+    def test_no_leaked_template_comments_in_nav(self, client):
+        # regression: multi-line {# #} comments leak as literal text (Django can't
+        # span newlines in {# #}); these must be {% comment %} blocks instead.
+        body = client.get("/").content.decode()
+        assert "Live guest score" not in body  # base.html top-bar comment
+        assert "Guest mode:" not in body  # the include-block comments
+        assert "data-toast" in body  # the log/unlog confirmation toast element
+
     def test_logger_replenish_endpoint_anon_ok(self, client):
         # the pool-replenish JSON endpoint is reachable + safe for guests
         r = client.get("/logger/films/?n=1", HTTP_X_REQUESTED_WITH="fetch")

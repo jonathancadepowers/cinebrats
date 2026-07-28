@@ -1,9 +1,5 @@
 {% load socialaccount %}
-{# Site-wide sign-in / "What is CineBrats?" modal for LOGGED-OUT visitors.
-   Opened by any element with [data-open-signin], or programmatically via
-   window.CBSignin.open(). Shows the guest's locally-saved progress (films rated
-   + goals set, filled live by the guest module) so signing in reads as "save
-   what you've built". Included from base.html for anonymous users only. #}
+{% comment %}Site-wide sign-in / "What is CineBrats?" modal for LOGGED-OUT visitors. Opened by any element with [data-open-signin], or programmatically via window.CBSignin.open(). Shows the guest's locally-saved progress (films rated + goals set, filled live by the guest module) so signing in reads as "save what you've built". Included from base.html for anonymous users only.{% endcomment %}
 <div class="sgn" id="signin-modal" role="dialog" aria-modal="true" aria-labelledby="sgn-title" hidden>
   <div class="sgn__scrim" data-signin-close></div>
   <div class="sgn__card" role="document">

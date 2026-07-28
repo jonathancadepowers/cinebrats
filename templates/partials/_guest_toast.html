@@ -1,8 +1,4 @@
-{# Persistent site-wide guest toast for LOGGED-OUT visitors: what CineBrats is,
-   what to do first, that ratings/goals only save on sign-in, and a link into the
-   sign-in modal. Rendered on every page for anon (so it's always present); the ×
-   hides it for the current page only, so it reappears on the next navigation.
-   Included from base.html for anonymous users. #}
+{% comment %}Persistent site-wide guest toast for LOGGED-OUT visitors: what CineBrats is, what to do first, that ratings/goals only save on sign-in, and a link into the sign-in modal. Rendered on every page for anon (so it's always present); the × hides it for the current page only, so it reappears on the next navigation. Included from base.html for anonymous users.{% endcomment %}
 <div class="guest-toast is-on" data-guest-toast role="status">
   <span class="guest-toast__body">
     <b>CineBrats is a curated map of the film canon.</b> Start by rating films you&rsquo;ve seen &mdash; your Cinephilia&nbsp;Score builds as you go.
