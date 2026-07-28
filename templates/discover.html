@@ -769,6 +769,9 @@
     summary.coll__head{padding:.95rem 1rem;gap:.55rem .7rem}
     .coll__body{padding:0 1rem 1.1rem}
     .coll__tile,.tl-film{white-space:normal}
+    /* collection titles often wrap to 2 lines on phones — the desktop line-height:1
+       slams them together, so give wrapped lines breathing room */
+    .coll__name{line-height:1.15}
 
     /* --- All Films section: hidden entirely on phones (the long chronological
        timeline is desktop-oriented; the lens boxes above are the mobile focus).
