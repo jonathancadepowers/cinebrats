@@ -7,6 +7,52 @@ is preserved (not deleted) at `/welcome/`.
 
 import pytest
 
+from tests.factories import CollectionFactory
+
+
+@pytest.mark.django_db
+class TestLoggerFirstVisitFilter:
+    """First Logger view pre-selects the '21st Century' list; later views (cookie
+    set) default back to All films. Works for guests and members alike."""
+
+    def test_first_visit_defaults_to_21st_century_then_reverts(self, client):
+        col = CollectionFactory(name="Greatest Films of the 21st Century")
+        r1 = client.get("/")
+        body1 = r1.content.decode()
+        assert f'data-lg-filter data-value="{col.id}"' in body1  # dropdown pre-set
+        # the matching option is marked selected, and All films is not
+        assert f'aria-selected="true" data-dd-opt="{col.id}"' in body1
+        assert 'aria-selected="true" data-dd-opt=""' not in body1
+        assert f">{col.name}</span>" in body1  # button label shows the list
+        assert r1.cookies.get("lg_seen") is not None  # visit recorded
+
+        # second visit (client now carries the cookie) → back to All films
+        body2 = client.get("/").content.decode()
+        assert 'data-lg-filter data-value=""' in body2
+
+    def test_default_is_all_films_when_collection_absent(self, client):
+        # no such collection in the DB → graceful fallback to All films
+        body = client.get("/").content.decode()
+        assert 'data-lg-filter data-value=""' in body
+
+
+@pytest.mark.django_db
+class TestGuestOnboardingCounter:
+    def test_anon_logger_shows_rank_10_counter(self, client):
+        # guests get the same "rank 10 films" onboarding counter members see
+        # (desktop-only via CSS; the markup is present in the anon logger)
+        body = client.get("/").content.decode()
+        assert "data-onb" in body
+        assert "Rank at least 10 films" in body
+
+
+@pytest.mark.django_db
+class TestGoalsCopyCapitalization:
+    def test_canon_uses_capital_collection_in_goals_copy(self, member_client):
+        body = member_client.get("/canon/").content.decode()
+        assert "intention to complete a Collection" in body
+        assert "intention to complete a collection" not in body  # no lowercase left
+
 
 @pytest.mark.django_db
 class TestPublicLoggerHomepage:

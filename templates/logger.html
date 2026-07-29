@@ -343,8 +343,8 @@
   </section>
 
   <!-- 2 · context panel -->
-  <section class="lg-box lg-info{% if user.onboarding_state == 1 or user.onboarding_state == 2 %} has-onb{% endif %}" id="lg-info" data-pane="idle" aria-live="polite">
-    {% if user.onboarding_state == 1 or user.onboarding_state == 2 %}
+  <section class="lg-box lg-info{% if not user.is_authenticated or user.onboarding_state == 1 or user.onboarding_state == 2 %} has-onb{% endif %}" id="lg-info" data-pane="idle" aria-live="polite">
+    {% if not user.is_authenticated or user.onboarding_state == 1 or user.onboarding_state == 2 %}
     <div class="lg-onb{% if rating_count >= 10 %} lg-onb--done is-max{% endif %}" data-onb data-onb-count="{{ rating_count|default:0 }}" data-onb-target="10">
       <div class="lg-onb__row">
         <span class="lg-onb__lbl" data-onb-lbl>{% if rating_count >= 10 %}<svg class="lg-onb__check" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z"/></svg>Target hit. Keep going?{% else %}Rank at least 10 films{% endif %}</span>
@@ -357,17 +357,17 @@
       <p class="lg-info__lead" data-lead><svg class="lg-point" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zm-4.5-6.5H5.707l2.147-2.146a.5.5 0 1 0-.708-.708l-3 3a.5.5 0 0 0 0 .708l3 3a.5.5 0 0 0 .708-.708L5.707 8.5H11.5a.5.5 0 0 0 0-1"/></svg>{% if user.onboarding_state == 2 %}Keep logging films until you get bored. Then, head over to <a class="lg-lead-link" href="/canon/?goals=open">Canon</a> and <em>set my goals</em>.{% else %}Drag a film onto the scale below. The location you drop it defines my <em>personal rating</em>.{% endif %}</p>
       <div class="lg-filter">
         <span class="lg-filter__lbl" id="lg-dd-lbl">Show films from:</span>
-        <div class="lg-dd" data-lg-filter data-value="">
+        <div class="lg-dd" data-lg-filter data-value="{{ default_filter_id }}">
           <button type="button" class="lg-dd__btn" data-dd-btn aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lg-dd-lbl">
-            <span class="lg-dd__val" data-dd-label>All films</span>
+            <span class="lg-dd__val" data-dd-label>{{ default_filter_name }}</span>
             <svg class="lg-dd__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
           </button>
           <div class="lg-dd__menu" data-dd-menu role="listbox" hidden>
-            <button type="button" class="lg-dd__opt is-selected" role="option" aria-selected="true" data-dd-opt="">All films</button>
+            <button type="button" class="lg-dd__opt{% if not default_filter_id %} is-selected{% endif %}" role="option" aria-selected="{% if not default_filter_id %}true{% else %}false{% endif %}" data-dd-opt="">All films</button>
             {% for g in filter_lens_groups %}
             <div class="lg-dd__group">
               <div class="lg-dd__grouplbl">{{ g.lens }}</div>
-              {% for it in g.items %}<button type="button" class="lg-dd__opt" role="option" aria-selected="false" data-dd-opt="{{ it.id }}">{{ it.name }}</button>{% endfor %}
+              {% for it in g.items %}<button type="button" class="lg-dd__opt{% if it.id == default_filter_id %} is-selected{% endif %}" role="option" aria-selected="{% if it.id == default_filter_id %}true{% else %}false{% endif %}" data-dd-opt="{{ it.id }}">{{ it.name }}</button>{% endfor %}
             </div>
             {% endfor %}
           </div>
@@ -443,9 +443,12 @@
   <span class="toast__msg">Next up: Check out the <b>Canon</b> and <a href="/canon/" data-canon-nudge-go>set your goals</a>.</span>
 </div>
 <style>
-  .toast--nudge a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+  /* gold link, matching the site-wide guest toast (not the red --accent) */
+  .toast--nudge a{color:#e2b866;font-weight:600;text-decoration:underline;text-underline-offset:2px}
   .toast--nudge.is-on{pointer-events:auto}
   @media (min-width:641px){ .toast--nudge{display:none} }  /* mobile only */
+  /* on mobile, match the guest toast's box exactly so their left/right edges align */
+  @media (max-width:640px){ .toast--nudge{left:.6rem;right:.6rem;width:auto;max-width:none} }
 </style>
 {% endif %}
 
@@ -1050,6 +1053,20 @@
     else if (ns === 1 && prev >= 2) exitGoalsPhase();
   }
 
+  {% if not user.is_authenticated %}
+  // Guest onboarding mirrors a member's, desktop-side (.lg-info is hidden on
+  // mobile): the "rank 10 films" counter + the "head to Canon when bored" lead.
+  // Seed the count from the browser's guest ratings; the guest rate/unlog paths
+  // below call applyOnbState() to drive the 10-film transition (same as members).
+  if (window.CBGuest && onbEl){
+    onbCount = CBGuest.filmCount();
+    onbState = onbCount >= 10 ? 2 : 1;
+    onbRender();
+    if (onbState === 2) enterGoalsPhase();   // show the goals-phase copy on load (no funnel here)
+    centerBelowStrip();
+  }
+  {% endif %}
+
   // ---- rate / undo / replenish -----------------------------------------
   function rateCard(cardEl, rating){
     var id = cardEl.dataset.filmId;
@@ -1067,6 +1084,7 @@
       if (idx>-1) pool.splice(idx,1);
       deplete(rated, -1);
       onbCount += 1; sessionLogs += 1; onbRender();
+      applyOnbState(onbCount >= 10 ? 2 : 1);   // guest: cross into the goals phase at 10
       render();
       undoCtx = { ratedId:id, rated:rated, index:(idx>-1?idx:0), replacement:null };
       txt('[data-c-title]', rated.title || '');
@@ -1129,6 +1147,7 @@
       CBGuest.fx(false);               // glow only (score dropped)
       deplete(ctx.rated, +1);
       onbCount = Math.max(0, onbCount - 1); sessionLogs = Math.max(0, sessionLogs - 1); onbRender();
+      applyOnbState(onbCount >= 10 ? 2 : 1);   // guest: revert out of the goals phase below 10
       if (ctx.replacement){ var gri = poolIndex(ctx.replacement.film_id); if (gri>-1) pool.splice(gri,1); }
       var gat = Math.min(ctx.index, pool.length);
       pool.splice(gat, 0, ctx.rated);

@@ -637,7 +637,7 @@ class DiscoverView(TemplateView):
             if set_n == 0:
                 goals_desc = mark_safe(
                     "I have not yet set any goals. A goal declares my "
-                    "intention to complete a collection."
+                    "intention to complete a Collection."
                 )
             else:
                 # Films watched across the set goals (union; honorable mentions
@@ -1346,12 +1346,42 @@ class LoggerView(TemplateView):
 
     template_name = "logger.html"
     POOL = 5
+    # First-visit default filter: a newcomer's very first Logger view pre-selects a
+    # focused, recognizable list (the 21st-century greats) instead of the full canon.
+    # A cookie marks the visit; every later view defaults back to "All films".
+    FIRST_VISIT_COOKIE = "lg_seen"
+    FIRST_DEFAULT_COLLECTION = "Greatest Films of the 21st Century"
+
+    def _first_default_collection(self):
+        """The collection to pre-select on a first visit, or None (subsequent
+        visits, or the collection doesn't exist → plain "All films")."""
+        if self.request.COOKIES.get(self.FIRST_VISIT_COOKIE) == "1":
+            return None
+        return (
+            Collection.objects.filter(
+                name__iexact=self.FIRST_DEFAULT_COLLECTION
+            ).first()
+            or Collection.objects.filter(name__icontains="21st Century").first()
+        )
+
+    def get(self, request, *args, **kwargs):
+        resp = super().get(request, *args, **kwargs)
+        if request.COOKIES.get(self.FIRST_VISIT_COOKIE) != "1":
+            resp.set_cookie(
+                self.FIRST_VISIT_COOKIE,
+                "1",
+                max_age=60 * 60 * 24 * 365,
+                samesite="Lax",
+            )
+        return resp
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         user = self.request.user
         idx = catalog_index()
-        films = _pick_unseen(user, self.POOL)
+        default_coll = self._first_default_collection()
+        default_filter_id = default_coll.id if default_coll else None
+        films = _pick_unseen(user, self.POOL, default_filter_id)
         coll_map, coll_ids = _logger_collections([f.id for f in films])
         pool = _logger_payload(films, idx, coll_map, coll_ids)
         ctx["pool_films"] = pool
@@ -1375,6 +1405,9 @@ class LoggerView(TemplateView):
                 }
             )
         ctx["filter_lens_groups"] = lens_groups
+        # which dropdown option starts selected (first-visit default vs. All films)
+        ctx["default_filter_id"] = default_filter_id or ""
+        ctx["default_filter_name"] = default_coll.name if default_coll else "All films"
         # every film the user has logged, most-recently-logged first (full modal
         # payload). A guest has none server-side (their ratings live in the browser).
         logged = (
