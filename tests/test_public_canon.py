@@ -38,6 +38,20 @@ class TestPublicLoggerHomepage:
         r = client.get("/logger/films/?n=1", HTTP_X_REQUESTED_WITH="fetch")
         assert r.status_code == 200
 
+    def test_anon_logger_has_canon_nudge_toast(self, client):
+        # the mobile-only guest "set your goals" nudge (shown after 10 rated
+        # films, client-side) is present in the anon logger markup, with Canon
+        # bolded and "set your goals" linking to /canon/
+        body = client.get("/").content.decode()
+        assert "data-canon-nudge" in body
+        assert "Next up:" in body
+        assert "<b>Canon</b>" in body
+        assert 'href="/canon/" data-canon-nudge-go' in body
+
+    def test_member_logger_has_no_canon_nudge_toast(self, member_client):
+        # members never get the guest nudge (it's inside the anon-only block)
+        assert "data-canon-nudge" not in member_client.get("/").content.decode()
+
 
 @pytest.mark.django_db
 class TestPublicCanon:

@@ -437,6 +437,19 @@
 <div class="toast" data-toast aria-live="polite"></div>
 
 {% if not user.is_authenticated %}
+{# Mobile-only guest nudge: once a logged-out visitor has rated 10 films, stack a second, persistent toast above the confirmation toast pointing them to the Canon. Stays until they visit /canon or sign in (see maybeCanonNudge + the canon-page flag). #}
+<div class="toast toast--nudge" data-canon-nudge aria-live="polite">
+  <span class="toast__dot"></span>
+  <span class="toast__msg">Next up: Check out the <b>Canon</b> and <a href="/canon/" data-canon-nudge-go>set your goals</a>.</span>
+</div>
+<style>
+  .toast--nudge a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+  .toast--nudge.is-on{pointer-events:auto}
+  @media (min-width:641px){ .toast--nudge{display:none} }  /* mobile only */
+</style>
+{% endif %}
+
+{% if not user.is_authenticated %}
 {% comment %}Guest mode: scoring island so a logged-out visitor's browser computes a live Cinephilia Score as they rate the pooled films (saved to their account on sign-in).{% endcomment %}
 {{ guest_canon|json_script:"guest-canon" }}
 <script>if (window.cbTrack) cbTrack('public_logger_view');</script>
@@ -580,6 +593,31 @@
     clearTimeout(lgToastTimer);
     lgToastTimer = setTimeout(function(){ lgToastEl.classList.remove('is-on'); }, 4200);
   }
+
+  {% if not user.is_authenticated %}
+  // Mobile-only guest nudge: once a logged-out visitor rates 10 films, show a
+  // second (persistent, non-dismissing) toast stacked above the confirmation
+  // toast, pointing them to the Canon to set goals. Stays until they visit
+  // /canon (flag set on the link click and on any canon page load) or sign in
+  // (guest mode is off once authed, so this element isn't rendered).
+  var canonNudgeEl = document.querySelector('[data-canon-nudge]');
+  var CANON_NUDGE_KEY = 'cb_canon_nudge_done';
+  function canonNudgeDone(){ try { return localStorage.getItem(CANON_NUDGE_KEY) === '1'; } catch (e) { return false; } }
+  function maybeCanonNudge(){
+    if (!canonNudgeEl || !window.CBGuest) return;                                // guests only
+    if (!window.matchMedia || !matchMedia('(max-width:640px)').matches) return;  // mobile only
+    if (canonNudgeDone() || canonNudgeEl.classList.contains('is-on')) return;
+    if (CBGuest.filmCount() < 10) return;                                        // after 10 rated
+    canonNudgeEl.classList.add('is-on');                                         // persistent (no timer)
+  }
+  if (canonNudgeEl){
+    var _cnLink = canonNudgeEl.querySelector('[data-canon-nudge-go]');
+    if (_cnLink) _cnLink.addEventListener('click', function(){ try { localStorage.setItem(CANON_NUDGE_KEY, '1'); } catch (e) {} });
+    document.addEventListener('cb:guest-change', maybeCanonNudge);   // fires on every guest rate/unrate
+    maybeCanonNudge();                                               // returning guest already at 10+
+  }
+  {% endif %}
+
   function post(url, data, cb){
     fetch(url, { method:'POST',
       headers:{ 'X-CSRFToken':csrf(), 'Content-Type':'application/x-www-form-urlencoded' },

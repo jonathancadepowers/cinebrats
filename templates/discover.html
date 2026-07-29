@@ -2371,6 +2371,9 @@ window.CBToast = (function(){
   // Goals IIFE above, which now renders for guests too.)
   (function(){
     if (window.cbTrack) cbTrack('public_canon_view');
+    // Reaching the Canon satisfies the logger's mobile "set your goals" nudge, so
+    // it won't reappear when they return to the logger (persists until here or sign-in).
+    try { localStorage.setItem('cb_canon_nudge_done', '1'); } catch (e) {}
   })();
 </script>
 {% endif %}
