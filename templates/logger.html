@@ -275,6 +275,11 @@
     .lg-pool__head .lg-filter{flex-direction:row;align-items:center;margin-left:auto;min-width:0}
     .lg-pool__head .lg-filter__lbl{display:none}
     .lg-pool__head .lg-dd__btn{padding:.42rem .6rem;font-size:.82rem}
+    /* keep the relocated dropdown inside the pool box: let it shrink so a long
+       collection name ellipsis-truncates (its .lg-dd__val already clips) instead
+       of expanding the button past the box's right edge */
+    .lg-pool__head .lg-dd{min-width:0;max-width:100%}
+    .lg-pool__head .lg-dd__val{min-width:0}
     .lg-pool__label{flex:0 0 auto}
 
     /* poster deck: smaller gap (with matching slot width) so 5 posters stay a
