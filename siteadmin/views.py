@@ -91,7 +91,12 @@ def links_list(request):
 
 @staff_required
 def users_list(request):
-    users = list(User.objects.order_by("email"))
+    users = list(
+        User.objects.order_by("email").annotate(
+            films_logged=Count("films_seen", distinct=True),
+            goals_set=Count("goals", distinct=True),
+        )
+    )
     # provider names per user (avoids N+1)
     logins = {}
     for sa in SocialAccount.objects.all():
