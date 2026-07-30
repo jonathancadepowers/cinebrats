@@ -1,6 +1,7 @@
 import json
 import re
 from collections import Counter, defaultdict
+from itertools import groupby
 
 from allauth.socialaccount.models import SocialAccount
 from django.contrib import messages
@@ -433,12 +434,29 @@ class ProfileView(TemplateView):
                     "name": col.name,
                     "slug": col.slug,
                     "lens": lens_name[:-1] if lens_name.endswith("s") else lens_name,
+                    "lens_slug": col.lens.slug,
+                    "lens_group": lens_name,
                     "date": completed_at,
                     "film_count": n,
                     "years": span,
                     "points": fmt_points(points),
                     "posters": posters,
                 }
+            )
+
+        # Group completed collections by Lens for display, in the canonical lens
+        # order (Lists → Movements → Auteurs), each group alphabetical within.
+        _lens_order = {"lists": 0, "movements": 1, "auteurs": 2}
+        completed_collections.sort(
+            key=lambda c: (_lens_order.get(c["lens_slug"], 9), c["name"].lower())
+        )
+        completed_by_lens = []
+        for _slug, items in groupby(
+            completed_collections, key=lambda c: c["lens_slug"]
+        ):
+            items = list(items)
+            completed_by_lens.append(
+                {"lens": items[0]["lens_group"], "collections": items}
             )
 
         # One column per goal SLOT (1..3 = MAX_GOALS), mirroring /canon's My Goals:
@@ -601,6 +619,7 @@ class ProfileView(TemplateView):
                 "decade_coverage": decade_coverage,
                 "goal_columns": goal_columns,
                 "completed_collections": completed_collections,
+                "completed_by_lens": completed_by_lens,
                 # for the shared film modal's "my avg rating" marker
                 "rating_count": len(seen_ids),
                 "rating_avg": (

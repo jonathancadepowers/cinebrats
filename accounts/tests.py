@@ -89,3 +89,51 @@ class AccessControlTests(TestCase):
         self.client.force_login(self.member)
         html = self.client.get("/settings/").content.decode()
         self.assertNotIn('href="/admin/"', html)
+
+
+@override_settings(CACHES=LOCMEM)
+class ProfileCompletedByLensTests(TestCase):
+    """Completed collections on the profile are grouped by Lens, in the canonical
+    order (Lists → Movements → Auteurs), each group rendered under a lens header."""
+
+    def test_completed_collections_grouped_by_lens(self):
+        from decimal import Decimal
+
+        from tests.factories import (
+            CollectionFactory,
+            CollectionFilmFactory,
+            FilmFactory,
+            LensFactory,
+            UserFactory,
+            UserFilmFactory,
+        )
+
+        user = UserFactory()
+        # deliberately create out of canonical order to prove the view re-sorts
+        auteurs = LensFactory(slug="auteurs", name="Auteurs")
+        lists = LensFactory(slug="lists", name="Lists")
+        movements = LensFactory(slug="movements", name="Movements")
+        cols = {
+            "Auteurs": CollectionFactory(lens=auteurs, name="Kubrick"),
+            "Lists": CollectionFactory(lens=lists, name="Greatest Films"),
+            "Movements": CollectionFactory(lens=movements, name="French New Wave"),
+        }
+        for col in cols.values():
+            for _ in range(2):  # every film in the collection is seen → completed
+                f = FilmFactory()
+                CollectionFilmFactory(collection=col, film=f)
+                UserFilmFactory(user=user, film=f, rating=Decimal("0.80"))
+
+        self.client.force_login(user)
+        r = self.client.get(f"/{user.profile_slug}/")
+        self.assertEqual(r.status_code, 200)
+
+        groups = r.context["completed_by_lens"]
+        # canonical lens order, regardless of creation order
+        self.assertEqual([g["lens"] for g in groups], ["Lists", "Movements", "Auteurs"])
+        by_lens = {g["lens"]: [c["name"] for c in g["collections"]] for g in groups}
+        self.assertEqual(by_lens["Lists"], ["Greatest Films"])
+        self.assertEqual(by_lens["Movements"], ["French New Wave"])
+        self.assertEqual(by_lens["Auteurs"], ["Kubrick"])
+        # the lens sub-headers render in the page
+        self.assertIn('class="donegroup__lens"', r.content.decode())

@@ -298,8 +298,11 @@
   .favresult--in:hover{background:none}
   .favresult--in .favresult__meta{color:var(--accent)}
 
-  /* collections completed — a row per collection with a fanned poster stack */
-  .donelist{list-style:none;margin:.5rem 0 0;padding:0}
+  /* collections completed — grouped by Lens, a row per collection with a fanned poster stack */
+  .donegroup__lens{font-family:var(--mono);font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--accent);margin:0;padding-top:1rem;border-top:1px solid var(--faint)}
+  .donegroup:first-child .donegroup__lens{padding-top:.5rem;border-top:0}
+  .donelist{list-style:none;margin:.15rem 0 0;padding:0}
   .doneitem{display:flex;align-items:center;gap:1.4rem;padding:1rem 0;
     border-top:1px solid var(--faint)}
   .doneitem:first-child{border-top:0;padding-top:.35rem}
@@ -624,29 +627,34 @@
     <div class="favbox">
       <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z"/></svg>Collections Completed</p>
       <span class="box-info" data-tip="{% if is_owner %}Collections where I've seen every film — each earns a completion bonus.{% else %}Collections where every film has been seen — each earns a completion bonus.{% endif %}" tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
-      {% if completed_collections %}
-      <ul class="donelist">
-        {% for c in completed_collections %}
-        <li class="doneitem">
-          <div class="doneposters">
-            {% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}
-          </div>
-          <div class="doneinfo">
-            <div class="donename"><a href="{% url 'canon' %}#{{ c.slug }}">{{ c.name }}</a></div>
-            <div class="donemeta">
-              <span>{{ c.lens }}</span>
-              <span class="donemeta__sep">·</span>
-              <span>Completed <time datetime="{{ c.date|date:'c' }}" data-localtime="date">{{ c.date|date:"M j, Y" }}</time></span>
+      {% if completed_by_lens %}
+      {% for group in completed_by_lens %}
+      <div class="donegroup">
+        <h4 class="donegroup__lens">{{ group.lens }}</h4>
+        <ul class="donelist">
+          {% for c in group.collections %}
+          <li class="doneitem">
+            <div class="doneposters">
+              {% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}
             </div>
-          </div>
-          <div class="donestats">
-            <div class="donestat"><div class="donestat__n">{{ c.film_count }}</div><div class="donestat__l">films</div></div>
-            <div class="donestat"><div class="donestat__n">{{ c.years }}</div><div class="donestat__l">years</div></div>
-            <div class="donestat"><div class="donestat__n">{{ c.points }}</div><div class="donestat__l">pts earned</div></div>
-          </div>
-        </li>
-        {% endfor %}
-      </ul>
+            <div class="doneinfo">
+              <div class="donename"><a href="{% url 'canon' %}#{{ c.slug }}">{{ c.name }}</a></div>
+              <div class="donemeta">
+                <span>{{ c.lens }}</span>
+                <span class="donemeta__sep">·</span>
+                <span>Completed <time datetime="{{ c.date|date:'c' }}" data-localtime="date">{{ c.date|date:"M j, Y" }}</time></span>
+              </div>
+            </div>
+            <div class="donestats">
+              <div class="donestat"><div class="donestat__n">{{ c.film_count }}</div><div class="donestat__l">films</div></div>
+              <div class="donestat"><div class="donestat__n">{{ c.years }}</div><div class="donestat__l">years</div></div>
+              <div class="donestat"><div class="donestat__n">{{ c.points }}</div><div class="donestat__l">pts earned</div></div>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
       {% else %}
       <p class="prof-empty prof-empty--full">You have not yet completed a CineBrats Collection. Browse the Lists, Movements, and Auteurs on <a href="{% url 'canon' %}">Canon</a>.</p>
       {% endif %}
