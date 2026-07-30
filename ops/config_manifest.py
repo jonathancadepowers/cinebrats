@@ -39,6 +39,7 @@ REQUIRED_PROMPTS = (
     "lists_manual_curation",
     "lists_manual_synthesis",
     "campaign_validation",
+    "guest_pairing",
 )
 
 # Settings the app reads with a hard dependency (seeded by campaigns/scoring

@@ -1472,6 +1472,64 @@ def logger_films(request):
     return JsonResponse({"films": _logger_payload(films, idx, coll_map, coll_ids)})
 
 
+# --- Logger 2 (/logger2/) — experimental taste→Collection pairing front door ----
+# A parallel, isolated fork of the Logger: same rating machinery, but the new
+# value prop — rate 10 films, answer 3 questions, and an LLM pairs you with the
+# canon Collections that fit your taste. Kept fully separate from LoggerView /
+# logger.html so the live homepage is untouched.
+
+
+class Logger2View(LoggerView):
+    """The Logger, re-skinned for the pairing onboarding. Inherits all of
+    ``LoggerView``'s data (pool, first-visit filter default, guest scoring) and
+    only swaps the template."""
+
+    template_name = "logger2.html"
+
+
+# Server-side backstop against LLM-cost abuse (the client also gates re-runs to
+# +5 new ratings). Max pairing calls per session per rolling window.
+_PAIR_MAX_PER_WINDOW = 6
+_PAIR_WINDOW_SECS = 3600
+
+
+@require_POST
+def logger2_pair(request):
+    """Public endpoint: given a guest's ``{ratings, answers}``, run the one-shot
+    LLM pairing and return the picked Collections + reasons. Never 500s — a
+    misconfig / provider error degrades to a JSON error the client can show."""
+    import time
+
+    from ai.pairing import PairingError, pair_collections
+
+    try:
+        data = json.loads(request.body.decode() or "{}")
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
+    ratings = data.get("ratings") if isinstance(data.get("ratings"), dict) else {}
+    answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
+    if len(ratings) < 10:
+        return JsonResponse({"ok": False, "error": "need_more", "min": 10}, status=400)
+    # bound the prompt size regardless of how many they've rated
+    if len(ratings) > 60:
+        ratings = dict(list(ratings.items())[:60])
+
+    now = time.time()
+    hist = [
+        t for t in request.session.get("pair_calls", []) if now - t < _PAIR_WINDOW_SECS
+    ]
+    if len(hist) >= _PAIR_MAX_PER_WINDOW:
+        return JsonResponse({"ok": False, "error": "throttled"}, status=429)
+    hist.append(now)
+    request.session["pair_calls"] = hist  # count the attempt (bounds LLM spend)
+
+    try:
+        picks = pair_collections(ratings, answers, limit=2)
+    except PairingError:
+        return JsonResponse({"ok": False, "error": "pairing_failed"}, status=503)
+    return JsonResponse({"ok": True, "picks": picks})
+
+
 # --- Collection page prototype (/lab/) -------------------------------------
 
 

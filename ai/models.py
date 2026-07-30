@@ -91,6 +91,7 @@ class Orchestration(models.Model):
         COLLECTION_BUILD = "collection_build", "Collection build"
         CONNECTIVITY_TEST = "connectivity_test", "Connectivity test"
         CAMPAIGN_VALIDATION = "campaign_validation", "Campaign validation"
+        GUEST_PAIRING = "guest_pairing", "Guest pairing"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

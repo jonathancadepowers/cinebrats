@@ -58,6 +58,10 @@ class LoginRequiredMiddleware:
         # sign-in. logger_films is the Logger's pool-replenish JSON endpoint.
         "logger",
         "logger_films",
+        # /logger2 — the experimental taste→Collection pairing front door + its
+        # public pairing endpoint (guests use both before signing in).
+        "logger2",
+        "logger2_pair",
         "canon",
         "welcome",
         "profile",
