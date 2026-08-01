@@ -37,6 +37,21 @@
       .adm-sidebar{position:fixed;left:0;top:0;z-index:1030;transform:translateX(-100%);transition:transform .2s}
       .adm-shell.nav-open .adm-sidebar{transform:none}
     }
+    /* --- Mobile-only polish (≤768px); desktop layout is untouched --- */
+    .adm-backdrop{display:none}
+    @media (max-width:768px){
+      .adm-content{padding:1rem .85rem}
+      .adm-topbar{padding:.55rem .85rem;gap:.6rem}
+      .adm-topbar__title{font-size:.98rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .adm-topbar__right{gap:.55rem;font-size:.8rem}
+      .adm-topbar__user{display:none}          /* the email crowds the small bar */
+      /* wide data tables scroll instead of being clipped by body{overflow-x:hidden} */
+      .adm-content .table{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+      /* ...but let rich cell content (e.g. the Conversion detail panel) wrap normally */
+      .adm-content .table .v-detail td,.adm-content .table .v-detailbox{white-space:normal}
+      /* tap-outside backdrop while the nav drawer is open */
+      .adm-shell.nav-open .adm-backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1029}
+    }
     /* Toast — matches the main site's /canon toast (dark pill, bottom-left,
        small status dot). Own class so Bootstrap's .toast doesn't interfere. */
     .cbtoast{position:fixed;left:1.4rem;bottom:1.4rem;z-index:1090;max-width:min(360px,80vw);
@@ -54,6 +69,7 @@
 </head>
 <body>
   <div class="adm-shell" id="adm-shell">
+    <div class="adm-backdrop" onclick="document.getElementById('adm-shell').classList.remove('nav-open')"></div>
     <aside class="adm-sidebar">
       <a class="adm-brand" href="{% url 'siteadmin:dashboard' %}">
         CineBrats <span class="badge text-bg-primary">Admin</span>
@@ -139,6 +155,14 @@
       msgs.forEach(function(m, i){ setTimeout(function(){ window.admToast(m.t, m.k); }, i * 250); });
     })();
     {% endif %}
+  </script>
+  <script>
+    // Close the mobile nav drawer after tapping a link (no-op on desktop).
+    document.querySelectorAll('.adm-nav a').forEach(function(a){
+      a.addEventListener('click', function(){
+        document.getElementById('adm-shell').classList.remove('nav-open');
+      });
+    });
   </script>
   {% include 'partials/_tooltips.html' %}
   {% include 'partials/_localize_timestamps.html' %}
