@@ -14,16 +14,19 @@
   </div>
 {% else %}
   <style>
-    .wf{display:flex;flex-wrap:wrap;align-items:stretch;gap:.5rem}
-    .wf-step{flex:1 1 0;min-width:132px;border:1px solid var(--bs-border-color);border-radius:.65rem;
-      padding:.7rem .8rem;text-align:center;background:var(--bs-body-bg)}
+    /* the whole expanded-row detail sits in one subtle contained card */
+    .v-detailbox{background:var(--bs-body-bg);border:1px solid var(--bs-border-color);
+      border-radius:.8rem;padding:1.15rem 1.25rem;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+    .wf{display:flex;flex-wrap:wrap;align-items:stretch;gap:.6rem;padding-top:.4rem}
+    .wf-step{flex:1 1 0;min-width:140px;border:1px solid var(--bs-border-color);border-radius:.7rem;
+      padding:.95rem .85rem;text-align:center;background:var(--bs-body-bg);box-shadow:0 1px 2px rgba(0,0,0,.06)}
     .wf-step--done{border-color:#198754;background:rgba(25,135,84,.08)}
-    .wf-step--todo{opacity:.55;border-style:dashed}
+    .wf-step--todo{opacity:.6;border-style:dashed;box-shadow:none}
     .wf-step__label{font-size:.64rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--bs-secondary-color);line-height:1.25}
     .wf-step--done .wf-step__label{color:#198754}
-    .wf-step__meta{font-size:1.05rem;font-weight:700;margin-top:.2rem}
+    .wf-step__meta{font-size:1.05rem;font-weight:700;margin-top:.25rem}
     .wf-arrow{display:flex;align-items:center;color:var(--bs-secondary-color)}
-    .wf-heading{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--bs-secondary-color);margin-bottom:.35rem}
+    .wf-heading{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--bs-secondary-color);margin-bottom:.4rem}
     @media (max-width:640px){ .wf-arrow{display:none} }
   </style>
 
@@ -118,7 +121,7 @@
           '<td class="text-end">' + esc(s.views != null ? s.views : '—') + '</td>' +
           '<td class="text-end">' + esc(s.events != null ? s.events : '—') + '</td>' +
         '</tr>' +
-        '<tr class="v-detail d-none" data-detail="' + esc(s.id) + '"><td colspan="6" class="bg-body-tertiary">' +
+        '<tr class="v-detail d-none" data-detail="' + esc(s.id) + '"><td colspan="6" class="bg-body-tertiary p-3">' +
           '<span class="text-secondary small">Loading…</span></td></tr>';
       }).join('');
       blockShow(tableWrap, total > 0);
@@ -189,23 +192,32 @@
       ];
       var path = '<div class="wf">' + steps.join('<div class="wf-arrow">→</div>') + '</div>';
 
-      // Other events = every custom event not consumed by the funnel above.
+      function chips(items, fmt){
+        return '<div class="d-flex flex-wrap gap-1">' +
+          items.map(function(x){ return '<span class="badge text-bg-light border fw-normal">' + fmt(x) + '</span>'; }).join('') +
+          '</div>';
+      }
+
+      // Other events = every custom event that fired but isn't part of the funnel above.
       var used = {film_rated:1, q_foreign:1, q_decade:1, q_focus:1, pairing_results:1,
                   signed_up:1, signup_google:1, signup_apple:1};
       var others = Object.keys(c).filter(function(k){ return !used[k]; }).sort();
       var othersHtml = others.length
-        ? '<div class="d-flex flex-wrap gap-1">' + others.map(function(k){
-            return '<span class="badge text-bg-light border fw-normal">' + esc(k) +
-              (c[k] > 1 ? ' ×' + c[k] : '') + '</span>'; }).join('') + '</div>'
+        ? chips(others, function(k){ return esc(k) + (c[k] > 1 ? ' ×' + c[k] : ''); })
         : '<div class="text-secondary small">None.</div>';
 
       var pagesHtml = pages.length
-        ? '<ol class="mb-0 ps-3 small">' + pages.map(function(p){ return '<li><code>' + esc(p) + '</code></li>'; }).join('') + '</ol>'
-        : '<div class="text-secondary small">No page views recorded.</div>';
+        ? chips(pages, function(p){ return esc(p); })
+        : '<div class="text-secondary small">None.</div>';
 
-      cell.innerHTML = path +
-        '<div class="mt-3"><div class="wf-heading">Other events</div>' + othersHtml + '</div>' +
-        '<div class="mt-3"><div class="wf-heading">Pages visited</div>' + pagesHtml + '</div>';
+      cell.innerHTML =
+        '<div class="v-detailbox">' +
+          path +
+          '<div class="row g-4 mt-1">' +
+            '<div class="col-md-6"><div class="wf-heading">Other events:</div>' + othersHtml + '</div>' +
+            '<div class="col-md-6"><div class="wf-heading">Pages visited:</div>' + pagesHtml + '</div>' +
+          '</div>' +
+        '</div>';
     }
 
     function toggleRow(tr){
