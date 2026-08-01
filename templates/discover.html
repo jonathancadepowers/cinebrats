@@ -2112,14 +2112,9 @@ window.CBToast = (function(){
         // live-update the "Progress towards goals" statbox
         var gp = document.querySelector('[data-num="goal_progress"]');
         if (gp && j.goal_progress != null) gp.textContent = j.goal_progress;
-        // onboarding: reaching the goal cap advances to state 3 — swap the guidance toast live
-        if (j.onboarding_state === 3){
-          // funnel: reached 3 goals (fire once per page view)
-          if (!window.__cbGoals3){ window.__cbGoals3 = true; window.cbTrack && cbTrack('reached_3_goals'); }
-          var otb = document.querySelector('[data-onb-toast-body]');
-          if (otb) otb.innerHTML = 'View your public <a class="cb-onb-toast__link" href="{% url 'my_profile' %}">CineBrats profile</a>. Share it when you\'re ready.';
-          var ot = document.querySelector('[data-onb-toast]');
-          if (ot){ ot.classList.remove('is-on'); void ot.offsetWidth; ot.classList.add('is-on'); }
+        // funnel: reached the goal cap (fire once per page view)
+        if (j.in_goals && j.goal_count >= MAX && !window.__cbGoals3){
+          window.__cbGoals3 = true; window.cbTrack && cbTrack('reached_3_goals');
         }
         toast(j.in_goals ? 'Added ' : 'Removed ', nameOf(id),
               j.in_goals ? ' to my goals.' : ' from my goals.', j.in_goals ? 'add' : 'remove');

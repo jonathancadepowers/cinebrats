@@ -1,4 +1,4 @@
-"""/logger2 — the experimental taste→Collection pairing front door. Covers the
+"""/logger — the taste→Collection pairing front door. Covers the
 page render, the public pairing endpoint (validation / success / failure /
 throttle), and the pairing service itself (LLM mocked)."""
 
@@ -24,48 +24,46 @@ from tests.factories import (
 
 
 @pytest.mark.django_db
-class TestLogger2Page:
+class TestLoggerPage:
     def test_renders_for_guest_with_pairing_ui(self, client):
-        body = client.get("/logger2/").content.decode()
+        body = client.get("/logger/").content.decode()
         assert body.count("</html>")  # rendered
         assert "deep corners of essential cinema" in body  # the value prop
         assert "data-l2-modal" in body  # the pairing modal
         assert "data-l2-prog" in body  # the progress bar
-        assert "/logger2/pair/" in body  # wired to the endpoint
-        # the /logger canon-nudge is intentionally NOT on /logger2
-        assert "data-canon-nudge" not in body
+        assert "/logger/pair/" in body  # wired to the endpoint
         # regression: no leaked Django comment (a multi-line {# #} renders as
         # literal text — must stay single-line)
         assert "{#" not in body
-        assert "canon-nudge toast is intentionally omitted" not in body
         # the persistent guest toast is suppressed here (the hero does that job)
         assert "data-guest-toast" not in body
 
-    def test_guest_toast_still_shows_on_old_logger(self, client):
-        # only /logger2 suppresses the toast; the homepage/Logger keep it
-        assert "data-guest-toast" in client.get("/logger/").content.decode()
+    def test_pairing_is_the_front_door(self, client):
+        # the pairing onboarding is now BOTH the homepage / and /logger/
+        for path in ("/", "/logger/"):
+            body = client.get(path).content.decode()
+            assert "data-l2-modal" in body
+            assert "deep corners of essential cinema" in body
 
     def test_defaults_to_21st_century_with_filter_and_refresh(self, client):
         col = CollectionFactory(name="Greatest Films of the 21st Century")
-        body = client.get("/logger2/").content.decode()
-        assert "data-lg-filter" in body  # the ported /logger custom dropdown
+        body = client.get("/logger/").content.decode()
+        assert "data-lg-filter" in body  # the custom "Show films from" dropdown
         assert "data-l2-refresh" in body  # the swap-all-10 refresh button
-        # the 21st-century list is the pre-selected default (always, not cookie-gated):
+        # the 21st-century list is the pre-selected default (always):
         # shown as the dropdown's current label + the selected menu option
         assert f"data-dd-label>{col.name}</span>" in body
         assert f'aria-selected="true" data-dd-opt="{col.id}"' in body
 
-    def test_existing_logger_untouched(self, client):
-        # the homepage / and /logger keep the old flow (no pairing UI)
-        for path in ("/", "/logger/"):
-            body = client.get(path).content.decode()
-            assert "data-l2-modal" not in body
-            assert "deep corners of essential cinema" not in body
+    def test_logger2_redirects_to_logger(self, client):
+        r = client.get("/logger2/")
+        assert r.status_code == 301
+        assert r["Location"] == "/logger/"
 
 
 @pytest.mark.django_db
 class TestLogger2PairEndpoint:
-    URL = "/logger2/pair/"
+    URL = "/logger/pair/"
 
     def _post(self, client, payload):
         import json

@@ -16,16 +16,17 @@ class TestLoggerPage:
     def test_refresh_button_and_filter_render_even_during_onboarding(
         self, member, member_client
     ):
-        # The filter used to be hidden at onboarding_state == 1; it must now always
-        # render, alongside the "Get 5 New Films" refresh control.
-        member.onboarding_state = 1
+        # A member on the (pairing) Logger always gets the "show 10 new films"
+        # refresh control and the "Show films from" filter dropdown, at any
+        # onboarding state (here state 2, the welcome-toast phase).
+        member.onboarding_state = 2
         member.save(update_fields=["onboarding_state"])
         r = member_client.get("/logger/")
         assert r.status_code == 200
         body = r.content.decode()
-        assert "data-lg-refresh" in body  # refresh button present
-        assert "Get 5 New Films" in body  # its tooltip text
-        assert "data-lg-filter" in body  # filter dropdown present at state 1
+        assert "data-l2-refresh" in body  # refresh button present
+        assert "10 New Films, Please" in body  # its label
+        assert "data-lg-filter" in body  # filter dropdown present
 
     def test_auteur_dropdown_sorts_by_last_name(self, member, member_client):
         auteurs = LensFactory(slug="auteurs", name="Auteurs")

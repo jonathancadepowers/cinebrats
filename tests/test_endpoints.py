@@ -196,4 +196,4 @@ class TestOnboarding:
         assert r.status_code == 200
         assert r.json()["ok"] is True
         member.refresh_from_db()
-        assert member.onboarding_state == 5
+        assert member.onboarding_state == 3  # terminal (welcome toast dismissed)

@@ -86,6 +86,117 @@ def links_list(request):
     return render(request, "siteadmin/links.html", {"links": links})
 
 
+# --------------------------------------------------------------- Cookies -------
+
+# Per-device analytics opt-out cookie. When present on a browser, templates/
+# partials/_analytics.html does NOT emit the Umami tracker (see that file — keep
+# the literal name there in sync with this constant). A first-party, server-set
+# cookie: durable under iOS ITP (unlike JS localStorage), and honored whether the
+# device is logged in or browsing anonymously. ~10 years so it effectively sticks.
+NOTRACK_COOKIE = "cb_notrack"
+NOTRACK_MAX_AGE = 10 * 365 * 24 * 60 * 60
+
+
+@staff_required
+def cookies_page(request):
+    """Per-device tracking control. Analytics exclusion lives in a browser cookie,
+    so this reflects (and toggles) only the CURRENT device — visit this page on
+    each device you want to exclude and click the button there."""
+    excluded = bool(request.COOKIES.get(NOTRACK_COOKIE))
+    return render(request, "siteadmin/cookies.html", {"excluded": excluded})
+
+
+@staff_required
+@require_POST
+def cookies_exclude(request):
+    """Stop this device from appearing in analytics (set the opt-out cookie)."""
+    resp = redirect("siteadmin:cookies")
+    resp.set_cookie(
+        NOTRACK_COOKIE,
+        "1",
+        max_age=NOTRACK_MAX_AGE,
+        secure=not settings.DEBUG,  # https-only in prod; dev is http
+        httponly=True,  # server reads it; JS never needs it
+        samesite="Lax",
+        path="/",
+    )
+    messages.success(
+        request, "This device is now excluded from analytics. Umami won't track it."
+    )
+    return resp
+
+
+@staff_required
+@require_POST
+def cookies_enable(request):
+    """Re-enable analytics on this device (clear the opt-out cookie)."""
+    resp = redirect("siteadmin:cookies")
+    resp.delete_cookie(NOTRACK_COOKIE, path="/")
+    messages.success(request, "Analytics tracking re-enabled on this device.")
+    return resp
+
+
+# -------------------------------------------------------------- Analytics ------
+
+
+@staff_required
+def analytics_visitors(request):
+    """The Analytics -> Visitors page. Renders a shell immediately; the session
+    list is fetched async from analytics_visitors_data (spinner in between)."""
+    from siteadmin import umami
+
+    return render(
+        request,
+        "siteadmin/visitors.html",
+        {"configured": umami.is_configured(), "ranges": list(umami.RANGES)},
+    )
+
+
+@staff_required
+def analytics_visitors_data(request):
+    """JSON: live passthrough of Umami sessions for ?range= (72h|week|month|all),
+    newest-first. Nothing is persisted. The page paginates the returned list
+    client-side."""
+    from siteadmin import umami
+
+    if not umami.is_configured():
+        return JsonResponse({"ok": False, "error": "not_configured"}, status=200)
+    range_key = request.GET.get("range", umami.DEFAULT_RANGE)
+    if range_key not in umami.RANGES:
+        range_key = umami.DEFAULT_RANGE
+    try:
+        sessions, truncated = umami.list_sessions(range_key)
+    except umami.UmamiError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=200)
+    return JsonResponse(
+        {
+            "ok": True,
+            "range": range_key,
+            "truncated": truncated,
+            "count": len(sessions),
+            "sessions": sessions,
+        }
+    )
+
+
+@staff_required
+def analytics_session_activity(request, session_id):
+    """JSON: one session's pages-visited + events, fetched on demand when a row
+    is expanded (keeps the list view from firing a call per session)."""
+    from siteadmin import umami
+
+    if not umami.is_configured():
+        return JsonResponse({"ok": False, "error": "not_configured"}, status=200)
+    range_key = request.GET.get("range", umami.DEFAULT_RANGE)
+    if range_key not in umami.RANGES:
+        range_key = umami.DEFAULT_RANGE
+    try:
+        data = umami.session_activity(str(session_id), range_key)
+    except umami.UmamiError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=200)
+    return JsonResponse({"ok": True, **data})
+
+
 # ---------------------------------------------------------------- Users --------
 
 

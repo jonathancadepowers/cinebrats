@@ -119,7 +119,7 @@ file_patterns = ["campaigns/services.py", "campaigns/validation.py"]
 [[ignore]]
 # Trusted first-party https fetches — ruff S310.
 rules = ["bandit:B310"]
-file_patterns = ["catalog/tmdb.py", "catalog/wikidata.py"]
+file_patterns = ["catalog/tmdb.py", "catalog/wikidata.py", "siteadmin/umami.py"]
 
 [[ignore]]
 # mark_safe only on internally-built strings / rendered Markdown — ruff S308.

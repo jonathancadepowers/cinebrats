@@ -1,0 +1,230 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Visitors · CineBrats Admin{% endblock %}
+{% block heading %}Visitors{% endblock %}
+{% block nav_analytics_visitors %}active{% endblock %}
+
+{% block content %}
+{% if not configured %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-body text-secondary">
+      Umami analytics isn't configured for this environment. Set
+      <code>UMAMI_API_KEY</code> and <code>UMAMI_WEBSITE_ID</code> to load visitor
+      sessions here. (See Config Health.)
+    </div>
+  </div>
+{% else %}
+  <p class="text-secondary mb-3">
+    Every visitor session, newest first — a live read from Umami (nothing stored).
+    Each session groups one visitor's activity from their first hit onward.
+  </p>
+
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="btn-group btn-group-sm" role="group" aria-label="Time range" data-ranges>
+      <button type="button" class="btn btn-outline-secondary active" data-range="72h">Last 72h</button>
+      <button type="button" class="btn btn-outline-secondary" data-range="week">Last week</button>
+      <button type="button" class="btn btn-outline-secondary" data-range="month">Last month</button>
+      <button type="button" class="btn btn-outline-secondary" data-range="all">All time</button>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-primary" data-refresh>
+      <i class="bi bi-arrow-clockwise"></i> Refresh
+    </button>
+    <span class="ms-auto small text-secondary" data-summary></span>
+  </div>
+
+  <!-- status / progress -->
+  <div class="d-flex align-items-center gap-2 my-4 text-secondary" data-status hidden>
+    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+    <span data-status-text>Loading sessions…</span>
+  </div>
+
+  <div class="table-responsive" data-table-wrap hidden>
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr class="text-secondary small">
+          <th>Last active</th><th>First seen</th><th>Device</th>
+          <th>Location</th><th class="text-end">Views</th><th class="text-end">Events</th>
+        </tr>
+      </thead>
+      <tbody data-rows></tbody>
+    </table>
+  </div>
+
+  <div class="d-flex align-items-center gap-3 mt-2" data-pager hidden>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-prev>&lsaquo; Prev</button>
+    <span class="small text-secondary" data-pageinfo></span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-next>Next &rsaquo;</button>
+  </div>
+
+  <div class="alert alert-light border text-secondary small" data-empty hidden>
+    No sessions in this range.
+  </div>
+
+  <script>
+  (function(){
+    var PER_PAGE = 25;
+    var DATA_URL = "{% url 'siteadmin:analytics_visitors_data' %}";
+    // reversed with the real session id at expand time
+    var ACT_TMPL = "{% url 'siteadmin:analytics_session_activity' session_id='00000000-0000-0000-0000-000000000000' %}";
+    var sessions = [], page = 1, range = '72h';
+    var $ = function(s){ return document.querySelector(s); };
+    var status = $('[data-status]'), statusText = $('[data-status-text]');
+    var tableWrap = $('[data-table-wrap]'), rows = $('[data-rows]');
+    var pager = $('[data-pager]'), pageInfo = $('[data-pageinfo]');
+    var empty = $('[data-empty]'), summary = $('[data-summary]');
+
+    function esc(s){ var d=document.createElement('div'); d.textContent = s==null?'':String(s); return d.innerHTML; }
+    function fmt(ts){ if(!ts) return '—'; try { return new Date(ts).toLocaleString(); } catch(e){ return ts; } }
+    function loc(s){
+      var parts = [s.city, s.region, s.country].filter(Boolean);
+      return parts.length ? parts.join(', ') : '—';
+    }
+    function device(s){
+      return [s.browser, s.os, s.device].filter(Boolean).join(' · ') || '—';
+    }
+
+    function setLoading(on, text){
+      status.hidden = !on;
+      if (text) statusText.textContent = text;
+      document.querySelectorAll('[data-ranges] button, [data-refresh]').forEach(function(b){ b.disabled = on; });
+      if (on){ tableWrap.hidden = true; pager.hidden = true; empty.hidden = true; }
+    }
+
+    function renderPage(){
+      var total = sessions.length;
+      var pages = Math.max(1, Math.ceil(total / PER_PAGE));
+      if (page > pages) page = pages;
+      var slice = sessions.slice((page-1)*PER_PAGE, page*PER_PAGE);
+      rows.innerHTML = slice.map(function(s){
+        return '<tr class="v-row" data-sid="' + esc(s.id) + '" style="cursor:pointer">' +
+          '<td><i class="bi bi-chevron-right small text-secondary" data-chev></i> ' + fmt(s.lastAt) + '</td>' +
+          '<td class="text-secondary">' + fmt(s.firstAt) + '</td>' +
+          '<td>' + esc(device(s)) + '</td>' +
+          '<td>' + esc(loc(s)) + '</td>' +
+          '<td class="text-end">' + esc(s.views != null ? s.views : '—') + '</td>' +
+          '<td class="text-end">' + esc(s.events != null ? s.events : '—') + '</td>' +
+        '</tr>' +
+        '<tr class="v-detail d-none" data-detail="' + esc(s.id) + '"><td colspan="6" class="bg-body-tertiary">' +
+          '<span class="text-secondary small">Loading…</span></td></tr>';
+      }).join('');
+      tableWrap.hidden = total === 0;
+      empty.hidden = total !== 0;
+      pager.hidden = total <= PER_PAGE;
+      pageInfo.textContent = 'Page ' + page + ' of ' + pages;
+      $('[data-prev]').disabled = page <= 1;
+      $('[data-next]').disabled = page >= pages;
+    }
+
+    function load(){
+      setLoading(true, 'Loading sessions…');
+      fetch(DATA_URL + '?range=' + encodeURIComponent(range), { headers: { 'X-Requested-With': 'fetch' } })
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          setLoading(false);
+          if (!j || !j.ok){
+            summary.textContent = '';
+            rows.innerHTML = '';
+            tableWrap.hidden = true; pager.hidden = true;
+            empty.hidden = false;
+            empty.textContent = j && j.error === 'not_configured'
+              ? 'Umami is not configured.' : ('Could not load: ' + (j && j.error || 'unknown error'));
+            return;
+          }
+          sessions = j.sessions || []; page = 1;
+          summary.textContent = j.count + ' session' + (j.count === 1 ? '' : 's') +
+            (j.truncated ? ' (capped)' : '');
+          empty.textContent = 'No sessions in this range.';
+          renderPage();
+        })
+        .catch(function(){
+          setLoading(false);
+          empty.hidden = false;
+          empty.textContent = 'Could not load sessions (network error).';
+        });
+    }
+
+    // Onboarding checklist: [event name, label]. ✓ if the event is in the session.
+    var CHECKS = [
+      ['pairing_answered',  'Answered the 3 questions'],
+      ['pairing_submit',    'Clicked “Get My Recommendations”'],
+      ['pairing_more_films','Clicked “I’m not ready…”'],
+      ['pairing_results',   'Reached “Your Recommended Collections”'],
+      ['logger_filter',     'Changed the film filter'],
+      ['signup_google',     'Clicked Continue with Google'],
+      ['signup_apple',      'Clicked Continue with Apple'],
+      ['signed_up',         'Signed up (account created)']
+    ];
+    function checkRow(ok, label){
+      var icon = ok
+        ? '<i class="bi bi-check-circle-fill text-success"></i>'
+        : '<i class="bi bi-dash-circle text-secondary opacity-50"></i>';
+      return '<li class="mb-1 ' + (ok ? '' : 'text-secondary') + '">' + icon + ' ' + esc(label) + '</li>';
+    }
+    function renderDetail(cell, j){
+      if (!j || !j.ok){
+        cell.innerHTML = '<span class="text-danger small">Could not load activity' +
+          (j && j.error ? ': ' + esc(j.error) : '') + '</span>';
+        return;
+      }
+      var pages = j.pages || [], events = j.events || [];
+      var counts = {};
+      events.forEach(function(e){ counts[e] = (counts[e] || 0) + 1; });
+      var filmsRated = counts['film_rated'] || 0;
+
+      var checklist = '<div class="fw-semibold small text-secondary mb-1">This session</div>' +
+        '<ul class="list-unstyled small mb-3">' +
+          '<li class="mb-1"><i class="bi bi-film text-primary"></i> Films rated: <strong>' + filmsRated + '</strong></li>' +
+          CHECKS.map(function(c){ return checkRow(!!counts[c[0]], c[1]); }).join('') +
+        '</ul>';
+
+      var pagesHtml = pages.length
+        ? '<ol class="mb-0 ps-3 small">' + pages.map(function(p){ return '<li><code>' + esc(p) + '</code></li>'; }).join('') + '</ol>'
+        : '<div class="text-secondary small">No page views recorded.</div>';
+
+      cell.innerHTML =
+        '<div class="row g-4">' +
+          '<div class="col-md-6">' + checklist + '</div>' +
+          '<div class="col-md-6">' +
+            '<div class="fw-semibold small text-secondary mb-1">Pages visited</div>' + pagesHtml +
+          '</div>' +
+        '</div>';
+    }
+
+    function toggleRow(tr){
+      var sid = tr.getAttribute('data-sid');
+      var detail = rows.querySelector('[data-detail="' + sid + '"]');
+      var chev = tr.querySelector('[data-chev]');
+      if (!detail) return;
+      var open = !detail.classList.contains('d-none');
+      if (open){ detail.classList.add('d-none'); if (chev) chev.className = 'bi bi-chevron-right small text-secondary'; return; }
+      detail.classList.remove('d-none');
+      if (chev) chev.className = 'bi bi-chevron-down small text-secondary';
+      if (detail.getAttribute('data-loaded')) return;  // already fetched
+      detail.setAttribute('data-loaded', '1');
+      var cell = detail.querySelector('td');
+      var url = ACT_TMPL.replace('00000000-0000-0000-0000-000000000000', sid) + '?range=' + encodeURIComponent(range);
+      fetch(url, { headers: { 'X-Requested-With': 'fetch' } })
+        .then(function(r){ return r.json(); })
+        .then(function(j){ renderDetail(cell, j); })
+        .catch(function(){ cell.innerHTML = '<span class="text-danger small">Network error loading activity.</span>'; });
+    }
+
+    rows.addEventListener('click', function(e){
+      var tr = e.target.closest('tr.v-row'); if (tr) toggleRow(tr);
+    });
+
+    document.querySelector('[data-ranges]').addEventListener('click', function(e){
+      var b = e.target.closest('button[data-range]'); if (!b) return;
+      document.querySelectorAll('[data-ranges] button').forEach(function(x){ x.classList.remove('active'); });
+      b.classList.add('active');
+      range = b.getAttribute('data-range');
+      load();
+    });
+    document.querySelector('[data-refresh]').addEventListener('click', load);
+    document.querySelector('[data-prev]').addEventListener('click', function(){ if (page>1){ page--; renderPage(); } });
+    document.querySelector('[data-next]').addEventListener('click', function(){ page++; renderPage(); });
+
+    load();  // initial: last 72h on page load
+  })();
+  </script>
+{% endif %}
+{% endblock %}

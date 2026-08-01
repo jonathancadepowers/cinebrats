@@ -11,24 +11,20 @@ from tests.factories import CollectionFactory
 
 
 @pytest.mark.django_db
-class TestLoggerFirstVisitFilter:
-    """First Logger view pre-selects the '21st Century' list; later views (cookie
-    set) default back to All films. Works for guests and members alike."""
+class TestLoggerFilterDefault:
+    """The pairing Logger always pre-selects the '21st Century' list as the focused
+    starter pool (every visit — the old first-visit-only cookie/revert is gone).
+    Works for guests and members alike; falls back to All films if it's absent."""
 
-    def test_first_visit_defaults_to_21st_century_then_reverts(self, client):
+    def test_always_defaults_to_21st_century(self, client):
         col = CollectionFactory(name="Greatest Films of the 21st Century")
-        r1 = client.get("/")
-        body1 = r1.content.decode()
-        assert f'data-lg-filter data-value="{col.id}"' in body1  # dropdown pre-set
-        # the matching option is marked selected, and All films is not
-        assert f'aria-selected="true" data-dd-opt="{col.id}"' in body1
-        assert 'aria-selected="true" data-dd-opt=""' not in body1
-        assert f">{col.name}</span>" in body1  # button label shows the list
-        assert r1.cookies.get("lg_seen") is not None  # visit recorded
-
-        # second visit (client now carries the cookie) → back to All films
-        body2 = client.get("/").content.decode()
-        assert 'data-lg-filter data-value=""' in body2
+        for _ in range(2):  # every visit, not just the first — no revert
+            body = client.get("/").content.decode()
+            assert f'data-lg-filter data-value="{col.id}"' in body  # dropdown pre-set
+            # the matching option is marked selected, and All films is not
+            assert f'aria-selected="true" data-dd-opt="{col.id}"' in body
+            assert 'aria-selected="true" data-dd-opt=""' not in body
+            assert f">{col.name}</span>" in body  # button label shows the list
 
     def test_default_is_all_films_when_collection_absent(self, client):
         # no such collection in the DB → graceful fallback to All films
@@ -37,13 +33,13 @@ class TestLoggerFirstVisitFilter:
 
 
 @pytest.mark.django_db
-class TestGuestOnboardingCounter:
-    def test_anon_logger_shows_rank_10_counter(self, client):
-        # guests get the same "rank 10 films" onboarding counter members see
-        # (desktop-only via CSS; the markup is present in the anon logger)
+class TestGuestOnboardingProgress:
+    def test_anon_logger_shows_pairing_progress_bar(self, client):
+        # the pairing Logger's 10-film onboarding is the progress bar (which becomes
+        # the "get your recommendations" button at 10) — present in the anon markup
         body = client.get("/").content.decode()
-        assert "data-onb" in body
-        assert "Rank at least 10 films" in body
+        assert "data-l2-prog" in body
+        assert "unlock your recommended Collections" in body
 
 
 @pytest.mark.django_db
@@ -57,16 +53,18 @@ class TestGoalsCopyCapitalization:
 @pytest.mark.django_db
 class TestPublicLoggerHomepage:
     def test_root_is_logger_and_anon_200(self, client):
-        # "/" now renders the (public) Logger front door for a logged-out visitor
+        # "/" now renders the (public) pairing Logger front door for a logged-out
+        # visitor: hero value prop + the rate-10 progress bar + pairing modal
         r = client.get("/")
         assert r.status_code == 200
         body = r.content.decode()
-        assert "Log &amp; Rate" in body or "Rate These Films" in body  # logger UI
+        assert "deep corners of essential cinema" in body  # the hero value prop
+        assert "data-l2-modal" in body  # the pairing modal
         assert "window.CBGuest" in body  # guest mode active
         assert 'id="guest-canon"' in body  # live-score island for guest rating
-        # the persistent site-wide guest toast (what the site is + sign up to save)
-        assert "data-guest-toast" in body
-        assert "save your progress and set goals" in body  # the sign-up-to-save line
+        # the persistent site-wide guest toast is suppressed here — the hero's value
+        # prop already carries the "what is this / rate to get started" message
+        assert "data-guest-toast" not in body
 
     def test_logger_path_anon_200(self, client):
         assert client.get("/logger/").status_code == 200
@@ -84,19 +82,19 @@ class TestPublicLoggerHomepage:
         r = client.get("/logger/films/?n=1", HTTP_X_REQUESTED_WITH="fetch")
         assert r.status_code == 200
 
-    def test_anon_logger_has_canon_nudge_toast(self, client):
-        # the mobile-only guest "set your goals" nudge (shown after 10 rated
-        # films, client-side) is present in the anon logger markup, with Canon
-        # bolded and "set your goals" linking to /canon/
+    def test_anon_logger_has_pairing_flow(self, client):
+        # the guest onboarding is the pairing flow: the rate-10 progress bar + the
+        # pairing modal (which replaced the old mobile "set your goals" nudge)
         body = client.get("/").content.decode()
-        assert "data-canon-nudge" in body
-        assert "Next up:" in body
-        assert "<b>Canon</b>" in body
-        assert 'href="/canon/" data-canon-nudge-go' in body
+        assert "data-l2-prog" in body  # the rate-10 progress bar
+        assert "data-l2-modal" in body  # the pairing modal
+        assert "reached_10_films" in body  # the milestone funnel event
 
-    def test_member_logger_has_no_canon_nudge_toast(self, member_client):
-        # members never get the guest nudge (it's inside the anon-only block)
-        assert "data-canon-nudge" not in member_client.get("/").content.decode()
+    def test_member_logger_has_no_pairing_flow(self, member_client):
+        # members never get the guest pairing flow (it's inside the anon-only block)
+        body = member_client.get("/").content.decode()
+        assert "data-l2-prog" not in body
+        assert "data-l2-modal" not in body
 
 
 @pytest.mark.django_db

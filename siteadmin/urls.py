@@ -8,6 +8,20 @@ urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("config-health/", views.config_health, name="config_health"),
     path("links/", views.links_list, name="links_list"),
+    path("cookies/", views.cookies_page, name="cookies"),
+    path("cookies/exclude/", views.cookies_exclude, name="cookies_exclude"),
+    path("cookies/enable/", views.cookies_enable, name="cookies_enable"),
+    path("analytics/visitors/", views.analytics_visitors, name="analytics_visitors"),
+    path(
+        "analytics/visitors/data/",
+        views.analytics_visitors_data,
+        name="analytics_visitors_data",
+    ),
+    path(
+        "analytics/visitors/<uuid:session_id>/activity/",
+        views.analytics_session_activity,
+        name="analytics_session_activity",
+    ),
     path("users/", views.users_list, name="users_list"),
     path(
         "users/<int:pk>/toggle-active/",

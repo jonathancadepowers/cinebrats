@@ -9,9 +9,16 @@ from django.templatetags.static import static
 def analytics(request):
     """Umami analytics config for the tracker snippet. A blank website id keeps
     the tracker (and all event calls) inert — so nothing loads until configured."""
+    # One-shot conversion flag: set by the user_signed_up signal, popped here so
+    # the `signed_up` event fires exactly once on the first page after signup.
+    just_signed_up = False
+    session = getattr(request, "session", None)
+    if session is not None:
+        just_signed_up = bool(session.pop("cb_signed_up", False))
     return {
         "umami_website_id": settings.UMAMI_WEBSITE_ID,
         "umami_src": settings.UMAMI_SRC,
+        "just_signed_up": just_signed_up,
     }
 
 

@@ -142,6 +142,19 @@ def requirements():
         for llm in LLM.objects.all()
     )
 
+    # ── Analytics API key (env / secret) ────────────────────────────────────
+    from django.conf import settings as _settings
+
+    reqs.append(
+        Requirement(
+            "API keys",
+            "Umami analytics API key",
+            ENV,
+            (lambda: bool((getattr(_settings, "UMAMI_API_KEY", "") or "").strip())),
+            hint="Per-environment secret — set UMAMI_API_KEY in .env / Heroku config.",
+        )
+    )
+
     # ── Prompts (seeded; the pipeline loads these by name) ──────────────────
     reqs.extend(
         Requirement(

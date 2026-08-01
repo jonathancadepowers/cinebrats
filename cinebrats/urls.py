@@ -19,7 +19,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 
 from accounts.views import (
     MemberHomeView,
@@ -29,7 +29,6 @@ from accounts.views import (
     favorites_clear,
     favorites_search,
     favorites_set,
-    mobile_welcome_ack,
     my_profile,
     onboarding_dismiss,
     person_imdb,
@@ -45,14 +44,13 @@ from catalog.views import (
     DiscoverView,
     HomeView,
     LabView,
-    Logger2View,
     LoggerView,
     NavDemoView,
     collection_films,
     guest_import,
     log_film,
-    logger2_pair,
     logger_films,
+    logger_pair,
     recommend_goal,
     toggle_goal,
     unlog_film,
@@ -91,8 +89,14 @@ urlpatterns = [
     ),
     path("logger/", LoggerView.as_view(), name="logger"),
     path("logger/films/", logger_films, name="logger_films"),
-    path("logger2/", Logger2View.as_view(), name="logger2"),
-    path("logger2/pair/", logger2_pair, name="logger2_pair"),
+    path("logger/pair/", logger_pair, name="logger_pair"),
+    # /logger2 moved to /logger — redirect any lingering links (public so a
+    # logged-out visitor's bookmark still lands on the new page)
+    path(
+        "logger2/",
+        RedirectView.as_view(url="/logger/", permanent=True),
+        name="logger2",
+    ),
     path("profile/", my_profile, name="my_profile"),
     path("favorites/search/", favorites_search, name="favorites_search"),
     path("favorites/set/", favorites_set, name="favorites_set"),
@@ -157,7 +161,6 @@ urlpatterns = [
         name="tracking_group_feed",
     ),
     path("onboarding/dismiss/", onboarding_dismiss, name="onboarding_dismiss"),
-    path("onboarding/mobile-welcome/", mobile_welcome_ack, name="mobile_welcome_ack"),
     # editorial Lens/Collection CRUD (moved off /settings/ so that's the user
     # account-settings page); its named URLs are unchanged.
     # staff-only admin console (its own Bootstrap UI); Django's built-in admin

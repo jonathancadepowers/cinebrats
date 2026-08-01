@@ -60,27 +60,13 @@ MIN_AGE = 13
 @login_required
 @require_POST
 def onboarding_dismiss(request):
-    """Close the onboarding toast for good: mark it dismissed (state 5, terminal —
-    the toast no longer renders). Driven by the X on the state-4 toast."""
-    request.user.onboarding_state = 5
+    """Close the welcome toast for good: mark it dismissed (state 3, terminal — the
+    toast no longer renders). Driven by the X on the state-2 welcome toast."""
+    request.user.onboarding_state = 3
     request.user.save(update_fields=["onboarding_state"])
     if request.headers.get("x-requested-with"):
         return JsonResponse({"ok": True})
     return redirect(request.POST.get("next") or "/")
-
-
-@login_required
-@require_POST
-def mobile_welcome_ack(request):
-    """Dismiss the mobile "Welcome" modal for good (Get Started): clear the
-    pending flag and finish onboarding (state 5, terminal) so no toasts ever show
-    — even on a later desktop login."""
-    request.user.mobile_welcome_pending = False
-    request.user.onboarding_state = 5
-    request.user.save(update_fields=["mobile_welcome_pending", "onboarding_state"])
-    if request.headers.get("x-requested-with"):
-        return JsonResponse({"ok": True})
-    return redirect(request.POST.get("next") or "/logger/")
 
 
 # --- My Top Ten (profile favorites) ----------------------------------------
@@ -347,16 +333,6 @@ class ProfileView(TemplateView):
         # A private profile is visible only to its owner; everyone else 404s.
         if profile.profile_private and self.request.user.pk != profile.pk:
             raise Http404()
-        # onboarding step 3 -> 4: owner reaches their own profile for the first time
-        # (state 4 = the same "explore" toast, now closeable via an X)
-        if (
-            self.request.user.is_authenticated
-            and self.request.user.pk == profile.pk
-            and self.request.user.onboarding_state == 3
-        ):
-            self.request.user.onboarding_state = 4
-            self.request.user.save(update_fields=["onboarding_state"])
-
         score, score_pct = user_score(profile)  # score_pct: % of catalog max
         stats = catalog_stats()
         max_score = stats["max_score"]
@@ -1272,7 +1248,7 @@ def account_settings(request):
             "tracking_groups": groups_for(user),
             # Scoring Simulator: read-only "what-if" figures (never persisted).
             "simulator": simulator_data(user),
-            # Taste answers (the /logger2 onboarding trio) — shown + editable here.
+            # Taste answers (the /logger onboarding trio) — shown + editable here.
             "taste_foreign_choices": FOREIGN_CHOICES,
             "taste_decade_options": decade_opts,
             "taste_collection_types_all": COLLECTION_TYPES,

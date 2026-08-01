@@ -223,6 +223,10 @@ TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
 # script; override for a self-hosted instance.
 UMAMI_WEBSITE_ID = os.environ.get("UMAMI_WEBSITE_ID", "")
 UMAMI_SRC = os.environ.get("UMAMI_SRC", "https://cloud.umami.is/script.js")
+# Umami REST API (powers the /admin -> Analytics page). Key is a per-environment
+# secret (never committed); base defaults to Umami Cloud. Auth via x-umami-api-key.
+UMAMI_API_KEY = os.environ.get("UMAMI_API_KEY", "")
+UMAMI_API_URL = os.environ.get("UMAMI_API_URL", "https://api.umami.is/v1")
 
 # Sign in with Apple domain-verification token, served at
 # /.well-known/apple-developer-domain-association.txt (the file Apple provides

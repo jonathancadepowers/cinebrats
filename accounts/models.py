@@ -168,19 +168,21 @@ class User(AbstractUser):
     # score card, and its OG unfurl are visible only to the owner — everyone
     # else gets a 404.
     profile_private = models.BooleanField(default=False)
-    # New-user onboarding progress. An integer state, 0–5 only. A freshly
-    # created user starts at 1 (the first onboarding step). Steps: 1 rank films,
-    # 2 set goals, 3 explore (profile/settings toast), 4 same toast but closeable
-    # (after first own-profile visit), 5 dismissed (toast gone). Range enforced by
-    # a validator (forms/admin) and a DB check constraint (see Meta). Adjustable
-    # in /settings.
+    # New-user onboarding progress — a small integer state machine:
+    #   0  brand-new visitor, not signed in, fewer than 10 films logged
+    #   1  logged 10+ films, not yet signed in
+    #   2  signed in — shows the one-time "Welcome" toast (Canon / Logger links)
+    #   3  dismissed the welcome toast (terminal)
+    # States 0 and 1 are ANONYMOUS and never live in the DB — they're tracked in a
+    # browser cookie (guests have no user row). The DB field therefore only ever
+    # holds 2 or 3, and the range is enforced to exactly that: a freshly created
+    # account starts at 2 (default) so the welcome toast shows once; dismissing it
+    # sets 3. The 2..3 bound is enforced by validators (forms/admin) AND a DB check
+    # constraint (see Meta) — so a real account can never be parked in an
+    # anonymous-only state.
     onboarding_state = models.PositiveSmallIntegerField(
-        default=1, validators=[MaxValueValidator(5)]
+        default=2, validators=[MinValueValidator(2), MaxValueValidator(3)]
     )
-    # Set when the account is created on a phone: such users skip the toast-based
-    # onboarding and instead get a one-time "Welcome" modal on /logger. Cleared
-    # (with onboarding_state → 5) when they tap "Get Started" in that modal.
-    mobile_welcome_pending = models.BooleanField(default=False)
 
     # --- AI features (rate-limited) --------------------------------------------
     # Last time this user consumed an AI feature (e.g. goal recommendation). Drives
@@ -188,7 +190,7 @@ class User(AbstractUser):
     # Setting. UTC (see the project time rule). Null = never used.
     last_ai_use_at = models.DateTimeField(null=True, blank=True)
 
-    # --- Taste answers (the /logger2 onboarding three questions) ----------------
+    # --- Taste answers (the /logger onboarding three questions) -----------------
     # Persisted so members can review/edit them and so future AI features can reuse
     # them. Free-text (not choices) so the option sets can evolve without migrations.
     taste_foreign = models.CharField(max_length=20, blank=True, default="")
@@ -242,19 +244,14 @@ class User(AbstractUser):
     def imdb_url(self):
         return f"https://www.imdb.com/name/{self.imdb_id}/" if self.imdb_id else ""
 
-    def advance_onboarding(self, from_state):
-        """Move to the next onboarding step, but only when currently at exactly
-        ``from_state`` — so steps advance in order and never regress."""
-        if self.onboarding_state == from_state and from_state < 3:
-            self.onboarding_state = from_state + 1
-            self.save(update_fields=["onboarding_state"])
-
     class Meta(AbstractUser.Meta):
         constraints = [
+            # Only the two logged-in states (2, 3) are valid for a persisted user;
+            # 0/1 are anonymous cookie-only states with no DB row.
             models.CheckConstraint(
-                check=models.Q(onboarding_state__gte=0)
-                & models.Q(onboarding_state__lte=5),
-                name="onboarding_state_0_5",
+                check=models.Q(onboarding_state__gte=2)
+                & models.Q(onboarding_state__lte=3),
+                name="onboarding_state_2_3",
             ),
         ]
 

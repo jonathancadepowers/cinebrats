@@ -1086,10 +1086,6 @@ def toggle_goal(request, collection_id):
             )
         Goal.objects.create(user=request.user, collection=col, slot=slot)
         in_goals = True
-        request.user.advance_onboarding(1)  # onboarding step 2: add a goal
-        # onboarding step 3: reaching the goal cap finishes the guided flow
-        if Goal.objects.filter(user=request.user).count() >= MAX_GOALS:
-            request.user.advance_onboarding(2)
     return JsonResponse(
         {
             "ok": True,
@@ -1098,7 +1094,6 @@ def toggle_goal(request, collection_id):
             "goal_count": Goal.objects.filter(user=request.user).count(),
             "max": MAX_GOALS,
             "goal_progress": goal_progress(request.user),
-            "onboarding_state": request.user.onboarding_state,
         }
     )
 
@@ -1124,14 +1119,10 @@ def log_film(request, film_id):
     from scoring.mutations import log_film as _log_film
 
     _log_film(request.user, film, rating)
-    request.user.advance_onboarding(0)  # legacy 0->1 (new users already start at 1)
     agg = UserFilm.objects.filter(user=request.user).aggregate(
         n=Count("id"),
         a=Avg("rating"),
     )
-    # onboarding step 2: once 10+ films are ranked, leave the logging phase
-    if request.user.onboarding_state == 1 and agg["n"] >= 10:
-        request.user.advance_onboarding(1)
     resp = {
         "ok": True,
         "created": created,
@@ -1139,7 +1130,6 @@ def log_film(request, film_id):
         "title": film.title,
         "log_count": agg["n"],
         "log_avg": round(float(agg["a"]), 2) if agg["a"] is not None else None,
-        "onboarding_state": request.user.onboarding_state,
     }
     resp.update(user_numbers(request.user))  # score, pct, seen/not-seen, etc.
     return JsonResponse(resp)
@@ -1155,17 +1145,8 @@ def unlog_film(request, film_id):
     from scoring.mutations import unlog_film as _unlog_film
 
     _unlog_film(request.user, film)
-    # onboarding: dropping back under the 10-film target reverts step 2 -> step 1
-    # (mirror of the step 1 -> 2 advance in log_film). ONLY from state 2 — once the
-    # user is past 2 (state 3+), onboarding never regresses, even below 10 films.
-    if request.user.onboarding_state == 2 and (
-        UserFilm.objects.filter(user=request.user).count() < 10
-    ):
-        request.user.onboarding_state = 1
-        request.user.save(update_fields=["onboarding_state"])
     resp = {"ok": True, "title": film.title}
     resp.update(user_numbers(request.user))
-    resp["onboarding_state"] = request.user.onboarding_state
     return JsonResponse(resp)
 
 
@@ -1185,8 +1166,10 @@ def guest_import(request):
         return JsonResponse({"ok": False}, status=400)
     films = data.get("films") if isinstance(data.get("films"), dict) else {}
     goals = data.get("goals") if isinstance(data.get("goals"), list) else []
-    # a taste-pairing sign-up (goals came from /logger2) completes onboarding — the
-    # welcome toast on /canon replaces the step-by-step onboarding toasts.
+    # a taste-pairing sign-up (goals came from /logger) — used only to route the
+    # new member to /canon and to persist their taste answers below. Onboarding
+    # state is not touched here: a freshly created account already starts at 2 (the
+    # welcome toast), and an import must never regress a returning user off state 3.
     paired = bool(data.get("paired"))
     user = request.user
 
@@ -1240,23 +1223,6 @@ def guest_import(request):
         used_slots.add(slot)
         imported_goals += 1
 
-    # Place the just-converted user at the onboarding step matching what they did
-    # as a guest (so they see the right onboarding toast): logged 10+ films clears
-    # the logging step (→2); set the goal cap clears the goals step (→3). Never
-    # regress a user already further along.
-    films_total = UserFilm.objects.filter(user=user).count()
-    goals_total = Goal.objects.filter(user=user).count()
-    target_state = user.onboarding_state
-    if films_total >= 10:
-        target_state = max(target_state, 2)
-    if goals_total >= MAX_GOALS:
-        target_state = max(target_state, 3)
-    if paired:
-        target_state = 5  # onboarding complete — the pairing welcome toast covers it
-    if target_state != user.onboarding_state:
-        user.onboarding_state = target_state
-        user.save(update_fields=["onboarding_state"])
-
     # A pairing sign-up carries the three taste answers + counts as one AI use —
     # persist them so the member can review/edit on /settings and the quota starts.
     if paired:
@@ -1290,7 +1256,6 @@ def guest_import(request):
             "ok": True,
             "films": imported_films,
             "goals": imported_goals,
-            "onboarding_state": user.onboarding_state,
             "score": fmt_points(score),
             "pct": f"{pct}%",
         }
@@ -1377,41 +1342,25 @@ def _pick_unseen(user, n, collection_id=None, exclude_ids=()):
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 class LoggerView(TemplateView):
-    """Fast drag-to-rate page — the PUBLIC front door (also at ``/``). A guest can
-    rate the pooled films (kept in the browser via guest mode) before signing in.
-    Section 1 = a pool of random unseen posters; Section 3 = the 0–1 grading scale
-    (drop = rating); Section 2 = context-dependent help / film info / confirmation."""
+    """The PUBLIC front door (also at ``/``): a taste-pairing onboarding. A guest
+    rates a 10-film grid (kept in the browser via guest mode), answers three quick
+    questions, and an LLM pairs them with the canon Collections that fit — saved to
+    their account on sign-in. Uses the same rating machinery as before."""
 
     template_name = "logger.html"
-    POOL = 5
-    # First-visit default filter: a newcomer's very first Logger view pre-selects a
-    # focused, recognizable list (the 21st-century greats) instead of the full canon.
-    # A cookie marks the visit; every later view defaults back to "All films".
-    FIRST_VISIT_COOKIE = "lg_seen"
+    POOL = 10  # a 10-film grid drives the "rate 10 → get paired" onboarding
+    # The dropdown always pre-selects a focused, recognizable list (the 21st-century
+    # greats); the visitor can switch to any Collection or "All films".
     FIRST_DEFAULT_COLLECTION = "Greatest Films of the 21st Century"
 
     def _first_default_collection(self):
-        """The collection to pre-select on a first visit, or None (subsequent
-        visits, or the collection doesn't exist → plain "All films")."""
-        if self.request.COOKIES.get(self.FIRST_VISIT_COOKIE) == "1":
-            return None
+        """Always pre-select the 21st-century list (the dropdown lets you change it)."""
         return (
             Collection.objects.filter(
                 name__iexact=self.FIRST_DEFAULT_COLLECTION
             ).first()
             or Collection.objects.filter(name__icontains="21st Century").first()
         )
-
-    def get(self, request, *args, **kwargs):
-        resp = super().get(request, *args, **kwargs)
-        if request.COOKIES.get(self.FIRST_VISIT_COOKIE) != "1":
-            resp.set_cookie(
-                self.FIRST_VISIT_COOKIE,
-                "1",
-                max_age=60 * 60 * 24 * 365,
-                samesite="Lax",
-            )
-        return resp
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -1489,6 +1438,16 @@ class LoggerView(TemplateView):
             from scoring.scoring import guest_scoring_payload
 
             ctx["guest_canon"] = guest_scoring_payload()
+        # the hero value prop replaces the persistent guest toast on this page
+        ctx["hide_guest_toast"] = True
+        # "Oldest decade you're up for" slider (see catalog.taste.decade_labels).
+        from catalog.taste import decade_labels
+
+        labels, default_idx = decade_labels()
+        ctx["decade_labels"] = labels
+        ctx["decade_default_idx"] = default_idx
+        ctx["decade_default_label"] = labels[default_idx] if labels else "1930s"
+        ctx["decade_max_idx"] = max(len(labels) - 1, 0)
         return ctx
 
 
@@ -1510,51 +1469,7 @@ def logger_films(request):
     return JsonResponse({"films": _logger_payload(films, idx, coll_map, coll_ids)})
 
 
-# --- Logger 2 (/logger2/) — experimental taste→Collection pairing front door ----
-# A parallel, isolated fork of the Logger: same rating machinery, but the new
-# value prop — rate 10 films, answer 3 questions, and an LLM pairs you with the
-# canon Collections that fit your taste. Kept fully separate from LoggerView /
-# logger.html so the live homepage is untouched.
-
-
-class Logger2View(LoggerView):
-    """The Logger, re-skinned for the pairing onboarding. Inherits all of
-    ``LoggerView``'s data (pool, first-visit filter default, guest scoring) and
-    only swaps the template."""
-
-    template_name = "logger2.html"
-    POOL = 10  # /logger2 shows a 10-film grid (vs the classic Logger's 5)
-
-    def _first_default_collection(self):
-        # /logger2 ALWAYS defaults to the 21st-century list (not the first-visit
-        # cookie) — the dropdown lets the visitor change it.
-        return (
-            Collection.objects.filter(
-                name__iexact=self.FIRST_DEFAULT_COLLECTION
-            ).first()
-            or Collection.objects.filter(name__icontains="21st Century").first()
-        )
-
-    def get(self, request, *args, **kwargs):
-        # bypass LoggerView.get's lg_seen first-visit cookie so /logger2 stays
-        # fully isolated from /logger's default-filter behavior.
-        return super(LoggerView, self).get(request, *args, **kwargs)
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        # the hero value prop replaces the persistent guest toast here
-        ctx["hide_guest_toast"] = True
-        # "Oldest decade you're up for" slider (see catalog.taste.decade_labels).
-        from catalog.taste import decade_labels
-
-        labels, default_idx = decade_labels()
-        ctx["decade_labels"] = labels
-        ctx["decade_default_idx"] = default_idx
-        ctx["decade_default_label"] = labels[default_idx] if labels else "1930s"
-        ctx["decade_max_idx"] = max(len(labels) - 1, 0)
-        return ctx
-
-
+# --- Taste → Collection pairing endpoint (the /logger front door) ---------------
 # Server-side backstop against LLM-cost abuse (the client also gates re-runs to
 # +5 new ratings). Max pairing calls per session per rolling window.
 _PAIR_MAX_PER_WINDOW = 6
@@ -1562,7 +1477,7 @@ _PAIR_WINDOW_SECS = 3600
 
 
 @require_POST
-def logger2_pair(request):
+def logger_pair(request):
     """Public endpoint: given a guest's ``{ratings, answers}``, run the one-shot
     LLM pairing and return the picked Collections + reasons. Never 500s — a
     misconfig / provider error degrades to a JSON error the client can show."""

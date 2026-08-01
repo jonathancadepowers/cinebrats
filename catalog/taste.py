@@ -1,4 +1,4 @@
-"""Shared option sets for the taste questions (the /logger2 onboarding trio, also
+"""Shared option sets for the taste questions (the /logger onboarding trio, also
 editable on /settings). Kept in one place so the pairing modal, the settings form,
 and any future AI feature agree on the vocabulary."""
 

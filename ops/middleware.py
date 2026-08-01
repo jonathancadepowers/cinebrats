@@ -53,15 +53,14 @@ class LoginRequiredMiddleware:
     # that must be publicly reachable, e.g. for Google/Apple sign-in compliance).
     PUBLIC_URL_NAMES = {
         "home",
-        # The Logger is the public front door (also at "/"); the Canon is publicly
-        # browsable. Guests rate films locally (guest mode) on both, saved on
-        # sign-in. logger_films is the Logger's pool-replenish JSON endpoint.
+        # The Logger is the public taste-pairing front door (also at "/"); the Canon
+        # is publicly browsable. Guests rate films locally (guest mode) on both, saved
+        # on sign-in. logger_films is the pool-replenish JSON endpoint; logger_pair is
+        # the public one-shot pairing endpoint (guests use it before signing in).
         "logger",
+        "logger2",  # legacy path → 301 redirect to /logger/ (must reach anon)
         "logger_films",
-        # /logger2 — the experimental taste→Collection pairing front door + its
-        # public pairing endpoint (guests use both before signing in).
-        "logger2",
-        "logger2_pair",
+        "logger_pair",
         "canon",
         "welcome",
         "profile",

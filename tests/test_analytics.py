@@ -9,6 +9,9 @@ from django.urls import reverse
 
 @pytest.mark.django_db
 class TestTrackerLoading:
+    # Pin the id blank so the assertion holds regardless of a local .env that may
+    # set UMAMI_WEBSITE_ID (dotenv is loaded into settings at import).
+    @override_settings(UMAMI_WEBSITE_ID="")
     def test_off_by_default_but_helper_present(self, member_client):
         body = member_client.get(reverse("canon")).content.decode()
         assert "cloud.umami.is" not in body  # no tracker script when unconfigured
@@ -33,14 +36,63 @@ class TestFunnelEventsWired:
         assert 'data-signup="google"' in body and 'data-signup="apple"' in body
         assert "signup_click" in body and "pitch_opened" in body
 
-    def test_logger_reached_10_films(self, member_client):
-        body = member_client.get(reverse("logger")).content.decode()
+    def test_logger_reached_10_films(self, client):
+        # The logger's 10-film milestone is now the guest pairing onboarding, so
+        # the funnel event lives in the anon-only block (fired when a guest crosses
+        # 10 rated films — the moment the recommendations unlock).
+        body = client.get(reverse("logger")).content.decode()
         assert "reached_10_films" in body
         assert "same_session" in body  # the "before leaving the logger" flag
 
     def test_canon_reached_3_goals(self, member_client):
         body = member_client.get(reverse("canon")).content.decode()
         assert "reached_3_goals" in body
+
+    def test_logger_visitor_flow_events_wired(self, client):
+        # the per-session "Visitors" checklist events, all in the anon logger JS
+        body = client.get("/logger/").content.decode()
+        for ev in (
+            "film_rated",  # (also in guest-mode script)
+            "logger_filter",
+            "pairing_answered",
+            "pairing_submit",
+            "pairing_more_films",
+            "pairing_results",
+            "signup_google",
+            "signup_apple",
+        ):
+            assert ev in body, ev
+
+    def test_film_rated_in_guest_mode_script(self, client):
+        # every guest rating emits film_rated (guest-mode module, on /canon too)
+        assert "film_rated" in client.get("/canon/").content.decode()
+
+    def test_signed_up_fires_once_after_signup(self, member, member_client):
+        # simulate the flag the user_signed_up signal sets, then confirm it fires
+        # exactly once (popped on first render).
+        session = member_client.session
+        session["cb_signed_up"] = True
+        session.save()
+        first = member_client.get(reverse("canon")).content.decode()
+        assert "cbTrack('signed_up')" in first
+        second = member_client.get(reverse("canon")).content.decode()
+        assert "cbTrack('signed_up')" not in second  # one-shot
+
+    def test_signed_up_absent_without_flag(self, member_client):
+        assert (
+            "cbTrack('signed_up')"
+            not in member_client.get(reverse("canon")).content.decode()
+        )
+
+    def test_signup_signal_sets_session_flag(self, rf):
+        from django.contrib.sessions.backends.db import SessionStore
+
+        from accounts.signals import flag_new_signup
+
+        req = rf.get("/")
+        req.session = SessionStore()
+        flag_new_signup(request=req, user=None)
+        assert req.session.get("cb_signed_up") is True
 
     def test_own_profile_fires_reached_profile(self, member, member_client):
         body = member_client.get(

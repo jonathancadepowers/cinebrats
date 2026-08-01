@@ -397,25 +397,16 @@
     {% comment %}Guest mode: local rate/goal state + live score, the site-wide sign-in modal (opened by any [data-open-signin]), and the persistent guest toast.{% endcomment %}
     {% include 'partials/_guest_mode.html' %}
     {% include 'partials/_signin_modal.html' %}
-    {# a page can suppress the persistent guest toast (e.g. /logger2, where the hero value prop already does that job) via hide_guest_toast #}
+    {# a page can suppress the persistent guest toast (e.g. /logger, where the hero value prop already does that job) via hide_guest_toast #}
     {% if not hide_guest_toast %}{% include 'partials/_guest_toast.html' %}{% endif %}
   {% else %}
-  {# taste-pairing sign-up welcome (shown once on the /canon landing; fired from the flush below) #}
-  <div class="toast toast--welcome" data-pair-welcome hidden>
-    <span class="toast__dot"></span>
-    <span class="toast__msg"><b>Welcome to CineBrats!</b> Check out your recommended goals on <a href="/canon/">Canon</a>. If you want to rate more films you've already seen, head back over to <a href="/logger/">Logger</a>.</span>
-    <button type="button" class="toast__x" data-pair-welcome-close aria-label="Dismiss">&times;</button>
-  </div>
-  <style>
-    .toast--welcome{width:300px;padding-right:2rem}
-    .toast--welcome a{color:#f5efe3;text-decoration:underline;text-underline-offset:2px;font-weight:600}
-    .toast__x{position:absolute;top:.35rem;right:.45rem;width:20px;height:20px;padding:0;line-height:1;
-      background:none;border:0;border-radius:4px;color:rgba(245,239,227,.6);font-size:1.15rem;cursor:pointer}
-    .toast__x:hover{color:#f5efe3;background:rgba(245,239,227,.12)}
-  </style>
+  {% if just_signed_up %}<script>window.cbTrack && cbTrack('signed_up');</script>{% endif %}
   <script>
     // Post-sign-in flush: if this browser has guest-mode ratings/goals saved from
-    // before the user signed in, save them to the account once, then clear.
+    // before the user signed in, save them to the account once, then clear. The
+    // one-time "Welcome to CineBrats!" toast is server-rendered for every fresh
+    // account (onboarding state 2, partials/_onboarding.html) — there's no separate
+    // pairing toast; a pairing sign-up just reloads to /canon so its goals appear.
     (function(){
       var FKEY = 'cb_guest_films', GKEY = 'cb_guest_goals', PAIR = 'cb_pair_welcome', films, goals;
       try { films = JSON.parse(localStorage.getItem(FKEY)) || {}; goals = JSON.parse(localStorage.getItem(GKEY)) || []; }
@@ -423,24 +414,10 @@
       var nf = Object.keys(films).length, ng = (goals || []).length;
       var paired = false;
       try { paired = localStorage.getItem(PAIR) === '1'; } catch (e) {}
+      // Clear the pairing flag up front so the /canon reload below can't loop.
+      try { localStorage.removeItem(PAIR); localStorage.removeItem('cb_l2_pair'); } catch (e) {}
 
-      // Show the taste-pairing welcome toast once, on the /canon landing after the
-      // goals have been imported (localStorage already cleared → nf+ng === 0).
-      function showPairWelcome(){
-        try { localStorage.removeItem(PAIR); localStorage.removeItem('cb_l2_pair'); } catch (e) {}
-        var el = document.querySelector('[data-pair-welcome]');
-        if (!el) return;
-        el.hidden = false;
-        requestAnimationFrame(function(){ el.classList.add('is-on'); });
-        // persistent — dismiss only via the X
-        var x = el.querySelector('[data-pair-welcome-close]');
-        if (x) x.addEventListener('click', function(){
-          el.classList.remove('is-on');
-          setTimeout(function(){ el.remove(); }, 300);
-        });
-      }
-
-      if (nf + ng === 0){ if (paired) showPairWelcome(); return; }
+      if (nf + ng === 0) return;   // nothing to import
       var answers = null;
       try { answers = JSON.parse(localStorage.getItem('cb_l2_answers') || 'null'); } catch (e) {}
       function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
@@ -450,8 +427,8 @@
         .then(function(r){ return r.json().catch(function(){ return {}; }); })
         .then(function(j){
           try { localStorage.removeItem(FKEY); localStorage.removeItem(GKEY); localStorage.removeItem('cb_l2_answers'); } catch (e) {}
-          // pairing sign-up: reload to /canon so the imported goals render in "My Goals";
-          // the welcome toast fires on that next load (PAIR flag is still set).
+          // pairing sign-up: reload to /canon so the imported goals render in "My Goals"
+          // (the welcome toast is server-rendered there for the state-2 account).
           if (paired){ location.replace('/canon/'); return; }
           if (j && j.ok && (j.films || j.goals)){
             // The nav score was rendered before this flush, so it still reads 0 —

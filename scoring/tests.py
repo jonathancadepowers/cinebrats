@@ -850,11 +850,12 @@ class GuestImportTests(CanonMixin, TestCase):
         self.assertTrue(self.u.profile_private)
         self.assertEqual(self.u.onboarding_state, 3)
 
-    def test_onboarding_state_reflects_guest_activity(self):
-        # 10+ films clears the logging step (->2); the goal cap clears goals (->3)
+    def test_import_does_not_change_onboarding_state(self):
+        # guest_import no longer derives onboarding from activity — a fresh account
+        # is already at state 2 (the welcome toast) and an import must leave it be.
         from accounts.models import Goal
 
-        self.u.onboarding_state = 1
+        self.u.onboarding_state = 2
         self.u.save(update_fields=["onboarding_state"])
         big = self.collection(self.movements, name="Big")
         extra = [self.film() for _ in range(10)]
@@ -874,24 +875,34 @@ class GuestImportTests(CanonMixin, TestCase):
         self.assertEqual(j["films"], 10)
         self.assertEqual(j["goals"], 3)
         self.u.refresh_from_db()
-        self.assertEqual(self.u.onboarding_state, 3)  # 10 films + 3 goals -> done
+        self.assertEqual(self.u.onboarding_state, 2)  # untouched by the import
         self.assertEqual(Goal.objects.filter(user=self.u).count(), 3)
 
-    def test_paired_import_completes_onboarding_and_sets_goals(self):
-        # a taste-pairing sign-up (goals from /logger2) creates the goals AND marks
-        # onboarding complete (state 5) so the generic onboarding toasts are skipped
+    def test_paired_import_sets_goals_and_taste_answers(self):
+        # a taste-pairing sign-up creates the goals AND persists the three taste
+        # answers (+ starts the AI quota); onboarding_state is left to the DB
+        # default — the state-2 welcome toast covers the greeting.
         from accounts.models import Goal
 
-        self.u.onboarding_state = 1
+        self.u.onboarding_state = 2
         self.u.save(update_fields=["onboarding_state"])
         r = self._post(
             {
                 "films": {str(self.films[0].id): "0.9"},
                 "goals": [str(self.col.id)],
                 "paired": True,
+                "answers": {
+                    "foreign": "Love them",
+                    "oldest_decade": "1960s",
+                    "focus": ["Movements"],
+                },
             }
         )
         self.assertEqual(r.status_code, 200)
         self.assertTrue(Goal.objects.filter(user=self.u, collection=self.col).exists())
         self.u.refresh_from_db()
-        self.assertEqual(self.u.onboarding_state, 5)  # onboarding complete
+        self.assertEqual(self.u.onboarding_state, 2)  # unchanged by the import
+        self.assertEqual(self.u.taste_foreign, "Love them")
+        self.assertEqual(self.u.taste_oldest_decade, "1960s")
+        self.assertEqual(self.u.taste_collection_types, ["Movements"])
+        self.assertIsNotNone(self.u.last_ai_use_at)

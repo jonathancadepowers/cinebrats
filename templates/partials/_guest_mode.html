@@ -18,7 +18,7 @@
     function ratingOf(id){ return films[String(id)]; }
     function hasGoal(id){ return goals.indexOf(String(id)) > -1; }
 
-    function rate(id, rating){ films[String(id)] = rating; save(FKEY, films); afterChange(); }
+    function rate(id, rating){ var fresh = !isSeen(id); films[String(id)] = rating; save(FKEY, films); if (fresh && window.cbTrack) cbTrack('film_rated'); afterChange(); }
     function unrate(id){ delete films[String(id)]; save(FKEY, films); afterChange(); }
     function toggleGoal(id){
       id = String(id);
@@ -76,8 +76,17 @@
         var t = b.querySelector('.coll__goal__txt'); if (t) t.textContent = on ? 'Goal' : 'Add to Goals';
       });
     }
+    // Anonymous onboarding state, tracked in a cookie (guests have no user row):
+    //   0 = brand-new visitor, fewer than 10 films rated
+    //   1 = rated 10+ films, not yet signed in
+    // On sign-in the account picks up at DB state 2 (the welcome toast); these two
+    // values only ever live client-side. (See accounts.User.onboarding_state.)
+    function syncOnbCookie(){
+      var v = filmCount() >= 10 ? '1' : '0';
+      try { document.cookie = 'cb_onb=' + v + ';path=/;max-age=31536000;SameSite=Lax'; } catch (e) {}
+    }
     function afterChange(){
-      updateTopbar(); refreshSigninProgress(); reflectTiles(); reflectGoals();
+      updateTopbar(); refreshSigninProgress(); reflectTiles(); reflectGoals(); syncOnbCookie();
       document.dispatchEvent(new CustomEvent('cb:guest-change'));   // My Goals box re-renders off this
     }
     // Score-band celebration for a guest log/unlog: glow/swell ALWAYS; fireworks
