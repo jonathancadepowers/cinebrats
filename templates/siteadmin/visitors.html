@@ -31,13 +31,14 @@
     <span class="ms-auto small text-secondary" data-summary></span>
   </div>
 
-  <!-- status / progress -->
-  <div class="d-flex align-items-center gap-2 my-4 text-secondary" data-status hidden>
+  <!-- status / progress (d-flex toggled in JS; static d-none so it starts hidden —
+       the `hidden` attribute loses to Bootstrap's .d-flex !important) -->
+  <div class="align-items-center gap-2 my-4 text-secondary d-none" data-status>
     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
     <span data-status-text>Loading sessions…</span>
   </div>
 
-  <div class="table-responsive" data-table-wrap hidden>
+  <div class="table-responsive d-none" data-table-wrap>
     <table class="table table-sm align-middle">
       <thead>
         <tr class="text-secondary small">
@@ -49,13 +50,13 @@
     </table>
   </div>
 
-  <div class="d-flex align-items-center gap-3 mt-2" data-pager hidden>
+  <div class="align-items-center gap-3 mt-2 d-none" data-pager>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-prev>&lsaquo; Prev</button>
     <span class="small text-secondary" data-pageinfo></span>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-next>Next &rsaquo;</button>
   </div>
 
-  <div class="alert alert-light border text-secondary small" data-empty hidden>
+  <div class="alert alert-light border text-secondary small d-none" data-empty>
     No sessions in this range.
   </div>
 
@@ -82,11 +83,16 @@
       return [s.browser, s.os, s.device].filter(Boolean).join(' · ') || '—';
     }
 
+    // Show/hide helpers. Bootstrap's .d-flex/.d-none are both display:…!important,
+    // so the `hidden` attribute can't hide a flex element — toggle the classes.
+    function flexShow(el, on){ el.classList.toggle('d-flex', on); el.classList.toggle('d-none', !on); }
+    function blockShow(el, on){ el.classList.toggle('d-none', !on); }
+
     function setLoading(on, text){
-      status.hidden = !on;
+      flexShow(status, on);
       if (text) statusText.textContent = text;
       document.querySelectorAll('[data-ranges] button, [data-refresh]').forEach(function(b){ b.disabled = on; });
-      if (on){ tableWrap.hidden = true; pager.hidden = true; empty.hidden = true; }
+      if (on){ blockShow(tableWrap, false); flexShow(pager, false); blockShow(empty, false); }
     }
 
     function renderPage(){
@@ -106,9 +112,9 @@
         '<tr class="v-detail d-none" data-detail="' + esc(s.id) + '"><td colspan="6" class="bg-body-tertiary">' +
           '<span class="text-secondary small">Loading…</span></td></tr>';
       }).join('');
-      tableWrap.hidden = total === 0;
-      empty.hidden = total !== 0;
-      pager.hidden = total <= PER_PAGE;
+      blockShow(tableWrap, total > 0);
+      blockShow(empty, total === 0);
+      flexShow(pager, total > PER_PAGE);
       pageInfo.textContent = 'Page ' + page + ' of ' + pages;
       $('[data-prev]').disabled = page <= 1;
       $('[data-next]').disabled = page >= pages;
@@ -123,8 +129,8 @@
           if (!j || !j.ok){
             summary.textContent = '';
             rows.innerHTML = '';
-            tableWrap.hidden = true; pager.hidden = true;
-            empty.hidden = false;
+            blockShow(tableWrap, false); flexShow(pager, false);
+            blockShow(empty, true);
             empty.textContent = j && j.error === 'not_configured'
               ? 'Umami is not configured.' : ('Could not load: ' + (j && j.error || 'unknown error'));
             return;
@@ -137,7 +143,7 @@
         })
         .catch(function(){
           setLoading(false);
-          empty.hidden = false;
+          blockShow(empty, true);
           empty.textContent = 'Could not load sessions (network error).';
         });
     }
