@@ -54,6 +54,22 @@ class TestVisitorsPage:
         ):
             assert col in body, col
 
+    def test_new_since_last_view_marker(self, staff_client):
+        from ops.models import Setting
+
+        with patch("siteadmin.umami.is_configured", return_value=True):
+            b1 = staff_client.get(
+                reverse("siteadmin:analytics_visitors")
+            ).content.decode()
+            # first-ever view: nothing to compare against + the mark gets stamped
+            assert 'var LAST_VIEWED = "";' in b1
+            assert Setting.objects.filter(key="visitors_last_viewed_at").exists()
+            # next view carries the prior timestamp (so newer sessions flag as new)
+            b2 = staff_client.get(
+                reverse("siteadmin:analytics_visitors")
+            ).content.decode()
+            assert 'var LAST_VIEWED = "";' not in b2
+
     def test_page_shows_not_configured_state(self, staff_client):
         with patch("siteadmin.umami.is_configured", return_value=False):
             body = staff_client.get(

@@ -59,7 +59,10 @@ REQUIRED_SETTINGS = (
 # ``test_every_code_setting_is_registered`` guard forces every literal Setting key
 # used in code to be in REQUIRED_SETTINGS *or* here, so a new setting can't
 # silently skip both seeding and this allowlist.
-OPTIONAL_SETTINGS = ("canon_hero_titles",)  # Setting.choice(..., "<fallback>")
+OPTIONAL_SETTINGS = (
+    "canon_hero_titles",  # Setting.choice(..., "<fallback>")
+    "visitors_last_viewed_at",  # admin "new since last view" marker; code-defaulted to ""
+)
 
 
 @dataclass(frozen=True)

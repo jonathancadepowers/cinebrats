@@ -139,16 +139,34 @@ def cookies_enable(request):
 # -------------------------------------------------------------- Analytics ------
 
 
+_VISITORS_SEEN_KEY = "visitors_last_viewed_at"
+
+
 @staff_required
 def analytics_visitors(request):
     """The Analytics -> Visitors page. Renders a shell immediately; the session
-    list is fetched async from analytics_visitors_data (spinner in between)."""
+    list is fetched async from analytics_visitors_data (spinner in between).
+
+    "New since your last visit": we hand the client the timestamp from BEFORE this
+    page load (a single ops.Setting row), then stamp it to now. A session whose
+    firstAt is newer than that mark is flagged new in the UI. Read-before-write, so
+    the marks persist across Refresh within this visit but reset on the next open."""
     from siteadmin import umami
 
+    last_viewed = Setting.get(_VISITORS_SEEN_KEY, "")
+    if umami.is_configured():
+        Setting.objects.update_or_create(
+            key=_VISITORS_SEEN_KEY,
+            defaults={"value": timezone.now().isoformat()},
+        )
     return render(
         request,
         "siteadmin/visitors.html",
-        {"configured": umami.is_configured(), "ranges": list(umami.RANGES)},
+        {
+            "configured": umami.is_configured(),
+            "ranges": list(umami.RANGES),
+            "last_viewed": last_viewed,
+        },
     )
 
 
