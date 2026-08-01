@@ -766,6 +766,7 @@
   }
   function runPair(){
     if (window.cbTrack) cbTrack('pairing_submit');   // clicked "Get My Recommendations" / "Try again"
+    fireQ('decade');   // the decade slider always has a value → counts as answered on submit
     stage('loading');
     fetch('/logger/pair/', { method: 'POST',
       headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/json' },
