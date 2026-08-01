@@ -113,8 +113,16 @@ def session_metrics(range_key=DEFAULT_RANGE):
 
     wid = (settings.UMAMI_WEBSITE_ID or "").strip()
     start, end = _range_ms(range_key)
-    # sid -> {visitId -> {"min","max","signup"}, "converted", "member"}
-    sess = defaultdict(lambda: {"visits": {}, "converted": False, "member": False})
+    # sid -> {visits, converted, member, entry_ts, entry_path}
+    sess = defaultdict(
+        lambda: {
+            "visits": {},
+            "converted": False,
+            "member": False,
+            "entry_ts": None,
+            "entry_path": None,
+        }
+    )
     page = 1
     while True:
         payload = _get(
@@ -132,6 +140,11 @@ def session_metrics(range_key=DEFAULT_RANGE):
                 v["min"] = ts
             if ts > v["max"]:
                 v["max"] = ts
+            # entry page = the path of the earliest activity that carries one
+            path = r.get("urlPath")
+            if path and (s["entry_ts"] is None or ts < s["entry_ts"]):
+                s["entry_ts"] = ts
+                s["entry_path"] = path
             name = r.get("eventName")
             if name == "signed_up":
                 s["converted"] = True
@@ -159,6 +172,8 @@ def session_metrics(range_key=DEFAULT_RANGE):
             # pure logged-in session (was a member throughout, never signed up here)
             # → excluded from Visitors; a signup session keeps its signed_up event.
             "member_only": s["member"] and not s["converted"],
+            # the page they landed on ("/" = homepage)
+            "entry_path": s["entry_path"],
         }
     return out
 

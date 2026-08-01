@@ -79,8 +79,8 @@ class TestVisitorsData:
             {"id": "b", "lastAt": "2026-08-01T09:00:00Z", "views": 1, "events": 0},
         ]
         metrics = {
-            "a": {"converted": True, "last_visit_seconds": 42},
-            "b": {"converted": False, "last_visit_seconds": 0},
+            "a": {"converted": True, "last_visit_seconds": 42, "entry_path": "/"},
+            "b": {"converted": False, "last_visit_seconds": 0, "entry_path": "/"},
         }
         with (
             patch("siteadmin.umami.is_configured", return_value=True),
@@ -103,16 +103,8 @@ class TestVisitorsData:
             {"id": "member", "lastAt": "2026-08-01T09:00:00Z", "views": 1, "events": 1},
         ]
         metrics = {
-            "guest": {
-                "converted": False,
-                "last_visit_seconds": 5,
-                "member_only": False,
-            },
-            "member": {
-                "converted": False,
-                "last_visit_seconds": 5,
-                "member_only": True,
-            },
+            "guest": {"member_only": False, "entry_path": "/"},
+            "member": {"member_only": True, "entry_path": "/"},
         }
         with (
             patch("siteadmin.umami.is_configured", return_value=True),
@@ -123,6 +115,23 @@ class TestVisitorsData:
         ids = [s["id"] for s in j["sessions"]]
         assert ids == ["guest"]  # the pure-member session is dropped
         assert j["count"] == 1
+
+    def test_non_homepage_entry_sessions_are_filtered_out(self, staff_client):
+        rows = [
+            {"id": "home", "lastAt": "2026-08-01T10:00:00Z", "views": 1, "events": 1},
+            {"id": "guide", "lastAt": "2026-08-01T09:00:00Z", "views": 1, "events": 1},
+        ]
+        metrics = {
+            "home": {"member_only": False, "entry_path": "/"},
+            "guide": {"member_only": False, "entry_path": "/guide/"},
+        }
+        with (
+            patch("siteadmin.umami.is_configured", return_value=True),
+            patch("siteadmin.umami.list_sessions", return_value=(rows, False)),
+            patch("siteadmin.umami.session_metrics", return_value=metrics),
+        ):
+            j = staff_client.get(reverse(f"siteadmin:{self.URL}")).json()
+        assert [s["id"] for s in j["sessions"]] == ["home"]  # only homepage entries
 
     def test_metrics_failure_degrades_gracefully(self, staff_client):
         from siteadmin.umami import UmamiError
@@ -281,8 +290,13 @@ class TestSessionMetricsParsing:
     def test_latest_visit_duration_and_signup_cap(self, settings):
         settings.UMAMI_WEBSITE_ID = "w"
         events = [
-            # session s1, older visit v1: 10:00 → 10:05 (should be ignored)
-            {"sessionId": "s1", "visitId": "v1", "createdAt": "2026-08-01T10:00:00Z"},
+            # session s1, older visit v1: 10:00 → 10:05 (should be ignored); entry "/"
+            {
+                "sessionId": "s1",
+                "visitId": "v1",
+                "createdAt": "2026-08-01T10:00:00Z",
+                "urlPath": "/",
+            },
             {"sessionId": "s1", "visitId": "v1", "createdAt": "2026-08-01T10:05:00Z"},
             # s1, latest visit v2: 12:00 → signed_up 12:02 → 12:10 (count stops at 12:02)
             {"sessionId": "s1", "visitId": "v2", "createdAt": "2026-08-01T12:00:00Z"},
@@ -293,8 +307,13 @@ class TestSessionMetricsParsing:
                 "eventName": "signed_up",
             },
             {"sessionId": "s1", "visitId": "v2", "createdAt": "2026-08-01T12:10:00Z"},
-            # session s2, single visit, no signup: 09:00 → 09:03
-            {"sessionId": "s2", "visitId": "w1", "createdAt": "2026-08-01T09:00:00Z"},
+            # session s2, single visit, no signup: 09:00 → 09:03; entry "/guide/"
+            {
+                "sessionId": "s2",
+                "visitId": "w1",
+                "createdAt": "2026-08-01T09:00:00Z",
+                "urlPath": "/guide/",
+            },
             {"sessionId": "s2", "visitId": "w1", "createdAt": "2026-08-01T09:03:00Z"},
             # session s3: logged-in member throughout (member_view, never signed up)
             {
@@ -311,7 +330,9 @@ class TestSessionMetricsParsing:
         assert out["s1"]["converted"] is True
         assert out["s1"]["last_visit_seconds"] == 120  # 12:00→12:02, not 12:10
         assert out["s1"]["member_only"] is False  # signup session is kept
+        assert out["s1"]["entry_path"] == "/"  # landed on the homepage
         assert out["s2"]["converted"] is False
         assert out["s2"]["last_visit_seconds"] == 180  # 09:00→09:03
         assert out["s2"]["member_only"] is False  # guest session is kept
+        assert out["s2"]["entry_path"] == "/guide/"  # entered on a non-home page
         assert out["s3"]["member_only"] is True  # pure member session → excluded

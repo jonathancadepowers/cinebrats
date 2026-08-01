@@ -1353,6 +1353,14 @@ class LoggerView(TemplateView):
     # greats); the visitor can switch to any Collection or "All films".
     FIRST_DEFAULT_COLLECTION = "Greatest Films of the 21st Century"
 
+    def get(self, request, *args, **kwargs):
+        # The homepage ("/") is the guest front door. A logged-in visitor hitting the
+        # root lands on /canon instead — only anonymous visitors get the Logger there.
+        # (Explicit /logger/ still serves the Logger to everyone.)
+        if request.user.is_authenticated and request.path == "/":
+            return redirect("canon")
+        return super().get(request, *args, **kwargs)
+
     def _first_default_collection(self):
         """Always pre-select the 21st-century list (the dropdown lets you change it)."""
         return (

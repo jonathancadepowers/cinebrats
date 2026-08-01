@@ -69,6 +69,16 @@ class TestPublicLoggerHomepage:
     def test_logger_path_anon_200(self, client):
         assert client.get("/logger/").status_code == 200
 
+    def test_authed_root_redirects_to_canon(self, member_client):
+        # a logged-in visitor to "/" lands on /canon, not the guest Logger
+        r = member_client.get("/")
+        assert r.status_code == 302
+        assert r.headers["Location"] == "/canon/"
+
+    def test_authed_logger_path_still_serves_logger(self, member_client):
+        # explicit /logger/ still works for members (only the root redirects)
+        assert member_client.get("/logger/").status_code == 200
+
     def test_no_leaked_template_comments_in_nav(self, client):
         # regression: multi-line {# #} comments leak as literal text (Django can't
         # span newlines in {# #}); these must be {% comment %} blocks instead.
