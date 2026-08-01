@@ -23,15 +23,17 @@ class TestVisitorsPage:
         assert 'data-range="72h"' in body  # range buttons present
         assert "data-rows" in body  # the async-filled table body
 
-    def test_page_includes_the_session_checklist(self, staff_client):
+    def test_page_includes_the_workflow_path(self, staff_client):
         with patch("siteadmin.umami.is_configured", return_value=True):
             body = staff_client.get(
                 reverse("siteadmin:analytics_visitors")
             ).content.decode()
-        # the per-session checklist labels (built client-side from session events)
-        assert "Films rated:" in body
-        assert "Answered the 3 questions" in body
-        assert "Signed up (account created)" in body
+        # the 4-stage funnel labels + sections (built client-side from session events)
+        assert "Films Logged" in body
+        assert "Questions Answered" in body
+        assert "Recommendations Presented" in body
+        assert "Sign Up Executed" in body
+        assert "Other events" in body
         assert "Pages visited" in body
 
     def test_page_shows_not_configured_state(self, staff_client):

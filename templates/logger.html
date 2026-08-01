@@ -809,17 +809,24 @@
       // do NOT preventDefault — the anchor navigates to the OAuth provider
     });
   });
+  // one-shot per-question tracking so the admin can count questions answered (0–3)
+  var qFired = {};
+  function fireQ(q){ if (qFired[q]) return; qFired[q] = true; if (window.cbTrack) cbTrack('q_' + q); }
   // answer chips: single-select by default; [data-multi] groups allow several
   Array.prototype.forEach.call(card.querySelectorAll('.l2-chipgroup'), function(group){
     group.addEventListener('click', function(e){
       var c = e.target.closest('.l2-chip'); if (!c || !group.contains(c)) return;
       if (group.hasAttribute('data-multi')) c.classList.toggle('is-on');
       else Array.prototype.forEach.call(group.querySelectorAll('.l2-chip'), function(x){ x.classList.toggle('is-on', x === c); });
+      var q = group.getAttribute('data-q');
+      if (q === 'foreign' && chip('foreign')) fireQ('foreign');
+      if (q === 'focus' && chips('focus').length) fireQ('focus');
       updatePairEnabled();   // Q1 + Q3 both answered → enable "Get My Recommendations"
     });
   });
   updatePairEnabled();   // initial state (no defaults on Q1/Q3 → disabled)
   if (decadeSlider) decadeSlider.addEventListener('input', function(){
+    fireQ('decade');
     if (decadeLabel) decadeLabel.textContent = DECADES[+decadeSlider.value] || '';
   });
   // the progress bar itself opens the pairing once it's the button (>=10 rated)

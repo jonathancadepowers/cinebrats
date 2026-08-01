@@ -62,6 +62,10 @@ class TestFunnelEventsWired:
             "signup_apple",
         ):
             assert ev in body, ev
+        # per-question tracking (event names built as 'q_' + question → feeds the
+        # "Questions Answered" count); assert the wiring since names are dynamic
+        for q in ("foreign", "decade", "focus"):
+            assert f"fireQ('{q}')" in body, q
 
     def test_film_rated_in_guest_mode_script(self, client):
         # every guest rating emits film_rated (guest-mode module, on /canon too)

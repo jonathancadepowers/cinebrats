@@ -13,6 +13,20 @@
     </div>
   </div>
 {% else %}
+  <style>
+    .wf{display:flex;flex-wrap:wrap;align-items:stretch;gap:.5rem}
+    .wf-step{flex:1 1 0;min-width:132px;border:1px solid var(--bs-border-color);border-radius:.65rem;
+      padding:.7rem .8rem;text-align:center;background:var(--bs-body-bg)}
+    .wf-step--done{border-color:#198754;background:rgba(25,135,84,.08)}
+    .wf-step--todo{opacity:.55;border-style:dashed}
+    .wf-step__label{font-size:.64rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--bs-secondary-color);line-height:1.25}
+    .wf-step--done .wf-step__label{color:#198754}
+    .wf-step__meta{font-size:1.05rem;font-weight:700;margin-top:.2rem}
+    .wf-arrow{display:flex;align-items:center;color:var(--bs-secondary-color)}
+    .wf-heading{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--bs-secondary-color);margin-bottom:.35rem}
+    @media (max-width:640px){ .wf-arrow{display:none} }
+  </style>
+
   <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
     <div class="btn-group btn-group-sm" role="group" aria-label="Time range" data-ranges>
       <button type="button" class="btn btn-outline-secondary active" data-range="72h">Last 72h</button>
@@ -143,22 +157,13 @@
         });
     }
 
-    // Onboarding checklist: [event name, label]. ✓ if the event is in the session.
-    var CHECKS = [
-      ['pairing_answered',  'Answered the 3 questions'],
-      ['pairing_submit',    'Clicked “Get My Recommendations”'],
-      ['pairing_more_films','Clicked “I’m not ready…”'],
-      ['pairing_results',   'Reached “Your Recommended Collections”'],
-      ['logger_filter',     'Changed the film filter'],
-      ['signup_google',     'Clicked Continue with Google'],
-      ['signup_apple',      'Clicked Continue with Apple'],
-      ['signed_up',         'Signed up (account created)']
-    ];
-    function checkRow(ok, label){
-      var icon = ok
-        ? '<i class="bi bi-check-circle-fill text-success"></i>'
-        : '<i class="bi bi-dash-circle text-secondary opacity-50"></i>';
-      return '<li class="mb-1 ' + (ok ? '' : 'text-secondary') + '">' + icon + ' ' + esc(label) + '</li>';
+    // The 4-stage funnel path. Each stage: label + a metadata line, derived from
+    // the session's events. Event names consumed here are hidden from "Other events".
+    var RECS_SHOWN = 3;  // the pairing modal always presents 3 recommendations
+    function step(label, done, meta){
+      return '<div class="wf-step ' + (done ? 'wf-step--done' : 'wf-step--todo') + '">' +
+        '<div class="wf-step__label">' + esc(label) + '</div>' +
+        '<div class="wf-step__meta">' + esc(meta) + '</div></div>';
     }
     function renderDetail(cell, j){
       if (!j || !j.ok){
@@ -167,27 +172,40 @@
         return;
       }
       var pages = j.pages || [], events = j.events || [];
-      var counts = {};
-      events.forEach(function(e){ counts[e] = (counts[e] || 0) + 1; });
-      var filmsRated = counts['film_rated'] || 0;
+      var c = {};
+      events.forEach(function(e){ c[e] = (c[e] || 0) + 1; });
 
-      var checklist = '<div class="fw-semibold small text-secondary mb-1">This session</div>' +
-        '<ul class="list-unstyled small mb-3">' +
-          '<li class="mb-1"><i class="bi bi-film text-primary"></i> Films rated: <strong>' + filmsRated + '</strong></li>' +
-          CHECKS.map(function(c){ return checkRow(!!counts[c[0]], c[1]); }).join('') +
-        '</ul>';
+      var films = c['film_rated'] || 0;
+      var qCount = ['q_foreign', 'q_decade', 'q_focus'].filter(function(k){ return c[k]; }).length;
+      var recsShown = !!c['pairing_results'];
+      var signed = !!c['signed_up'];
+      var provider = c['signup_google'] ? 'Google' : (c['signup_apple'] ? 'Apple' : '');
+
+      var steps = [
+        step('Films Logged', films > 0, films + (films === 1 ? ' film' : ' films')),
+        step('Questions Answered', qCount > 0, qCount + ' / 3'),
+        step('Recommendations Presented', recsShown, recsShown ? RECS_SHOWN + ' shown' : '—'),
+        step('Sign Up Executed', signed, signed ? (provider ? 'via ' + provider : 'Account created') : '—')
+      ];
+      var path = '<div class="wf">' + steps.join('<div class="wf-arrow">→</div>') + '</div>';
+
+      // Other events = every custom event not consumed by the funnel above.
+      var used = {film_rated:1, q_foreign:1, q_decade:1, q_focus:1, pairing_results:1,
+                  signed_up:1, signup_google:1, signup_apple:1};
+      var others = Object.keys(c).filter(function(k){ return !used[k]; }).sort();
+      var othersHtml = others.length
+        ? '<div class="d-flex flex-wrap gap-1">' + others.map(function(k){
+            return '<span class="badge text-bg-light border fw-normal">' + esc(k) +
+              (c[k] > 1 ? ' ×' + c[k] : '') + '</span>'; }).join('') + '</div>'
+        : '<div class="text-secondary small">None.</div>';
 
       var pagesHtml = pages.length
         ? '<ol class="mb-0 ps-3 small">' + pages.map(function(p){ return '<li><code>' + esc(p) + '</code></li>'; }).join('') + '</ol>'
         : '<div class="text-secondary small">No page views recorded.</div>';
 
-      cell.innerHTML =
-        '<div class="row g-4">' +
-          '<div class="col-md-6">' + checklist + '</div>' +
-          '<div class="col-md-6">' +
-            '<div class="fw-semibold small text-secondary mb-1">Pages visited</div>' + pagesHtml +
-          '</div>' +
-        '</div>';
+      cell.innerHTML = path +
+        '<div class="mt-3"><div class="wf-heading">Other events</div>' + othersHtml + '</div>' +
+        '<div class="mt-3"><div class="wf-heading">Pages visited</div>' + pagesHtml + '</div>';
     }
 
     function toggleRow(tr){
