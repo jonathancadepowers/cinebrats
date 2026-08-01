@@ -41,6 +41,12 @@
     .v-newdot{position:absolute;top:-2px;right:-2px;width:10px;height:10px;border-radius:50%;
       background:#0d6efd;border:2px solid var(--bs-body-bg)}
     .v-row--new>td{background:rgba(13,110,253,.05)}
+    /* event-chip tooltip (works on hover + tap; admin has no tooltip system) */
+    .v-tip{position:fixed;z-index:3000;max-width:270px;background:#1a1712;color:#f5efe3;
+      font-size:.74rem;line-height:1.35;padding:.45rem .6rem;border-radius:.4rem;
+      box-shadow:0 8px 24px rgba(0,0,0,.28);pointer-events:none;opacity:0;transition:opacity .12s}
+    .v-tip.is-on{opacity:1}
+    .v-evchip[data-evtip]{cursor:default}
     /* more breathing room + subtle dividers so the columns don't clump */
     .v-table{--bs-table-cell-padding-x:1.15rem;--bs-table-cell-padding-y:.6rem}
     .v-table>thead>tr>th,.v-table>tbody>tr:not(.v-detail)>td{border-right:1px solid var(--bs-border-color)}
@@ -135,6 +141,43 @@
       return hrs === 1 ? 'About an hour' : 'About ' + hrs + ' hours';
     }
     var check = '<i class="bi bi-check-lg"></i>';
+
+    // Human descriptions for the "Other events" chips (tooltip text). Keep phrasing
+    // apostrophe-only (no double quotes — the value goes into a double-quoted attr).
+    var EVENT_DESC = {
+      logger_filter: 'Changed the “Show films from” filter on the Logger.',
+      pairing_answered: 'Answered all three taste questions in the pairing modal.',
+      pairing_submit: 'Clicked “Get My Recommendations” to run the pairing.',
+      pairing_more_films: 'Clicked “I’m not ready — I want to rate more films.”',
+      pairing_results: 'Reached the “Your Recommended Collections” results screen.',
+      reached_10_films: 'Rated 10 films — the point where recommendations unlock.',
+      reached_3_goals: 'Set three goals (the goal cap).',
+      reached_profile: 'Viewed their own profile page.',
+      signup_click: 'Clicked a sign-up button (intent — not necessarily completed).',
+      signup_google: 'Clicked “Continue with Google.”',
+      signup_apple: 'Clicked “Continue with Apple.”',
+      signin_modal_opened: 'Opened the sign-in modal.',
+      signin_topbar: 'Clicked the sign-in button in the top bar.',
+      'signin-topbar': 'Clicked the sign-in button in the top bar.',
+      pitch_opened: 'Opened the marketing pitch on the welcome page.',
+      guide_open: 'Opened the Guide.',
+      'guide-open': 'Opened the Guide.',
+      goal_toggle: 'Added or removed a goal.',
+      'goal-toggle': 'Added or removed a goal.',
+      'canon-search': 'Used the Canon search tool.',
+      'canon-filter': 'Used the Canon filter/sort tool.',
+      'canon-random': 'Used the Canon random-collection tool.',
+      public_logger_view: 'Landed on the Logger while logged out.',
+      public_canon_view: 'Landed on the Canon while logged out.',
+      film_rated: 'Rated a film.',
+      signed_up: 'Created an account (converted).'
+    };
+    function eventDesc(name){
+      if (EVENT_DESC[name]) return EVENT_DESC[name];
+      if (name.indexOf('nav-') === 0) return 'Clicked the “' + name.slice(4) + '” navigation link.';
+      if (name.indexOf('film-') === 0) return 'Opened “' + name.slice(5).replace(/-/g, ' ') + '” on a film.';
+      return 'A tracked interaction: ' + name + '.';
+    }
 
     // Deterministic avatar (icon + color) from the session id — near-zero overlap
     // (40 icons × 8 colors). Not identity, just a stable visual handle per session.
@@ -273,7 +316,11 @@
                   signed_up:1, signup_google:1, signup_apple:1};
       var others = Object.keys(c).filter(function(k){ return !used[k]; }).sort();
       var othersHtml = others.length
-        ? chips(others, function(k){ return esc(k) + (c[k] > 1 ? ' ×' + c[k] : ''); })
+        ? '<div class="d-flex flex-wrap gap-1">' + others.map(function(k){
+            var label = esc(k) + (c[k] > 1 ? ' ×' + c[k] : '');
+            return '<span class="badge text-bg-light border fw-normal v-evchip" tabindex="0" ' +
+              'data-evtip="' + esc(eventDesc(k)) + '">' + label + '</span>';
+          }).join('') + '</div>'
         : '<div class="text-secondary small">None.</div>';
 
       var pagesHtml = pages.length
@@ -310,8 +357,35 @@
     }
 
     rows.addEventListener('click', function(e){
+      // a chip tap shouldn't toggle the row; the tooltip handler deals with it
+      if (e.target.closest('[data-evtip]')) return;
       var tr = e.target.closest('tr.v-row'); if (tr) toggleRow(tr);
     });
+
+    // Event-chip tooltips: hover + keyboard focus (desktop) and tap (mobile).
+    (function(){
+      var tip = null, forEl = null;
+      function ensure(){ if (!tip){ tip = document.createElement('div'); tip.className = 'v-tip'; document.body.appendChild(tip); } return tip; }
+      function show(el){
+        var txt = el.getAttribute('data-evtip'); if (!txt) return;
+        var t = ensure(); t.textContent = txt; t.classList.add('is-on'); forEl = el;
+        var r = el.getBoundingClientRect();
+        t.style.left = Math.max(8, Math.min(window.innerWidth - t.offsetWidth - 8, r.left)) + 'px';
+        var top = r.bottom + 6;
+        if (top + t.offsetHeight > window.innerHeight - 8) top = r.top - t.offsetHeight - 6;
+        t.style.top = top + 'px';
+      }
+      function hide(){ if (tip) tip.classList.remove('is-on'); forEl = null; }
+      rows.addEventListener('mouseover', function(e){ var c = e.target.closest('[data-evtip]'); if (c) show(c); });
+      rows.addEventListener('mouseout', function(e){ if (e.target.closest('[data-evtip]')) hide(); });
+      rows.addEventListener('focusin', function(e){ var c = e.target.closest('[data-evtip]'); if (c) show(c); });
+      rows.addEventListener('focusout', hide);
+      document.addEventListener('click', function(e){
+        var c = e.target.closest('[data-evtip]');
+        if (c){ if (forEl === c) hide(); else show(c); } else hide();
+      });
+      window.addEventListener('scroll', hide, true);
+    })();
 
     document.querySelector('[data-ranges]').addEventListener('click', function(e){
       var b = e.target.closest('button[data-range]'); if (!b) return;
