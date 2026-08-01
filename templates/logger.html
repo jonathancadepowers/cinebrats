@@ -499,13 +499,22 @@
     // guests: also skip films they've already rated (the server can't see localStorage)
     if (window.CBGuest){ Object.keys(CBGuest.films()).forEach(function(id){ p.append('exclude', id); }); }
   }
-  function replenish(after){
+  function replenish(after, tries){
+    tries = tries || 0;
     var p = new URLSearchParams({ n: 1 });
     var cf = currentFilter(); if (cf) p.set('collection', cf);
     excludeAll(p);
     fetch('/logger/films/?' + p.toString(), { headers: { 'X-Requested-With': 'fetch' } })
       .then(function(r){ return r.json().catch(function(){ return {}; }); })
-      .then(function(j){ after((j.films && j.films[0]) || null); })
+      .then(function(j){
+        var f = (j.films && j.films[0]) || null;
+        // Two replenish calls in flight share the same exclude set, so the server
+        // can hand both the same random film. Reserve it here (atomic in this
+        // callback) and retry on a collision so a film never renders twice.
+        if (f && shown[f.film_id]){ if (tries < 4) return replenish(after, tries + 1); f = null; }
+        if (f) shown[f.film_id] = true;
+        after(f);
+      })
       .catch(function(){ after(null); });
   }
   // swap the whole batch (filter change → reset the session-shown set; refresh → keep it, so films are genuinely new)
@@ -523,7 +532,7 @@
         setTimeout(function(){
           grid.innerHTML = '';
           if (!films.length){ grid.innerHTML = '<p class="l2-grid__empty">No unrated films to show for this filter — try another.</p>'; }
-          else { var frag = document.createDocumentFragment(); films.forEach(function(f){ frag.appendChild(makeRow(f)); }); grid.appendChild(frag); }
+          else { var frag = document.createDocumentFragment(); films.forEach(function(f){ if (!shown[f.film_id]) frag.appendChild(makeRow(f)); }); grid.appendChild(frag); }
           if (refreshBtn) refreshBtn.classList.remove('is-busy');
         }, 360);
       })
@@ -564,6 +573,7 @@
   var frag = document.createDocumentFragment();
   pool.forEach(function(f){
     if (window.CBGuest && CBGuest.isSeen(f.film_id)) return;
+    if (shown[f.film_id]) return;   // never render the same film twice
     frag.appendChild(makeRow(f));
   });
   grid.appendChild(frag);
