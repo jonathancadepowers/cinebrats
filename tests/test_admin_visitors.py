@@ -54,22 +54,6 @@ class TestVisitorsPage:
         ):
             assert col in body, col
 
-    def test_new_since_last_view_marker(self, staff_client):
-        from ops.models import Setting
-
-        with patch("siteadmin.umami.is_configured", return_value=True):
-            b1 = staff_client.get(
-                reverse("siteadmin:analytics_visitors")
-            ).content.decode()
-            # first-ever view: nothing to compare against + the mark gets stamped
-            assert 'var LAST_VIEWED = "";' in b1
-            assert Setting.objects.filter(key="visitors_last_viewed_at").exists()
-            # next view carries the prior timestamp (so newer sessions flag as new)
-            b2 = staff_client.get(
-                reverse("siteadmin:analytics_visitors")
-            ).content.decode()
-            assert 'var LAST_VIEWED = "";' not in b2
-
     def test_page_shows_not_configured_state(self, staff_client):
         with patch("siteadmin.umami.is_configured", return_value=False):
             body = staff_client.get(
@@ -89,44 +73,74 @@ class TestVisitorsPage:
 class TestVisitorsData:
     URL = "analytics_visitors_data"
 
-    def test_returns_sessions_newest_first_with_converted_flag(self, staff_client):
+    def test_returns_sessions_with_converted_and_duration(self, staff_client):
         rows = [
             {"id": "a", "lastAt": "2026-08-01T10:00:00Z", "views": 3, "events": 1},
             {"id": "b", "lastAt": "2026-08-01T09:00:00Z", "views": 1, "events": 0},
         ]
+        metrics = {
+            "a": {"converted": True, "last_visit_seconds": 42},
+            "b": {"converted": False, "last_visit_seconds": 0},
+        }
         with (
             patch("siteadmin.umami.is_configured", return_value=True),
             patch("siteadmin.umami.list_sessions", return_value=(rows, False)) as m,
-            patch("siteadmin.umami.converted_session_ids", return_value={"a"}),
+            patch("siteadmin.umami.session_metrics", return_value=metrics),
         ):
             r = staff_client.get(reverse(f"siteadmin:{self.URL}") + "?range=week")
         assert r.status_code == 200
         j = r.json()
         assert j["ok"] is True and j["range"] == "week" and j["count"] == 2
         assert [s["id"] for s in j["sessions"]] == ["a", "b"]
-        # the signed_up session is flagged converted; the other isn't
         assert j["sessions"][0]["converted"] is True
+        assert j["sessions"][0]["last_visit_seconds"] == 42
         assert j["sessions"][1]["converted"] is False
         m.assert_called_once_with("week")
 
-    def test_converted_lookup_failure_degrades_to_no_conversions(self, staff_client):
+    def test_metrics_failure_degrades_gracefully(self, staff_client):
         from siteadmin.umami import UmamiError
 
         rows = [{"id": "a", "lastAt": "2026-08-01T10:00:00Z", "views": 1, "events": 1}]
         with (
             patch("siteadmin.umami.is_configured", return_value=True),
             patch("siteadmin.umami.list_sessions", return_value=(rows, False)),
-            patch("siteadmin.umami.converted_session_ids", side_effect=UmamiError("x")),
+            patch("siteadmin.umami.session_metrics", side_effect=UmamiError("x")),
         ):
             r = staff_client.get(reverse(f"siteadmin:{self.URL}"))
         assert r.status_code == 200  # the list still renders
-        assert r.json()["sessions"][0]["converted"] is False
+        s = r.json()["sessions"][0]
+        assert s["converted"] is False and s["last_visit_seconds"] is None
+
+    def test_new_flag_uses_last_view_high_water_mark(self, staff_client):
+        # first fetch sets the mark to the newest activity shown → nothing is "new"
+        rows1 = [{"id": "a", "lastAt": "2026-08-01T10:00:00Z", "views": 1, "events": 0}]
+        with (
+            patch("siteadmin.umami.is_configured", return_value=True),
+            patch("siteadmin.umami.list_sessions", return_value=(rows1, False)),
+            patch("siteadmin.umami.session_metrics", return_value={}),
+        ):
+            j1 = staff_client.get(reverse(f"siteadmin:{self.URL}")).json()
+        assert j1["sessions"][0]["is_new"] is False  # first-ever view baselines
+        # a newer session appears → flagged new; the already-seen one is not
+        rows2 = [
+            {"id": "b", "lastAt": "2026-08-01T12:00:00Z", "views": 1, "events": 0},
+            {"id": "a", "lastAt": "2026-08-01T10:00:00Z", "views": 1, "events": 0},
+        ]
+        with (
+            patch("siteadmin.umami.is_configured", return_value=True),
+            patch("siteadmin.umami.list_sessions", return_value=(rows2, False)),
+            patch("siteadmin.umami.session_metrics", return_value={}),
+        ):
+            j2 = staff_client.get(reverse(f"siteadmin:{self.URL}")).json()
+        by_id = {s["id"]: s for s in j2["sessions"]}
+        assert by_id["b"]["is_new"] is True
+        assert by_id["a"]["is_new"] is False
 
     def test_bad_range_falls_back_to_default(self, staff_client):
         with (
             patch("siteadmin.umami.is_configured", return_value=True),
             patch("siteadmin.umami.list_sessions", return_value=([], False)) as m,
-            patch("siteadmin.umami.converted_session_ids", return_value=set()),
+            patch("siteadmin.umami.session_metrics", return_value={}),
         ):
             staff_client.get(reverse(f"siteadmin:{self.URL}") + "?range=bogus")
         m.assert_called_once_with("72h")  # coerced to DEFAULT_RANGE
@@ -218,3 +232,37 @@ class TestSessionActivityParsing:
             out = umami.session_activity(SID, "72h")
         assert out["pages"] == ["/", "/canon/"]  # oldest-first, de-duped
         assert out["events"] == ["signup_click"]
+
+
+@pytest.mark.django_db
+class TestSessionMetricsParsing:
+    """session_metrics computes, per session, the MOST RECENT visit's duration
+    (stopping at sign-up) + a converted flag, from the raw events stream."""
+
+    def test_latest_visit_duration_and_signup_cap(self, settings):
+        settings.UMAMI_WEBSITE_ID = "w"
+        events = [
+            # session s1, older visit v1: 10:00 → 10:05 (should be ignored)
+            {"sessionId": "s1", "visitId": "v1", "createdAt": "2026-08-01T10:00:00Z"},
+            {"sessionId": "s1", "visitId": "v1", "createdAt": "2026-08-01T10:05:00Z"},
+            # s1, latest visit v2: 12:00 → signed_up 12:02 → 12:10 (count stops at 12:02)
+            {"sessionId": "s1", "visitId": "v2", "createdAt": "2026-08-01T12:00:00Z"},
+            {
+                "sessionId": "s1",
+                "visitId": "v2",
+                "createdAt": "2026-08-01T12:02:00Z",
+                "eventName": "signed_up",
+            },
+            {"sessionId": "s1", "visitId": "v2", "createdAt": "2026-08-01T12:10:00Z"},
+            # session s2, single visit, no signup: 09:00 → 09:03
+            {"sessionId": "s2", "visitId": "w1", "createdAt": "2026-08-01T09:00:00Z"},
+            {"sessionId": "s2", "visitId": "w1", "createdAt": "2026-08-01T09:03:00Z"},
+        ]
+        from siteadmin import umami
+
+        with patch("siteadmin.umami._get", return_value={"data": events}):
+            out = umami.session_metrics("72h")
+        assert out["s1"]["converted"] is True
+        assert out["s1"]["last_visit_seconds"] == 120  # 12:00→12:02, not 12:10
+        assert out["s2"]["converted"] is False
+        assert out["s2"]["last_visit_seconds"] == 180  # 09:00→09:03

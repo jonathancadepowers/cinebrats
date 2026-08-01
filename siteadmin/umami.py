@@ -91,25 +91,67 @@ def list_sessions(range_key=DEFAULT_RANGE):
     return out, truncated
 
 
-def converted_session_ids(range_key=DEFAULT_RANGE):
-    """The set of session ids that fired the `signed_up` event in the window — the
-    conversions. One filtered call (signups are rare), paged for safety."""
+_MAX_EVENT_PAGES = 60  # safety cap for the per-session metrics pass (~6k events)
+
+
+def _iso_dt(ts):
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None
+
+
+def session_metrics(range_key=DEFAULT_RANGE):
+    """One pass over the window's raw events → per-session ``{last_visit_seconds,
+    converted}``. ``last_visit_seconds`` is the duration of the session's MOST
+    RECENT visit only (Umami groups activity into visits via ``visitId``), and it
+    stops at the ``signed_up`` event if the user converted during that visit —
+    time after sign-up isn't counted. Best-effort; capped for huge ranges."""
+    from collections import defaultdict
+
     wid = (settings.UMAMI_WEBSITE_ID or "").strip()
     start, end = _range_ms(range_key)
-    ids, page = set(), 1
+    # sid -> {visitId -> {"min","max","signup"}, "converted"}
+    sess = defaultdict(lambda: {"visits": {}, "converted": False})
+    page = 1
     while True:
         payload = _get(
             f"/websites/{wid}/events?startAt={start}&endAt={end}"
-            f"&event=signed_up&page={page}&pageSize={_PAGE_SIZE}"
+            f"&page={page}&pageSize={_PAGE_SIZE}"
         )
         rows = payload.get("data") or []
         for r in rows:
-            if r.get("sessionId"):
-                ids.add(r["sessionId"])
-        if len(rows) < _PAGE_SIZE or page >= 50:
+            sid, vid, ts = r.get("sessionId"), r.get("visitId"), r.get("createdAt")
+            if not sid or not ts:
+                continue
+            s = sess[sid]
+            v = s["visits"].setdefault(vid, {"min": ts, "max": ts, "signup": None})
+            if ts < v["min"]:
+                v["min"] = ts
+            if ts > v["max"]:
+                v["max"] = ts
+            if r.get("eventName") == "signed_up":
+                s["converted"] = True
+                if v["signup"] is None or ts < v["signup"]:
+                    v["signup"] = ts
+        if len(rows) < _PAGE_SIZE or page >= _MAX_EVENT_PAGES:
             break
         page += 1
-    return ids
+
+    out = {}
+    for sid, s in sess.items():
+        secs = None
+        if s["visits"]:
+            # the most recent visit (greatest last-activity timestamp)
+            v = max(s["visits"].values(), key=lambda x: x["max"])
+            end_ts = v["signup"] or v["max"]  # stop counting at sign-up
+            a, b = _iso_dt(v["min"]), _iso_dt(end_ts)
+            if a and b:
+                secs = max(0, int((b - a).total_seconds()))
+        out[sid] = {"last_visit_seconds": secs, "converted": s["converted"]}
+    return out
 
 
 def session_activity(session_id, range_key=DEFAULT_RANGE):

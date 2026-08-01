@@ -142,39 +142,33 @@ def cookies_enable(request):
 _VISITORS_SEEN_KEY = "visitors_last_viewed_at"
 
 
+def _parse_iso(ts):
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None
+
+
 @staff_required
 def analytics_visitors(request):
-    """The Analytics -> Visitors page. Renders a shell immediately; the session
-    list is fetched async from analytics_visitors_data (spinner in between).
-
-    "New since your last visit": we hand the client the timestamp from BEFORE this
-    page load (a single ops.Setting row), then stamp it to now. A session whose
-    firstAt is newer than that mark is flagged new in the UI. Read-before-write, so
-    the marks persist across Refresh within this visit but reset on the next open."""
+    """The Analytics -> Visitors page — a shell; the session list loads async from
+    analytics_visitors_data (spinner in between)."""
     from siteadmin import umami
 
-    last_viewed = Setting.get(_VISITORS_SEEN_KEY, "")
-    if umami.is_configured():
-        Setting.objects.update_or_create(
-            key=_VISITORS_SEEN_KEY,
-            defaults={"value": timezone.now().isoformat()},
-        )
     return render(
         request,
         "siteadmin/visitors.html",
-        {
-            "configured": umami.is_configured(),
-            "ranges": list(umami.RANGES),
-            "last_viewed": last_viewed,
-        },
+        {"configured": umami.is_configured(), "ranges": list(umami.RANGES)},
     )
 
 
 @staff_required
 def analytics_visitors_data(request):
     """JSON: live passthrough of Umami sessions for ?range= (72h|week|month|all),
-    newest-first. Nothing is persisted. The page paginates the returned list
-    client-side."""
+    newest-first. Nothing is persisted (except the tiny "last seen" high-water mark
+    below). The page paginates the returned list client-side."""
     from siteadmin import umami
 
     if not umami.is_configured():
@@ -186,14 +180,33 @@ def analytics_visitors_data(request):
         sessions, truncated = umami.list_sessions(range_key)
     except umami.UmamiError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=200)
-    # Flag conversions (sessions that fired signed_up) — best-effort; a hiccup here
-    # must not blank the whole list.
+
+    # Per-session conversion + most-recent-visit duration (one events pass) —
+    # best-effort; a hiccup must not blank the whole list.
     try:
-        converted = umami.converted_session_ids(range_key)
+        metrics = umami.session_metrics(range_key)
     except umami.UmamiError:
-        converted = set()
+        metrics = {}
+
+    # "New since your last view": flag sessions whose latest activity is newer than
+    # the high-water mark from the previous load, then advance the mark to the
+    # newest activity actually shown (NOT to now) — so refreshing while waiting for
+    # data can't skip past a session before you've seen it.
+    seen = _parse_iso(Setting.get(_VISITORS_SEEN_KEY, ""))
+    newest = seen
     for s in sessions:
-        s["converted"] = s.get("id") in converted
+        m = metrics.get(s.get("id")) or {}
+        s["converted"] = bool(m.get("converted"))
+        s["last_visit_seconds"] = m.get("last_visit_seconds")
+        la = _parse_iso(s.get("lastAt"))
+        s["is_new"] = bool(seen and la and la > seen)
+        if la and (newest is None or la > newest):
+            newest = la
+    if newest and (seen is None or newest > seen):
+        Setting.objects.update_or_create(
+            key=_VISITORS_SEEN_KEY, defaults={"value": newest.isoformat()}
+        )
+
     return JsonResponse(
         {
             "ok": True,

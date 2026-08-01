@@ -99,10 +99,6 @@
     // reversed with the real session id at expand time
     var ACT_TMPL = "{% url 'siteadmin:analytics_session_activity' session_id='00000000-0000-0000-0000-000000000000' %}";
     var sessions = [], page = 1, range = '72h';
-    // the "last viewed" mark from BEFORE this page load; a session newer than this
-    // is flagged new (blank on a first-ever visit → nothing flagged).
-    var LAST_VIEWED = "{{ last_viewed|escapejs }}";
-    var SEEN_AT = LAST_VIEWED ? new Date(LAST_VIEWED).getTime() : 0;
     var $ = function(s){ return document.querySelector(s); };
     var status = $('[data-status]'), statusText = $('[data-status-text]');
     var tableWrap = $('[data-table-wrap]'), rows = $('[data-rows]');
@@ -126,10 +122,12 @@
       var t = m ? (h12 + ':' + (m < 10 ? '0' + m : m) + ap) : (h12 + ap);
       return mon + ' ' + d.getDate() + ', ' + t;
     }
-    // Coarse, friendly session length from first→last activity.
+    // Coarse, friendly length of the visitor's MOST RECENT visit (server-computed,
+    // stops at sign-up). Falls back to the whole-session span if unavailable.
     function timeSpent(s){
-      var ms = new Date(s.lastAt) - new Date(s.firstAt);
-      var mins = Math.round((ms > 0 ? ms : 0) / 60000);
+      var secs = s.last_visit_seconds;
+      if (secs == null) secs = Math.max(0, (new Date(s.lastAt) - new Date(s.firstAt)) / 1000);
+      var mins = Math.round(secs / 60);
       if (mins < 1) return 'Less than a minute';
       if (mins === 1) return 'About a minute';
       if (mins < 60) return 'About ' + mins + ' mins';
@@ -175,7 +173,7 @@
       var slice = sessions.slice((page-1)*PER_PAGE, page*PER_PAGE);
       rows.innerHTML = slice.map(function(s){
         var firstTime = (s.visits == null || s.visits <= 1);
-        var isNew = SEEN_AT && s.firstAt && new Date(s.firstAt).getTime() > SEEN_AT;
+        var isNew = !!s.is_new;  // computed server-side vs your last-view high-water mark
         var av = '<span class="v-avwrap">' + avatar(s.id) +
           (isNew ? '<span class="v-newdot" data-tip="New since your last visit"></span>' : '') + '</span>';
         return '<tr class="v-row' + (isNew ? ' v-row--new' : '') + '" data-sid="' + esc(s.id) + '" style="cursor:pointer">' +
