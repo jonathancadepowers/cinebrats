@@ -45,6 +45,8 @@
     .v-table{--bs-table-cell-padding-x:1.15rem;--bs-table-cell-padding-y:.6rem}
     .v-table>thead>tr>th,.v-table>tbody>tr:not(.v-detail)>td{border-right:1px solid var(--bs-border-color)}
     .v-table>thead>tr>th:last-child,.v-table>tbody>tr>td:last-child{border-right:0}
+    /* left-align every header + cell (override Bootstrap's text-center/-end utils) */
+    .v-table>thead>tr>th,.v-table>tbody>tr>td{text-align:left!important}
   </style>
 
   <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
