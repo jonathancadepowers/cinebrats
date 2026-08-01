@@ -182,6 +182,7 @@ TEMPLATES = [
                 "ops.context_processors.config_health_badge",
                 "campaigns.context_processors.campaigns_badge",
                 "catalog.context_processors.analytics",
+                "catalog.context_processors.site_notice",
             ],
         },
     },

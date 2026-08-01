@@ -823,6 +823,8 @@
   .cb-top.is-on{opacity:1;transform:none;pointer-events:auto}
   .cb-top:hover{color:var(--ink);border-color:var(--ink-2)}
   .cb-top svg{width:14px;height:14px;flex:0 0 auto}
+  /* clear the persistent beta notice pinned in the same bottom-right corner */
+  body.cb-has-notice .cb-top{bottom:calc(1.4rem + 5.2rem)}
   @media (max-width:640px){ .cb-top{display:none} }
 
   /* "Recommend me a goal" modal */

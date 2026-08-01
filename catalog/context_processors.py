@@ -4,17 +4,34 @@ import random
 
 from django.conf import settings
 from django.templatetags.static import static
+from django.utils import timezone
+
+# How recently the account must have been created to arm the signed_up conversion
+# event. Covers the OAuth round-trip + the paired /canon reload; the client fires
+# once (per-user localStorage guard) within this window.
+SIGNUP_WINDOW_SECONDS = 180
 
 
 def analytics(request):
     """Umami analytics config for the tracker snippet. A blank website id keeps
     the tracker (and all event calls) inert — so nothing loads until configured."""
-    # One-shot conversion flag: set by the user_signed_up signal, popped here so
-    # the `signed_up` event fires exactly once on the first page after signup.
+    # Arm the `signed_up` conversion when the logged-in account was created moments
+    # ago. Keyed off date_joined (stamped at creation) rather than a signal/session
+    # flag, which proved fragile across the OAuth redirect + guest-import reload. A
+    # per-user localStorage guard (base.html) makes it fire exactly once.
     just_signed_up = False
+    user = getattr(request, "user", None)
+    if user is not None and getattr(user, "is_authenticated", False):
+        dj = getattr(user, "date_joined", None)
+        if (
+            dj is not None
+            and (timezone.now() - dj).total_seconds() < SIGNUP_WINDOW_SECONDS
+        ):
+            just_signed_up = True
+    # Legacy backup: also honor the one-shot session flag if a signal set it.
     session = getattr(request, "session", None)
-    if session is not None:
-        just_signed_up = bool(session.pop("cb_signed_up", False))
+    if session is not None and session.pop("cb_signed_up", False):
+        just_signed_up = True
     return {
         "umami_website_id": settings.UMAMI_WEBSITE_ID,
         "umami_src": settings.UMAMI_SRC,
@@ -33,6 +50,26 @@ RAIL_CLIPS = [
 
 def rail_media(request):
     return {"rail_video": static(random.choice(RAIL_CLIPS)) if RAIL_CLIPS else ""}
+
+
+def site_notice(request):
+    """The persistent beta notice (partials/_beta_notice.html) links "More info" to
+    the first Q/A on /guide. Cache the first visible FAQ's slug so this doesn't add a
+    query to every page render (FAQs change rarely)."""
+    from django.core.cache import cache
+
+    slug = cache.get("cb_first_faq_slug")
+    if slug is None:
+        from ops.models import Faq
+
+        slug = (
+            Faq.objects.filter(hidden=False)
+            .order_by("order", "id")
+            .values_list("slug", flat=True)
+            .first()
+        ) or ""
+        cache.set("cb_first_faq_slug", slug, 600)
+    return {"first_faq_slug": slug}
 
 
 # --- Top-bar chrome (shared by every page via base.html) -------------------

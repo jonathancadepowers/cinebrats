@@ -1,0 +1,42 @@
+{% comment %}Persistent, subtle beta notice pinned bottom-right on every page. Dismissible; the dismissal sticks (localStorage). "More info" deep-links to the first Q/A on /guide. Included by base.html for all users.{% endcomment %}
+<div class="beta-notice" data-beta-notice hidden>
+  <button type="button" class="beta-notice__x" data-beta-dismiss aria-label="Dismiss">&times;</button>
+  <p class="beta-notice__body"><b>CineBrats is free and in early beta.</b> We have big plans to add new features soon, but our focus right now is grow our community. <a class="beta-notice__link" href="{% if first_faq_slug %}/guide/#{{ first_faq_slug }}{% else %}/guide/{% endif %}">More info</a>.</p>
+</div>
+<style>
+  .beta-notice{position:fixed;right:1.1rem;bottom:1.1rem;z-index:85;
+    width:min(290px,calc(100vw - 2.2rem));
+    background:var(--panel,#fff);border:1px solid var(--faint,#e6e0d4);border-radius:12px;
+    box-shadow:0 10px 30px rgba(0,0,0,.12);padding:.8rem 2rem .8rem .95rem;
+    font-family:var(--sans);font-size:.79rem;line-height:1.45;color:var(--ink-2,#5a5347);
+    opacity:0;transform:translateY(8px);transition:opacity .3s ease,transform .3s ease}
+  .beta-notice.is-on{opacity:1;transform:translateY(0)}
+  .beta-notice[hidden]{display:none}
+  .beta-notice__body{margin:0}
+  .beta-notice__body b{color:var(--ink,#1a1712);font-weight:700}
+  .beta-notice__link{color:var(--accent,#9b1c1c);text-decoration:underline;
+    text-underline-offset:2px;white-space:nowrap}
+  .beta-notice__x{position:absolute;top:.35rem;right:.4rem;width:22px;height:22px;padding:0;
+    display:flex;align-items:center;justify-content:center;line-height:1;background:none;border:0;
+    border-radius:6px;color:var(--ink-3,#9a917f);font-size:1.15rem;cursor:pointer;
+    transition:color .12s,background-color .12s}
+  .beta-notice__x:hover{color:var(--ink,#1a1712);background:rgba(0,0,0,.06)}
+</style>
+<script>
+  (function(){
+    var KEY = 'cb_beta_notice_dismissed';
+    var el = document.querySelector('[data-beta-notice]'); if (!el) return;
+    try { if (localStorage.getItem(KEY) === '1') return; } catch (e) {}
+    el.hidden = false;
+    // let other bottom-right chrome (e.g. the /canon back-to-top button) move clear
+    document.body.classList.add('cb-has-notice');
+    requestAnimationFrame(function(){ el.classList.add('is-on'); });
+    var x = el.querySelector('[data-beta-dismiss]');
+    if (x) x.addEventListener('click', function(){
+      el.classList.remove('is-on');
+      document.body.classList.remove('cb-has-notice');
+      try { localStorage.setItem(KEY, '1'); } catch (e) {}
+      setTimeout(function(){ el.remove(); }, 320);
+    });
+  })();
+</script>

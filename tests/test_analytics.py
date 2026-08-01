@@ -71,25 +71,29 @@ class TestFunnelEventsWired:
         # every guest rating emits film_rated (guest-mode module, on /canon too)
         assert "film_rated" in client.get("/canon/").content.decode()
 
-    def test_signed_up_arms_once_after_signup(self, member, member_client):
-        # the user_signed_up signal sets a session flag; the first authed render
-        # arms a localStorage flag (survives the paired-signup reload), then it's
-        # popped so the next render doesn't re-arm.
-        session = member_client.session
-        session["cb_signed_up"] = True
-        session.save()
-        first = member_client.get(reverse("canon")).content.decode()
-        assert "localStorage.setItem('cb_track_signed_up','1')" in first
-        second = member_client.get(reverse("canon")).content.decode()
-        assert (
-            "localStorage.setItem('cb_track_signed_up','1')" not in second
-        )  # one-shot
+    def test_signed_up_armed_for_recent_signup(self, client):
+        # a just-created account (date_joined ~ now) arms the conversion event
+        u = get_user_model().objects.create_user(email="fresh2@x.test", password="x")
+        client.force_login(u)
+        body = client.get(reverse("canon")).content.decode()
+        assert "setItem('cb_track_signed_up'" in body
 
-    def test_signed_up_not_armed_without_flag(self, member_client):
-        # the firing poller is always present, but it only fires when the flag was armed
-        body = member_client.get(reverse("canon")).content.decode()
-        assert "localStorage.setItem('cb_track_signed_up','1')" not in body
-        assert "umami.track('signed_up')" in body  # the (idle) poller is always shipped
+    def test_signed_up_not_armed_for_old_account(self, client):
+        # an account created outside the recent-signup window is not armed, but the
+        # idle poller is always shipped
+        import datetime
+
+        from django.utils import timezone
+
+        user_model = get_user_model()
+        u = user_model.objects.create_user(email="old2@x.test", password="x")
+        user_model.objects.filter(pk=u.pk).update(
+            date_joined=timezone.now() - datetime.timedelta(days=3)
+        )
+        client.force_login(u)
+        body = client.get(reverse("canon")).content.decode()
+        assert "setItem('cb_track_signed_up'" not in body
+        assert "umami.track('signed_up')" in body
 
     def test_signup_signal_sets_session_flag(self, rf):
         from django.contrib.sessions.backends.db import SessionStore
