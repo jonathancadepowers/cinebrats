@@ -69,6 +69,16 @@ def onboarding_dismiss(request):
     return redirect(request.POST.get("next") or "/")
 
 
+@login_required
+@require_POST
+def beta_notice_dismiss(request):
+    """Dismiss the persistent "early beta" notice for good (stored on the user, so
+    it stays dismissed on every device)."""
+    request.user.beta_notice_dismissed = True
+    request.user.save(update_fields=["beta_notice_dismissed"])
+    return JsonResponse({"ok": True})
+
+
 # --- My Top Ten (profile favorites) ----------------------------------------
 # fav_films is stored positionally: index i == rank i+1, None for an empty slot.
 # TMDB-id-only (no metadata persisted); the display is hydrated live + cached.

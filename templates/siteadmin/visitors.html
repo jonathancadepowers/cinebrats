@@ -311,9 +311,14 @@
           '</div>';
       }
 
-      // Other events = every custom event that fired but isn't part of the funnel above.
-      var used = {film_rated:1, q_foreign:1, q_decade:1, q_focus:1, pairing_results:1,
-                  signed_up:1, signup_google:1, signup_apple:1};
+      // Other events = every custom event that fired but isn't already represented
+      // by a funnel stage above (so no duplication).
+      var used = {
+        film_rated:1, reached_10_films:1,                         // Films Logged
+        q_foreign:1, q_decade:1, q_focus:1, pairing_answered:1,   // Questions Answered
+        pairing_submit:1, pairing_results:1,                      // Recommendations Presented
+        signed_up:1, signup_google:1, signup_apple:1              // Sign Up Executed
+      };
       var others = Object.keys(c).filter(function(k){ return !used[k]; }).sort();
       var othersHtml = others.length
         ? '<div class="d-flex flex-wrap gap-1">' + others.map(function(k){

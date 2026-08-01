@@ -1,6 +1,7 @@
 {% if user.is_authenticated and user.onboarding_state == 2 %}
 <style>
-  .cb-onb-toast{position:fixed;left:1.4rem;bottom:1.4rem;z-index:90;width:270px;max-width:calc(100vw - 2.8rem);
+  .cb-onb-toast{position:fixed;left:1.4rem;bottom:22px;z-index:90;box-sizing:border-box;
+    width:270px;max-width:calc(100vw - 2.8rem);min-height:180px;
     background:#1a1712;color:#f5efe3;font-family:var(--sans);font-size:.86rem;line-height:1.4;
     padding:.85rem 1.9rem .85rem 1rem;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.28);
     display:flex;align-items:flex-start;gap:.7rem;

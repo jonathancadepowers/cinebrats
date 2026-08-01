@@ -168,6 +168,9 @@ class User(AbstractUser):
     # score card, and its OG unfurl are visible only to the owner — everyone
     # else gets a 404.
     profile_private = models.BooleanField(default=False)
+    # Once the user dismisses the persistent "early beta" notice, it stays dismissed
+    # for them everywhere (stored here rather than per-browser localStorage).
+    beta_notice_dismissed = models.BooleanField(default=False)
     # New-user onboarding progress — a small integer state machine:
     #   0  brand-new visitor, not signed in, fewer than 10 films logged
     #   1  logged 10+ films, not yet signed in

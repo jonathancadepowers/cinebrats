@@ -54,21 +54,21 @@ def rail_media(request):
 
 def site_notice(request):
     """The persistent beta notice (partials/_beta_notice.html) links "More info" to
-    the first Q/A on /guide. Cache the first visible FAQ's slug so this doesn't add a
-    query to every page render (FAQs change rarely)."""
+    the "new features" Q/A on /guide (falling back to the first Q/A). Cache the slug
+    so this doesn't add a query to every page render (FAQs change rarely)."""
     from django.core.cache import cache
 
-    slug = cache.get("cb_first_faq_slug")
+    slug = cache.get("cb_beta_faq_slug")
     if slug is None:
         from ops.models import Faq
 
-        slug = (
-            Faq.objects.filter(hidden=False)
-            .order_by("order", "id")
-            .values_list("slug", flat=True)
-            .first()
-        ) or ""
-        cache.set("cb_first_faq_slug", slug, 600)
+        visible = Faq.objects.filter(hidden=False).order_by("order", "id")
+        faq = (
+            visible.filter(question__icontains="new features").first()
+            or visible.first()
+        )
+        slug = faq.slug if faq and faq.slug else ""
+        cache.set("cb_beta_faq_slug", slug, 600)
     return {"first_faq_slug": slug}
 
 

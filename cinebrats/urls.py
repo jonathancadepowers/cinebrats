@@ -25,6 +25,7 @@ from accounts.views import (
     MemberHomeView,
     ProfileView,
     account_settings,
+    beta_notice_dismiss,
     community,
     favorites_clear,
     favorites_search,
@@ -161,6 +162,7 @@ urlpatterns = [
         name="tracking_group_feed",
     ),
     path("onboarding/dismiss/", onboarding_dismiss, name="onboarding_dismiss"),
+    path("beta-notice/dismiss/", beta_notice_dismiss, name="beta_notice_dismiss"),
     # editorial Lens/Collection CRUD (moved off /settings/ so that's the user
     # account-settings page); its named URLs are unchanged.
     # staff-only admin console (its own Bootstrap UI); Django's built-in admin
