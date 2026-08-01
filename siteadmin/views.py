@@ -188,6 +188,16 @@ def analytics_visitors_data(request):
     except umami.UmamiError:
         metrics = {}
 
+    # Visitors is about visitors: drop pure logged-in-member sessions (kept: guests
+    # and signup sessions). Only filter when metrics loaded, so an API hiccup shows
+    # everything rather than nothing.
+    if metrics:
+        sessions = [
+            s
+            for s in sessions
+            if not (metrics.get(s.get("id")) or {}).get("member_only")
+        ]
+
     # "New since your last view": flag sessions whose latest activity is newer than
     # the high-water mark from the previous load, then advance the mark to the
     # newest activity actually shown (NOT to now) — so refreshing while waiting for

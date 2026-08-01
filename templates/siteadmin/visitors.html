@@ -317,7 +317,8 @@
         film_rated:1, reached_10_films:1,                         // Films Logged
         q_foreign:1, q_decade:1, q_focus:1, pairing_answered:1,   // Questions Answered
         pairing_submit:1, pairing_results:1,                      // Recommendations Presented
-        signed_up:1, signup_google:1, signup_apple:1              // Sign Up Executed
+        signed_up:1, signup_google:1, signup_apple:1,             // Sign Up Executed
+        member_view:1                                             // internal auth marker
       };
       var others = Object.keys(c).filter(function(k){ return !used[k]; }).sort();
       var othersHtml = others.length

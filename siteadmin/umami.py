@@ -113,8 +113,8 @@ def session_metrics(range_key=DEFAULT_RANGE):
 
     wid = (settings.UMAMI_WEBSITE_ID or "").strip()
     start, end = _range_ms(range_key)
-    # sid -> {visitId -> {"min","max","signup"}, "converted"}
-    sess = defaultdict(lambda: {"visits": {}, "converted": False})
+    # sid -> {visitId -> {"min","max","signup"}, "converted", "member"}
+    sess = defaultdict(lambda: {"visits": {}, "converted": False, "member": False})
     page = 1
     while True:
         payload = _get(
@@ -132,10 +132,13 @@ def session_metrics(range_key=DEFAULT_RANGE):
                 v["min"] = ts
             if ts > v["max"]:
                 v["max"] = ts
-            if r.get("eventName") == "signed_up":
+            name = r.get("eventName")
+            if name == "signed_up":
                 s["converted"] = True
                 if v["signup"] is None or ts < v["signup"]:
                     v["signup"] = ts
+            elif name == "member_view":
+                s["member"] = True
         if len(rows) < _PAGE_SIZE or page >= _MAX_EVENT_PAGES:
             break
         page += 1
@@ -150,7 +153,13 @@ def session_metrics(range_key=DEFAULT_RANGE):
             a, b = _iso_dt(v["min"]), _iso_dt(end_ts)
             if a and b:
                 secs = max(0, int((b - a).total_seconds()))
-        out[sid] = {"last_visit_seconds": secs, "converted": s["converted"]}
+        out[sid] = {
+            "last_visit_seconds": secs,
+            "converted": s["converted"],
+            # pure logged-in session (was a member throughout, never signed up here)
+            # → excluded from Visitors; a signup session keeps its signed_up event.
+            "member_only": s["member"] and not s["converted"],
+        }
     return out
 
 

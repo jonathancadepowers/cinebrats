@@ -71,6 +71,12 @@ class TestFunnelEventsWired:
         # every guest rating emits film_rated (guest-mode module, on /canon too)
         assert "film_rated" in client.get("/canon/").content.decode()
 
+    def test_member_view_marker_authed_only(self, member_client, client):
+        # logged-in pages emit member_view (lets Visitors drop pure-member sessions)
+        assert "member_view" in member_client.get(reverse("canon")).content.decode()
+        # anonymous pages do not
+        assert "member_view" not in client.get(reverse("canon")).content.decode()
+
     def test_signed_up_armed_for_recent_signup(self, client):
         # a just-created account (date_joined ~ now) arms the conversion event
         u = get_user_model().objects.create_user(email="fresh2@x.test", password="x")

@@ -436,6 +436,21 @@
     })();
   </script>
   <script>
+    // Mark this session as logged-in (once per tab) so /admin -> Visitors can drop
+    // pure-member sessions while keeping guest + signup (converting) sessions.
+    (function(){
+      try { if (sessionStorage.getItem('cb_mv') === '1') return; } catch (e) {}
+      var n = 0;
+      (function go(){
+        if (window.umami && window.umami.track){
+          try { window.umami.track('member_view'); sessionStorage.setItem('cb_mv', '1'); } catch (e) {}
+          return;
+        }
+        if (n++ < 50) setTimeout(go, 100);
+      })();
+    })();
+  </script>
+  <script>
     // Post-sign-in flush: if this browser has guest-mode ratings/goals saved from
     // before the user signed in, save them to the account once, then clear. The
     // one-time "Welcome to CineBrats!" toast is server-rendered for every fresh
