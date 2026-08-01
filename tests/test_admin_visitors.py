@@ -218,13 +218,24 @@ class TestSessionActivityParsing:
                 "eventType": 2,
                 "eventName": "signup_click",
             },
-            {"createdAt": "2026-08-01T10:01:30Z", "eventType": 1, "urlPath": "/canon/"},
-            {"createdAt": "2026-08-01T10:01:00Z", "eventType": 1, "urlPath": "/"},
+            {
+                "createdAt": "2026-08-01T10:01:30Z",
+                "eventType": 1,
+                "urlPath": "/canon/",
+                "referrerDomain": "t.co",
+            },
+            {
+                "createdAt": "2026-08-01T10:01:00Z",
+                "eventType": 1,
+                "urlPath": "/",
+                "referrerDomain": "google.com",
+            },
             {
                 "createdAt": "2026-08-01T10:00:30Z",
                 "eventType": 1,
                 "urlPath": "/",
-            },  # dup
+                "referrerDomain": "google.com",
+            },  # dup page + dup referrer
         ]
         from siteadmin import umami
 
@@ -232,6 +243,7 @@ class TestSessionActivityParsing:
             out = umami.session_activity(SID, "72h")
         assert out["pages"] == ["/", "/canon/"]  # oldest-first, de-duped
         assert out["events"] == ["signup_click"]
+        assert out["referrers"] == ["google.com", "t.co"]  # first-seen order, de-duped
 
 
 @pytest.mark.django_db

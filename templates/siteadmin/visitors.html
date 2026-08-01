@@ -287,7 +287,7 @@
           (j && j.error ? ': ' + esc(j.error) : '') + '</span>';
         return;
       }
-      var pages = j.pages || [], events = j.events || [];
+      var pages = j.pages || [], events = j.events || [], referrers = j.referrers || [];
       var c = {};
       events.forEach(function(e){ c[e] = (c[e] || 0) + 1; });
 
@@ -327,12 +327,17 @@
         ? chips(pages, function(p){ return esc(p); })
         : '<div class="text-secondary small">None.</div>';
 
+      var refHtml = referrers.length
+        ? chips(referrers, function(r){ return esc(r); })
+        : '<div class="text-secondary small">Direct / none.</div>';
+
       cell.innerHTML =
         '<div class="v-detailbox">' +
           path +
           '<div class="row g-4 mt-1">' +
-            '<div class="col-md-6"><div class="wf-heading">Other events:</div>' + othersHtml + '</div>' +
-            '<div class="col-md-6"><div class="wf-heading">Pages visited:</div>' + pagesHtml + '</div>' +
+            '<div class="col-md-4"><div class="wf-heading">Other events:</div>' + othersHtml + '</div>' +
+            '<div class="col-md-4"><div class="wf-heading">Pages visited:</div>' + pagesHtml + '</div>' +
+            '<div class="col-md-4"><div class="wf-heading">Came from:</div>' + refHtml + '</div>' +
           '</div>' +
         '</div>';
     }

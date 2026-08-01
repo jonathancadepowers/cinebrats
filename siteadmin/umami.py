@@ -156,8 +156,8 @@ def session_metrics(range_key=DEFAULT_RANGE):
 
 def session_activity(session_id, range_key=DEFAULT_RANGE):
     """One session's activity timeline (pageviews + named events), oldest-first,
-    plus the distinct pages it visited (in first-seen order). Returns
-    ``{"pages": [...], "events": [...], "activity": [...]}``."""
+    plus the distinct pages it visited and referrer domains it arrived from (both in
+    first-seen order). Returns ``{"pages", "events", "referrers", "activity"}``."""
     wid = (settings.UMAMI_WEBSITE_ID or "").strip()
     start, end = _range_ms(range_key)
     raw = _get(
@@ -166,6 +166,7 @@ def session_activity(session_id, range_key=DEFAULT_RANGE):
     # API returns newest-first; present the visitor's journey oldest-first.
     activity = sorted(raw or [], key=lambda a: a.get("createdAt") or "")
     pages, seen = [], set()
+    referrers, seen_ref = [], set()
     events = []
     for a in activity:
         # eventType 1 = pageview, 2 = custom event (Umami convention).
@@ -176,4 +177,14 @@ def session_activity(session_id, range_key=DEFAULT_RANGE):
         name = a.get("eventName")
         if a.get("eventType") == 2 and name:
             events.append(name)
-    return {"pages": pages, "events": events, "activity": activity}
+        # where they came from (external referrer domains; blank = direct/none)
+        ref = (a.get("referrerDomain") or "").strip()
+        if ref and ref != wid and ref not in seen_ref:
+            seen_ref.add(ref)
+            referrers.append(ref)
+    return {
+        "pages": pages,
+        "events": events,
+        "referrers": referrers,
+        "activity": activity,
+    }
