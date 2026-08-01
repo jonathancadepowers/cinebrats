@@ -29,6 +29,10 @@
     .wf-arrow{display:flex;align-items:center;color:var(--bs-secondary-color)}
     .wf-heading{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--bs-secondary-color);margin-bottom:.4rem}
     @media (max-width:640px){ .wf-arrow{display:none} }
+    /* deterministic per-session avatar (icon + color seeded from the session id) */
+    .v-av{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;
+      border-radius:50%;color:#fff;font-size:.9rem;flex:0 0 auto}
+    .v-chev{color:var(--bs-secondary-color);font-size:.8rem}
   </style>
 
   <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -55,8 +59,9 @@
     <table class="table table-sm align-middle">
       <thead>
         <tr class="text-secondary small">
-          <th>Last active</th><th>First seen</th><th>Device</th>
-          <th>Location</th><th class="text-end">Views</th><th class="text-end">Events</th>
+          <th>Visitor</th><th class="text-center">First time?</th><th>Last visit</th>
+          <th>Device</th><th>Location</th><th class="text-center">Converted?</th>
+          <th class="text-end">Events</th><th class="text-end">Pages</th><th>Time spent</th>
         </tr>
       </thead>
       <tbody data-rows></tbody>
@@ -87,13 +92,50 @@
     var empty = $('[data-empty]'), summary = $('[data-summary]');
 
     function esc(s){ var d=document.createElement('div'); d.textContent = s==null?'':String(s); return d.innerHTML; }
-    function fmt(ts){ if(!ts) return '—'; try { return new Date(ts).toLocaleString(); } catch(e){ return ts; } }
     function loc(s){
       var parts = [s.city, s.region, s.country].filter(Boolean);
       return parts.length ? parts.join(', ') : '—';
     }
-    function device(s){
-      return [s.browser, s.os, s.device].filter(Boolean).join(' · ') || '—';
+    function device(s){ return (s.device === 'mobile' || s.device === 'tablet') ? 'Mobile' : 'Desktop'; }
+
+    // "Aug 1, 2pm" / "Aug 4, 2:30pm" — browser-local, minutes only when not on the hour.
+    function lastVisit(ts){
+      if (!ts) return '—';
+      var d = new Date(ts);
+      var mon = d.toLocaleString('en-US', { month: 'short' });
+      var h = d.getHours(), m = d.getMinutes();
+      var ap = h < 12 ? 'am' : 'pm', h12 = h % 12 || 12;
+      var t = m ? (h12 + ':' + (m < 10 ? '0' + m : m) + ap) : (h12 + ap);
+      return mon + ' ' + d.getDate() + ', ' + t;
+    }
+    // Coarse, friendly session length from first→last activity.
+    function timeSpent(s){
+      var ms = new Date(s.lastAt) - new Date(s.firstAt);
+      var mins = Math.round((ms > 0 ? ms : 0) / 60000);
+      if (mins < 1) return 'Less than a minute';
+      if (mins === 1) return 'About a minute';
+      if (mins < 60) return 'About ' + mins + ' mins';
+      var hrs = Math.round(mins / 60);
+      return hrs === 1 ? 'About an hour' : 'About ' + hrs + ' hours';
+    }
+    var check = '<i class="bi bi-check-lg"></i>';
+
+    // Deterministic avatar (icon + color) from the session id — near-zero overlap
+    // (40 icons × 8 colors). Not identity, just a stable visual handle per session.
+    var AV_ICONS = ['star-fill','heart-fill','moon-stars-fill','sun-fill','lightning-charge-fill',
+      'gem','flower1','tree-fill','bug-fill','cpu-fill','rocket-takeoff-fill','camera-fill',
+      'music-note-beamed','controller','palette-fill','trophy-fill','balloon-fill','cup-hot-fill',
+      'dice-5-fill','robot','fire','umbrella-fill','bell-fill','flag-fill','gift-fill','key-fill',
+      'lightbulb-fill','compass-fill','globe-americas','puzzle-fill','snow2','egg-fried',
+      'emoji-sunglasses-fill','emoji-smile-fill','cloud-fill','diamond-fill','hexagon-fill',
+      'suit-heart-fill','pin-angle-fill','magic'];
+    var AV_COLORS = ['#4c72b0','#dd8452','#55a868','#c44e52','#8172b3','#937860','#da8bc3','#4d9aa0'];
+    function avatar(id){
+      var h = 5381; id = String(id);
+      for (var i = 0; i < id.length; i++) h = ((h << 5) + h + id.charCodeAt(i)) >>> 0;
+      var icon = AV_ICONS[h % AV_ICONS.length];
+      var color = AV_COLORS[Math.floor(h / AV_ICONS.length) % AV_COLORS.length];
+      return '<span class="v-av" style="background:' + color + '"><i class="bi bi-' + icon + '"></i></span>';
     }
 
     // Show/hide helpers. Bootstrap's .d-flex/.d-none are both display:…!important,
@@ -114,15 +156,20 @@
       if (page > pages) page = pages;
       var slice = sessions.slice((page-1)*PER_PAGE, page*PER_PAGE);
       rows.innerHTML = slice.map(function(s){
+        var firstTime = (s.visits == null || s.visits <= 1);
         return '<tr class="v-row" data-sid="' + esc(s.id) + '" style="cursor:pointer">' +
-          '<td><i class="bi bi-chevron-right small text-secondary" data-chev></i> ' + fmt(s.lastAt) + '</td>' +
-          '<td class="text-secondary">' + fmt(s.firstAt) + '</td>' +
+          '<td><span class="d-inline-flex align-items-center gap-2">' +
+            '<i class="bi bi-chevron-right v-chev" data-chev></i>' + avatar(s.id) + '</span></td>' +
+          '<td class="text-center">' + (firstTime ? check : '') + '</td>' +
+          '<td>' + esc(lastVisit(s.lastAt)) + '</td>' +
           '<td>' + esc(device(s)) + '</td>' +
           '<td>' + esc(loc(s)) + '</td>' +
-          '<td class="text-end">' + esc(s.views != null ? s.views : '—') + '</td>' +
-          '<td class="text-end">' + esc(s.events != null ? s.events : '—') + '</td>' +
+          '<td class="text-center text-success">' + (s.converted ? check : '') + '</td>' +
+          '<td class="text-end">' + esc(s.events != null ? s.events : 0) + '</td>' +
+          '<td class="text-end">' + esc(s.views != null ? s.views : 0) + '</td>' +
+          '<td>' + esc(timeSpent(s)) + '</td>' +
         '</tr>' +
-        '<tr class="v-detail d-none" data-detail="' + esc(s.id) + '"><td colspan="6" class="bg-body-tertiary p-3">' +
+        '<tr class="v-detail d-none" data-detail="' + esc(s.id) + '"><td colspan="9" class="bg-body-tertiary p-3">' +
           '<span class="text-secondary small">Loading…</span></td></tr>';
       }).join('');
       blockShow(tableWrap, total > 0);
@@ -227,9 +274,9 @@
       var chev = tr.querySelector('[data-chev]');
       if (!detail) return;
       var open = !detail.classList.contains('d-none');
-      if (open){ detail.classList.add('d-none'); if (chev) chev.className = 'bi bi-chevron-right small text-secondary'; return; }
+      if (open){ detail.classList.add('d-none'); if (chev) chev.className = 'bi bi-chevron-right v-chev'; return; }
       detail.classList.remove('d-none');
-      if (chev) chev.className = 'bi bi-chevron-down small text-secondary';
+      if (chev) chev.className = 'bi bi-chevron-down v-chev';
       if (detail.getAttribute('data-loaded')) return;  // already fetched
       detail.setAttribute('data-loaded', '1');
       var cell = detail.querySelector('td');

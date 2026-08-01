@@ -168,6 +168,14 @@ def analytics_visitors_data(request):
         sessions, truncated = umami.list_sessions(range_key)
     except umami.UmamiError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=200)
+    # Flag conversions (sessions that fired signed_up) — best-effort; a hiccup here
+    # must not blank the whole list.
+    try:
+        converted = umami.converted_session_ids(range_key)
+    except umami.UmamiError:
+        converted = set()
+    for s in sessions:
+        s["converted"] = s.get("id") in converted
     return JsonResponse(
         {
             "ok": True,

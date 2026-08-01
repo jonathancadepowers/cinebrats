@@ -36,6 +36,24 @@ class TestVisitorsPage:
         assert "Other events" in body
         assert "Pages visited" in body
 
+    def test_page_has_the_new_columns(self, staff_client):
+        with patch("siteadmin.umami.is_configured", return_value=True):
+            body = staff_client.get(
+                reverse("siteadmin:analytics_visitors")
+            ).content.decode()
+        for col in (
+            "Visitor",
+            "First time?",
+            "Last visit",
+            "Device",
+            "Location",
+            "Converted?",
+            "Events",
+            "Pages",
+            "Time spent",
+        ):
+            assert col in body, col
+
     def test_page_shows_not_configured_state(self, staff_client):
         with patch("siteadmin.umami.is_configured", return_value=False):
             body = staff_client.get(
@@ -55,7 +73,7 @@ class TestVisitorsPage:
 class TestVisitorsData:
     URL = "analytics_visitors_data"
 
-    def test_returns_sessions_newest_first(self, staff_client):
+    def test_returns_sessions_newest_first_with_converted_flag(self, staff_client):
         rows = [
             {"id": "a", "lastAt": "2026-08-01T10:00:00Z", "views": 3, "events": 1},
             {"id": "b", "lastAt": "2026-08-01T09:00:00Z", "views": 1, "events": 0},
@@ -63,20 +81,36 @@ class TestVisitorsData:
         with (
             patch("siteadmin.umami.is_configured", return_value=True),
             patch("siteadmin.umami.list_sessions", return_value=(rows, False)) as m,
+            patch("siteadmin.umami.converted_session_ids", return_value={"a"}),
         ):
             r = staff_client.get(reverse(f"siteadmin:{self.URL}") + "?range=week")
         assert r.status_code == 200
         j = r.json()
-        assert j["ok"] is True
-        assert j["range"] == "week"
-        assert j["count"] == 2
+        assert j["ok"] is True and j["range"] == "week" and j["count"] == 2
         assert [s["id"] for s in j["sessions"]] == ["a", "b"]
+        # the signed_up session is flagged converted; the other isn't
+        assert j["sessions"][0]["converted"] is True
+        assert j["sessions"][1]["converted"] is False
         m.assert_called_once_with("week")
+
+    def test_converted_lookup_failure_degrades_to_no_conversions(self, staff_client):
+        from siteadmin.umami import UmamiError
+
+        rows = [{"id": "a", "lastAt": "2026-08-01T10:00:00Z", "views": 1, "events": 1}]
+        with (
+            patch("siteadmin.umami.is_configured", return_value=True),
+            patch("siteadmin.umami.list_sessions", return_value=(rows, False)),
+            patch("siteadmin.umami.converted_session_ids", side_effect=UmamiError("x")),
+        ):
+            r = staff_client.get(reverse(f"siteadmin:{self.URL}"))
+        assert r.status_code == 200  # the list still renders
+        assert r.json()["sessions"][0]["converted"] is False
 
     def test_bad_range_falls_back_to_default(self, staff_client):
         with (
             patch("siteadmin.umami.is_configured", return_value=True),
             patch("siteadmin.umami.list_sessions", return_value=([], False)) as m,
+            patch("siteadmin.umami.converted_session_ids", return_value=set()),
         ):
             staff_client.get(reverse(f"siteadmin:{self.URL}") + "?range=bogus")
         m.assert_called_once_with("72h")  # coerced to DEFAULT_RANGE

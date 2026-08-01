@@ -91,6 +91,27 @@ def list_sessions(range_key=DEFAULT_RANGE):
     return out, truncated
 
 
+def converted_session_ids(range_key=DEFAULT_RANGE):
+    """The set of session ids that fired the `signed_up` event in the window — the
+    conversions. One filtered call (signups are rare), paged for safety."""
+    wid = (settings.UMAMI_WEBSITE_ID or "").strip()
+    start, end = _range_ms(range_key)
+    ids, page = set(), 1
+    while True:
+        payload = _get(
+            f"/websites/{wid}/events?startAt={start}&endAt={end}"
+            f"&event=signed_up&page={page}&pageSize={_PAGE_SIZE}"
+        )
+        rows = payload.get("data") or []
+        for r in rows:
+            if r.get("sessionId"):
+                ids.add(r["sessionId"])
+        if len(rows) < _PAGE_SIZE or page >= 50:
+            break
+        page += 1
+    return ids
+
+
 def session_activity(session_id, range_key=DEFAULT_RANGE):
     """One session's activity timeline (pageviews + named events), oldest-first,
     plus the distinct pages it visited (in first-seen order). Returns
