@@ -36,4 +36,12 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
             user.is_staff = False
             user.is_superuser = False
             user.save(update_fields=["is_staff", "is_superuser"])
+        # Arm the signed_up conversion event (see catalog.context_processors +
+        # base.html). save_user runs only when a NEW social account is created, so
+        # this is a reliable hook independent of the user_signed_up signal's timing.
+        try:
+            if request is not None and hasattr(request, "session"):
+                request.session["cb_signed_up"] = True
+        except Exception:  # noqa: S110 - never let analytics wiring break signup
+            pass
         return user

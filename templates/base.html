@@ -403,16 +403,27 @@
   {% if just_signed_up %}<script>try{localStorage.setItem('cb_track_signed_up','1');}catch(e){}</script>{% endif %}
   <script>
     // Fire the signed_up conversion once the deferred tracker is ready. Driven by a
-    // localStorage flag (set above on the first post-signup render) so it survives
-    // the /canon reload the guest-import flush does for paired sign-ups — the inline
-    // approach lost the event to that reload. Fires once, then clears the flag.
+    // localStorage flag (armed on the first post-signup render) so it survives the
+    // /canon reload the guest-import flush does for paired sign-ups. Crucially we
+    // clear the flag only AFTER the send resolves — the paired reload can abort the
+    // in-flight request mid-send, and clearing early lost the event every time. If
+    // the send is aborted, the flag persists and the reloaded page (which does NOT
+    // reload again) retries and completes it.
     (function(){
       var KEY = 'cb_track_signed_up', n = 0;
+      function clear(){ try { localStorage.removeItem(KEY); } catch (e) {} }
       try { if (localStorage.getItem(KEY) !== '1') return; } catch (e) { return; }
       (function go(){
-        if (window.umami && window.cbTrack){ cbTrack('signed_up'); try { localStorage.removeItem(KEY); } catch (e) {} return; }
-        if (n++ < 50) setTimeout(go, 100);              // up to ~5s for the tracker
-        else { try { localStorage.removeItem(KEY); } catch (e) {} }  // give up cleanly
+        if (window.umami && window.umami.track){
+          try {
+            var p = window.umami.track('signed_up');
+            if (p && typeof p.then === 'function') p.then(clear, function(){});
+            else setTimeout(clear, 1500);   // no promise → clear late so a reload this tick keeps it
+          } catch (e) {}
+          return;
+        }
+        if (n++ < 50) setTimeout(go, 100);   // up to ~5s for the deferred tracker
+        else clear();                        // give up cleanly
       })();
     })();
   </script>

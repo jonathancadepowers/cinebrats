@@ -89,7 +89,7 @@ class TestFunnelEventsWired:
         # the firing poller is always present, but it only fires when the flag was armed
         body = member_client.get(reverse("canon")).content.decode()
         assert "localStorage.setItem('cb_track_signed_up','1')" not in body
-        assert "cbTrack('signed_up')" in body  # the (idle) poller is always shipped
+        assert "umami.track('signed_up')" in body  # the (idle) poller is always shipped
 
     def test_signup_signal_sets_session_flag(self, rf):
         from django.contrib.sessions.backends.db import SessionStore
