@@ -1178,6 +1178,24 @@ def account_settings(request):
                 request,
                 "Goals enabled." if user.goals_enabled else "Goals disabled.",
             )
+        elif which == "taste":
+            from catalog.taste import COLLECTION_TYPES, FOREIGN_CHOICES, decade_labels
+
+            foreign = request.POST.get("taste_foreign", "").strip()
+            user.taste_foreign = foreign if foreign in FOREIGN_CHOICES else ""
+            decade = request.POST.get("taste_oldest_decade", "").strip()
+            labels, _ = decade_labels()
+            user.taste_oldest_decade = decade if decade in labels else ""
+            types = request.POST.getlist("taste_collection_types")
+            user.taste_collection_types = [t for t in types if t in COLLECTION_TYPES]
+            user.save(
+                update_fields=[
+                    "taste_foreign",
+                    "taste_oldest_decade",
+                    "taste_collection_types",
+                ]
+            )
+            messages.success(request, "Taste preferences updated.")
         return redirect("account_settings")
 
     connected = {sa.provider: sa for sa in SocialAccount.objects.filter(user=user)}
@@ -1225,7 +1243,10 @@ def account_settings(request):
             {"question_id": "", "type": "", "text": "", "tmdb_id": "", "film_title": ""}
         )
 
+    from catalog.taste import COLLECTION_TYPES, FOREIGN_CHOICES, decade_labels
     from tracking.registry import groups_for
+
+    decade_opts, _ = decade_labels()
 
     return render(
         request,
@@ -1251,5 +1272,16 @@ def account_settings(request):
             "tracking_groups": groups_for(user),
             # Scoring Simulator: read-only "what-if" figures (never persisted).
             "simulator": simulator_data(user),
+            # Taste answers (the /logger2 onboarding trio) — shown + editable here.
+            "taste_foreign_choices": FOREIGN_CHOICES,
+            "taste_decade_options": decade_opts,
+            "taste_collection_types_all": COLLECTION_TYPES,
+            "taste": {
+                "foreign": user.taste_foreign,
+                "oldest_decade": user.taste_oldest_decade,
+                "collection_types": user.taste_collection_types or [],
+            },
+            # AI features rate limit: when they can next use one (None = now).
+            "ai_next_available": user.ai_next_available_at(),
         },
     )

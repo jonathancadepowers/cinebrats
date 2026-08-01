@@ -30,6 +30,9 @@
 <script>
   (function(){
     var el = document.querySelector('[data-onb-toast]'); if (!el) return;
+    // A taste-pairing sign-up is mid-handoff (about to import goals + reload to
+    // /canon with its own welcome toast) — don't flash the generic onboarding toast.
+    try { if (localStorage.getItem('cb_pair_welcome') === '1') return; } catch (e) {}
     requestAnimationFrame(function(){ el.classList.add('is-on'); });
     var x = el.querySelector('[data-onb-dismiss]');
     if (x) x.addEventListener('click', function(){

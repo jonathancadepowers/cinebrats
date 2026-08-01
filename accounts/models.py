@@ -182,6 +182,39 @@ class User(AbstractUser):
     # (with onboarding_state → 5) when they tap "Get Started" in that modal.
     mobile_welcome_pending = models.BooleanField(default=False)
 
+    # --- AI features (rate-limited) --------------------------------------------
+    # Last time this user consumed an AI feature (e.g. goal recommendation). Drives
+    # the per-user rate limit — the allowance-per-24h is the `ai_uses_per_day`
+    # Setting. UTC (see the project time rule). Null = never used.
+    last_ai_use_at = models.DateTimeField(null=True, blank=True)
+
+    # --- Taste answers (the /logger2 onboarding three questions) ----------------
+    # Persisted so members can review/edit them and so future AI features can reuse
+    # them. Free-text (not choices) so the option sets can evolve without migrations.
+    taste_foreign = models.CharField(max_length=20, blank=True, default="")
+    taste_oldest_decade = models.CharField(max_length=12, blank=True, default="")
+    # The multi-select "Collection types" preference — a list of labels.
+    taste_collection_types = models.JSONField(default=list, blank=True)
+
+    def ai_next_available_at(self):
+        """When this user may next use an AI feature, or ``None`` if available now.
+        Allowance is the ``ai_uses_per_day`` Setting; with a single last-used
+        timestamp we enforce it as an evenly-spaced cooldown of 24h / N."""
+        if not self.last_ai_use_at:
+            return None
+        from ops.models import Setting
+
+        try:
+            per_day = int(Setting.get("ai_uses_per_day", "1") or 1)
+        except (TypeError, ValueError):
+            per_day = 1
+        per_day = max(1, per_day)
+        nxt = self.last_ai_use_at + timezone.timedelta(hours=24) / per_day
+        return nxt if nxt > timezone.now() else None
+
+    def ai_available(self):
+        return self.ai_next_available_at() is None
+
     @property
     def age_decade(self):
         """A coarse, privacy-preserving age label like ``"40s"`` derived from

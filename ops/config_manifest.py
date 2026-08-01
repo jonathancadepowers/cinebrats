@@ -39,7 +39,7 @@ REQUIRED_PROMPTS = (
     "lists_manual_curation",
     "lists_manual_synthesis",
     "campaign_validation",
-    "guest_pairing",
+    "collection_pairing",
 )
 
 # Settings the app reads with a hard dependency (seeded by campaigns/scoring
@@ -49,6 +49,8 @@ REQUIRED_SETTINGS = (
     "campaign_voting_window_days",
     "campaign_max_active_per_collection",
     "campaign_max_active_per_user",
+    "ai_uses_per_day",
+    "ai_goal_rec_seen_cap",
 )
 
 # Settings the app reads but that degrade gracefully to a code-level fallback, so

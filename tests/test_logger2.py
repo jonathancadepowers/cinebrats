@@ -7,8 +7,20 @@ from unittest.mock import patch
 import pytest
 from cryptography.fernet import Fernet
 
-from ai.pairing import PairingError, _parse_picks, pair_collections
-from tests.factories import CollectionFactory, FilmFactory, LensFactory
+from ai.pairing import (
+    PairingError,
+    _parse_picks,
+    pair_collections,
+    recommend_goal_for_user,
+)
+from tests.factories import (
+    CollectionFactory,
+    CollectionFilmFactory,
+    FilmFactory,
+    LensFactory,
+    UserFactory,
+    UserFilmFactory,
+)
 
 
 @pytest.mark.django_db
@@ -16,19 +28,39 @@ class TestLogger2Page:
     def test_renders_for_guest_with_pairing_ui(self, client):
         body = client.get("/logger2/").content.decode()
         assert body.count("</html>")  # rendered
-        assert "learns your taste in film" in body  # the value prop
+        assert "deep corners of essential cinema" in body  # the value prop
         assert "data-l2-modal" in body  # the pairing modal
         assert "data-l2-prog" in body  # the progress bar
         assert "/logger2/pair/" in body  # wired to the endpoint
         # the /logger canon-nudge is intentionally NOT on /logger2
         assert "data-canon-nudge" not in body
+        # regression: no leaked Django comment (a multi-line {# #} renders as
+        # literal text — must stay single-line)
+        assert "{#" not in body
+        assert "canon-nudge toast is intentionally omitted" not in body
+        # the persistent guest toast is suppressed here (the hero does that job)
+        assert "data-guest-toast" not in body
+
+    def test_guest_toast_still_shows_on_old_logger(self, client):
+        # only /logger2 suppresses the toast; the homepage/Logger keep it
+        assert "data-guest-toast" in client.get("/logger/").content.decode()
+
+    def test_defaults_to_21st_century_with_filter_and_refresh(self, client):
+        col = CollectionFactory(name="Greatest Films of the 21st Century")
+        body = client.get("/logger2/").content.decode()
+        assert "data-lg-filter" in body  # the ported /logger custom dropdown
+        assert "data-l2-refresh" in body  # the swap-all-10 refresh button
+        # the 21st-century list is the pre-selected default (always, not cookie-gated):
+        # shown as the dropdown's current label + the selected menu option
+        assert f"data-dd-label>{col.name}</span>" in body
+        assert f'aria-selected="true" data-dd-opt="{col.id}"' in body
 
     def test_existing_logger_untouched(self, client):
         # the homepage / and /logger keep the old flow (no pairing UI)
         for path in ("/", "/logger/"):
             body = client.get(path).content.decode()
             assert "data-l2-modal" not in body
-            assert "learns your taste in film" not in body
+            assert "deep corners of essential cinema" not in body
 
 
 @pytest.mark.django_db
@@ -113,6 +145,20 @@ class TestPairParsing:
     def test_parse_garbage_returns_empty(self):
         assert _parse_picks("no json here", [], 2) == []
 
+    def test_parse_tolerates_name_key_bracketed_lens_and_bare_array(self):
+        lens = LensFactory(slug="movements", name="Movements")
+        a = CollectionFactory(lens=lens, name="French New Wave")
+        b = CollectionFactory(lens=lens, name="Elevated Horror")
+        # a bare [...] array, a "name" key instead of "collection", and a trailing
+        # "[Lens]" annotation the model sometimes echoes back — all must resolve
+        text = (
+            '[{"name":"French New Wave","reason":"a"},'
+            '{"name":"Elevated Horror [Movements]","why":"b"}]'
+        )
+        picks = _parse_picks(text, [a, b], limit=2)
+        assert [p["name"] for p in picks] == ["French New Wave", "Elevated Horror"]
+        assert picks[1]["reason"] == "b"  # falls back to the "why" key
+
 
 @pytest.mark.django_db
 class TestPairService:
@@ -126,7 +172,7 @@ class TestPairService:
 
     def test_happy_path(self, settings):
         settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
-        self._wire_llm_key()  # guest_pairing prompt seeded + wired to anthropic by migration
+        self._wire_llm_key()  # collection_pairing prompt seeded + wired to anthropic by migration
         lens = LensFactory(slug="movements", name="Movements")
         col = CollectionFactory(lens=lens, name="French New Wave")
         CollectionFactory(lens=lens, name="Mumblecore")
@@ -140,10 +186,28 @@ class TestPairService:
         with patch("ai.pairing.call_and_log", return_value=reply) as m:
             picks = pair_collections(ratings, {"foreign": "Love them"}, limit=2)
         assert m.called
-        assert len(picks) == 1
-        assert picks[0]["name"] == "French New Wave"
+        # the model returned one usable pick; the service pads to exactly `limit`
+        assert len(picks) == 2
+        assert picks[0]["name"] == "French New Wave"  # the real pick comes first
         assert picks[0]["slug"] == col.slug
         assert "Breathless" in picks[0]["reason"]
+        # every pick carries the film count + points-to-finish figures
+        assert "films" in picks[0] and "points" in picks[0]
+
+    def test_pads_to_limit_when_model_returns_too_few(self, settings):
+        settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
+        self._wire_llm_key()
+        lens = LensFactory(slug="movements", name="Movements")
+        for name in ("French New Wave", "Mumblecore", "New Hollywood", "Dogme 95"):
+            CollectionFactory(lens=lens, name=name)
+        f = FilmFactory(title="Breathless")
+        # model returns a single pick, but we always want three
+        reply = ('{"picks":[{"collection":"French New Wave","reason":"x"}]}', {})
+        with patch("ai.pairing.call_and_log", return_value=reply):
+            picks = pair_collections({str(f.id): 0.9}, {}, limit=3)
+        assert len(picks) == 3
+        assert picks[0]["name"] == "French New Wave"
+        assert len({p["slug"] for p in picks}) == 3  # distinct
 
     def test_no_api_key_raises(self):
         # anthropic LLM seeded with a blank key → PairingError, no LLM call
@@ -152,3 +216,77 @@ class TestPairService:
         with patch("ai.pairing.call_and_log") as m, pytest.raises(PairingError):
             pair_collections({str(f.id): 0.8}, {}, limit=2)
         assert not m.called
+
+
+@pytest.mark.django_db
+class TestRecommendGoalForUser:
+    def test_excludes_mostly_seen_collections(self, settings):
+        settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
+        from ai.models import LLM
+        from scoring.models import CanonVersion
+
+        llm = LLM.objects.get(platform="anthropic")
+        llm.api_key = "sk-test"
+        llm.save()
+        lens = LensFactory(slug="movements", name="Movements")
+        seen_col = CollectionFactory(lens=lens, name="Already Seen")
+        fresh_col = CollectionFactory(lens=lens, name="Fresh One")
+        user = UserFactory()
+        # seen_col: 2 films, both seen (100% ≥ cap) → filtered out;
+        # fresh_col: 2 films, none seen → eligible.
+        for _ in range(2):
+            f = FilmFactory()
+            CollectionFilmFactory(collection=seen_col, film=f)
+            UserFilmFactory(user=user, film=f, rating=0.8)
+        for _ in range(2):
+            CollectionFilmFactory(collection=fresh_col, film=FilmFactory())
+        CanonVersion.bump()
+        reply = ('{"picks":[{"collection":"Fresh One","reason":"y"}]}', {})
+        with patch("ai.pairing.call_and_log", return_value=reply) as m:
+            pick = recommend_goal_for_user(user)
+        # the mostly-seen collection never reached the model's catalog
+        prompt_text = m.call_args[0][2]
+        assert "Already Seen" not in prompt_text
+        assert "Fresh One" in prompt_text
+        assert pick["name"] == "Fresh One"
+
+
+@pytest.mark.django_db
+class TestRecommendGoalEndpoint:
+    URL = "/canon/recommend-goal/"
+
+    def test_requires_login(self, client):
+        assert client.post(self.URL).status_code in (302, 403)
+
+    def test_rate_limited_returns_429(self, client):
+        from django.utils import timezone
+
+        u = UserFactory(last_ai_use_at=timezone.now())
+        client.force_login(u)
+        r = client.post(self.URL)
+        assert r.status_code == 429
+        assert r.json()["error"] == "rate_limited"
+
+    def test_success_sets_goal_and_stamps_use(self, client):
+        from accounts.models import Goal
+
+        lens = LensFactory(slug="movements", name="Movements")
+        col = CollectionFactory(lens=lens, name="French New Wave")
+        u = UserFactory()
+        client.force_login(u)
+        pick = {
+            "id": col.id,
+            "name": col.name,
+            "slug": col.slug,
+            "lens": "Movements",
+            "reason": "x",
+            "films": 5,
+            "points": "9.00",
+        }
+        with patch("ai.pairing.recommend_goal_for_user", return_value=pick):
+            r = client.post(self.URL)
+        assert r.status_code == 200
+        assert r.json()["pick"]["name"] == "French New Wave"
+        assert Goal.objects.filter(user=u, collection=col).exists()
+        u.refresh_from_db()
+        assert u.last_ai_use_at is not None

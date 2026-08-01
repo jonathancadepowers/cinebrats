@@ -25,7 +25,14 @@ def _is_mobile(request):
 
 class AccountAdapter(DefaultAccountAdapter):
     def get_login_redirect_url(self, request):
-        """A user still in onboarding step 1 always lands on the Logger."""
+        """A user still in onboarding step 1 lands on the Logger — UNLESS an explicit
+        ``next`` was requested (e.g. the /logger2 taste-pairing sign-up, which sends
+        the new member to /canon to see their recommended goals)."""
+        from allauth.account.utils import get_next_redirect_url
+
+        nxt = get_next_redirect_url(request)
+        if nxt:
+            return nxt
         user = getattr(request, "user", None)
         if (
             getattr(user, "is_authenticated", False)

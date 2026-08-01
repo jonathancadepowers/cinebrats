@@ -1,133 +1,109 @@
 {% extends "base.html" %}
-{% load static %}
-{% block title %}Logger · CineBrats{% endblock %}
+{% load socialaccount %}
+{% block title %}Get Paired · CineBrats{% endblock %}
 
 {% block content %}
 <style>
-  /* ─────────────  Logger  ───────────── */
-  .logger{max-width:1180px;margin:0 auto;padding:clamp(.7rem,1.5vw,1.3rem) 0 4rem;
-    display:grid;gap:1.1rem;
-    grid-template-columns:minmax(0,2.35fr) minmax(0,1fr);
-    grid-template-areas:"pool info" "scale scale" "logged logged"}
-  @media (max-width:820px){.logger{grid-template-columns:minmax(0,1fr);
-    grid-template-areas:"pool" "info" "scale" "logged"}}
-
-  .lg-box{background:var(--panel);border:1px solid var(--faint);border-radius:12px;position:relative}
-
-  /* hero */
+  /* ── hero ── */
   .lg-hero{max-width:1180px;margin:0 auto;padding:0 0 .2rem}
-  .lg-hero__title{font-family:var(--serif);font-size:clamp(1.9rem,4vw,2.9rem);line-height:1.04;
-    letter-spacing:-.02em;color:var(--ink);margin:0}
+  .lg-hero__title{font-family:var(--serif);font-size:clamp(1.9rem,4vw,2.9rem);line-height:1.06;
+    letter-spacing:-.02em;color:var(--ink);margin:.2rem 0 0}
+  .l2-vp{max-width:none;margin:.7rem 0 0;font-family:var(--sans);font-size:1.02rem;line-height:1.5;color:var(--ink-2)}
+  .l2-vp b{color:var(--ink)}
+  /* ── progress toward the 10-film pairing milestone (always visible) ── */
+  /* spans the full middle container (the hero is already max-width:1180px) */
+  .l2-prog{max-width:none;margin:1.2rem 0 .2rem}
+  .l2-prog__bar{position:relative;height:32px;border-radius:16px;background:var(--faint);overflow:hidden;
+    transition:box-shadow .18s,transform .18s}
+  /* once 10 films are rated the whole bar becomes the button */
+  .l2-prog__bar.is-ready{cursor:pointer}
+  .l2-prog__bar.is-ready:hover,.l2-prog__bar.is-ready:focus-visible{outline:none;transform:translateY(-1px);
+    box-shadow:0 6px 18px rgba(158,27,27,.32)}
+  .l2-prog__fill{position:absolute;top:0;left:0;bottom:0;width:0;background:var(--accent);border-radius:16px;transition:width .5s cubic-bezier(.22,1,.36,1)}
+  /* the message rides centered inside the bar; two stacked copies give a clean fill-reveal */
+  .l2-prog__msg{position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:.62rem;letter-spacing:.09em;text-transform:uppercase;white-space:nowrap;
+    padding:0 1rem;pointer-events:none}
+  .l2-prog__msg--base{color:var(--ink-2)}
+  .l2-prog__msg--fill{color:#fff;clip-path:inset(0 calc(100% - var(--l2-fill,0%)) 0 0)}
+  @media (max-width:640px){ .l2-prog__msg{font-size:.54rem;letter-spacing:.05em;padding:0 .6rem} }
 
-  /* ── Section 1 · the pool of posters ── */
-  .lg-pool{grid-area:pool;padding:1.4rem 1.5rem;min-height:16.5rem;display:flex;flex-direction:column}
-  .lg-pool__head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 1.2rem}
-  .lg-pool__label{font-family:var(--mono);font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;
-    color:var(--ink-2);margin:0}
-  .lg-pool__refresh{appearance:none;-webkit-appearance:none;background:none;border:0;padding:.3rem;margin:-.3rem;
-    color:var(--ink-2);cursor:pointer;line-height:0;border-radius:6px;flex:0 0 auto;
-    transition:color .15s ease,background-color .15s ease}
-  .lg-pool__refresh:hover{color:var(--ink);background:rgba(0,0,0,.06)}
-  .lg-pool__refresh svg{width:1rem;height:1rem;display:block}
-  .lg-pool__refresh.is-busy{pointer-events:none}
-  .lg-pool__refresh.is-busy svg{animation:lgSpin .6s linear infinite}
-  @keyframes lgSpin{to{transform:rotate(360deg)}}
-  /* mobile-only drag hint above the posters (the idle info panel is hidden there) */
-  .lg-pool__help{display:none}
-  .lg-pool__row{display:flex;gap:1.05rem;width:100%;align-items:flex-start;flex:1 1 auto}
-  /* Slots are a FIXED width — one fifth of the row (5 posters + 4 × 1.05rem gaps)
-     — so posters stay the same size no matter how few films are in the deck; the
-     row left-aligns and the box height never changes. */
-  .lg-slot{flex:0 0 calc((100% - 4.2rem) / 5);max-width:calc((100% - 4.2rem) / 5);
-    min-width:0;display:flex;flex-direction:column;align-items:center;gap:.6rem}
-  .lg-slot--enter{animation:lgFade .55s ease both}
-  .lg-slot--leave{animation:lgLeave .34s ease both}
-  @keyframes lgFade{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
-  @keyframes lgLeave{from{opacity:1;transform:none}to{opacity:0;transform:translateY(8px) scale(.94)}}
-  .lg-card{width:100%;box-sizing:border-box;border-radius:7px;overflow:hidden;background:#d8d5cf;
-    box-shadow:0 4px 14px rgba(26,23,18,.16);cursor:grab;aspect-ratio:2/3;
-    touch-action:none;-webkit-user-select:none;user-select:none;
-    transition:transform .22s cubic-bezier(.34,1.3,.5,1),box-shadow .22s}
-  .lg-card:hover{transform:translateY(-6px);box-shadow:0 12px 26px rgba(26,23,18,.26)}
-  /* idle wiggle, triggered on random posters at random intervals via JS */
-  .lg-card.lg-wiggle{animation:lgWiggle .7s ease}
-  @keyframes lgWiggle{0%,100%{transform:rotate(0)}22%{transform:rotate(-1.5deg)}48%{transform:rotate(1.3deg)}74%{transform:rotate(-.7deg)}}
-  /* the vacated slot while its poster is being dragged — a faint dashed outline */
-  .lg-card.is-dragging{position:relative;cursor:grabbing;background:transparent;box-shadow:none;border:1.5px dashed rgba(26,23,18,.22)}
-  .lg-card.is-dragging:hover{transform:none;box-shadow:none}
-  .lg-card.is-dragging img{opacity:0}
-  .lg-card.is-dragging::after{content:"Drop Film on Scale";position:absolute;inset:0;display:flex;
-    align-items:center;justify-content:center;text-align:center;padding:0 .5rem;font-family:var(--mono);
-    font-size:.58rem;font-weight:600;letter-spacing:.04em;color:#a9a49a;line-height:1.5}
-  /* small clone that follows the cursor; anchored by its BOTTOM and floated a bit
-     above the pointer so the scale under the drop point is never covered */
-  .lg-drag-proxy{position:fixed;left:0;top:0;z-index:200;pointer-events:none;
-    transform:translate(-50%,-100%);border-radius:6px;overflow:hidden;opacity:.92;
-    box-shadow:0 18px 40px rgba(26,23,18,.42);will-change:left,top}
-  .lg-drag-proxy img{display:block;width:100%;height:auto}
-  .lg-card img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none}
-  /* subtle "Haven't seen" link under each poster (matches the Remove Goal look) */
-  .lg-unseen{font-family:var(--mono);font-size:.56rem;font-weight:600;letter-spacing:.1em;
-    text-transform:uppercase;color:#a9a49a;background:none;border:0;padding:0;cursor:pointer;
-    transition:color .12s}
-  .lg-unseen:hover{color:var(--accent)}
-  .lg-pool__empty{width:100%;text-align:center;font-family:var(--mono);font-size:.72rem;
-    letter-spacing:.06em;color:var(--ink-2);text-transform:uppercase}
+  /* ── the 10-film grid ── */
+  .l2-grid{max-width:1180px;margin:1.6rem auto 4rem;display:flex;flex-direction:column;gap:.9rem}
+  .l2-row{position:relative;display:flex;gap:1.1rem;align-items:stretch;background:var(--panel);border:1px solid var(--faint);
+    border-radius:12px;padding:.7rem 1rem;transition:opacity .38s ease,transform .38s ease}
+  /* subtle "haven't seen it" skip in the top-right corner */
+  .l2-row__skip{position:absolute;top:.4rem;right:.5rem;z-index:2;width:22px;height:22px;line-height:1;
+    display:inline-flex;align-items:center;justify-content:center;font-size:1.15rem;
+    background:none;border:0;border-radius:50%;color:var(--ink-2);opacity:.4;cursor:pointer;
+    transition:opacity .15s,background-color .15s,color .15s}
+  .l2-row__skip:hover,.l2-row__skip:focus-visible{opacity:1;background:var(--faint);color:var(--ink);outline:none}
+  .l2-row.is-leaving{opacity:0;transform:translateY(-6px)}
+  .l2-row.is-entering{opacity:0;transform:translateY(6px)}
+  .l2-row__poster{flex:0 0 74px;width:74px;height:111px;object-fit:cover;border-radius:6px;
+    background:var(--faint);box-shadow:0 4px 12px rgba(26,23,18,.18)}
+  img.l2-row__poster{cursor:pointer;transition:transform .15s,box-shadow .15s}
+  img.l2-row__poster:hover,img.l2-row__poster:focus-visible{transform:translateY(-2px);
+    box-shadow:0 8px 18px rgba(26,23,18,.28);outline:none}
+  .l2-row__main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.7rem}
+  /* the title is a subtle link that opens the shared film modal */
+  /* align-self keeps the title (and its underline) only as wide as the text inside
+     the stretch flex column; subtle dotted underline is always visible, darkening on hover */
+  .l2-row__title{display:inline-block;align-self:flex-start;max-width:100%;font-family:var(--serif);font-size:1.25rem;line-height:1.15;
+    color:var(--ink);background:none;border:0;border-bottom:1px dotted var(--faint);padding:0 0 1px;margin:0;text-align:left;
+    cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:border-color .15s}
+  .l2-row__title:hover,.l2-row__title:focus-visible{border-bottom-color:var(--ink-2);outline:none}
+  /* space the stacked title · facts · chips so they read as distinct rows */
+  .l2-row__meta{display:flex;flex-direction:column;gap:.55rem}
+  .l2-row__facts{font-family:var(--sans);font-size:.85rem;color:var(--ink-2)}
+  /* worth + collections shown as two subtle chips */
+  .l2-row__worth{display:flex;flex-wrap:wrap;gap:.4rem}
+  .l2-tag{display:inline-block;font-family:var(--mono);font-size:.6rem;letter-spacing:.08em;line-height:1.5;
+    text-transform:uppercase;color:var(--ink-2);background:none;border:1px solid var(--faint);border-radius:20px;padding:.25rem .62rem}
+  .l2-tag b{color:var(--accent);font-weight:700}
+  /* the whole collections chip is the tooltip trigger — keep the chip's own solid
+     border all the way around (override the shared wrap's dotted underline) */
+  .l2-row__worth .tip-rich__wrap{border-bottom:1px solid var(--faint);padding-bottom:0}
+  .l2-row__worth .tip-rich{text-transform:none;letter-spacing:normal}   /* the tooltip list isn't uppercase */
+  .l2-row__worth .tip-rich__head{font-size:.54rem}                      /* match /canon + /profile tooltip sizing */
+  .l2-row__worth .tip-rich li{font-size:.78rem}
+  /* Save is grayed until the slider is moved, then goes active/red */
+  .l2-rate__save:disabled{background:var(--faint);color:var(--ink-2);cursor:not-allowed}
+  /* /logger2 opens the shared film modal read-only — hide its "Log it" action */
+  #film-modal .act--log{display:none}
+  /* rate controls — one aligned row: [track | 0.50 | Save], all vertically centered
+     on the same line. The scale labels are absolutely tucked under the track (via
+     .l2-track) so they never push the row taller or knock Save out of alignment. */
+  .l2-rate{display:grid;grid-template-columns:1fr auto auto;column-gap:.9rem;align-items:center;padding-bottom:1rem}
+  .l2-track{position:relative;grid-column:1;grid-row:1}
+  .l2-slider{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:4px;
+    background:linear-gradient(90deg,#9e1b1b 0%,#c9c3b6 50%,#1c6e62 100%);outline:none;cursor:pointer}
+  .l2-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;
+    background:var(--ink);border:3px solid var(--panel);box-shadow:0 2px 6px rgba(26,23,18,.35);cursor:grab}
+  .l2-slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--ink);
+    border:3px solid var(--panel);box-shadow:0 2px 6px rgba(26,23,18,.35);cursor:grab}
+  .l2-slider__ends{position:absolute;left:0;right:0;top:calc(100% + 8px);display:flex;justify-content:space-between;font-size:.66rem;color:var(--ink-2)}
+  .l2-rate__val{grid-column:2;grid-row:1;font-family:var(--mono);font-size:1rem;font-weight:600;color:var(--ink);min-width:3ch;text-align:center}
+  .l2-rate__savewrap{grid-column:3;grid-row:1;align-self:center;display:inline-flex}
+  .l2-rate__save{width:100%}
+  .l2-rate__save{background:var(--accent);color:#fff;border:0;border-radius:8px;font-family:var(--sans);
+    font-weight:700;font-size:.9rem;padding:.55rem 1.1rem;cursor:pointer;flex:0 0 auto}
+  .l2-rate__save:hover{opacity:.92}
+  .l2-grid__empty{text-align:center;color:var(--ink-2);padding:2rem 0}
 
-  /* ── Section 2 · context panel ── */
-  .lg-info{grid-area:info;padding:1.5rem 1.6rem;display:flex;flex-direction:column;
-    justify-content:center;min-height:16.5rem;overflow:hidden;
-    transition:background-color .25s ease;
-    /* subtle paper-grain texture over the panel colour (self-contained SVG noise) */
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='lgn'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23lgn)' opacity='0.05'/%3E%3C/svg%3E")}
-  /* subtle yellow wash while a film is being dragged */
-  .lg-info.lg-info--drag{background-color:#f7f1d9}
-  /* with the "rank 10" strip present, reserve its space so content stays centered
-     in the area BELOW it (not centered in the whole box, which crept under the strip) */
-  .lg-info.has-onb{padding-top:4.3rem}   /* fallback; JS sets this precisely from the strip height */
-  /* onboarding progress bar (shown only while user.onboarding_state == 1). Slim
-     strip pinned to the top of the box; fill grows toward the 10-film target
-     and locks at 100% (green) once reached — counter keeps ticking past 10. */
-  .lg-onb{position:absolute;top:0;left:0;right:0;padding:.7rem 1rem .6rem;
-    background:linear-gradient(180deg,rgba(26,23,18,.03),transparent);
-    border-bottom:1px solid var(--faint);z-index:2;pointer-events:none}
-  .lg-onb__row{display:flex;align-items:center;justify-content:space-between;
-    gap:.7rem;margin-bottom:.35rem}
-  .lg-onb__lbl{font-family:var(--mono);font-size:.56rem;letter-spacing:.16em;
-    text-transform:uppercase;color:var(--ink-2)}
-  .lg-onb__count{font-family:var(--mono);font-size:.72rem;font-weight:600;
-    color:var(--ink);font-variant-numeric:tabular-nums}
-  .lg-onb__count b{color:var(--accent)}
-  .lg-onb__bar{position:relative;height:5px;border-radius:3px;background:rgba(26,23,18,.09);overflow:hidden}
-  .lg-onb__fill{position:absolute;top:0;left:0;bottom:0;width:0;background:var(--accent);
-    border-radius:3px;transition:width .35s ease,background-color .25s ease}
-  .lg-onb.is-max .lg-onb__fill{background:var(--goal)}
-  /* congratulatory state (onboarding_state == 2): green label + counter, check icon */
-  .lg-onb--done .lg-onb__fill{background:var(--goal)}
-  .lg-onb--done .lg-onb__lbl{color:var(--goal);margin-left:2px}
-  .lg-onb--done .lg-onb__count b{color:var(--goal)}
-  .lg-onb__check{display:inline-block;width:.92em;height:.92em;vertical-align:-.15em;
-    margin-right:.36em;color:var(--goal)}
-  /* push pane content down so the strip doesn't cover it */
-  .lg-info__pane[hidden]{display:none}
-  .lg-info__lead{font-family:var(--sans);font-size:1.28rem;line-height:1.32;color:var(--ink);
-    margin:0 0 1.4rem;letter-spacing:-.01em}
-  .lg-info__lead em{font-style:normal;color:var(--accent)}
-  .lg-lead-link{color:var(--ink);text-decoration:underline;text-underline-offset:2px;
-    text-decoration-color:rgba(26,23,18,.3);text-decoration-thickness:1px}
-  /* subtle arrow under the lead, pointing back to the "Rate These Films" box */
-  .lg-point{display:inline-block;width:.72em;height:.72em;vertical-align:0;
-    margin-right:.4rem;color:var(--ink)}
-  .lg-filter{display:flex;flex-direction:column;gap:.5rem}
-  .lg-filter__lbl{font-family:var(--mono);font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2)}
-  /* custom "Show films from" dropdown — grouped by Lens, styled to match the UI */
+  /* ── controls: filter dropdown + subtle refresh ── */
+  .l2-controls{max-width:1180px;margin:1.5rem auto .1rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+  .l2-filter{display:flex;align-items:center;gap:.6rem;min-width:0}
+  .l2-filter__lbl{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);flex:0 0 auto}
+  .l2-filter .lg-dd{flex:0 1 17rem;min-width:0}
+  /* the /logger custom "Show films from" dropdown, ported verbatim */
   .lg-dd{position:relative;font-family:var(--sans)}
   .lg-dd__btn{display:flex;align-items:center;justify-content:space-between;gap:.6rem;width:100%;
     font-family:var(--sans);font-size:.92rem;color:var(--ink);background:var(--canvas);text-align:left;
-    border:1px solid var(--faint);border-radius:8px;padding:.6rem .8rem;cursor:pointer;transition:border-color .15s}
+    border:1px solid var(--faint);border-radius:8px;padding:.55rem .8rem;cursor:pointer;transition:border-color .15s}
   .lg-dd__btn:hover,.lg-dd.is-open .lg-dd__btn{border-color:var(--ink-2)}
   .lg-dd__btn:focus-visible{outline:none;border-color:var(--ink-2)}
-  .lg-dd__val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lg-dd__val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .lg-dd__chev{width:15px;height:15px;flex:0 0 auto;color:var(--ink-2);transition:transform .18s}
   .lg-dd.is-open .lg-dd__chev{transform:rotate(180deg)}
   .lg-dd__menu{position:fixed;z-index:220;background:var(--panel);border:1px solid var(--faint);
@@ -139,1213 +115,44 @@
     font-size:.9rem;color:var(--ink);background:none;border:0;border-radius:6px;padding:.44rem .6rem;
     cursor:pointer;transition:background-color .12s}
   .lg-dd__opt:hover{background:rgba(26,23,18,.06)}
-  /* a collection whose films are all seen/dismissed: crossed out, not selectable */
-  /* a fully-seen/dismissed collection: grayed out with a checkmark, not crossed out */
-  .lg-dd__opt.is-exhausted{color:rgba(26,23,18,.34)}
-  .lg-dd__opt.is-exhausted::after{content:'✓';margin-left:auto;padding-left:.7rem;color:rgba(26,23,18,.34)}
-  .lg-dd__opt.is-exhausted:hover{background:none}
   .lg-dd__opt.is-selected{background:rgba(28,110,98,.1);color:var(--goal);font-weight:600}
   .lg-dd__opt.is-selected::after{content:'✓';margin-left:auto;padding-left:.7rem;color:var(--goal)}
-
-  /* drag pane — the film's identity + live rating */
-  .lg-film__title{font-family:var(--sans);font-size:1.4rem;line-height:1.2;color:var(--ink);margin:0 0 .9rem;letter-spacing:-.01em}
-  .lg-facts{margin:0 0 1.1rem;display:flex;flex-direction:column;gap:.42rem}
-  .lg-fact{margin:0;font-family:var(--mono);font-size:.8rem;line-height:1.3}
-  .lg-fact__k{color:var(--ink-2);letter-spacing:.02em}
-  .lg-fact__v{color:var(--ink)}
-  .lg-fact__v b{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
-  /* lightly-formatted Collections box */
-  .lg-collbox{border:1px solid var(--faint);border-radius:8px;background:rgba(26,23,18,.02);padding:.7rem .85rem}
-  .lg-collbox__head{font-family:var(--mono);font-size:.56rem;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);margin-bottom:.5rem}
-  .lg-collbox__list{display:flex;flex-direction:column;gap:.3rem}
-  .lg-coll-item{font-family:var(--sans);font-size:.85rem;color:var(--ink);line-height:1.3}
-  .lg-coll-item--none{color:var(--ink-2)}
-  /* itemize with bullets only when there's more than one */
-  .lg-collbox__list.is-list .lg-coll-item{padding-left:1rem;text-indent:-1rem}
-  .lg-collbox__list.is-list .lg-coll-item::before{content:"•";color:var(--ink-2);margin-right:.5rem}
-
-  /* confirm pane */
-  /* confirmation + idle fade in (never pop); confirm fades out on auto-revert */
-  .lg-info__pane[data-pane="confirm"]{animation:lgConfirmIn .42s ease both}
-  .lg-info__pane[data-pane="idle"]{animation:lgConfirmIn .42s ease both}
-  .lg-info__pane.is-leaving{animation:lgFadeOut .34s ease both}
-  @keyframes lgConfirmIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-  @keyframes lgFadeOut{from{opacity:1}to{opacity:0;transform:translateY(-5px)}}
-  .lg-confirm__msg{font-family:var(--sans);font-size:1.18rem;line-height:1.45;color:var(--ink);margin:0}
-  .lg-confirm__msg b{font-style:normal;font-weight:700;color:var(--ink)}        /* film title: black, bold */
-  .lg-confirm__msg b[data-c-rating],
-  .lg-confirm__msg b[data-c-delta]{color:var(--accent)}                         /* all number values: red */
-  .lg-confirm__msg b.lg-confirm__k{color:var(--ink);font-weight:400}            /* "Cinephilia Score": black, not bold */
-  /* UNDO — plain left-aligned text link, same look as "Haven't seen" */
-  .lg-undo{display:inline-block;margin-top:.35rem;background:none;border:0;padding:0;cursor:pointer;
-    font-family:var(--mono);font-size:.56rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
-    color:#a9a49a;transition:color .12s}
-  .lg-undo:hover{color:var(--accent)}
-
-  /* ── Section 3 · grading scale (drop target) ── */
-  .lg-scale{grid-area:scale;padding:1.4rem 1.5rem 2rem;transition:border-color .18s,background .18s}
-  .lg-scale.is-target{border-color:var(--goal);background:linear-gradient(0deg,rgba(28,110,98,.05),rgba(28,110,98,.05)),var(--panel)}
-  /* bottom margin reserves room for the green value box that floats above the
-     ruler, so it can never reach up and overlap this label */
-  /* gap matches the pool's label→posters gap (1.2rem) for a uniform look; the
-     value box below is shrunk so it still clears this label */
-  .lg-scale__label{font-family:var(--mono);font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);margin:0 0 2.3rem}
-  /* small subtle icons above 0.00 / 0.50 / 1.00 */
-  .lg-scale__ico{position:absolute;top:-19px;transform:translateX(-50%);width:13px;height:13px;
-    opacity:.85;transition:opacity .15s}
-  .lg-scale__ico--0{left:0;color:var(--accent)}
-  .lg-scale__ico--50{left:50%;color:var(--ink-2)}
-  .lg-scale__ico--100{left:100%;color:var(--goal)}
-  .lg-scale--armed .lg-scale__ico{opacity:0}   /* clear the way for the value box while dragging */
-  .lg-scale__ruler{position:relative;height:20px}
-  .lg-scale__track{position:absolute;left:0;right:0;top:50%;height:3px;border-radius:3px;background:var(--faint);transform:translateY(-50%);transition:background .18s}
-  /* when a drag/carry begins, the scoring line itself turns green and pulses a glow */
-  @keyframes lgArm{0%,100%{box-shadow:0 0 2px 0 rgba(28,110,98,.25)}50%{box-shadow:0 0 7px 1px rgba(28,110,98,.45)}}
-  .lg-scale--armed .lg-scale__track{background:var(--goal);animation:lgArm 1.4s ease-in-out infinite}
-  .lg-scale__fill{position:absolute;left:0;top:50%;height:3px;width:0;background:var(--goal);border-radius:3px;transform:translateY(-50%)}
-  .lg-scale__stop{position:absolute;top:50%;width:11px;height:11px;border-radius:50%;background:var(--panel);border:2px solid var(--faint);transform:translate(-50%,-50%)}
-  .lg-scale__stop--major{width:14px;height:14px;border-color:var(--ink-2)}
-  .lg-scale__cursor[hidden]{display:none}
-  .lg-scale__cursor{position:absolute;top:50%;transform:translate(-50%,-50%);width:2px;height:12px;background:var(--goal);border-radius:2px;z-index:3}
-  .lg-scale__cursor b{position:absolute;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%);
-    font-family:var(--mono);font-size:.72rem;font-weight:700;line-height:1;color:var(--canvas);background:var(--goal);
-    padding:.14rem .42rem;border-radius:4px;white-space:nowrap}
-  /* number chips sitting ON the ruler line at 0 / .5 / 1 */
-  .lg-scale__num{position:absolute;top:50%;font-family:var(--mono);font-size:.6rem;letter-spacing:.01em;
-    color:var(--ink-2);background:var(--panel);padding:.12rem .32rem;border-radius:10px;line-height:1;
-    font-variant-numeric:tabular-nums;z-index:2;white-space:nowrap}
-  /* all three centered on their value, so the cursor/value box line up exactly */
-  .lg-scale__num--0{left:0;transform:translate(-50%,-50%)}
-  .lg-scale__num--50{left:50%;transform:translate(-50%,-50%)}
-  .lg-scale__num--100{left:100%;transform:translate(-50%,-50%)}
-  /* three anchor labels under the ruler, aligned to 0 / .5 / 1 */
-  .lg-scale__marks{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.6rem;margin-top:.1rem}
-
-  /* ── Section 4 · every logged film as a subtle /canon-style tile box; the
-     whole section almost fades into the background ── */
-  .lg-logged{grid-area:logged;padding:1.3rem 1.5rem;border:1px solid var(--hair);border-radius:10px;opacity:.9}
-  .lg-logged__label{font-family:var(--mono);font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;
-    color:rgba(26,23,18,.34);margin:0 0 1rem}
-  .lg-logged__list{display:flex;flex-wrap:wrap;gap:.35rem}
-  .lg-logged__item{font-family:var(--mono);font-size:.56rem;letter-spacing:.04em;text-transform:uppercase;
-    line-height:1.2;white-space:nowrap;color:rgba(26,23,18,.34);background:rgba(26,23,18,.035);
-    border:1px solid rgba(26,23,18,.06);border-radius:3px;padding:.42rem .58rem;cursor:pointer;
-    transition:color .12s,background .12s}
-  .lg-logged__item:hover{color:rgba(26,23,18,.6);background:rgba(26,23,18,.06)}
-  /* a just-logged film flashes a subtle yellow for 5s, then fades back to standard */
-  .lg-logged__item--recent{color:rgba(26,23,18,.62);background:rgba(232,196,102,.2);border-color:rgba(232,196,102,.55)}
-  .lg-logged__item--recent:hover{color:rgba(26,23,18,.78);background:rgba(232,196,102,.3)}
-  .lg-logged__item--fade{transition:color .6s ease,background-color .6s ease,border-color .6s ease}
-  .lg-logged__item--new{animation:lgConfirmIn .45s ease both}
-  .lg-scale__marks{gap:1.6rem;margin-top:calc(1.1rem - 5px)}
-  .lg-scale__mark{display:flex;flex-direction:column;gap:.5rem}
-  .lg-scale__mark--0{text-align:left}
-  .lg-scale__mark--50{text-align:center}
-  .lg-scale__mark--100{text-align:right}
-  .lg-scale__mark-lbl{font-family:var(--sans);font-size:.84rem;font-weight:700;color:var(--ink);
-    line-height:1.25;letter-spacing:-.01em}
-  .lg-scale__mark--0 .lg-scale__mark-lbl{color:var(--accent)}    /* Lacking Resonance & Respect — red */
-  .lg-scale__mark--100 .lg-scale__mark-lbl{color:var(--goal)}    /* Deep Resonance & Respect — green */
-  /* the value description, printed right under its label */
-  .lg-scale__mark-desc{font-family:var(--sans);font-size:.74rem;line-height:1.45;color:var(--ink-2);
-    max-width:24rem}
-  .lg-scale__mark--50 .lg-scale__mark-desc{margin-left:auto;margin-right:auto}
-  .lg-scale__mark--100 .lg-scale__mark-desc{margin-left:auto}
-
-  /* ─────────────  Mobile (≤640px) — additive only; desktop unchanged  ───────────── */
+  .l2-refresh{margin-left:auto;display:inline-flex;align-items:center;gap:.4rem;background:none;border:1px solid var(--faint);
+    border-radius:8px;font-family:var(--sans);font-size:.82rem;color:var(--ink-2);padding:.45rem .75rem;cursor:pointer;
+    transition:color .15s,border-color .15s}
+  .l2-refresh:hover{color:var(--ink);border-color:var(--ink-2)}
+  .l2-refresh.is-busy{opacity:.5;pointer-events:none}
+  .l2-refresh svg{transition:transform .5s ease}
+  .l2-refresh.is-busy svg{transform:rotate(360deg)}
   @media (max-width:640px){
-    /* tighter page + section paddings so nothing crowds a narrow viewport */
-    .logger{gap:.8rem;padding:.5rem 0 3rem}
-    .lg-hero{padding-bottom:.1rem}
-    .lg-pool{padding:1.1rem 1rem;min-height:0}
-    .lg-pool__head{margin-bottom:.9rem}
-    .lg-info{padding:1.2rem 1.1rem;min-height:0}
-    .lg-scale{padding:1.2rem 1.1rem 1.6rem}
-    .lg-logged{padding:1.1rem 1rem}
-
-    /* the info panel is redundant on mobile: its instruction becomes the pool
-       hint, its filter moves to the pool header, and drag/drop feedback comes via
-       the toast — so hide it entirely (idle, drag, and confirm states alike) */
-    .lg-info{display:none}
-    /* drag hint above the posters, left-aligned */
-    .lg-pool__help{display:block;margin:0 0 .9rem;font-family:var(--sans);
-      font-size:.9rem;line-height:1.4;color:var(--ink-2);text-align:left}
-    /* the "Show films from" dropdown, relocated (by JS) into the pool header,
-       sits to the left of the refresh icon; drop its stacked label, go compact */
-    .lg-pool__head .lg-filter{flex-direction:row;align-items:center;margin-left:auto;min-width:0}
-    .lg-pool__head .lg-filter__lbl{display:none}
-    .lg-pool__head .lg-dd__btn{padding:.42rem .6rem;font-size:.82rem}
-    /* keep the relocated dropdown inside the pool box: let it shrink so a long
-       collection name ellipsis-truncates (its .lg-dd__val already clips) instead
-       of expanding the button past the box's right edge */
-    .lg-pool__head .lg-dd{min-width:0;max-width:100%}
-    .lg-pool__head .lg-dd__val{min-width:0}
-    .lg-pool__label{flex:0 0 auto}
-
-    /* poster deck: smaller gap (with matching slot width) so 5 posters stay a
-       single row and each poster is a touch larger — never overflows the page */
-    .lg-pool__row{gap:.5rem}
-    .lg-slot{flex-basis:calc((100% - 2rem) / 5);max-width:calc((100% - 2rem) / 5)}
-
-    /* leads/titles scale down a little for small screens */
-    .lg-info__lead{font-size:1.14rem;margin-bottom:1.1rem}
-    .lg-film__title{font-size:1.25rem}
-    .lg-confirm__msg{font-size:1.08rem}
-
-    /* filter dropdown button: comfortable tap target, 16px text (no iOS zoom) */
-    .lg-dd__btn{font-size:16px;padding:.7rem .85rem}
+    .l2-filter{flex:1 1 100%}
+    .l2-filter .lg-dd{flex:1 1 auto}
+    .l2-refresh{margin-left:0}
+    .lg-dd__btn{font-size:16px}
     .lg-dd__opt{font-size:16px;padding:.6rem .7rem}
-
-    /* On phones the header button is compact, so the anchored menu inherited a
-       tiny width and long names wrapped 3 lines. Promote it to a bottom sheet:
-       full-width, comfortable rows, a grabber, a dimmed backdrop. */
-    .lg-dd__menu--sheet{
-      left:0!important;right:0!important;top:auto!important;bottom:0!important;
-      width:auto!important;max-height:72vh;
-      border-radius:18px 18px 0 0;border-bottom:0;
-      padding:.4rem .7rem calc(.7rem + env(safe-area-inset-bottom));
-      box-shadow:0 -18px 46px rgba(26,23,18,.28);
-      animation:lgSheetIn .22s cubic-bezier(.22,.61,.36,1)}
-    .lg-dd__menu--sheet::before{content:'';display:block;width:36px;height:4px;
-      border-radius:2px;background:var(--faint);margin:.5rem auto .55rem}
-    .lg-dd__menu--sheet .lg-dd__grouplbl{font-size:.6rem;padding:.7rem .75rem .3rem}
+    /* promote the anchored menu to a full-width bottom sheet on phones (like /logger) */
+    .lg-dd__menu--sheet{left:0!important;right:0!important;top:auto!important;bottom:0!important;
+      width:auto!important;max-height:72vh;border-radius:18px 18px 0 0;border-bottom:0;
+      padding:.4rem .7rem calc(.7rem + env(safe-area-inset-bottom));box-shadow:0 -18px 46px rgba(26,23,18,.28)}
+    .lg-dd__menu--sheet::before{content:'';display:block;width:36px;height:4px;border-radius:2px;
+      background:var(--faint);margin:.5rem auto .55rem}
     .lg-dd__menu--sheet .lg-dd__opt{font-size:16px;padding:.85rem .8rem;border-radius:9px}
-    @keyframes lgSheetIn{from{transform:translateY(100%)}to{transform:translateY(0)}}
-    .lg-dd__backdrop{position:fixed;inset:0;z-index:219;background:rgba(26,23,18,.45);
-      animation:lgFadeIn .2s ease}
-    @keyframes lgFadeIn{from{opacity:0}to{opacity:1}}
-
-    /* rating scale: the three mark blocks stack into one readable column,
-       all left-aligned (the desktop 3-across grid would be far too cramped) */
-    .lg-scale__marks{grid-template-columns:1fr;gap:1rem;margin-top:.9rem}
-    .lg-scale__mark--0,
-    .lg-scale__mark--50,
-    .lg-scale__mark--100{text-align:left}
-    .lg-scale__mark-desc{max-width:none}
-    .lg-scale__mark--50 .lg-scale__mark-desc,
-    .lg-scale__mark--100 .lg-scale__mark-desc{margin-left:0;margin-right:0}
-  }
-</style>
-{% include 'partials/_film_modal_css.html' %}
-
-<div class="lg-hero">
-  <span class="pagetag">Get Paired</span>
-  <h1 class="lg-hero__title">What should you watch next?</h1>
-  {% if not user.is_authenticated %}
-  <p class="l2-vp">CineBrats learns your taste in film and hands you a personalized path through the deep corners of essential cinema. We don't just recommend movies — we pair you with Collections: the most important film Movements, Auteurs, and landmark Lists, matched to your taste. <b>To get started, rate 10 films.</b></p>
-  <div class="l2-prog" data-l2-prog hidden>
-    <div class="l2-prog__bar"><div class="l2-prog__fill" data-l2-fill></div></div>
-    <div class="l2-prog__row">
-      <span class="l2-prog__msg" data-l2-msg>Rate 10 films to unlock your recommended Collections.</span>
-      <button type="button" class="l2-prog__cta" data-l2-open hidden>Get my Collections →</button>
-    </div>
-  </div>
-  {% endif %}
-</div>
-
-<div class="logger">
-  <!-- 1 · pool of posters (rendered by JS so films always fade in) -->
-  <section class="lg-box lg-pool" aria-label="Films to rate">
-    <div class="lg-pool__head">
-      <p class="lg-pool__label">Rate These Films</p>
-      <button type="button" class="lg-pool__refresh" data-lg-refresh
-              data-tip="Get 5 New Films (Shift+R)" aria-label="Get 5 New Films (Shift+R)">
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2z"/><path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466"/></svg>
-      </button>
-    </div>
-    <p class="lg-pool__help">Drag a film down onto the rating scale to log &amp; rate it.</p>
-    <div class="lg-pool__row" id="lg-pool" data-pool></div>
-  </section>
-
-  <!-- 2 · context panel -->
-  <section class="lg-box lg-info{% if not user.is_authenticated or user.onboarding_state == 1 or user.onboarding_state == 2 %} has-onb{% endif %}" id="lg-info" data-pane="idle" aria-live="polite">
-    {% if not user.is_authenticated or user.onboarding_state == 1 or user.onboarding_state == 2 %}
-    <div class="lg-onb{% if rating_count >= 10 %} lg-onb--done is-max{% endif %}" data-onb data-onb-count="{{ rating_count|default:0 }}" data-onb-target="10">
-      <div class="lg-onb__row">
-        <span class="lg-onb__lbl" data-onb-lbl>{% if rating_count >= 10 %}<svg class="lg-onb__check" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z"/></svg>Target hit. Keep going?{% else %}Rank at least 10 films{% endif %}</span>
-        <span class="lg-onb__count"><b data-onb-num>{{ rating_count|default:0 }}</b> <span data-onb-suffix>{% if rating_count >= 10 %}ranked{% else %}/ 10{% endif %}</span></span>
-      </div>
-      <div class="lg-onb__bar"><div class="lg-onb__fill" data-onb-fill></div></div>
-    </div>
-    {% endif %}
-    <div class="lg-info__pane" data-pane="idle">
-      <p class="lg-info__lead" data-lead><svg class="lg-point" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zm-4.5-6.5H5.707l2.147-2.146a.5.5 0 1 0-.708-.708l-3 3a.5.5 0 0 0 0 .708l3 3a.5.5 0 0 0 .708-.708L5.707 8.5H11.5a.5.5 0 0 0 0-1"/></svg>{% if user.onboarding_state == 2 %}Keep logging films until you get bored. Then, head over to <a class="lg-lead-link" href="/canon/?goals=open">Canon</a> and <em>set my goals</em>.{% else %}Drag a film onto the scale below. The location you drop it defines my <em>personal rating</em>.{% endif %}</p>
-      <div class="lg-filter">
-        <span class="lg-filter__lbl" id="lg-dd-lbl">Show films from:</span>
-        <div class="lg-dd" data-lg-filter data-value="{{ default_filter_id }}">
-          <button type="button" class="lg-dd__btn" data-dd-btn aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lg-dd-lbl">
-            <span class="lg-dd__val" data-dd-label>{{ default_filter_name }}</span>
-            <svg class="lg-dd__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-          </button>
-          <div class="lg-dd__menu" data-dd-menu role="listbox" hidden>
-            <button type="button" class="lg-dd__opt{% if not default_filter_id %} is-selected{% endif %}" role="option" aria-selected="{% if not default_filter_id %}true{% else %}false{% endif %}" data-dd-opt="">All films</button>
-            {% for g in filter_lens_groups %}
-            <div class="lg-dd__group">
-              <div class="lg-dd__grouplbl">{{ g.lens }}</div>
-              {% for it in g.items %}<button type="button" class="lg-dd__opt{% if it.id == default_filter_id %} is-selected{% endif %}" role="option" aria-selected="{% if it.id == default_filter_id %}true{% else %}false{% endif %}" data-dd-opt="{{ it.id }}">{{ it.name }}</button>{% endfor %}
-            </div>
-            {% endfor %}
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="lg-info__pane" data-pane="drag" hidden>
-      <h3 class="lg-film__title" data-f-title></h3>
-      <div class="lg-facts">
-        <p class="lg-fact"><span class="lg-fact__k">Director:</span> <span class="lg-fact__v" data-f-dir></span></p>
-        <p class="lg-fact"><span class="lg-fact__k">Released:</span> <span class="lg-fact__v" data-f-year></span></p>
-        <p class="lg-fact"><span class="lg-fact__k">Worth:</span> <span class="lg-fact__v"><b data-f-pts></b> points</span></p>
-      </div>
-      <div class="lg-collbox">
-        <div class="lg-collbox__head">Collections:</div>
-        <div class="lg-collbox__list" data-f-coll></div>
-      </div>
-    </div>
-    <div class="lg-info__pane" data-pane="confirm" hidden>
-      <p class="lg-confirm__msg">I logged <b data-c-title></b> with a <b data-c-rating></b>. My <b class="lg-confirm__k">Cinephilia Score</b> increased by <b data-c-delta></b>.</p>
-      <button type="button" class="lg-undo" data-undo>Undo</button>
-    </div>
-  </section>
-
-  <!-- 3 · grading scale (drop target) -->
-  <section class="lg-box lg-scale" id="lg-scale" aria-label="Rating scale">
-    <p class="lg-scale__label">The CineBrats Rating Scale</p>
-    <div class="lg-scale__ruler" id="lg-ruler">
-      <span class="lg-scale__track"></span>
-      <span class="lg-scale__fill" data-scale-fill></span>
-      <span class="lg-scale__stop" style="left:25%"></span>
-      <span class="lg-scale__stop" style="left:75%"></span>
-      <span class="lg-scale__num lg-scale__num--0">0.00</span>
-      <span class="lg-scale__num lg-scale__num--50">0.50</span>
-      <span class="lg-scale__num lg-scale__num--100">1.00</span>
-      <svg class="lg-scale__ico lg-scale__ico--0" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0M5.354 4.646a.5.5 0 1 0-.708.708L7.293 8l-2.647 2.646a.5.5 0 0 0 .708.708L8 8.707l2.646 2.647a.5.5 0 0 0 .708-.708L8.707 8l2.647-2.646a.5.5 0 0 0-.708-.708L8 7.293z"/></svg>
-      <svg class="lg-scale__ico lg-scale__ico--50" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z"/></svg>
-      <svg class="lg-scale__ico lg-scale__ico--100" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314"/></svg>
-      <span class="lg-scale__cursor" data-scale-cursor hidden><b data-scale-cursor-val>0.50</b></span>
-    </div>
-    <div class="lg-scale__marks">
-      <div class="lg-scale__mark lg-scale__mark--0">
-        <span class="lg-scale__mark-lbl">Lacking Resonance &amp; Respect</span>
-        <span class="lg-scale__mark-desc">It didn’t land for me — little personal connection, and I don’t really share the sense that it’s essential. A respectful disagreement with the consensus.</span>
-      </div>
-      <div class="lg-scale__mark lg-scale__mark--50">
-        <span class="lg-scale__mark-lbl">Resonated &amp; Respected</span>
-        <span class="lg-scale__mark-desc">I’m in step with it. The film connected, and I respect why it’s canonized — solidly on board without being bowled over.</span>
-      </div>
-      <div class="lg-scale__mark lg-scale__mark--100">
-        <span class="lg-scale__mark-lbl">Deep Resonance &amp; Respect</span>
-        <span class="lg-scale__mark-desc">It floored me — deep personal connection and full conviction that it earns its stature. If anything, the consensus undersells it.</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4 · every film the user has logged, most-recent first -->
-  <section class="lg-logged" aria-label="Films I've logged">
-    <p class="lg-logged__label">Films I've Logged:</p>
-    <div class="lg-logged__list" data-logged>
-      {% for f in logged_films %}<span class="lg-logged__item" data-lid="{{ f.film_id }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster_url }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}" role="button" tabindex="0">{{ f.title }}</span>{% endfor %}
-    </div>
-  </section>
-</div>
-
-{# Bottom-left confirmation toast for log/unlog (esp. mobile, where the info panel is hidden) — members and guests. #}
-<div class="toast" data-toast aria-live="polite"></div>
-{# NOTE: the /logger canon-nudge toast is intentionally omitted here — on /logger2
-   the 10-film milestone opens the pairing modal instead. #}
-
-{% if not user.is_authenticated %}
-{% comment %}Guest mode: scoring island so a logged-out visitor's browser computes a live Cinephilia Score as they rate the pooled films (saved to their account on sign-in).{% endcomment %}
-{{ guest_canon|json_script:"guest-canon" }}
-<script>if (window.cbTrack) cbTrack('public_logger_view');</script>
-{% endif %}
-
-{% if user.mobile_welcome_pending %}
-{# One-time welcome for phone signups (shown instead of the toast onboarding). #}
-<div class="lg-welcome" data-welcome>
-  <div class="lg-welcome__backdrop"></div>
-  <div class="lg-welcome__card" role="dialog" aria-modal="true" aria-labelledby="lgw-title">
-    <h2 class="lg-welcome__title" id="lgw-title">Welcome to CineBrats</h2>
-    <p class="lg-welcome__lead">Two quick things to get you going:</p>
-    <ol class="lg-welcome__steps">
-      <li><b>Log the films you've already seen.</b> It's what brings your Cinephilia Score up to its true value.</li>
-      <li><b>Head over to the Canon page.</b> Review the Lists, Movements, and Auteurs in our canon — then set your CineBrats goals.</li>
-    </ol>
-    <button type="button" class="lg-welcome__btn" data-welcome-go>Get Started</button>
-  </div>
-</div>
-<style>
-  .lg-welcome{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:1.2rem}
-  .lg-welcome[hidden]{display:none}
-  .lg-welcome__backdrop{position:absolute;inset:0;background:rgba(26,23,18,.55)}
-  .lg-welcome__card{position:relative;width:min(30rem,100%);max-height:calc(100dvh - 2.4rem);overflow-y:auto;
-    background:var(--panel);border:1px solid var(--faint);border-radius:14px;
-    padding:1.9rem 1.6rem;box-shadow:0 24px 64px rgba(0,0,0,.3)}
-  .lg-welcome__title{font-family:var(--serif);font-size:1.75rem;line-height:1.08;margin:0 0 .35rem;color:var(--ink)}
-  .lg-welcome__lead{margin:0 0 1.15rem;color:var(--ink-2);font-size:.95rem}
-  .lg-welcome__steps{margin:0 0 1.7rem;padding-left:1.25rem;display:flex;flex-direction:column;gap:.95rem}
-  .lg-welcome__steps li{font-size:1rem;line-height:1.5;color:var(--ink)}
-  .lg-welcome__steps b{font-weight:700}
-  .lg-welcome__btn{display:block;width:100%;font-family:var(--mono);font-size:.78rem;font-weight:600;
-    letter-spacing:.14em;text-transform:uppercase;color:var(--canvas);background:var(--accent);
-    border:1px solid var(--accent);border-radius:9px;padding:.95rem;cursor:pointer;transition:background .15s}
-  .lg-welcome__btn:hover{background:#851616;border-color:#851616}
-</style>
-<script>
-  (function(){
-    var w = document.querySelector('[data-welcome]'); if (!w) return;
-    var go = w.querySelector('[data-welcome-go]');
-    go.addEventListener('click', function(){
-      w.hidden = true;   // stays on the Logger
-      var m = document.cookie.match(/csrftoken=([^;]+)/);
-      fetch("{% url 'mobile_welcome_ack' %}", { method: 'POST',
-        headers: { 'X-CSRFToken': m ? m[1] : '', 'X-Requested-With': 'fetch' } }).catch(function(){});
-    });
-  })();
-</script>
-{% endif %}
-
-<script id="lg-pool-data" type="application/json">{{ pool_json }}</script>
-{{ collection_remaining|json_script:"lg-collremaining" }}
-<script src="{% static 'js/interact.min.js' %}"></script>
-<script>
-(function(){
-  var poolEl   = document.getElementById('lg-pool');
-  var infoEl   = document.getElementById('lg-info');
-  var scaleBox = document.getElementById('lg-scale');
-  var rulerEl  = document.getElementById('lg-ruler');
-  var filterEl = document.querySelector('[data-lg-filter]');   // custom dropdown wrapper
-  function filterValue(){ return filterEl ? (filterEl.dataset.value || '') : ''; }
-  var fillEl   = document.querySelector('[data-scale-fill]');
-  var cursorEl = document.querySelector('[data-scale-cursor]');
-  var cursorVal= document.querySelector('[data-scale-cursor-val]');
-  if (!poolEl || !window.interact) return;
-
-  var POOL_SIZE = {{ pool_size }};
-  var pool = [];
-  try { pool = JSON.parse(document.getElementById('lg-pool-data').textContent) || []; }
-  catch (e) { pool = []; }
-
-  // Every film id ever shown in the pool this session. A film must never appear
-  // twice until the page reloads, so fetches exclude the whole history — not
-  // just what's currently on screen (the old bug: refreshing or switching the
-  // filter forgot earlier batches, so they could reappear).
-  var shown = Object.create(null);
-  function remember(films){
-    (films || []).forEach(function(f){
-      if (f && f.film_id != null) shown[String(f.film_id)] = 1;
-    });
-  }
-  function excludeShown(p){ for (var k in shown) p.append('exclude', k); }
-  remember(pool);
-
-  // Per-collection count of films the user hasn't seen yet (keyed by collection
-  // id, as a string). A collection hits 0 once its films are all seen or dismissed
-  // this session -> its dropdown option is crossed out and made unselectable.
-  var remaining = Object.create(null);
-  try {
-    var _rm = JSON.parse(document.getElementById('lg-collremaining').textContent) || {};
-    for (var _k in _rm) remaining[String(_k)] = _rm[_k];
-  } catch (e) {}
-  // dir = -1 when a film leaves the pool (logged or dismissed); +1 to restore (undo)
-  function deplete(film, dir){
-    if (!film) return;
-    var ids = film.collection_ids || [];
-    for (var i = 0; i < ids.length; i++){
-      var key = String(ids[i]);
-      remaining[key] = Math.max(0, (remaining[key] || 0) + dir);
-    }
-    refreshExhausted();
-  }
-  function refreshExhausted(){
-    var curDry = false;
-    document.querySelectorAll('.lg-dd__opt[data-dd-opt]').forEach(function(o){
-      var id = o.getAttribute('data-dd-opt');
-      if (!id) return;                       // "All films" is never exhausted
-      var dry = (remaining[id] || 0) <= 0;
-      o.classList.toggle('is-exhausted', dry);
-      o.disabled = dry;                       // not selectable (no click / no focus)
-      if (dry && id === filterValue()) curDry = true;
-    });
-    // if the collection currently on screen just ran dry, fall back to All films
-    if (curDry) selectFilter('', 'All films');
-  }
-  // select a dropdown option programmatically (id "" = All films), then refetch
-  function selectFilter(id, label){
-    filterEl.dataset.value = id;
-    document.querySelectorAll('.lg-dd__opt').forEach(function(o){
-      var on = (o.getAttribute('data-dd-opt') || '') === id;
-      o.classList.toggle('is-selected', on);
-      o.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    var lbl = filterEl.querySelector('[data-dd-label]');
-    if (lbl && label != null) lbl.textContent = label;
-    applyFilter();
+    .lg-dd__backdrop{position:fixed;inset:0;z-index:219;background:rgba(26,23,18,.45)}
   }
 
-  // ---- helpers ----------------------------------------------------------
-  function csrf(){ var m = document.cookie.match(/csrftoken=([^;]+)/); return m ? m[1] : ''; }
-  // Bottom-left confirmation toast on log/unlog — the info/confirm pane is hidden
-  // on mobile, so this is the feedback there (and a consistent confirmation on
-  // desktop too). Members and guests alike.
-  var lgToastEl = document.querySelector('[data-toast]'), lgToastTimer;
-  function lgToast(msg, kind){
-    if (!lgToastEl) return;
-    lgToastEl.className = 'toast' + (kind === 'remove' ? ' toast--remove' : '');
-    lgToastEl.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>';
-    lgToastEl.lastChild.textContent = msg;
-    void lgToastEl.offsetWidth; lgToastEl.classList.add('is-on');
-    clearTimeout(lgToastTimer);
-    lgToastTimer = setTimeout(function(){ lgToastEl.classList.remove('is-on'); }, 4200);
+  /* toast reuses the shared .toast styles from base.html */
+
+  @media (max-width:640px){
+    .l2-grid{margin:1.2rem auto 3rem;gap:.7rem}
+    .l2-row{padding:.7rem .8rem;gap:.8rem}
+    .l2-row__poster{flex-basis:56px;width:56px;height:84px}
+    .l2-row__title{font-size:1.08rem}
+    /* keep the score value + Save on the track's line, labels tucked under it */
+    .l2-rate{column-gap:.6rem}
+    .l2-rate__save{padding:.5rem .85rem;font-size:.85rem}
   }
 
-  // (the /logger canon-nudge is intentionally absent on /logger2 — the pairing
-  //  modal below owns the 10-film milestone.)
-
-  function post(url, data, cb){
-    fetch(url, { method:'POST',
-      headers:{ 'X-CSRFToken':csrf(), 'Content-Type':'application/x-www-form-urlencoded' },
-      body:new URLSearchParams(data||{}).toString() })
-      .then(function(r){ return r.json().catch(function(){ return {}; }); })
-      .then(cb).catch(function(){ cb({}); });
-  }
-  function poolIndex(id){ id = String(id);
-    for (var i=0;i<pool.length;i++){ if (String(pool[i].film_id)===id) return i; } return -1; }
-  var confirmTimer = null;
-  function pane(name){
-    clearTimeout(confirmTimer);   // any pane switch cancels a pending auto-revert
-    infoEl.dataset.pane = name;   // drives the mobile "hide the idle panel" rule
-    infoEl.querySelectorAll('.lg-info__pane').forEach(function(p){
-      p.classList.remove('is-leaving');
-      p.hidden = (p.getAttribute('data-pane') !== name); });
-  }
-  // after a rating, hold the confirmation for 5s, then fade back to the default state
-  function scheduleRevert(){
-    confirmTimer = setTimeout(function(){
-      var cf = infoEl.querySelector('[data-pane="confirm"]');
-      if (!cf || cf.hidden) return;
-      cf.classList.add('is-leaving');
-      setTimeout(function(){ cf.classList.remove('is-leaving'); pane('idle'); }, 340);
-    }, 7000);
-  }
-  function txt(sel, val){ var e = infoEl.querySelector(sel); if (e) e.textContent = val; }
-  function fillColls(json){
-    var box = infoEl.querySelector('[data-f-coll]'); if (!box) return;
-    var colls = []; try { colls = JSON.parse(json || '[]'); } catch (e) {}
-    box.innerHTML = '';
-    box.classList.toggle('is-list', colls.length > 1);   // bullets only for 2+
-    if (!colls.length){
-      var em = document.createElement('span');
-      em.className = 'lg-coll-item lg-coll-item--none'; em.textContent = '—';
-      box.appendChild(em); return;
-    }
-    colls.forEach(function(name){
-      var s = document.createElement('span'); s.className = 'lg-coll-item'; s.textContent = name;
-      box.appendChild(s);
-    });
-  }
-
-  // parse a score/points string, tolerating the thousands separators we render (1,097.06)
-  function scoreNum(s){ return parseFloat(String(s).replace(/,/g, '')); }
-  // authoritative current Cinephilia Score, so we can show the per-rating delta
-  var curScore = scoreNum((document.querySelector('.scoreband .val') || {}).textContent) || 0;
-
-  // "Films You've Logged" list — most recent first; kept live without a reload
-  var loggedEl = document.querySelector('[data-logged]');
-  // a just-logged film glows yellow for 5s, then eases back to the standard chip
-  function flashRecent(el){
-    if (!el) return;
-    el.classList.add('lg-logged__item--recent');
-    setTimeout(function(){
-      el.classList.add('lg-logged__item--fade');       // arm the .6s color transition
-      el.classList.remove('lg-logged__item--recent');  // ...then fade to standard
-      setTimeout(function(){ el.classList.remove('lg-logged__item--fade'); }, 650);
-    }, 5000);
-  }
-  function prependLogged(film, rating){
-    if (!loggedEl || !film) return;
-    var id = film.film_id;
-    var ex = loggedEl.querySelector('[data-lid="' + id + '"]'); if (ex) ex.remove();
-    var s = document.createElement('span');
-    s.className = 'lg-logged__item lg-logged__item--new';
-    var attrs = {
-      'data-lid': id, 'data-film-id': id, 'data-seen': '1', 'data-rating': rating,
-      'data-title': film.title || '', 'data-alt': film.alt || '', 'data-dir': film.director || '',
-      'data-country': film.country || '', 'data-year': film.year || '', 'data-desc': film.desc || '',
-      'data-points': film.points || '', 'data-poster': film.poster_url || '', 'data-tmdb': film.tmdb_url || '',
-      'data-reviews': film.reviews_url || '', 'data-trailer': film.trailer_url || '',
-      'data-analysis': film.analysis_url || '', 'data-watch': film.watch_url || '',
-      'data-collections': film.collections_json || JSON.stringify(film.collections || []),
-      'role': 'button', 'tabindex': '0'
-    };
-    for (var k in attrs) s.setAttribute(k, attrs[k]);
-    s.textContent = film.title || '';
-    loggedEl.insertBefore(s, loggedEl.firstChild);
-    flashRecent(s);
-  }
-  function removeLogged(id){
-    if (!loggedEl) return;
-    var el = loggedEl.querySelector('[data-lid="' + id + '"]'); if (el) el.remove();
-  }
-  // clicking (or Enter/Space on) a logged film opens the standard film modal
-  if (loggedEl){
-    loggedEl.addEventListener('click', function(e){
-      var item = e.target.closest('.lg-logged__item');
-      if (item && window.CBFilmModal) CBFilmModal.open(item);
-    });
-    loggedEl.addEventListener('keydown', function(e){
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      var item = e.target.closest('.lg-logged__item');
-      if (item && window.CBFilmModal){ e.preventDefault(); CBFilmModal.open(item); }
-    });
-  }
-  // a film unlogged via the modal → drop it from the list + sync the score
-  // (the modal already rolled the top-bar score via CBScore)
-  document.addEventListener('cb:film-unlogged', function(e){
-    var d = e.detail || {}, j = d.resp || {};
-    removeLogged(d.filmId);
-    var ns = scoreNum(j.score); if (!isNaN(ns)) curScore = ns;
-    // keep the onboarding counter live (seen_count is authoritative; fall back to -1)
-    onbCount = (j.seen_count != null) ? j.seen_count : Math.max(0, onbCount - 1);
-    onbRender();
-    applyOnbState(j.onboarding_state);          // live 2 -> 1 if this drops below 10
-  });
-
-  function slotEl(f){
-    var slot = document.createElement('div'); slot.className = 'lg-slot';
-    var card = document.createElement('div');
-    card.className = 'lg-card'; card.setAttribute('data-card','');
-    card.dataset.filmId = f.film_id; card.dataset.title = f.title||''; card.dataset.director = f.director||'';
-    card.dataset.year = f.year||''; card.dataset.points = f.points||'';
-    card.dataset.colls = JSON.stringify(f.collections || []);
-    var img = document.createElement('img');
-    img.src = f.poster_url; img.alt = ''; img.loading='lazy'; img.draggable = false;
-    card.appendChild(img);
-    var btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'lg-unseen'; btn.setAttribute('data-unseen','');
-    btn.textContent = "Haven't seen";
-    slot.appendChild(card); slot.appendChild(btn);
-    return slot;
-  }
-  function entering(f, enter){
-    if (enter === true) return true;
-    if (Array.isArray(enter)) return enter.map(String).indexOf(String(f.film_id)) > -1;
-    return enter != null && String(enter) === String(f.film_id);
-  }
-  // enter: true (all) | id | [ids] fade in; stagger: cascade the entrances
-  function render(enter, stagger){
-    poolEl.innerHTML = '';
-    if (!pool.length){
-      var e = document.createElement('div'); e.className='lg-pool__empty';
-      e.textContent = 'No more films to rate here — try a different filter.';
-      poolEl.appendChild(e); return;
-    }
-    pool.forEach(function(f, i){
-      var slot = slotEl(f);
-      if (entering(f, enter)){
-        slot.classList.add('lg-slot--enter');
-        if (stagger) slot.style.animationDelay = (i * 110) + 'ms';
-      }
-      poolEl.appendChild(slot);
-    });
-  }
-  // always excludes EVERY film shown this session (never repeat until reload)
-  function fetchFilms(n, cb){
-    var p = new URLSearchParams(); p.set('n', n);
-    if (filterValue()) p.set('collection', filterValue());
-    excludeShown(p);
-    fetch('/logger/films/?'+p.toString(), { headers:{'X-Requested-With':'fetch'} })
-      .then(function(r){ return r.json(); })
-      .then(function(j){ var films = (j && j.films) || []; remember(films); cb(films); })
-      .catch(function(){ cb([]); });
-  }
-
-  // ---- rating geometry --------------------------------------------------
-  function ratingFromX(clientX){
-    var r = rulerEl.getBoundingClientRect();
-    var raw = (clientX - r.left) / r.width;
-    raw = Math.max(0, Math.min(1, raw));
-    return Math.round(raw / 0.05) * 0.05;   // snap to 0.05
-  }
-  function isOverScale(cx, cy){
-    var b = scaleBox.getBoundingClientRect();
-    // once the pointer reaches the scale (or anywhere below it) you're "over" —
-    // combined with the horizontal clamp in the move handlers, the poster then
-    // cannot cross either end of the line
-    return cy >= b.top - 32;
-  }
-
-  function showRating(rt){
-    var pct = (rt*100);
-    fillEl.style.width = pct+'%';
-    cursorEl.style.left = pct+'%';
-    cursorEl.hidden = false;
-    cursorVal.textContent = rt.toFixed(2);
-  }
-  function clearRating(){
-    fillEl.style.width = '0'; cursorEl.hidden = true;
-  }
-
-  // ---- drag state -------------------------------------------------------
-  var over = false, lastRating = 0.5, undoCtx = null, proxy = null;
-  var LIFT = 26;   // px the proxy floats above the cursor
-
-  function makeProxy(cardEl){
-    var rect = cardEl.getBoundingClientRect();
-    var p = document.createElement('div');
-    p.className = 'lg-drag-proxy';
-    p.style.width = Math.round(rect.width * 0.5) + 'px';
-    var src = cardEl.querySelector('img');
-    var im = document.createElement('img');
-    im.src = src ? src.src : ''; im.alt = ''; im.draggable = false;
-    p.appendChild(im);
-    document.body.appendChild(p);
-    return p;
-  }
-  function moveProxy(cx, cy){
-    if (!proxy) return;
-    var bottomY = cy - LIFT;
-    // never let the poster's bottom drop onto the rating line or the green value
-    // box floating just above it — clamp it to stay clearly above both. On phones
-    // the poster is small, so a fixed top-offset left a big gap; there we clamp the
-    // poster's BOTTOM to sit just above the ruler instead (close, but not on it).
-    var rulerTop = rulerEl.getBoundingClientRect().top;
-    var ceil = window.matchMedia('(max-width:640px)').matches
-      ? rulerTop - 14 - (proxy.offsetHeight || 0)   // poster bottom ~14px above the line
-      : rulerTop - 44;
-    if (bottomY > ceil) bottomY = ceil;
-    proxy.style.left = cx + 'px';
-    proxy.style.top  = bottomY + 'px';
-  }
-
-  interact('.lg-card').draggable({
-    inertia:false, autoScroll:false,
-    listeners:{
-      start:function(ev){
-        var t = ev.target, d = t.dataset;
-        t.classList.add('is-dragging');
-        infoEl.classList.add('lg-info--drag');   // subtle yellow while dragging
-        scaleBox.classList.add('lg-scale--armed');   // pulse the line as a target
-        proxy = makeProxy(t);
-        moveProxy(ev.clientX, ev.clientY);
-        // is-dragging leaves a faint dashed placeholder in the vacated slot
-        // populate the drag pane
-        txt('[data-f-title]', d.title);
-        txt('[data-f-dir]', d.director || '—');
-        txt('[data-f-year]', d.year || '—');
-        txt('[data-f-pts]', d.points || '0.00');
-        fillColls(d.colls);
-        clearRating(); pane('drag');
-        over = false;
-      },
-      move:function(ev){
-        over = isOverScale(ev.clientX, ev.clientY);
-        scaleBox.classList.toggle('is-target', over);
-        var px = ev.clientX;
-        if (over){
-          var r = rulerEl.getBoundingClientRect();
-          lastRating = ratingFromX(Math.max(r.left, Math.min(r.right, ev.clientX)));
-          showRating(lastRating);
-          // keep the whole poster within the line — it can't cross either end
-          var half = (proxy ? proxy.offsetWidth : 60) / 2, lo = r.left + half, hi = r.right - half;
-          px = lo < hi ? Math.max(lo, Math.min(hi, ev.clientX)) : (r.left + r.right) / 2;
-        } else { clearRating(); }
-        moveProxy(px, ev.clientY);
-      },
-      end:function(ev){
-        var t = ev.target;
-        infoEl.classList.remove('lg-info--drag');
-        scaleBox.classList.remove('lg-scale--armed');
-        if (proxy){ proxy.remove(); proxy = null; }
-        scaleBox.classList.remove('is-target');
-        clearRating();
-        if (over){ rateCard(t, lastRating); }          // keep placeholder until render()
-        else { t.classList.remove('is-dragging'); pane('idle'); }   // restore the poster
-      }
-    }
-  });
-
-  // ---- click-to-pick-up (tap) — same flow as drag, but the poster follows the
-  // cursor until you click the scale (rate) or click elsewhere / press Esc (cancel)
-  var carrying = false, carryCard = null;
-  function beginCarry(cardEl, x, y){
-    if (carrying) return;
-    carrying = true; carryCard = cardEl;
-    var d = cardEl.dataset;
-    cardEl.classList.add('is-dragging');
-    infoEl.classList.add('lg-info--drag');
-    scaleBox.classList.add('lg-scale--armed');
-    proxy = makeProxy(cardEl);
-    moveProxy(x, y);
-    txt('[data-f-title]', d.title);
-    txt('[data-f-dir]', d.director || '—');
-    txt('[data-f-year]', d.year || '—');
-    txt('[data-f-pts]', d.points || '0.00');
-    fillColls(d.colls);
-    over = false; clearRating(); pane('drag');
-    // arm on the next tick so the click that started the carry doesn't drop it
-    setTimeout(function(){
-      document.addEventListener('mousemove', onCarryMove);
-      document.addEventListener('click', onCarryClick, true);
-      document.addEventListener('keydown', onCarryKey);
-    }, 0);
-  }
-  function onCarryMove(e){
-    over = isOverScale(e.clientX, e.clientY);
-    scaleBox.classList.toggle('is-target', over);
-    var px = e.clientX;
-    if (over){
-      var r = rulerEl.getBoundingClientRect();
-      lastRating = ratingFromX(Math.max(r.left, Math.min(r.right, e.clientX)));
-      showRating(lastRating);
-      var half = (proxy ? proxy.offsetWidth : 60) / 2, lo = r.left + half, hi = r.right - half;
-      px = lo < hi ? Math.max(lo, Math.min(hi, e.clientX)) : (r.left + r.right) / 2;
-    } else { clearRating(); }
-    moveProxy(px, e.clientY);
-  }
-  function stopCarry(){
-    document.removeEventListener('mousemove', onCarryMove);
-    document.removeEventListener('click', onCarryClick, true);
-    document.removeEventListener('keydown', onCarryKey);
-    if (proxy){ proxy.remove(); proxy = null; }
-    scaleBox.classList.remove('is-target'); scaleBox.classList.remove('lg-scale--armed'); clearRating();
-    infoEl.classList.remove('lg-info--drag');
-    carrying = false;   // caller decides whether to drop the placeholder (rate) or restore it
-  }
-  function onCarryClick(e){
-    var card = carryCard;
-    if (over){
-      e.preventDefault(); e.stopPropagation();
-      stopCarry();
-      rateCard(card, lastRating);          // card keeps its placeholder until render()
-    } else {
-      if (card) card.classList.remove('is-dragging');
-      stopCarry();
-      pane('idle');
-    }
-  }
-  function onCarryKey(e){
-    if (e.key === 'Escape'){
-      if (carryCard) carryCard.classList.remove('is-dragging');
-      stopCarry();
-      pane('idle');
-    }
-  }
-  // Open the shared film modal for a pool card, building the data-* payload it
-  // reads from the film's full pool record.
-  function openPoolModal(target){
-    var card = target && target.closest ? target.closest('.lg-card') : null;
-    var id = card && card.dataset ? card.dataset.filmId : null;
-    if (!id || !window.CBFilmModal) return false;
-    var f = null;
-    for (var i = 0; i < pool.length; i++){ if (String(pool[i].film_id) === String(id)){ f = pool[i]; break; } }
-    if (!f) return false;
-    var el = document.createElement('div'), ds = el.dataset;
-    ds.filmId = id; ds.poster = f.poster_url || ''; ds.title = f.title || '';
-    ds.alt = f.alt || ''; ds.dir = f.director || ''; ds.country = f.country || '';
-    ds.year = f.year || ''; ds.desc = f.desc || ''; ds.points = f.points || '';
-    ds.tmdb = f.tmdb_url || ''; ds.reviews = f.reviews_url || ''; ds.trailer = f.trailer_url || '';
-    ds.analysis = f.analysis_url || ''; ds.watch = f.watch_url || '';
-    ds.collections = f.collections_json || '[]';
-    window.CBFilmModal.open(el);
-    return true;
-  }
-  interact('.lg-card').on('tap', function(ev){
-    // Mobile: a tap opens the film modal (a drag still rates — that's the separate
-    // draggable gesture). Desktop keeps tap-to-carry.
-    if (window.matchMedia('(max-width:640px)').matches && openPoolModal(ev.target)) return;
-    if (carrying) return;                 // already holding one — ignore
-    beginCarry(ev.target, ev.clientX, ev.clientY);
-  });
-
-  // ---- onboarding progress bar (only present while state == 1) ---------
-  var onbEl = document.querySelector('[data-onb]');
-  var onbCount = onbEl ? parseInt(onbEl.dataset.onbCount, 10) || 0 : 0;
-  var onbTarget = onbEl ? parseInt(onbEl.dataset.onbTarget, 10) || 10 : 10;
-  var CHECK_SVG = '<svg class="lg-onb__check" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z"/></svg>';
-  // the strip's look is driven by the LIVE count, not the persisted state: at/above
-  // the target it's the green "you hit your goal" bar; below it, the amber "rank 10"
-  // bar — so unlogging back under 10 no longer claims the goal is met.
-  function onbRender(){
-    if (!onbEl) return;
-    var fill = onbEl.querySelector('[data-onb-fill]');
-    var num = onbEl.querySelector('[data-onb-num]');
-    var lbl = onbEl.querySelector('[data-onb-lbl]');
-    var suf = onbEl.querySelector('[data-onb-suffix]');
-    var done = onbCount >= onbTarget;
-    onbEl.classList.toggle('lg-onb--done', done);
-    onbEl.classList.toggle('is-max', done);
-    var pct = done ? 100 : Math.min(100, Math.round(onbCount * 100 / onbTarget));
-    if (fill) fill.style.width = pct + '%';
-    if (num) num.textContent = onbCount;
-    if (lbl) lbl.innerHTML = done ? (CHECK_SVG + 'Target hit. Keep going?') : 'Rank at least 10 films';
-    if (suf) suf.textContent = done ? 'ranked' : '/ 10';
-  }
-  onbRender();
-  refreshExhausted();   // cross out any already-completed collections at load
-
-  // center the pane content in the space BELOW the strip: padding-top = strip
-  // height + the box's bottom padding (24px), so justify-content:center lands the
-  // content in the true middle of the area under the strip.
-  var infoBox = document.getElementById('lg-info');
-  function centerBelowStrip(){
-    if (!infoBox || !onbEl || onbEl.style.display === 'none') return;
-    infoBox.style.paddingTop = (onbEl.offsetHeight + 24) + 'px';
-  }
-  centerBelowStrip();
-  window.addEventListener('resize', centerBelowStrip);
-  window.addEventListener('load', centerBelowStrip);
-
-  // ---- onboarding step 1 -> 2 (hit 10 films): update the UI live, no reload --
-  var onbState = {{ user.onboarding_state|default:0 }};
-  var sessionLogs = 0;   // films logged in THIS logger page view (for the funnel flag)
-  var ARROW_SVG = '<svg class="lg-point" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zm-4.5-6.5H5.707l2.147-2.146a.5.5 0 1 0-.708-.708l-3 3a.5.5 0 0 0 0 .708l3 3a.5.5 0 0 0 .708-.708L5.707 8.5H11.5a.5.5 0 0 0 0-1"/></svg>';
-  function enterGoalsPhase(){
-    onbRender();                       // strip already reflects the live count (green/done at 10)
-    centerBelowStrip();                // strip height may have shifted; re-center below it
-    var lead = document.querySelector('[data-lead]');
-    if (lead) lead.innerHTML = ARROW_SVG + 'Keep logging films until you get bored. Then, head over to <a class="lg-lead-link" href="/canon/?goals=open">Canon</a> and <em>set my goals</em>.';
-    var tb = document.querySelector('[data-onb-toast-body]');
-    if (tb) tb.innerHTML = '<b>Set your goals.</b> On <a class="cb-onb-toast__link" href="/canon/?goals=open">Canon</a>, define what film Collections you want to complete.';
-    var toast = document.querySelector('[data-onb-toast]');
-    if (toast){ toast.classList.remove('is-on'); void toast.offsetWidth; toast.classList.add('is-on'); }
-  }
-  // ---- onboarding step 2 -> 1 (unlogged back under 10 films): reverse of above --
-  function exitGoalsPhase(){
-    onbRender();                       // strip reverts to the amber "rank 10" look (< 10)
-    centerBelowStrip();
-    var lead = document.querySelector('[data-lead]');
-    if (lead) lead.innerHTML = ARROW_SVG + 'Drag a film onto the scale below. The location you drop it defines my <em>personal rating</em>.';
-    var tb = document.querySelector('[data-onb-toast-body]');
-    if (tb) tb.innerHTML = '<b>Welcome to CineBrats.</b> Start by ranking the films you\'ve already seen. For now, rank at least 10.';
-    var toast = document.querySelector('[data-onb-toast]');
-    if (toast){ toast.classList.remove('is-on'); void toast.offsetWidth; toast.classList.add('is-on'); }
-  }
-  // apply a server-reported onboarding_state change to the live UI (both directions)
-  function applyOnbState(ns){
-    if (ns == null || ns === onbState) return;
-    var prev = onbState; onbState = ns;
-    if (ns === 2 && prev < 2){
-      enterGoalsPhase();
-      // funnel: reached 10 films. same_session = all 10 logged in this one logger
-      // page view (i.e. without leaving and coming back) -> answers "before leaving".
-      window.cbTrack && cbTrack('reached_10_films', { same_session: sessionLogs >= 10 });
-    }
-    else if (ns === 1 && prev >= 2) exitGoalsPhase();
-  }
-
-  {% if not user.is_authenticated %}
-  // Guest onboarding mirrors a member's, desktop-side (.lg-info is hidden on
-  // mobile): the "rank 10 films" counter + the "head to Canon when bored" lead.
-  // Seed the count from the browser's guest ratings; the guest rate/unlog paths
-  // below call applyOnbState() to drive the 10-film transition (same as members).
-  if (window.CBGuest && onbEl){
-    onbCount = CBGuest.filmCount();
-    onbState = onbCount >= 10 ? 2 : 1;
-    onbRender();
-    if (onbState === 2) enterGoalsPhase();   // show the goals-phase copy on load (no funnel here)
-    centerBelowStrip();
-  }
-  {% endif %}
-
-  // ---- rate / undo / replenish -----------------------------------------
-  function rateCard(cardEl, rating){
-    var id = cardEl.dataset.filmId;
-    var idx = poolIndex(id);
-    var rated = idx>-1 ? pool[idx] : { film_id:id, title:cardEl.dataset.title };
-    var oldScore = curScore;
-    // GUEST: rate locally (browser). Compute the live-score delta from CBGuest,
-    // run the same confirm/replenish UI, no POST. Saved to the account on sign-in.
-    if (window.CBGuest){
-      var before = CBGuest.score(); var b = before ? before.total : 0;
-      CBGuest.rate(id, rating);                    // store + live score band
-      var after = CBGuest.score(); var a = after ? after.total : 0;
-      curScore = a;
-      CBGuest.fx(a > b + 0.005);        // glow + fireworks (score rose)
-      if (idx>-1) pool.splice(idx,1);
-      deplete(rated, -1);
-      onbCount += 1; sessionLogs += 1; onbRender();
-      applyOnbState(onbCount >= 10 ? 2 : 1);   // guest: cross into the goals phase at 10
-      render();
-      undoCtx = { ratedId:id, rated:rated, index:(idx>-1?idx:0), replacement:null };
-      txt('[data-c-title]', rated.title || '');
-      txt('[data-c-rating]', rating.toFixed(2));
-      txt('[data-c-delta]', Math.max(0, a - b).toFixed(2));
-      prependLogged(rated, rating.toFixed(2));
-      pane('confirm');
-      lgToast('Rated ' + (rated.title || 'this film') + ' — ' + rating.toFixed(2) + '. Sign in to save it.', 'add');
-      scheduleRevert();
-      fetchFilms(1, function(films){
-        var f = films[0]; if (!f) return;
-        undoCtx.replacement = f;
-        var at = Math.min(undoCtx.index, pool.length);
-        pool.splice(at, 0, f);
-        render(f.film_id);
-      });
-      return;
-    }
-    post('/films/'+id+'/log/', { rating: rating.toFixed(2) }, function(j){
-      if (!j || !j.ok){
-        cardEl.classList.remove('is-dragging'); pane('idle'); return;   // restore on failure
-      }
-      var newScore = scoreNum(j.score);
-      if (!isNaN(newScore)) curScore = newScore;
-      var delta = isNaN(newScore) ? 0 : Math.max(0, newScore - oldScore);
-      // score glow + fireworks (when it rose) handled centrally by base.html
-      document.dispatchEvent(new CustomEvent('cb:film-logged', { detail:{ filmId:id, rating:rating.toFixed(2), resp:j } }));
-      if (idx>-1) pool.splice(idx,1);
-      deplete(rated, -1);                          // a seen film exhausts its collections
-      onbCount += 1; sessionLogs += 1; onbRender();
-      applyOnbState(j.onboarding_state);          // live 1 -> 2 when crossing 10 films
-      render();                                   // pool now short one
-      undoCtx = { ratedId:id, rated:rated, index:(idx>-1?idx:0), replacement:null };
-      // confirm pane
-      txt('[data-c-title]', rated.title || '');
-      txt('[data-c-rating]', rating.toFixed(2));
-      txt('[data-c-delta]', delta.toFixed(2));
-      prependLogged(rated, rating.toFixed(2));
-      pane('confirm');
-      lgToast('Logged ' + (rated.title || 'this film') + ' — rated ' + rating.toFixed(2) + '.', 'add');
-      scheduleRevert();
-      // fade a fresh film into the freed slot
-      fetchFilms(1, function(films){
-        var f = films[0]; if (!f) return;
-        undoCtx.replacement = f;
-        var at = Math.min(undoCtx.index, pool.length);
-        pool.splice(at, 0, f);
-        render(f.film_id);
-      });
-    });
-  }
-
-  var undoBtn = infoEl.querySelector('[data-undo]');
-  if (undoBtn) undoBtn.addEventListener('click', function(){
-    if (!undoCtx) { pane('idle'); return; }
-    var ctx = undoCtx;
-    // GUEST: undo the local rating, restore the pool slot (no POST).
-    if (window.CBGuest){
-      CBGuest.unrate(ctx.ratedId);
-      CBGuest.fx(false);               // glow only (score dropped)
-      deplete(ctx.rated, +1);
-      onbCount = Math.max(0, onbCount - 1); sessionLogs = Math.max(0, sessionLogs - 1); onbRender();
-      applyOnbState(onbCount >= 10 ? 2 : 1);   // guest: revert out of the goals phase below 10
-      if (ctx.replacement){ var gri = poolIndex(ctx.replacement.film_id); if (gri>-1) pool.splice(gri,1); }
-      var gat = Math.min(ctx.index, pool.length);
-      pool.splice(gat, 0, ctx.rated);
-      render(ctx.rated.film_id);
-      lgToast('Unlogged ' + (ctx.rated.title || 'this film') + '.', 'remove');
-      undoCtx = null; pane('idle');
-      return;
-    }
-    undoBtn.disabled = true;
-    post('/films/'+ctx.ratedId+'/unlog/', {}, function(j){
-      undoBtn.disabled = false;
-      if (!j || !j.ok) return;
-      // score glow + logged-list removal + onboarding sync handled centrally by
-      // base.html and the cb:film-unlogged listener above (same path as a modal unlog)
-      document.dispatchEvent(new CustomEvent('cb:film-unlogged', { detail:{ filmId:ctx.ratedId, resp:j } }));
-      deplete(ctx.rated, +1);                     // un-logging restores its collections
-      // pull the replacement back out, restore the rated film to its slot
-      if (ctx.replacement){ var ri = poolIndex(ctx.replacement.film_id); if (ri>-1) pool.splice(ri,1); }
-      var at = Math.min(ctx.index, pool.length);
-      pool.splice(at, 0, ctx.rated);
-      render(ctx.rated.film_id);
-      lgToast('Unlogged ' + (ctx.rated.title || 'this film') + '.', 'remove');
-      undoCtx = null; pane('idle');
-    });
-  });
-
-  // ---- "Haven't seen" — fade this poster out, fade a different one in --------
-  poolEl.addEventListener('click', function(e){
-    var btn = e.target.closest('[data-unseen]'); if (!btn) return;
-    var slot = btn.closest('.lg-slot'); var card = slot && slot.querySelector('.lg-card');
-    if (!card) return;
-    var id = card.dataset.filmId, idx = poolIndex(id);
-    if (idx < 0) return;
-    // a dismissed film won't be shown again this session, so it exhausts its
-    // collections just like a seen one.
-    deplete(pool[idx], -1);
-    // already in `shown` (it was on screen), so the replacement fetch below
-    // won't bring it back — and it won't reappear on a later refresh either.
-    slot.classList.add('lg-slot--leave');
-    var done = false;
-    function swap(){
-      if (done) return; done = true;
-      pool.splice(idx, 1);
-      fetchFilms(1, function(films){
-        var f = films[0];
-        if (f){ pool.splice(idx, 0, f); render(f.film_id); } else { render(); }
-      });
-    }
-    slot.addEventListener('animationend', swap, { once:true });
-    setTimeout(swap, 420);   // fallback if animationend doesn't fire
-  });
-
-  // ---- filter — repopulate the whole pool (staggered fade-in) ---------------
-  function applyFilter(){
-    var p = new URLSearchParams(); p.set('n', POOL_SIZE);
-    if (filterValue()) p.set('collection', filterValue());
-    excludeShown(p);
-    fetch('/logger/films/?'+p.toString(), { headers:{'X-Requested-With':'fetch'} })
-      .then(function(r){ return r.json(); })
-      .then(function(j){ pool = (j && j.films) || []; remember(pool); undoCtx=null; render(true, true); pane('idle'); })
-      .catch(function(){});
-  }
-  // ---- custom "Show films from" dropdown (grouped by Lens) ------------------
-  if (filterEl){
-    var ddBtn  = filterEl.querySelector('[data-dd-btn]');
-    var ddMenu = filterEl.querySelector('[data-dd-menu]');
-    var ddLbl  = filterEl.querySelector('[data-dd-label]');
-    // Portal the menu to <body>. The info pane carries a transform (its fade-in
-    // animation), and a transformed ancestor makes position:fixed resolve against
-    // THAT element, not the viewport — which threw the menu off-screen. As a direct
-    // body child it's truly viewport-fixed, and the pane's overflow:hidden can't clip it.
-    document.body.appendChild(ddMenu);
-    var ddIsMobile = function(){ return window.matchMedia('(max-width:640px)').matches; };
-    var ddBackdrop = null;
-    function ddSetBackdrop(show){
-      if (show){
-        if (!ddBackdrop){
-          ddBackdrop = document.createElement('div');
-          ddBackdrop.className = 'lg-dd__backdrop';
-          ddBackdrop.addEventListener('click', function(){ ddSetOpen(false); });
-        }
-        document.body.appendChild(ddBackdrop);
-      } else if (ddBackdrop && ddBackdrop.parentNode){
-        ddBackdrop.parentNode.removeChild(ddBackdrop);
-      }
-    }
-    // the menu is position:fixed. On desktop it's anchored under the button; on
-    // phones it becomes a full-width bottom sheet (the compact header button is
-    // too narrow to host a readable menu), so clear the inline anchor there.
-    function ddPosition(){
-      if (ddIsMobile()){
-        ddMenu.classList.add('lg-dd__menu--sheet');
-        ddMenu.style.left = ''; ddMenu.style.top = ''; ddMenu.style.width = '';
-        return;
-      }
-      ddMenu.classList.remove('lg-dd__menu--sheet');
-      var r = ddBtn.getBoundingClientRect();
-      ddMenu.style.left  = r.left + 'px';
-      ddMenu.style.top   = (r.bottom + 6) + 'px';
-      ddMenu.style.width = r.width + 'px';
-    }
-    function ddSetOpen(open){
-      if (open){ ddPosition(); ddMenu.hidden = false; ddSetBackdrop(ddIsMobile()); }
-      else { ddMenu.hidden = true; ddSetBackdrop(false); }
-      filterEl.classList.toggle('is-open', open);
-      ddBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open){ window.addEventListener('scroll', ddPosition, true); window.addEventListener('resize', ddPosition); }
-      else { window.removeEventListener('scroll', ddPosition, true); window.removeEventListener('resize', ddPosition); }
-    }
-    ddBtn.addEventListener('click', function(e){ e.stopPropagation(); ddSetOpen(ddMenu.hidden); });
-    // menu now lives in <body>, so an outside-click must also spare clicks inside it
-    document.addEventListener('click', function(e){ if (!filterEl.contains(e.target) && !ddMenu.contains(e.target)) ddSetOpen(false); });
-    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') ddSetOpen(false); });
-    ddMenu.addEventListener('click', function(e){
-      var opt = e.target.closest('[data-dd-opt]'); if (!opt) return;
-      filterEl.dataset.value = opt.getAttribute('data-dd-opt') || '';
-      if (ddLbl) ddLbl.textContent = opt.textContent;
-      ddMenu.querySelectorAll('.lg-dd__opt').forEach(function(o){
-        var on = (o === opt); o.classList.toggle('is-selected', on); o.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-      ddSetOpen(false);
-      applyFilter();
-    });
-  }
-
-  // ---- refresh ("Get 5 New Films" / Shift+R) — fade out, five fresh in ------
-  var refreshBtn = document.querySelector('[data-lg-refresh]');
-  if (refreshBtn){
-    function doRefresh(){
-      if (refreshBtn.classList.contains('is-busy')) return;
-      refreshBtn.classList.add('is-busy');
-      var slots = poolEl.querySelectorAll('.lg-slot');
-      slots.forEach(function(s){ s.classList.remove('lg-slot--enter'); s.classList.add('lg-slot--leave'); });
-      function swap(){
-        // fetchFilms already excludes every film shown this session and honors the
-        // active filter, so these are genuinely new films within the same filter.
-        fetchFilms(POOL_SIZE, function(films){
-          pool = films || []; undoCtx = null;
-          render(true, true); pane('idle');      // fade the new set in, staggered
-          refreshBtn.classList.remove('is-busy');
-        });
-      }
-      slots.length ? setTimeout(swap, 340) : swap();   // wait out the leave anim
-    }
-    refreshBtn.addEventListener('click', doRefresh);
-    // keyboard shortcut: Shift+R (ignored while typing in a field)
-    document.addEventListener('keydown', function(e){
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !e.shiftKey) return;
-      if (e.key !== 'R' && e.key !== 'r') return;
-      var t = e.target;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      e.preventDefault();
-      doRefresh();
-    });
-  }
-
-  // ---- initial paint: films fade in, staggered (never a hard pop) -----------
-  render(true, true);
-
-  // ---- idle wiggle: a random poster twitches at random intervals ------------
-  (function wiggleLoop(){
-    if (!poolEl.querySelector('.lg-card.is-dragging')){   // pause while dragging/carrying
-      var cards = poolEl.querySelectorAll('.lg-card');
-      if (cards.length){
-        var c = cards[Math.floor(Math.random() * cards.length)];
-        c.classList.remove('lg-wiggle'); void c.offsetWidth;   // restart if mid-anim
-        c.classList.add('lg-wiggle');
-        setTimeout(function(){ c.classList.remove('lg-wiggle'); }, 750);
-      }
-    }
-    setTimeout(wiggleLoop, 800 + Math.random() * 2200);
-  })();
-})();
-</script>
-
-<script>
-// Mobile: the idle info panel is hidden (CSS), so relocate its "Show films from"
-// dropdown into the pool header (left of the refresh icon). Restore on desktop.
-// Moving the node keeps its existing dropdown listeners intact.
-(function(){
-  var filter = document.querySelector('.lg-filter');
-  var head = document.querySelector('.lg-pool__head');
-  var refresh = head && head.querySelector('.lg-pool__refresh');
-  if (!filter || !head || !refresh) return;
-  var origParent = filter.parentNode, origNext = filter.nextSibling;
-  var mq = window.matchMedia('(max-width:640px)');
-  function place(){
-    if (mq.matches){
-      if (filter.parentNode !== head) head.insertBefore(filter, refresh);
-    } else if (filter.parentNode !== origParent){
-      origParent.insertBefore(filter, origNext);
-    }
-  }
-  place();
-  if (mq.addEventListener) mq.addEventListener('change', place);
-  else if (mq.addListener) mq.addListener(place);
-})();
-</script>
-
-{% include 'partials/_film_modal.html' %}
-{% include 'partials/_film_modal_js.html' %}
-
-{# ===================== /logger2 pairing onboarding ===================== #}
-<style>
-  .l2-vp{max-width:52rem;margin:.5rem 0 0;font-family:var(--sans);font-size:1.02rem;line-height:1.5;color:var(--ink-2)}
-  .l2-vp b{color:var(--ink)}
-  /* one unified progress bar (all viewports); hide the desktop-only .lg-onb strip so there's a single indicator */
-  .lg-onb{display:none!important}
-  .lg-info.has-onb{padding-top:1.5rem}
-  .l2-prog{max-width:52rem;margin:1.1rem 0 .2rem}
-  .l2-prog__bar{height:8px;border-radius:5px;background:var(--faint);overflow:hidden}
-  .l2-prog__fill{height:100%;width:0;background:var(--accent);border-radius:5px;transition:width .5s cubic-bezier(.22,1,.36,1)}
-  .l2-prog__row{display:flex;align-items:center;gap:.75rem;margin-top:.5rem;flex-wrap:wrap}
-  .l2-prog__msg{font-family:var(--mono);font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
-  .l2-prog__cta{margin-left:auto;background:var(--accent);color:#fff;border:0;border-radius:8px;
-    font-family:var(--sans);font-weight:700;font-size:.85rem;padding:.5rem .9rem;cursor:pointer}
-  .l2-prog__cta:hover{opacity:.92}
-  /* modal */
+  /* ── pairing modal ── */
   .l2-modal{position:fixed;inset:0;z-index:130;display:flex;align-items:center;justify-content:center;padding:1.2rem}
   .l2-modal[hidden]{display:none}
   .l2-modal__backdrop{position:absolute;inset:0;background:rgba(26,23,18,.6)}
@@ -1354,7 +161,7 @@
   .l2-modal__x{position:absolute;top:.7rem;right:.8rem;width:30px;height:30px;border:0;background:none;
     font-size:1.5rem;line-height:1;color:var(--ink-2);cursor:pointer;border-radius:6px}
   .l2-modal__x:hover{background:var(--faint);color:var(--ink)}
-  .l2-modal__title{font-family:var(--serif);font-size:1.55rem;line-height:1.1;margin:0 0 .4rem;color:var(--ink)}
+  .l2-modal__title{font-family:var(--serif);font-size:1.55rem;line-height:1.1;margin:0 0 1.1rem;color:var(--ink)}
   .l2-modal__lead{margin:0 0 1.3rem;color:var(--ink-2);font-size:.95rem;line-height:1.45}
   .l2-modal__gate{margin:1.1rem 0 1rem;color:var(--ink);font-size:.9rem;font-weight:600}
   .l2-modal__rerun-note{margin:.6rem 0 0;color:var(--ink-2);font-size:.8rem}
@@ -1364,99 +171,197 @@
   .l2-btn--primary:hover{opacity:.92}
   .l2-btn--ghost{background:none;color:var(--ink-2);border-color:var(--faint)}
   .l2-btn--ghost:hover{color:var(--ink);border-color:var(--ink-2)}
-  .l2-q{margin:0 0 1.1rem}
-  .l2-q__lbl{display:block;font-weight:600;font-size:.9rem;color:var(--ink);margin:0 0 .4rem}
+  /* each question is its own defined section card */
+  .l2-q{margin:0 0 .75rem;padding:1rem 1.1rem;border:1px solid var(--faint);border-radius:12px;background:var(--canvas)}
+  .l2-q:last-of-type{margin-bottom:0}
+  .l2-q__lbl{display:block;font-weight:600;font-size:.9rem;color:var(--ink);margin:0 0 .7rem}
   .l2-q__hint{font-weight:400;color:var(--ink-2)}
   .l2-q__sel{width:100%;font-size:16px;padding:.55rem .6rem;border:1px solid var(--faint);border-radius:8px;background:var(--canvas);color:var(--ink)}
-  .l2-chips{display:flex;flex-wrap:wrap;gap:.4rem}
-  .l2-chips button{font-family:var(--sans);font-size:.82rem;padding:.35rem .7rem;border-radius:20px;
-    border:1px solid var(--faint);background:var(--canvas);color:var(--ink-2);cursor:pointer}
-  .l2-chips button.is-on{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
-  .l2-pick{border-top:1px solid var(--faint);padding:.9rem 0}
-  .l2-pick:first-child{border-top:0;padding-top:.2rem}
-  .l2-pick__lens{font-family:var(--mono);font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
-  .l2-pick__name{font-family:var(--serif);font-size:1.25rem;line-height:1.15;color:var(--ink);margin:.1rem 0 .25rem}
-  .l2-pick__reason{font-size:.92rem;line-height:1.45;color:var(--ink-2)}
+  /* mutually-exclusive answer chips */
+  .l2-chipgroup{display:flex;flex-wrap:wrap;gap:.45rem}
+  .l2-chip{font-family:var(--sans);font-size:.88rem;padding:.5rem .9rem;border-radius:22px;
+    border:1px solid var(--faint);background:var(--panel);color:var(--ink-2);cursor:pointer;
+    transition:background-color .12s,color .12s,border-color .12s}
+  .l2-chip:hover{border-color:var(--ink-2);color:var(--ink)}
+  .l2-chip.is-on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  /* oldest-decade slider */
+  .l2-decade{display:flex;align-items:center;gap:.9rem}
+  .l2-decade__slider{flex:1 1 auto;accent-color:var(--accent)}
+  .l2-decade__val{font-family:var(--mono);font-size:.85rem;color:var(--ink);min-width:6.8rem;text-align:right;white-space:nowrap}
+  /* footer: dismiss far-left (subtle), primary far-right */
+  /* stacked: full-width primary button, dismiss link tucked right beneath it */
+  .l2-modal__actions--stack{display:flex;flex-direction:column;align-items:center;gap:.15rem;margin-top:.7rem}
+  .l2-btn--block{width:100%;display:block;text-align:center}
+  .l2-btn--primary:disabled{background:var(--faint);color:var(--ink-2);cursor:not-allowed}
+  .l2-btn--subtle{background:none;border-color:transparent;color:var(--ink-2);font-weight:500;padding:.3rem .4rem}
+  .l2-btn--subtle:hover{color:var(--ink);text-decoration:underline}
+  /* picks laid out as columns — one per recommended goal, divided vertically */
+  .l2-picks{display:grid;grid-template-columns:repeat(3,1fr);margin:0}
+  .l2-pick{padding:0 1.3rem;display:flex;flex-direction:column}
+  .l2-pick + .l2-pick{border-left:1px solid var(--faint)}
+  .l2-pick:first-child{padding-left:0}
+  .l2-pick:last-child{padding-right:0}
+  /* RECOMMENDED GOAL #N as a subtle accent chip */
+  .l2-pick__rank{display:inline-block;font-family:var(--mono);font-size:.54rem;letter-spacing:.11em;text-transform:uppercase;
+    font-weight:600;color:var(--accent);background:rgba(158,27,27,.08);border:1px solid rgba(158,27,27,.28);
+    border-radius:20px;padding:.22rem .6rem;margin-bottom:.7rem}
+  .l2-pick__lens{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+  .l2-pick__name{font-family:var(--serif);font-size:1.15rem;line-height:1.15;color:var(--ink);margin:.1rem 0 .3rem}
+  .l2-pick__reason{font-size:.86rem;line-height:1.45;color:var(--ink-2)}
+  .l2-pick__reason b{color:var(--ink);font-weight:600}
+  /* films + points-to-finish stat line */
+  /* margin-top:auto pins the meta to the bottom of each equal-height column, so the
+     "N FILMS · WORTH …" lines align across all three picks regardless of reason length */
+  .l2-pick__meta{margin-top:auto;padding-top:.6rem;font-family:var(--mono);font-size:.6rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+  .l2-pick__meta .tip-rich__wrap{border-bottom:1px dotted var(--faint)}
+  .l2-pick__meta .tip-rich{text-transform:none;letter-spacing:normal}
+  .l2-pick__meta .tip-rich__head{font-size:.54rem}
+  .l2-pick__meta .tip-rich li{font-size:.78rem}
+  .l2-pick__meta b{color:var(--ink);font-weight:700}
+  /* sign-in row: gate copy + the two provider buttons, all on one line */
+  .l2-signrow{display:flex;align-items:center;gap:1rem;margin:0}
+  .l2-signrow .l2-modal__gate{flex:1 1 34%;margin:0}
+  .l2-signrow .sgn__btn{flex:0 0 auto;white-space:nowrap;padding:.7rem 1.1rem;font-size:.92rem}
+  @media (max-width:640px){
+    .l2-signrow{flex-direction:column;align-items:stretch;gap:.6rem}
+    .l2-signrow .sgn__btn{width:100%}
+  }
+  @media (max-width:640px){
+    .l2-picks{grid-template-columns:1fr}
+    .l2-pick{padding:.9rem 0 0}
+    .l2-pick + .l2-pick{border-left:0;border-top:1px solid var(--faint)}
+    .l2-pick:first-child{padding-top:0}
+  }
   .l2-spinner{width:38px;height:38px;margin:1rem auto 1.4rem;border:4px solid var(--faint);
     border-top-color:var(--accent);border-radius:50%;animation:l2spin .8s linear infinite}
   @keyframes l2spin{to{transform:rotate(360deg)}}
-  /* stage switching */
   .l2-stage{display:none}
-  .l2-modal__card[data-stage="choice"] .l2-stage--choice,
   .l2-modal__card[data-stage="questions"] .l2-stage--questions,
   .l2-modal__card[data-stage="loading"] .l2-stage--loading,
-  .l2-modal__card[data-stage="results"] .l2-stage--results,
   .l2-modal__card[data-stage="error"] .l2-stage--error{display:block}
+  /* results = three groups (head · picks · sign-up) evenly spaced with room to breathe */
+  .l2-modal__card[data-stage="results"] .l2-stage--results{display:flex;flex-direction:column;gap:2.1rem}
+  .l2-results__head .l2-modal__title{margin:0 0 .45rem}   /* subtext tucks under the title */
+  .l2-results__head .l2-modal__lead{margin:0}
+  /* the results stage is wider — three goal columns need the room */
+  .l2-modal__card[data-stage="results"]{width:min(50rem,100%)}
+  /* tuck the "Now answer…" intro right under the questions title */
+  .l2-stage--questions .l2-modal__title{margin-bottom:.4rem}
+  .l2-q__intro{margin:0 0 .74rem}   /* pulls the question cards up ~9px */
   .l2-modal__card[data-stage="loading"] .l2-modal__x{display:none}
+  /* on results the user must sign up to continue — no X, no dismiss */
+  .l2-modal__card[data-stage="results"] .l2-modal__x{display:none}
   @media (max-width:640px){ .l2-modal__card{padding:1.4rem 1.2rem} .l2-modal__title{font-size:1.35rem} }
 </style>
 
-{% if not user.is_authenticated %}
-<div class="l2-modal" data-l2-modal hidden role="dialog" aria-modal="true" aria-labelledby="l2m-title">
-  <div class="l2-modal__backdrop" data-l2-close></div>
-  <div class="l2-modal__card" data-stage="choice">
-    <button type="button" class="l2-modal__x" data-l2-close aria-label="Close">&times;</button>
+<div class="lg-hero">
+  <span class="pagetag">New here?</span>
+  <h1 class="lg-hero__title">Quit watching movies. Start devouring film.</h1>
+  <p class="l2-vp">CineBrats hands you a personalized path through the deep corners of essential cinema. We don't just recommend movies — we pair you with Collections: the most important film Movements, Auteurs, and landmark Lists, matched to your taste. <b>Rate 10 films to get started.</b></p>
+  {% if not user.is_authenticated %}
+  <div class="l2-prog" data-l2-prog>
+    {# the bar IS the button: once 10 films are rated it becomes clickable and opens the pairing #}
+    <div class="l2-prog__bar" data-l2-bar>
+      <div class="l2-prog__fill" data-l2-fill></div>
+      {# the message rides inside the bar; a second white copy is revealed as the fill passes under it #}
+      <span class="l2-prog__msg l2-prog__msg--base" data-l2-msg>Rate 10 films to unlock your recommended Collections.</span>
+      <span class="l2-prog__msg l2-prog__msg--fill" data-l2-msg-fill aria-hidden="true">Rate 10 films to unlock your recommended Collections.</span>
+    </div>
+  </div>
+  {% endif %}
+</div>
 
-    <div class="l2-stage l2-stage--choice">
-      <h2 class="l2-modal__title" id="l2m-title">You've rated <b data-l2-count>10</b> films.</h2>
-      <p class="l2-modal__lead">Ready for the Collections we'd pair you with? Three quick questions make them sharper.</p>
-      <div class="l2-modal__actions">
-        <button type="button" class="l2-btn l2-btn--primary" data-l2-togo>Get my recommendations</button>
-        <button type="button" class="l2-btn l2-btn--ghost" data-l2-close>Keep rating</button>
+<div class="l2-controls">
+  <div class="l2-filter">
+    <span class="l2-filter__lbl" id="l2-dd-lbl">Show films from:</span>
+    <div class="lg-dd" data-lg-filter data-value="{{ default_filter_id }}">
+      <button type="button" class="lg-dd__btn" data-dd-btn aria-haspopup="listbox" aria-expanded="false" aria-labelledby="l2-dd-lbl">
+        <span class="lg-dd__val" data-dd-label>{{ default_filter_name }}</span>
+        <svg class="lg-dd__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="lg-dd__menu" data-dd-menu role="listbox" hidden>
+        <button type="button" class="lg-dd__opt{% if not default_filter_id %} is-selected{% endif %}" role="option" aria-selected="{% if not default_filter_id %}true{% else %}false{% endif %}" data-dd-opt="">All films</button>
+        {% for g in filter_lens_groups %}
+        <div class="lg-dd__group">
+          <div class="lg-dd__grouplbl">{{ g.lens }}</div>
+          {% for it in g.items %}<button type="button" class="lg-dd__opt{% if it.id == default_filter_id %} is-selected{% endif %}" role="option" aria-selected="{% if it.id == default_filter_id %}true{% else %}false{% endif %}" data-dd-opt="{{ it.id }}">{{ it.name }}</button>{% endfor %}
+        </div>
+        {% endfor %}
       </div>
     </div>
+  </div>
+  <button type="button" class="l2-refresh" data-l2-refresh aria-label="Show 10 new films">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+    <span>10 New Films, Please</span>
+  </button>
+</div>
 
+<div class="l2-grid" data-l2-grid aria-label="Films to rate"></div>
+
+<div class="toast" data-toast aria-live="polite"></div>
+
+{% if not user.is_authenticated %}
+{{ guest_canon|json_script:"guest-canon" }}
+{{ decade_labels|json_script:"l2-decades" }}
+<script>if (window.cbTrack) cbTrack('public_logger_view');</script>
+
+<div class="l2-modal" data-l2-modal hidden role="dialog" aria-modal="true" aria-labelledby="l2m-title">
+  <div class="l2-modal__backdrop" data-l2-close></div>
+  <div class="l2-modal__card" data-stage="questions">
+    <button type="button" class="l2-modal__x" data-l2-close aria-label="Close">&times;</button>
     <div class="l2-stage l2-stage--questions">
-      <h2 class="l2-modal__title">Three quick questions</h2>
-      <p class="l2-modal__lead">These help us match you to the right corners of cinema.</p>
+      <h2 class="l2-modal__title" id="l2m-title">Your ratings have been saved!</h2>
+      <p class="l2-modal__lead l2-q__intro">Now answer three quick questions:</p>
       <div class="l2-q">
-        <label class="l2-q__lbl" for="l2q-foreign">Do you enjoy foreign-language films?</label>
-        <select class="l2-q__sel" id="l2q-foreign" data-q="foreign">
-          <option>Love them</option>
-          <option selected>Open to them</option>
-          <option>Prefer English</option>
-        </select>
-      </div>
-      <div class="l2-q">
-        <label class="l2-q__lbl">What genres are your favorite? <span class="l2-q__hint">(pick any)</span></label>
-        <div class="l2-chips" data-q-genres>
-          <button type="button">Drama</button><button type="button">Comedy</button><button type="button">Thriller</button>
-          <button type="button">Horror</button><button type="button">Sci-Fi</button><button type="button">Action</button>
-          <button type="button">Romance</button><button type="button">Documentary</button><button type="button">Animation</button>
-          <button type="button">Crime</button><button type="button">Western</button><button type="button">Musical</button>
+        <label class="l2-q__lbl">Do you like non-English films?</label>
+        <div class="l2-chipgroup" data-q="foreign">
+          <button type="button" class="l2-chip" data-val="Love them">Love them</button>
+          <button type="button" class="l2-chip" data-val="Some">Some</button>
+          <button type="button" class="l2-chip" data-val="Prefer English">Prefer English</button>
         </div>
       </div>
       <div class="l2-q">
-        <label class="l2-q__lbl" for="l2q-decade">Oldest decade of film you're up for?</label>
-        <select class="l2-q__sel" id="l2q-decade" data-q="oldest_decade">
-          <option>Anything, even silent</option>
-          <option>1930s</option><option>1940s</option><option>1950s</option><option>1960s</option>
-          <option selected>1970s</option><option>1980s</option><option>1990s</option><option>2000s</option>
-        </select>
+        <label class="l2-q__lbl">What's the oldest decade you're up for?</label>
+        <div class="l2-decade">
+          <input type="range" class="l2-decade__slider" min="0" max="{{ decade_max_idx }}" step="1" value="{{ decade_default_idx }}" data-q-decade aria-label="Oldest decade you're up for">
+          <span class="l2-decade__val" data-decade-label>{{ decade_default_label }}</span>
+        </div>
       </div>
-      <div class="l2-modal__actions">
-        <button type="button" class="l2-btn l2-btn--primary" data-l2-pair>See my Collections</button>
-        <button type="button" class="l2-btn l2-btn--ghost" data-l2-close>Not now</button>
+      <div class="l2-q">
+        <label class="l2-q__lbl">Select all of the Collection types you're interested in?</label>
+        <div class="l2-chipgroup" data-q="focus" data-multi>
+          <button type="button" class="l2-chip" data-val="All-time greatest Lists">All-time greatest Lists</button>
+          <button type="button" class="l2-chip" data-val="Important film Movements">Important film Movements</button>
+          <button type="button" class="l2-chip" data-val="Works of Essential Directors">Works of Essential Directors</button>
+        </div>
+      </div>
+      <div class="l2-modal__actions l2-modal__actions--stack">
+        <button type="button" class="l2-btn l2-btn--primary l2-btn--block" data-l2-pair disabled>Get My Recommendations</button>
+        <button type="button" class="l2-btn l2-btn--subtle" data-l2-dismiss>I'm not ready. I want to rate more films.</button>
       </div>
     </div>
-
     <div class="l2-stage l2-stage--loading">
       <div class="l2-spinner" aria-hidden="true"></div>
       <p class="l2-modal__lead" style="text-align:center">Reading your taste and searching the canon…</p>
     </div>
-
     <div class="l2-stage l2-stage--results">
-      <h2 class="l2-modal__title">Collections matched to your taste</h2>
-      <div data-l2-picks></div>
-      <p class="l2-modal__gate">Sign in to see the films, swap these out, and explore the full canon.</p>
-      <div class="l2-modal__actions">
-        <button type="button" class="l2-btn l2-btn--primary" data-open-signin>Log in to see the films</button>
-        <button type="button" class="l2-btn l2-btn--ghost" data-l2-rerun hidden>Re-run with my new ratings</button>
-        <button type="button" class="l2-btn l2-btn--ghost" data-l2-close>Keep rating</button>
+      <div class="l2-results__head">
+        <h2 class="l2-modal__title">Your Recommended Collections</h2>
+        <p class="l2-modal__lead">Based on your ratings, we've selected three CineBrats Collections for you to explore.</p>
       </div>
-      <p class="l2-modal__rerun-note" data-l2-rerun-note hidden></p>
+      <div class="l2-picks" data-l2-picks></div>
+      <div class="l2-signrow">
+        <p class="l2-modal__gate">Once logged in you can change your goals, rate more films, and explore our full canon.</p>
+        <a class="sgn__btn sgn__btn--google" href="{% provider_login_url 'google' next='/canon/' %}" data-signup="google" data-signup-loc="logger2-results" data-l2-signup>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+          Continue with Google
+        </a>
+        <a class="sgn__btn sgn__btn--apple" href="{% provider_login_url 'apple' next='/canon/' %}" data-signup="apple" data-signup-loc="logger2-results" data-l2-signup>
+          <svg viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
+          Continue with Apple
+        </a>
+      </div>
     </div>
-
     <div class="l2-stage l2-stage--error">
       <h2 class="l2-modal__title">Hmm — that didn't work.</h2>
       <p class="l2-modal__lead" data-l2-err>We couldn't reach the recommender just now. Keep rating and try again in a moment.</p>
@@ -1467,15 +372,269 @@
     </div>
   </div>
 </div>
+{% endif %}
+
+<script id="l2-pool" type="application/json">{{ pool_json }}</script>
 
 <script>
 (function(){
+  function init(){
+  var grid = document.querySelector('[data-l2-grid]');
+  if (!grid) return;
+  var filterEl = document.querySelector('[data-lg-filter]');
+  var refreshBtn = document.querySelector('[data-l2-refresh]');
+  function currentFilter(){ return filterEl ? (filterEl.dataset.value || '') : ''; }
+  var pool;
+  try { pool = JSON.parse(document.getElementById('l2-pool').textContent) || []; } catch (e) { pool = []; }
+  var shown = {};  // film_id -> true (everything shown this session, to exclude from refills)
+
+  function esc(s){ var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+  function csrf(){ var m = document.cookie.match(/csrftoken=([^;]+)/); return m ? m[1] : ''; }
+
+  // bottom-left confirmation toast (guests + members)
+  var toastEl = document.querySelector('[data-toast]'), toastTimer;
+  function toast(msg, kind){
+    if (!toastEl) return;
+    toastEl.className = 'toast' + (kind === 'remove' ? ' toast--remove' : '');
+    toastEl.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>';
+    toastEl.lastChild.textContent = msg;
+    void toastEl.offsetWidth; toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('is-on'); }, 4200);
+  }
+
+  function facts(f){
+    return [f.director, f.country, f.year].filter(Boolean).join(' · ');
+  }
+  // Two subtle chips: "WORTH N POINTS" and "BELONGS TO X COLLECTIONS" — the whole
+  // collections chip is the hover trigger for the tooltip listing its collections.
+  function worthLine(f){
+    var out = [];
+    if (f.points) out.push('<span class="l2-tag">Worth <b>' + esc(f.points) + '</b> Points</span>');
+    var colls = f.collections || [];
+    if (colls.length){
+      var items = colls.map(function(n){ return '<li>' + esc(n) + '</li>'; }).join('');
+      out.push('<span class="l2-tag tip-rich__wrap" tabindex="0">Belongs to <b>' +
+        colls.length + '</b> Collection' + (colls.length === 1 ? '' : 's') +
+        '<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Collections</span><ul>' +
+        items + '</ul></span></span>');
+    }
+    return out.join('');
+  }
+  // fade a row out and drop a fresh film in its place (used by Save and by the "×" skip)
+  function swapRow(row){
+    row.classList.add('is-leaving');
+    replenish(function(nf){
+      setTimeout(function(){
+        if (nf){ grid.replaceChild(makeRow(nf), row); }
+        else { row.remove(); if (!grid.children.length) grid.innerHTML = '<p class="l2-grid__empty">You\'ve rated everything in this batch. Pick a new filter above.</p>'; }
+      }, 360);
+    });
+  }
+  function makeRow(f){
+    shown[f.film_id] = true;
+    var row = document.createElement('div');
+    row.className = 'l2-row is-entering';
+    row.setAttribute('data-film-id', f.film_id);
+    row.setAttribute('data-title', f.title || '');
+    var poster = f.poster_url
+      ? '<img class="l2-row__poster" src="' + esc(f.poster_url) + '" alt="" loading="lazy" data-film tabindex="0" role="button" aria-label="Open ' + esc(f.title) + '">'
+      : '<div class="l2-row__poster" aria-hidden="true"></div>';
+    var startStr = '0.50';   // every slider starts centered; Save stays disabled until it's moved
+    row.innerHTML =
+      '<button type="button" class="l2-row__skip" data-tip="Haven\'t seen this film?" aria-label="Haven\'t seen this film — show another">&times;</button>' +
+      poster +
+      '<div class="l2-row__main">' +
+        '<div class="l2-row__meta">' +
+          '<button type="button" class="l2-row__title" data-film>' + esc(f.title) + '</button>' +
+          '<div class="l2-row__facts">' + esc(facts(f)) + '</div>' +
+          '<div class="l2-row__worth">' + worthLine(f) + '</div>' +
+        '</div>' +
+        '<div class="l2-rate">' +
+          '<div class="l2-track">' +
+            '<input type="range" class="l2-slider" min="0" max="1" step="0.01" value="' + startStr + '" ' +
+              'aria-label="Your rating for ' + esc(f.title) + '">' +
+            '<div class="l2-slider__ends"><span>Didn\'t land</span><span>Floored me</span></div>' +
+          '</div>' +
+          '<span class="l2-rate__val">' + startStr + '</span>' +
+          '<span class="l2-rate__savewrap" data-tip="Rate the film, then click Save.">' +
+            '<button type="button" class="l2-rate__save" disabled>Save</button>' +
+          '</span>' +
+        '</div>' +
+      '</div>';
+    // the title AND poster open the shared film modal (its "Log it" action is hidden via CSS on /logger2)
+    var attrs = {
+      'data-poster': f.poster_url || '', 'data-tmdb': f.tmdb_url || '', 'data-title': f.title || '',
+      'data-alt': f.alt || '', 'data-dir': f.director || '', 'data-country': f.country || '',
+      'data-year': f.year || '', 'data-desc': f.desc || '', 'data-points': f.points || '',
+      'data-collections': f.collections_json || '[]', 'data-reviews': f.reviews_url || '',
+      'data-trailer': f.trailer_url || '', 'data-analysis': f.analysis_url || '',
+      'data-watch': f.watch_url || '', 'data-film-id': f.film_id
+    };
+    row.querySelectorAll('[data-film]').forEach(function(el){
+      Object.keys(attrs).forEach(function(k){ el.setAttribute(k, attrs[k]); });
+    });
+    var slider = row.querySelector('.l2-slider'),
+        valEl = row.querySelector('.l2-rate__val'),
+        saveWrap = row.querySelector('.l2-rate__savewrap'),
+        saveBtn = row.querySelector('.l2-rate__save');
+    slider.addEventListener('input', function(){
+      valEl.textContent = parseFloat(slider.value).toFixed(2);
+      saveBtn.disabled = false;   // Save is grayed until the slider is moved, then goes active/red
+      // now that it's actionable, drop the "rate the film first" tooltip
+      if (saveWrap){ saveWrap.removeAttribute('data-tip'); saveWrap.removeAttribute('aria-label'); }
+    });
+    saveBtn.addEventListener('click', function(){ if (!saveBtn.disabled) saveRow(row, f, parseFloat(slider.value)); });
+    // "×" — haven't seen it: skip this film, fade a new one in (no rating recorded)
+    row.querySelector('.l2-row__skip').addEventListener('click', function(){ swapRow(row); });
+    requestAnimationFrame(function(){
+      row.classList.remove('is-entering');
+      if (window.CBTip) window.CBTip.refresh();   // wire the new [data-tip] nodes (skip × + Save)
+    });
+    return row;
+  }
+
+  function excludeAll(p){
+    Object.keys(shown).forEach(function(id){ p.append('exclude', id); });
+    // guests: also skip films they've already rated (the server can't see localStorage)
+    if (window.CBGuest){ Object.keys(CBGuest.films()).forEach(function(id){ p.append('exclude', id); }); }
+  }
+  function replenish(after){
+    var p = new URLSearchParams({ n: 1 });
+    var cf = currentFilter(); if (cf) p.set('collection', cf);
+    excludeAll(p);
+    fetch('/logger/films/?' + p.toString(), { headers: { 'X-Requested-With': 'fetch' } })
+      .then(function(r){ return r.json().catch(function(){ return {}; }); })
+      .then(function(j){ after((j.films && j.films[0]) || null); })
+      .catch(function(){ after(null); });
+  }
+  // swap the whole batch (filter change → reset the session-shown set; refresh → keep it, so films are genuinely new)
+  function loadBatch(resetShown){
+    if (resetShown) shown = {};
+    if (refreshBtn) refreshBtn.classList.add('is-busy');
+    Array.prototype.forEach.call(grid.querySelectorAll('.l2-row'), function(r){ r.classList.add('is-leaving'); });
+    var p = new URLSearchParams({ n: 10 });
+    var cf = currentFilter(); if (cf) p.set('collection', cf);
+    excludeAll(p);
+    fetch('/logger/films/?' + p.toString(), { headers: { 'X-Requested-With': 'fetch' } })
+      .then(function(r){ return r.json().catch(function(){ return {}; }); })
+      .then(function(j){
+        var films = (j && j.films) || [];
+        setTimeout(function(){
+          grid.innerHTML = '';
+          if (!films.length){ grid.innerHTML = '<p class="l2-grid__empty">No unrated films to show for this filter — try another.</p>'; }
+          else { var frag = document.createDocumentFragment(); films.forEach(function(f){ frag.appendChild(makeRow(f)); }); grid.appendChild(frag); }
+          if (refreshBtn) refreshBtn.classList.remove('is-busy');
+        }, 360);
+      })
+      .catch(function(){ if (refreshBtn) refreshBtn.classList.remove('is-busy'); });
+  }
+
+  function saveRow(row, f, rating){
+    rating = Math.min(1, Math.max(0, rating));
+    row.querySelector('.l2-rate__save').disabled = true;
+
+    function afterCommit(){
+      toast('Rated ' + (f.title || 'this film') + ' — ' + rating.toFixed(2) + (window.CBGuest ? '. Sign in to save it.' : '.'), 'add');
+      swapRow(row);   // fade this row out, fade a fresh film in its place
+    }
+
+    if (window.CBGuest){
+      var before = CBGuest.score(); var b = before ? before.total : 0;
+      CBGuest.rate(f.film_id, rating);          // stores + updates top-bar score + fires cb:guest-change
+      var after = CBGuest.score(); var a = after ? after.total : 0;
+      CBGuest.fx(a > b + 0.005);                // glow always + fireworks when the score rose
+      afterCommit();
+      return;
+    }
+    // member: persist + let base.html roll the score / fireworks off the event
+    fetch('/films/' + f.film_id + '/log/', { method: 'POST',
+      headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ rating: rating.toFixed(2) }).toString() })
+      .then(function(r){ return r.json().catch(function(){ return { ok: false }; }); })
+      .then(function(j){
+        if (!j || !j.ok){ row.querySelector('.l2-rate__save').disabled = false; return; }
+        document.dispatchEvent(new CustomEvent('cb:film-logged', { detail: { filmId: f.film_id, rating: rating.toFixed(2), resp: j } }));
+        afterCommit();
+      })
+      .catch(function(){ row.querySelector('.l2-rate__save').disabled = false; });
+  }
+
+  // initial render — skip anything a returning guest already rated
+  var frag = document.createDocumentFragment();
+  pool.forEach(function(f){
+    if (window.CBGuest && CBGuest.isSeen(f.film_id)) return;
+    frag.appendChild(makeRow(f));
+  });
+  grid.appendChild(frag);
+  // if the guest had already rated some of the initial batch, top back up to 10
+  (function topUp(){
+    if (grid.querySelectorAll('.l2-row').length >= 10) return;
+    replenish(function(nf){ if (nf){ grid.appendChild(makeRow(nf)); topUp(); } });
+  })();
+  // refresh: swap all 10
+  if (refreshBtn) refreshBtn.addEventListener('click', function(){ loadBatch(false); });
+
+  // ---- custom "Show films from" dropdown (ported from /logger) ----
+  if (filterEl){
+    var ddBtn = filterEl.querySelector('[data-dd-btn]'),
+        ddMenu = filterEl.querySelector('[data-dd-menu]'),
+        ddLbl = filterEl.querySelector('[data-dd-label]');
+    document.body.appendChild(ddMenu);   // portal to body so position:fixed is viewport-relative
+    var ddIsMobile = function(){ return window.matchMedia('(max-width:640px)').matches; };
+    var ddBackdrop = null;
+    function ddSetBackdrop(show){
+      if (show){
+        if (!ddBackdrop){ ddBackdrop = document.createElement('div'); ddBackdrop.className = 'lg-dd__backdrop';
+          ddBackdrop.addEventListener('click', function(){ ddSetOpen(false); }); }
+        document.body.appendChild(ddBackdrop);
+      } else if (ddBackdrop && ddBackdrop.parentNode){ ddBackdrop.parentNode.removeChild(ddBackdrop); }
+    }
+    function ddPosition(){
+      if (ddIsMobile()){ ddMenu.classList.add('lg-dd__menu--sheet'); ddMenu.style.left = ''; ddMenu.style.top = ''; ddMenu.style.width = ''; return; }
+      ddMenu.classList.remove('lg-dd__menu--sheet');
+      var r = ddBtn.getBoundingClientRect();
+      ddMenu.style.left = r.left + 'px'; ddMenu.style.top = (r.bottom + 6) + 'px'; ddMenu.style.width = r.width + 'px';
+    }
+    function ddSetOpen(open){
+      if (open){ ddPosition(); ddMenu.hidden = false; ddSetBackdrop(ddIsMobile()); }
+      else { ddMenu.hidden = true; ddSetBackdrop(false); }
+      filterEl.classList.toggle('is-open', open);
+      ddBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open){ window.addEventListener('scroll', ddPosition, true); window.addEventListener('resize', ddPosition); }
+      else { window.removeEventListener('scroll', ddPosition, true); window.removeEventListener('resize', ddPosition); }
+    }
+    ddBtn.addEventListener('click', function(e){ e.stopPropagation(); ddSetOpen(ddMenu.hidden); });
+    document.addEventListener('click', function(e){ if (!filterEl.contains(e.target) && !ddMenu.contains(e.target)) ddSetOpen(false); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') ddSetOpen(false); });
+    ddMenu.addEventListener('click', function(e){
+      var opt = e.target.closest('[data-dd-opt]'); if (!opt) return;
+      filterEl.dataset.value = opt.getAttribute('data-dd-opt') || '';
+      if (ddLbl) ddLbl.textContent = opt.textContent;
+      ddMenu.querySelectorAll('.lg-dd__opt').forEach(function(o){
+        var on = (o === opt); o.classList.toggle('is-selected', on); o.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      ddSetOpen(false);
+      loadBatch(true);   // reload the batch for the newly chosen collection
+    });
+  }
+  }
+  // run after full parse so window.CBGuest (defined later in base.html) exists
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+
+{% if not user.is_authenticated %}
+<script>
+(function(){
+  function init(){
   if (!window.CBGuest) return;                 // guests only
   var MIN = 10, RERUN_STEP = 5, LKEY = 'cb_l2_pair';
   var prog = document.querySelector('[data-l2-prog]'),
       fill = document.querySelector('[data-l2-fill]'),
       msg  = document.querySelector('[data-l2-msg]'),
-      openBtn = document.querySelector('[data-l2-open]'),
+      msgFill = document.querySelector('[data-l2-msg-fill]'),
+      bar = document.querySelector('[data-l2-bar]'),
       modal = document.querySelector('[data-l2-modal]'),
       card = modal ? modal.querySelector('.l2-modal__card') : null,
       picksEl = document.querySelector('[data-l2-picks]'),
@@ -1485,54 +644,100 @@
       countEl = document.querySelector('[data-l2-count]');
   if (!prog || !modal || !card) return;
   var autoOpened = false;
+  // slider index → label; the actual decades come from the server (oldest canon
+  // decade … 1990s), emitted into the #l2-decades island. Fallback if missing.
+  var DECADES = (function(){
+    try { var el = document.getElementById('l2-decades'); if (el) return JSON.parse(el.textContent) || []; } catch (e) {}
+    return ['1930s', '1940s', '1950s', '1960s', '1970s', '1980s', '1990s'];
+  })();
+  var decadeSlider = card.querySelector('[data-q-decade]'),
+      decadeLabel = card.querySelector('[data-decade-label]');
+  // the questions-stage "Get My Recommendations" button (disabled until answered)
+  var pairBtn = card.querySelector('.l2-stage--questions [data-l2-pair]');
+  function pairReady(){ return !!chip('foreign') && chips('focus').length > 0; }
+  function updatePairEnabled(){ if (pairBtn) pairBtn.disabled = !pairReady(); }
 
   function saved(){ try { return JSON.parse(localStorage.getItem(LKEY)) || null; } catch (e) { return null; } }
   function save(o){ try { localStorage.setItem(LKEY, JSON.stringify(o)); } catch (e) {} }
   function count(){ return CBGuest.filmCount(); }
   function esc(s){ var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
   function stage(s){ card.setAttribute('data-stage', s); }
-  function open(s){ modal.hidden = false; document.body.style.overflow = 'hidden'; stage(s || 'choice'); }
+  function open(s){ modal.hidden = false; document.body.style.overflow = 'hidden'; stage(s || 'questions'); }
   function close(){ modal.hidden = true; document.body.style.overflow = ''; }
+  // X / backdrop / Escape close — EXCEPT on the results stage, where the user must
+  // sign up to continue (no dismiss). Only [data-l2-pair] runs the pairing.
+  function onDismiss(){ if (card.getAttribute('data-stage') === 'results') return; close(); }
   function csrf(){ var m = document.cookie.match(/csrftoken=([^;]+)/); return m ? m[1] : ''; }
 
+  function setProgMsg(text, pct){
+    if (msg) msg.textContent = text;
+    if (msgFill){ msgFill.textContent = text; msgFill.style.setProperty('--l2-fill', pct + '%'); }
+  }
   function renderProg(){
     var n = count();
-    prog.hidden = false;
-    if (fill) fill.style.width = Math.min(100, Math.round(n * 100 / MIN)) + '%';
-    if (n < MIN){
+    var pct = Math.min(100, Math.round(n * 100 / MIN));
+    if (fill) fill.style.width = pct + '%';
+    var ready = n >= MIN;
+    if (!ready){
       var left = MIN - n;
-      if (msg) msg.textContent = left + ' more rating' + (left === 1 ? '' : 's') + ' to unlock your recommended Collections';
-      if (openBtn) openBtn.hidden = true;
+      setProgMsg(left + ' more rating' + (left === 1 ? '' : 's') + ' to unlock your recommended Collections', pct);
     } else {
-      if (msg) msg.textContent = saved() ? 'Your Collections are ready' : "You're ready — get your recommended Collections";
-      if (openBtn) openBtn.hidden = false;
+      setProgMsg(saved() ? 'See Your Recommended Collections →' : 'Get your recommended Collections →', pct);
+    }
+    if (bar){
+      bar.classList.toggle('is-ready', ready);
+      if (ready){ bar.setAttribute('role', 'button'); bar.setAttribute('tabindex', '0'); bar.setAttribute('aria-label', 'Get your recommended Collections'); }
+      else { bar.removeAttribute('role'); bar.removeAttribute('tabindex'); bar.removeAttribute('aria-label'); }
     }
     if (countEl) countEl.textContent = n;
   }
   function renderPicks(picks){
     if (!picksEl) return;
-    picksEl.innerHTML = (picks || []).map(function(p){
-      return '<div class="l2-pick"><div class="l2-pick__lens">' + esc(p.lens) + '</div>' +
-             '<div class="l2-pick__name">' + esc(p.name) + '</div>' +
-             '<div class="l2-pick__reason">' + esc(p.reason) + '</div></div>';
+    picksEl.innerHTML = (picks || []).map(function(p, i){
+      // Auteur collections read as "Essential <Name>"
+      var name = (p.lens === 'Auteurs') ? 'Essential ' + p.name : p.name;
+      var meta = '';
+      if (p.films != null){
+        var pts = parseFloat(String(p.points || '0').replace(/,/g, ''));
+        var ptsBit = pts > 0 ? ' · worth <b>+' + esc(p.points) + '</b> pts' : ' · <b>completed</b>';
+        // "N films" carries a hover tooltip listing the first 5 films (+ "And X more…")
+        var titles = p.film_titles || [];
+        var items = titles.map(function(t){ return '<li>' + esc(t) + '</li>'; });
+        if (p.films > titles.length) items.push('<li>And ' + (p.films - titles.length) + ' more…</li>');
+        var filmsBit = '<span class="tip-rich__wrap" tabindex="0"><b>' + esc(String(p.films)) + '</b> film' + (p.films === 1 ? '' : 's') +
+          (items.length ? '<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Films</span><ul>' + items.join('') + '</ul></span>' : '') + '</span>';
+        meta = '<div class="l2-pick__meta">' + filmsBit + ptsBit + '</div>';
+      }
+      // p.reason is server-sanitized HTML (escaped text + <b> around film titles)
+      return '<div class="l2-pick">' +
+             '<div class="l2-pick__rank">Recommended Goal #' + (i + 1) + '</div>' +
+             '<div class="l2-pick__lens">' + esc(p.lens) + '</div>' +
+             '<div class="l2-pick__name">' + esc(name) + '</div>' +
+             '<div class="l2-pick__reason">' + (p.reason || '') + '</div>' +
+             meta + '</div>';
     }).join('');
   }
   function updateRerun(){
-    var s = saved();
-    if (!s || !rerunBtn){ return; }
-    var need = (s.at + RERUN_STEP) - count();
-    var can = need <= 0;
+    var s = saved(); if (!s || !rerunBtn) return;
+    var need = (s.at + RERUN_STEP) - count(), can = need <= 0;
     rerunBtn.hidden = !can;
-    if (rerunNote){
-      rerunNote.hidden = can;
-      if (!can) rerunNote.textContent = 'Rate ' + need + ' more film' + (need === 1 ? '' : 's') + ' to refine your recommendations.';
-    }
+    if (rerunNote){ rerunNote.hidden = can;
+      if (!can) rerunNote.textContent = 'Rate ' + need + ' more film' + (need === 1 ? '' : 's') + ' to refine your recommendations.'; }
+  }
+  function chip(q){
+    var el = card.querySelector('[data-q="' + q + '"] .l2-chip.is-on');
+    return el ? el.getAttribute('data-val') : '';
+  }
+  function chips(q){   // multi-select: every selected chip's value
+    return Array.prototype.slice.call(card.querySelectorAll('[data-q="' + q + '"] .l2-chip.is-on'))
+      .map(function(el){ return el.getAttribute('data-val'); });
   }
   function answers(){
-    function v(q){ var el = card.querySelector('[data-q="' + q + '"]'); return el ? el.value : ''; }
-    var genres = Array.prototype.slice.call(card.querySelectorAll('[data-q-genres] .is-on'))
-      .map(function(b){ return b.textContent; }).join(', ');
-    return { foreign: v('foreign'), genres: genres, oldest_decade: v('oldest_decade') };
+    return {
+      foreign: chip('foreign'),
+      oldest_decade: decadeSlider ? (DECADES[+decadeSlider.value] || '') : '',
+      focus: chips('focus'),   // multi-select → array of Collection types
+    };
   }
   function runPair(){
     stage('loading');
@@ -1542,42 +747,88 @@
       .then(function(r){ return r.json().catch(function(){ return { ok: false }; }); })
       .then(function(j){
         if (j && j.ok && j.picks && j.picks.length){
-          save({ picks: j.picks, at: count() });
+          save({ picks: j.picks, at: count(), answers: answers() });
           renderPicks(j.picks); updateRerun(); stage('results'); renderProg();
         } else {
-          if (errEl && j && j.error === 'throttled') errEl.textContent = "You've refreshed a lot just now — give it a minute, keep rating, and try again.";
+          var err = j && j.error;
+          if (errEl){
+            if (err === 'throttled') errEl.textContent = "You've refreshed a lot just now — give it a minute, keep rating, and try again.";
+            else if (err === 'need_more') errEl.textContent = 'Rate at least 10 films first, then get your recommendations.';
+            else errEl.textContent = "We couldn't reach the recommender just now. Keep rating and try again in a moment.";
+          }
+          if (window.console) console.warn('[logger2] pairing failed:', err || 'unknown');
           stage('error');
         }
       })
-      .catch(function(){ stage('error'); });
+      .catch(function(){ if (errEl) errEl.textContent = "We couldn't reach the recommender just now. Keep rating and try again in a moment."; stage('error'); });
   }
 
-  // wire controls
-  Array.prototype.forEach.call(modal.querySelectorAll('[data-l2-close]'), function(b){ b.addEventListener('click', close); });
+  // X / backdrop / "Keep rating" / "Close": stage-aware (questions → run pairing, else close)
+  Array.prototype.forEach.call(modal.querySelectorAll('[data-l2-close]'), function(b){ b.addEventListener('click', onDismiss); });
+  // "I want to rate more films." — always just closes, back to the grid
+  Array.prototype.forEach.call(card.querySelectorAll('[data-l2-dismiss]'), function(b){ b.addEventListener('click', close); });
   Array.prototype.forEach.call(card.querySelectorAll('[data-l2-pair]'), function(b){ b.addEventListener('click', runPair); });
-  var toGo = card.querySelector('[data-l2-togo]'); if (toGo) toGo.addEventListener('click', function(){ stage('questions'); });
   if (rerunBtn) rerunBtn.addEventListener('click', function(){ stage('questions'); });
-  Array.prototype.forEach.call(card.querySelectorAll('[data-q-genres] button'), function(b){
-    b.addEventListener('click', function(){ b.classList.toggle('is-on'); });
+  // Sign-up from the results modal: stash the recommended Collections as guest goals
+  // (imported on landing) + flag the pairing-welcome flow, THEN let the OAuth link go.
+  Array.prototype.forEach.call(card.querySelectorAll('[data-l2-signup]'), function(b){
+    b.addEventListener('click', function(){
+      try {
+        var s = saved();
+        if (s && s.picks){
+          var ids = s.picks.map(function(p){ return String(p.id); })
+                          .filter(function(x){ return x && x !== 'undefined' && x !== 'null'; });
+          var have = JSON.parse(localStorage.getItem('cb_guest_goals') || '[]');
+          var merged = ids.concat(have).filter(function(v, i, a){ return a.indexOf(v) === i; });
+          localStorage.setItem('cb_guest_goals', JSON.stringify(merged));
+        }
+        if (s && s.answers) localStorage.setItem('cb_l2_answers', JSON.stringify(s.answers));
+        localStorage.setItem('cb_pair_welcome', '1');
+      } catch (e) {}
+      // do NOT preventDefault — the anchor navigates to the OAuth provider
+    });
   });
-  if (openBtn) openBtn.addEventListener('click', function(){
+  // answer chips: single-select by default; [data-multi] groups allow several
+  Array.prototype.forEach.call(card.querySelectorAll('.l2-chipgroup'), function(group){
+    group.addEventListener('click', function(e){
+      var c = e.target.closest('.l2-chip'); if (!c || !group.contains(c)) return;
+      if (group.hasAttribute('data-multi')) c.classList.toggle('is-on');
+      else Array.prototype.forEach.call(group.querySelectorAll('.l2-chip'), function(x){ x.classList.toggle('is-on', x === c); });
+      updatePairEnabled();   // Q1 + Q3 both answered → enable "Get My Recommendations"
+    });
+  });
+  updatePairEnabled();   // initial state (no defaults on Q1/Q3 → disabled)
+  if (decadeSlider) decadeSlider.addEventListener('input', function(){
+    if (decadeLabel) decadeLabel.textContent = DECADES[+decadeSlider.value] || '';
+  });
+  // the progress bar itself opens the pairing once it's the button (>=10 rated)
+  function openFlow(){
+    if (!bar || !bar.classList.contains('is-ready')) return;
     var s = saved();
     if (s && s.picks){ renderPicks(s.picks); updateRerun(); open('results'); }
-    else open('choice');
-  });
-  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !modal.hidden) close(); });
+    else open('questions');
+  }
+  if (bar){
+    bar.addEventListener('click', openFlow);
+    bar.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openFlow(); } });
+  }
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !modal.hidden) onDismiss(); });
 
-  // react to rating changes
   document.addEventListener('cb:guest-change', function(){
-    renderProg();
-    updateRerun();
-    if (count() >= MIN && !autoOpened && !saved()){ autoOpened = true; open('choice'); }
+    renderProg(); updateRerun();
+    if (count() >= MIN && !autoOpened && !saved()){ autoOpened = true; open('questions'); }
   });
 
-  // restore on load
   var s0 = saved(); if (s0 && s0.picks) renderPicks(s0.picks);
   renderProg(); updateRerun();
+  }
+  // run after full parse so window.CBGuest (defined later in base.html) exists
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>
 {% endif %}
+
+{# the film title opens the standard modal (its "Log it" action is hidden via CSS above) #}
+{% include 'partials/_film_modal.html' %}
+{% include 'partials/_film_modal_js.html' %}
 {% endblock %}

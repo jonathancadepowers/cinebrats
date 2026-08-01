@@ -53,6 +53,7 @@ from catalog.views import (
     log_film,
     logger2_pair,
     logger_films,
+    recommend_goal,
     toggle_goal,
     unlog_film,
 )
@@ -103,6 +104,7 @@ urlpatterns = [
     path("films/<int:film_id>/unlog/", unlog_film, name="unlog_film"),
     # Post-sign-in flush of a guest's browser-saved ratings/goals.
     path("guest/import/", guest_import, name="guest_import"),
+    path("canon/recommend-goal/", recommend_goal, name="recommend_goal"),
     path("guide/", FaqListView.as_view(), name="guide"),
     path("community/", community, name="community"),
     path("campaigns/", include("campaigns.urls")),

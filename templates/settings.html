@@ -98,6 +98,18 @@
     background:var(--canvas);color:var(--ink);transition:border-color .15s}
   .set-input:focus{outline:none;border-color:var(--accent)}
   .set-count{align-self:flex-end;font-family:var(--mono);font-size:.62rem;color:var(--ink-2)}
+  /* taste card: checkbox group + save button */
+  .set-checks{display:flex;flex-direction:column;gap:.5rem}
+  .set-check{display:flex;align-items:center;gap:.55rem;font-size:.95rem;color:var(--ink);cursor:pointer}
+  .set-check input{width:1.05rem;height:1.05rem;accent-color:var(--accent);flex:0 0 auto}
+  .set-fields{display:flex;flex-direction:column;gap:1.1rem}
+  .set-savebtn{align-self:flex-start;margin-top:.3rem;background:var(--accent);color:#fff;border:0;
+    border-radius:8px;font-family:var(--sans);font-weight:700;font-size:.9rem;padding:.55rem 1.2rem;cursor:pointer}
+  .set-savebtn:hover{opacity:.92}
+  /* AI-features read-only card */
+  .set-ai__when{display:inline-block;font-family:var(--mono);font-size:.8rem;letter-spacing:.02em;line-height:1.4;
+    color:var(--ink);background:var(--canvas);border:1px solid var(--faint);border-radius:0;padding:.5rem .95rem}
+  .set-ai__when b{color:var(--accent)}
   select.set-input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23888'%3E%3Cpath d='M4.5 6l3.5 3.5L11.5 6z'/%3E%3C/svg%3E");
     background-repeat:no-repeat;background-position:right .7rem center;background-size:14px;padding-right:2rem}
 
@@ -226,7 +238,7 @@
   <div class="set-cards">
 
     {# ---- Social logins ---- #}
-    <section class="setcard">
+    <section class="setcard" id="connected-accounts">
       <h2 class="setcard__h">
         <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -262,7 +274,7 @@
       <input type="hidden" name="form" value="profile">
 
       {# -- CineBrats Profile -- #}
-      <section class="setcard">
+      <section class="setcard" id="profile">
         <h2 class="setcard__h">
           <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -425,7 +437,7 @@
     </form>
 
     {# ---- Scoring Simulator: read-only "what-if" calculator (no form, JS only) ---- #}
-    <section class="setcard">
+    <section class="setcard" id="scoring-simulator">
       <h2 class="setcard__h">
         <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -487,7 +499,7 @@
     </section>
 
     {# ---- Things You're Tracking ---- #}
-    <section class="setcard">
+    <section class="setcard" id="tracking">
       <h2 class="setcard__h">
         <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -524,8 +536,72 @@
       </div>
     </section>
 
+    {# ---- Goal Recommendation Preferences: the three onboarding answers, editable ---- #}
+    <section class="setcard" id="goal-recommendation-preferences">
+      <h2 class="setcard__h">
+        <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4-6.3-4.6L5.7 21 8 14 2 9.4h7.6z"/>
+        </svg>
+        Goal Recommendation Preferences
+      </h2>
+      <p class="setcard__desc">The three answers we use to recommend Collections for you. Update them any time.</p>
+      <div class="setcard__body">
+        <form class="set-fields" method="post" action="{% url 'account_settings' %}">
+          {% csrf_token %}
+          <input type="hidden" name="form" value="taste">
+          <div class="set-field">
+            <label class="set-flabel" for="id_taste_foreign">Do you like non-English films?</label>
+            <select class="set-input" id="id_taste_foreign" name="taste_foreign">
+              <option value="">No preference</option>
+              {% for c in taste_foreign_choices %}
+                <option value="{{ c }}" {% if taste.foreign == c %}selected{% endif %}>{{ c }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="set-field">
+            <label class="set-flabel" for="id_taste_decade">What&rsquo;s the oldest decade you&rsquo;re up for?</label>
+            <select class="set-input" id="id_taste_decade" name="taste_oldest_decade">
+              <option value="">No preference</option>
+              {% for d in taste_decade_options %}
+                <option value="{{ d }}" {% if taste.oldest_decade == d %}selected{% endif %}>{{ d }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="set-field">
+            <span class="set-flabel">Which Collection types interest you?</span>
+            <div class="set-checks">
+              {% for t in taste_collection_types_all %}
+                <label class="set-check">
+                  <input type="checkbox" name="taste_collection_types" value="{{ t }}"
+                         {% if t in taste.collection_types %}checked{% endif %}>{{ t }}
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+          <button type="submit" class="set-savebtn">Save taste</button>
+        </form>
+      </div>
+    </section>
+
+    {# ---- AI Features: read-only rate-limit status ---- #}
+    <section class="setcard" id="ai-features">
+      <h2 class="setcard__h">
+        <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/><circle cx="12" cy="12" r="4"/>
+        </svg>
+        AI Features Budget
+      </h2>
+      <p class="setcard__desc">Some CineBrats features are powered by AI (for example, recommending goals). Each account gets a limited number of AI actions per day.</p>
+      <div class="setcard__body">
+        <p class="set-ai__when">Next Time You Can Use an AI Feature:
+          {% if ai_next_available %}<b><time datetime="{{ ai_next_available|date:'c' }}" data-localtime="datetime">{{ ai_next_available|date:'M j, Y · g:i A' }}</time></b>{% else %}<b>Now!</b>{% endif %}</p>
+      </div>
+    </section>
+
     {# ---- Nit Picky Stuff: instant-save toggles (Goals + Onboarding) ---- #}
-    <section class="setcard">
+    <section class="setcard" id="nit-picky">
       <h2 class="setcard__h">
         <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -695,6 +771,20 @@
       var h = card.querySelector(':scope > .setcard__h');
       if (h) wire(card, h);
     });
+
+    // Permalink: /settings#section-id opens that section on load and scrolls to it.
+    function openFromHash(){
+      var id = (location.hash || '').slice(1);
+      if (!id) return;
+      var card = document.getElementById(id);
+      if (!card || !card.classList.contains('setcard')) return;
+      card.classList.add('is-open');
+      var h = card.querySelector(':scope > .setcard__h');
+      if (h) h.setAttribute('aria-expanded', 'true');
+      requestAnimationFrame(function(){ card.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    }
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
     document.querySelectorAll('.trk-sub').forEach(function(sub){
       var h = sub.querySelector(':scope > .trk-sub__h');
       if (h) wire(sub, h);

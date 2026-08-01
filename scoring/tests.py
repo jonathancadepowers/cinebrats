@@ -876,3 +876,22 @@ class GuestImportTests(CanonMixin, TestCase):
         self.u.refresh_from_db()
         self.assertEqual(self.u.onboarding_state, 3)  # 10 films + 3 goals -> done
         self.assertEqual(Goal.objects.filter(user=self.u).count(), 3)
+
+    def test_paired_import_completes_onboarding_and_sets_goals(self):
+        # a taste-pairing sign-up (goals from /logger2) creates the goals AND marks
+        # onboarding complete (state 5) so the generic onboarding toasts are skipped
+        from accounts.models import Goal
+
+        self.u.onboarding_state = 1
+        self.u.save(update_fields=["onboarding_state"])
+        r = self._post(
+            {
+                "films": {str(self.films[0].id): "0.9"},
+                "goals": [str(self.col.id)],
+                "paired": True,
+            }
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(Goal.objects.filter(user=self.u, collection=self.col).exists())
+        self.u.refresh_from_db()
+        self.assertEqual(self.u.onboarding_state, 5)  # onboarding complete

@@ -13,6 +13,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='orchestration',
             name='kind',
-            field=models.CharField(choices=[('collection_build', 'Collection build'), ('connectivity_test', 'Connectivity test'), ('campaign_validation', 'Campaign validation'), ('guest_pairing', 'Guest pairing')], default='collection_build', max_length=20),
+            field=models.CharField(choices=[('collection_build', 'Collection build'), ('connectivity_test', 'Connectivity test'), ('campaign_validation', 'Campaign validation'), ('collection_pairing', 'Collection pairing')], default='collection_build', max_length=20),
         ),
     ]

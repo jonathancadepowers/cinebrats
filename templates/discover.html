@@ -813,6 +813,82 @@
 
   /* the logged-out point-of-intent sign-in film action reuses the log button look */
   .act--signin{text-decoration:none}
+
+  /* subtle "Back to Top" — desktop only, revealed once scrolled past My Goals */
+  .cb-top{position:fixed;right:1.4rem;bottom:1.4rem;z-index:80;display:inline-flex;align-items:center;gap:.45rem;
+    font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);
+    background:var(--panel);border:1px solid var(--faint);border-radius:22px;padding:.5rem .85rem;cursor:pointer;
+    box-shadow:0 6px 18px rgba(26,23,18,.14);opacity:0;transform:translateY(8px);pointer-events:none;
+    transition:opacity .2s,transform .2s,color .15s,border-color .15s}
+  .cb-top.is-on{opacity:1;transform:none;pointer-events:auto}
+  .cb-top:hover{color:var(--ink);border-color:var(--ink-2)}
+  .cb-top svg{width:14px;height:14px;flex:0 0 auto}
+  @media (max-width:640px){ .cb-top{display:none} }
+
+  /* "Recommend me a goal" modal */
+  /* a subtle text link (not a button) to open the goal-recommendation modal.
+     Icon is inline so a wrapping label carries it along; accent only on hover. */
+  .goalfilm__recchip{display:inline-block;background:none;border:0;padding:0;cursor:pointer;
+    font-family:var(--sans);font-size:.85rem;font-weight:500;line-height:1.4;color:var(--accent);text-align:left;
+    text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px;
+    transition:color .15s,text-decoration-color .15s}
+  .goalfilm__recchip:hover,.goalfilm__recchip:focus-visible{color:var(--ink-2);text-decoration-color:var(--faint);outline:none}
+  .goalfilm__tip{display:block;margin-top:.6rem;font-size:.76rem;line-height:1.5;color:var(--ink-2)}
+  .goalfilm__tip b{color:var(--ink);font-weight:600}
+  /* "NO GOAL SET." under the placeholder — same treatment as REMOVE GOAL */
+  .goalfilm__nogoal{display:block;width:64px}
+  .goalfilm__nogoal svg{display:block;width:100%;height:auto;overflow:visible}
+  /* match REMOVE GOAL's size exactly: its text sits in a <button> (UA 13.333px),
+     this one in a <span> (16px) — pin it so both labels render identically */
+  .goalfilm__nogoal text{font-family:var(--mono);font-weight:600;fill:#a9a49a;font-size:13.3333px}
+  .grec{position:fixed;inset:0;z-index:140;display:flex;align-items:center;justify-content:center;padding:1.2rem}
+  .grec[hidden]{display:none}
+  .grec__scrim{position:absolute;inset:0;background:rgba(26,23,18,.6)}
+  .grec__card{position:relative;width:min(40rem,100%);max-height:calc(100dvh - 2.4rem);overflow-y:auto;
+    background:var(--panel);border-radius:16px;padding:1.8rem;box-shadow:0 24px 70px rgba(26,23,18,.4)}
+  /* the card is a BFC (overflow), so a child's trailing/leading margin would count
+     as extra height — zero them so the card padding is identical all the way around */
+  .grec__pane > :first-child{margin-top:0}
+  .grec__pane > :last-child{margin-bottom:0}
+  .grec__x{position:absolute;top:.7rem;right:.8rem;width:30px;height:30px;border:0;background:none;
+    font-size:1.5rem;line-height:1;color:var(--ink-2);cursor:pointer;border-radius:6px}
+  .grec__x:hover{background:var(--faint);color:var(--ink)}
+  .grec__pane{display:none}
+  .grec__card[data-grec-stage="intro"] .grec__pane--intro,
+  .grec__card[data-grec-stage="limited"] .grec__pane--limited,
+  .grec__card[data-grec-stage="waiting"] .grec__pane--waiting,
+  .grec__card[data-grec-stage="result"] .grec__pane--result,
+  .grec__card[data-grec-stage="error"] .grec__pane--error{display:block}
+  .grec__card[data-grec-stage="waiting"] .grec__x{display:none}
+  .grec__title{font-family:var(--serif);font-size:1.5rem;line-height:1.12;margin:0 0 .7rem;color:var(--ink)}
+  .grec__title--tight{margin-bottom:.35rem}   /* pull the line under the header up close */
+  .grec__mosaic{margin-top:1rem}
+  .grec__lead{margin:0 0 1rem;color:var(--ink-2);font-size:.98rem;line-height:1.5}
+  .grec__lead b{color:var(--ink)}
+  .grec__lead a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+  .grec__note{margin:0 0 1.1rem;color:var(--ink-2);font-size:.85rem;line-height:1.45}
+  .grec__note b{color:var(--ink)}
+  /* intro CTA: full-width button, then the "N per 24h" note beneath it */
+  .grec__cta{display:flex;flex-direction:column;gap:.6rem}
+  .grec__cta .grec__note{margin:0;text-align:center}
+  .grec__btn--primary{display:inline-flex;align-items:center;gap:.5rem}
+  .grec__cta .grec__btn--primary{width:100%;justify-content:center}
+  .grec__btn--primary svg{width:17px;height:17px;flex:0 0 auto}
+  .grec__btn{font-family:var(--sans);font-weight:700;font-size:.92rem;padding:.7rem 1.2rem;border-radius:9px;
+    cursor:pointer;border:1px solid transparent}
+  .grec__btn--primary{background:var(--accent);color:#fff}
+  .grec__btn--primary:hover{opacity:.92}
+  .grec__btn--ghost{background:none;color:var(--ink-2);border-color:var(--faint)}
+  .grec__btn--ghost:hover{color:var(--ink);border-color:var(--ink-2)}
+  .grec__spinner{width:38px;height:38px;margin:1rem auto 1.3rem;border:3px solid var(--faint);
+    border-top-color:var(--accent);border-radius:50%;animation:grecspin .8s linear infinite}
+  @keyframes grecspin{to{transform:rotate(360deg)}}
+  .grec__pick__lens{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+  .grec__pick__name{font-family:var(--serif);font-size:1.5rem;line-height:1.14;color:var(--ink);margin:.15rem 0 .4rem}
+  .grec__pick__reason{font-size:.95rem;line-height:1.5;color:var(--ink-2)}
+  .grec__pick__reason b{color:var(--ink);font-weight:600}
+  .grec__pick__meta{margin-top:.7rem;font-family:var(--mono);font-size:.62rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+  .grec__pick__meta b{color:var(--ink);font-weight:700}
 </style>
 {% endblock %}
 
@@ -942,18 +1018,21 @@
         {% else %}
         <div class="goalfilm goalfilm--empty">
           <div class="goalfilm__row">
-            <span class="goalfilm__poster goalfilm__poster--ph" aria-hidden="true">
-              <svg viewBox="0 0 60 90" role="img" aria-label="No film selected">
-                <rect x="1.5" y="1.5" width="57" height="87" rx="4" fill="#e7e5e1" stroke="#c7c3bb" stroke-width="1.5" stroke-dasharray="5 4"/>
-                <g fill="none" stroke="#b0aca2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="16" y="31" width="28" height="22" rx="2.5"/>
-                  <circle cx="24" cy="39" r="2.4" fill="#b0aca2" stroke="none"/>
-                  <path d="M16 49l8-7 5 4 6-6 9 8"/>
-                </g>
-                <path d="M22 64h16M20 71h20" stroke="#c7c3bb" stroke-width="2" stroke-linecap="round"/>
-              </svg>
-            </span>
-            <p class="goalfilm__prose goalfilm__prose--empty">No goal set. Pick a List, Movement, or Auteur below and click <b>Add to Goals</b>.</p>
+            <div class="goalfilm__side">
+              <span class="goalfilm__poster goalfilm__poster--ph" aria-hidden="true">
+                <svg viewBox="0 0 60 90" role="img" aria-label="No film selected">
+                  <rect x="1.5" y="1.5" width="57" height="87" rx="4" fill="#e7e5e1" stroke="#c7c3bb" stroke-width="1.5" stroke-dasharray="5 4"/>
+                  <g fill="none" stroke="#b0aca2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="16" y="31" width="28" height="22" rx="2.5"/>
+                    <circle cx="24" cy="39" r="2.4" fill="#b0aca2" stroke="none"/>
+                    <path d="M16 49l8-7 5 4 6-6 9 8"/>
+                  </g>
+                  <path d="M22 64h16M20 71h20" stroke="#c7c3bb" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </span>
+              <span class="goalfilm__nogoal"><svg viewBox="0 0 100 12" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="50" y="9.5" text-anchor="middle">NOT SET</text></svg></span>
+            </div>
+            <p class="goalfilm__prose goalfilm__prose--empty">{% if user.is_authenticated %}<button type="button" class="goalfilm__recchip" data-open-goalrec>Recommend My Next Collection</button><span class="goalfilm__tip">{% if col.num == 1 %}<b>Tip:</b> A Goal declares your intention to complete a Collection. We recommend setting three, then cycling between them.{% elif col.num == 2 %}<b>Tip:</b> Don&rsquo;t want a recommended goal? Click a Collection&rsquo;s <b>Add to Goals</b> button below to add your own.{% else %}<b>Tip:</b> The buttons in the top-right corner of the page let you search, sort, filter, and more.{% endif %}</span>{% else %}Pick a List, Movement, or Auteur below and click <b>Add to Goals</b>.{% endif %}</p>
           </div>
         </div>
         {% endif %}
@@ -1276,6 +1355,51 @@
 
   {# Bottom-left toast — used by log/rate/goal feedback for members AND guests. #}
   <div class="toast" data-toast aria-live="polite"></div>
+
+  {# Desktop-only "Back to Top" — revealed once scrolled past the My Goals box #}
+  <button type="button" class="cb-top" data-back-to-top aria-label="Back to top">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    Back to Top
+  </button>
+
+  {% if user.is_authenticated %}
+  {# "Recommend me a goal" modal (members) — an AI-recommended, auto-set goal #}
+  <div class="grec" data-goalrec data-grec-next="{% if ai_next_available %}{{ ai_next_available|date:'c' }}{% endif %}" hidden role="dialog" aria-modal="true" aria-label="Recommend a goal">
+    <div class="grec__scrim" data-grec-close></div>
+    <div class="grec__card" data-grec-stage="intro">
+      <button type="button" class="grec__x" data-grec-close aria-label="Close">&times;</button>
+      <div class="grec__pane grec__pane--intro">
+        <h2 class="grec__title">Recommend My Next Goal</h2>
+        <p class="grec__lead">You&rsquo;ve rated <b data-grec-films>{{ films_rated_count }}</b> film{{ films_rated_count|pluralize }}. The <a href="/logger/">more you rate</a>, the sharper your recommendations.</p>
+        <div class="grec__cta">
+          <button type="button" class="grec__btn grec__btn--primary" data-grec-go>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V5"/><circle cx="12" cy="3.4" r="1.1"/><path d="M2 13v2M22 13v2"/><circle cx="9.6" cy="13.2" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.4" cy="13.2" r="1.15" fill="currentColor" stroke="none"/></svg>
+            Recommend My Next List, Movement, or Auteur Collection
+          </button>
+          <span class="grec__note">You get <b>{{ ai_uses_per_day }}</b> AI recommendation{{ ai_uses_per_day|pluralize }} per 24 hours. Edit your recommendation preferences on <a href="{% url 'account_settings' %}#goal-recommendation-preferences">Settings</a>.</span>
+        </div>
+      </div>
+      <div class="grec__pane grec__pane--limited">
+        <h2 class="grec__title grec__title--tight">Your Recommendations Budget is Spent</h2>
+        <p class="grec__lead">You can get another recommended goal in <b data-grec-countdown>&mdash;</b>. In the meantime, you can always set a goal yourself by clicking a Collection&rsquo;s <b>Add to Goals</b> button.</p>
+      </div>
+      <div class="grec__pane grec__pane--waiting">
+        <div class="grec__spinner" aria-hidden="true"></div>
+        <p class="grec__lead" style="text-align:center">Reading your taste and searching the canon&hellip;</p>
+      </div>
+      <div class="grec__pane grec__pane--result">
+        <h2 class="grec__title grec__title--tight">Your New Recommended Goal</h2>
+        <p class="grec__lead">Based on your ratings, we&rsquo;ve selected this Collection for you to explore.</p>
+        <div class="grec__pick" data-grec-pick></div>
+      </div>
+      <div class="grec__pane grec__pane--error">
+        <h2 class="grec__title">Hmm &mdash; that didn&rsquo;t work.</h2>
+        <p class="grec__lead" data-grec-err>We couldn&rsquo;t get a recommendation just now. Try again in a moment.</p>
+        <button type="button" class="grec__btn grec__btn--ghost" data-grec-close>Close</button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
   {% if not user.is_authenticated %}
   {% comment %}Client-side scoring data so a guest's browser can compute a live score. (The welcome/sign-in nudge is the persistent site-wide guest toast in base.html.){% endcomment %}
   {{ guest_canon|json_script:"guest-canon" }}
@@ -1879,11 +2003,17 @@ window.CBToast = (function(){
     }
     return col;
   }
+  function recTip(num){
+    if (num === 1) return '<b>Tip:</b> A Goal declares your intention to complete a Collection. We recommend setting three, then cycling between them.';
+    if (num === 2) return '<b>Tip:</b> Don’t want a recommended goal? Click a Collection’s <b>Add to Goals</b> button below to add your own.';
+    return '<b>Tip:</b> The buttons in the top-right corner of the page let you search, sort, filter, and more.';
+  }
   function emptyColumn(num){
     var col = el('div', 'goalcol');
     var head = el('div', 'goalcol__head'); head.textContent = 'Goal #' + num; col.appendChild(head);
     var film = el('div', 'goalfilm goalfilm--empty');
     film.innerHTML = '<div class="goalfilm__row">'
+      + '<div class="goalfilm__side">'
       + '<span class="goalfilm__poster goalfilm__poster--ph" aria-hidden="true">'
       + '<svg viewBox="0 0 60 90" role="img" aria-label="No film selected">'
       + '<rect x="1.5" y="1.5" width="57" height="87" rx="4" fill="#e7e5e1" stroke="#c7c3bb" stroke-width="1.5" stroke-dasharray="5 4"/>'
@@ -1891,7 +2021,12 @@ window.CBToast = (function(){
       + '<rect x="16" y="31" width="28" height="22" rx="2.5"/><circle cx="24" cy="39" r="2.4" fill="#b0aca2" stroke="none"/>'
       + '<path d="M16 49l8-7 5 4 6-6 9 8"/></g>'
       + '<path d="M22 64h16M20 71h20" stroke="#c7c3bb" stroke-width="2" stroke-linecap="round"/></svg></span>'
-      + '<p class="goalfilm__prose goalfilm__prose--empty">No goal set. Pick a List, Movement, or Auteur below and click <b>Add to Goals</b>.</p>'
+      + '<span class="goalfilm__nogoal"><svg viewBox="0 0 100 12" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="50" y="9.5" text-anchor="middle">NOT SET</text></svg></span>'
+      + '</div>'
+      + '<p class="goalfilm__prose goalfilm__prose--empty">' + (window.CBGuest
+          ? 'Pick a List, Movement, or Auteur below and click <b>Add to Goals</b>.'
+          : '<button type="button" class="goalfilm__recchip" data-open-goalrec>'
+            + 'Recommend My Next Collection</button><span class="goalfilm__tip">' + recTip(num) + '</span>') + '</p>'
       + '</div>';
     col.appendChild(film);
     return col;
@@ -2364,6 +2499,120 @@ window.CBToast = (function(){
   });
 })();
 </script>
+
+<script>
+  // "Back to Top": reveal once the My Goals box has scrolled fully out of view;
+  // click smooth-scrolls to the top. Hidden on mobile via CSS.
+  (function(){
+    var btn = document.querySelector('[data-back-to-top]');
+    var box = document.querySelector('[data-goals-box]');
+    if (!btn || !box) return;
+    function onScroll(){ btn.classList.toggle('is-on', box.getBoundingClientRect().bottom < 0); }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    onScroll();
+    btn.addEventListener('click', function(){ window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  })();
+</script>
+
+{% if user.is_authenticated %}
+<script>
+  // "Recommend me a goal": member-only AI goal recommendation (rate-limited server-side).
+  (function(){
+    var modal = document.querySelector('[data-goalrec]');
+    if (!modal) return;
+    var card = modal.querySelector('.grec__card'),
+        pickEl = modal.querySelector('[data-grec-pick]'),
+        errEl = modal.querySelector('[data-grec-err]'),
+        cdEl = modal.querySelector('[data-grec-countdown]');
+    var didSet = false, cdTimer = null;
+    function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
+    function stage(s){ card.setAttribute('data-grec-stage', s); }
+    function esc(s){ var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+
+    function fmtLeft(ms){
+      if (ms <= 0) return 'a moment';
+      var h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
+      if (h > 0) return h + 'h ' + m + 'm';
+      var s = Math.floor((ms % 60000) / 1000);
+      return m > 0 ? (m + 'm ' + s + 's') : (s + 's');
+    }
+    function startCountdown(nextIso){
+      if (cdTimer){ clearInterval(cdTimer); cdTimer = null; }
+      var next = nextIso ? new Date(nextIso) : null;
+      if (!next || isNaN(next)) return;
+      function tick(){
+        var left = next - new Date();
+        if (cdEl) cdEl.textContent = fmtLeft(left);
+        if (left <= 0){ clearInterval(cdTimer); cdTimer = null; stage('intro'); }
+      }
+      tick(); cdTimer = setInterval(tick, 1000);
+    }
+    function open(){
+      modal.hidden = false; document.body.style.overflow = 'hidden';
+      var nextIso = modal.getAttribute('data-grec-next') || '';
+      if (nextIso && new Date(nextIso) > new Date()){ stage('limited'); startCountdown(nextIso); }
+      else stage('intro');
+    }
+    function close(){
+      modal.hidden = true; document.body.style.overflow = '';
+      if (cdTimer){ clearInterval(cdTimer); cdTimer = null; }
+      if (didSet) window.location.reload();   // show the freshly-set goal in My Goals
+    }
+    function renderPick(p){
+      if (!pickEl) return;
+      var meta = (p.films != null)
+        ? '<div class="grec__pick__meta"><b>' + esc(String(p.films)) + '</b> film' + (p.films === 1 ? '' : 's') +
+          (p.points ? ' · worth <b>+' + esc(p.points) + '</b> pts' : '') + '</div>' : '';
+      var name = (p.lens === 'Auteurs') ? 'Essential ' + p.name : p.name;
+      pickEl.innerHTML = '<div class="grec__pick__lens">' + esc(p.lens) + '</div>' +
+        '<div class="grec__pick__name">' + esc(name) + '</div>' +
+        '<div class="grec__pick__reason">' + (p.reason || '') + '</div>' + meta +
+        '<div class="coll__mosaic grec__mosaic"></div>';
+      // render the collection's films as /canon-style mosaic tiles (safe attrs via DOM)
+      var mos = pickEl.querySelector('.grec__mosaic');
+      (p.tiles || []).forEach(function(t){
+        var el = document.createElement('span');
+        el.className = 'coll__tile' + (t.seen ? ' coll__tile--seen' : '');
+        var a = { 'data-film-id': t.film_id, 'data-seen': t.seen ? '1' : '', 'data-rating': t.rating || '',
+          'data-title': t.title || '', 'data-alt': t.alt || '', 'data-dir': t.director || '',
+          'data-country': t.country || '', 'data-year': t.year || '', 'data-cent': t.centrality || '',
+          'data-desc': t.desc || '', 'data-points': t.points || '', 'data-poster': t.poster_url || '',
+          'data-tmdb': t.tmdb_url || '', 'data-reviews': t.reviews_url || '', 'data-trailer': t.trailer_url || '',
+          'data-analysis': t.analysis_url || '', 'data-watch': t.watch_url || '', 'data-collections': t.collections_json || '[]' };
+        el.setAttribute('data-film', ''); el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0');
+        Object.keys(a).forEach(function(k){ el.setAttribute(k, a[k]); });
+        el.innerHTML = '<span class="coll__tile__t">' + esc(t.title) + '</span>' +
+          (t.poster ? '<img class="coll__tile__p" src="' + esc(t.poster) + '" alt="" loading="lazy">' : '') +
+          '<span class="coll__tile__chk" aria-hidden="true">✓</span>';
+        mos.appendChild(el);
+      });
+    }
+    function run(){
+      stage('waiting');
+      fetch('{% url "recommend_goal" %}', { method: 'POST',
+        headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/json' } })
+        .then(function(r){ return r.json().then(function(j){ return { status: r.status, j: j }; }); })
+        .then(function(res){
+          var j = res.j || {};
+          if (res.status === 200 && j.ok && j.pick){ didSet = true; renderPick(j.pick); stage('result'); return; }
+          if (res.status === 429 && j.next){ modal.setAttribute('data-grec-next', j.next); stage('limited'); startCountdown(j.next); return; }
+          if (errEl && j.error === 'no_slots') errEl.textContent = 'Your goal slots are full — remove one first.';
+          else if (errEl) errEl.textContent = "We couldn't get a recommendation just now. Try again in a moment.";
+          stage('error');
+        })
+        .catch(function(){ stage('error'); });
+    }
+
+    document.addEventListener('click', function(e){
+      if (e.target.closest('[data-open-goalrec]')){ e.preventDefault(); open(); return; }
+      if (e.target.closest('[data-grec-close]')){ close(); return; }
+      if (e.target.closest('[data-grec-go]')){ run(); return; }
+    });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !modal.hidden) close(); });
+  })();
+</script>
+{% endif %}
 
 {% if not user.is_authenticated %}
 <script>

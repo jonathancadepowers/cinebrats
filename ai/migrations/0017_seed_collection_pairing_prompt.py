@@ -1,6 +1,6 @@
-"""Seed the ``guest_pairing`` prompt — the new front-door value prop: read a
-visitor's ratings + three onboarding answers and pick the Collections that fit
-their taste (see ``ai/pairing.py``).
+"""Seed the ``collection_pairing`` prompt — the new front-door value prop: read a
+viewer's ratings + three onboarding answers and pick the Collections that fit
+their taste (see ``ai/pairing.py``). Used for guests and members alike.
 
 The dynamic context (rated films, answers, the collection catalog, and the JSON
 output contract) is appended in code, so this body holds only voice/instructions
@@ -20,9 +20,9 @@ taste and will pull them into the deep corners of essential cinema.
 Rules:
 - Choose ONLY from the provided list of Collections, by their EXACT name.
 - Match to their demonstrated taste: weight the films they rated highly, and \
-respect their answers (foreign-language appetite, favorite genres, and the \
-oldest decade they'll watch — never recommend a Collection built largely from \
-films older than that).
+respect their answers (foreign-language appetite, whether they want to work \
+through all-time Lists / Movements / Auteurs, and the oldest decade they'll \
+watch — never recommend a Collection built largely from films older than that).
 - Favor range: don't pick two near-identical Collections.
 - Each reason is one warm, specific sentence in the CineBrats voice — confident, \
 never snobbish — that names WHY it fits them, citing a film or two they rated \
@@ -36,9 +36,9 @@ def seed(apps, schema_editor):
     Prompt = apps.get_model("ai", "Prompt")
     anthropic = LLM.objects.filter(platform="anthropic").first()
     Prompt.objects.update_or_create(
-        name="guest_pairing",
+        name="collection_pairing",
         defaults={
-            "description": "Pairs a guest's ratings + onboarding answers to canon Collections (front-door onboarding).",
+            "description": "Pairs a viewer's ratings + onboarding answers to canon Collections (front-door onboarding).",
             "body": BODY,
             "primary_llm": anthropic,
             "secondary_llm": None,
@@ -47,7 +47,7 @@ def seed(apps, schema_editor):
 
 
 def unseed(apps, schema_editor):
-    apps.get_model("ai", "Prompt").objects.filter(name="guest_pairing").delete()
+    apps.get_model("ai", "Prompt").objects.filter(name="collection_pairing").delete()
 
 
 class Migration(migrations.Migration):

@@ -1044,6 +1044,17 @@ class DiscoverView(TemplateView):
             from scoring.scoring import guest_scoring_payload
 
             ctx["guest_canon"] = guest_scoring_payload()
+        else:
+            # "Recommend a goal" modal state (members only).
+            from ops.models import Setting
+
+            try:
+                per_day = int(Setting.get("ai_uses_per_day", "1") or 1)
+            except (TypeError, ValueError):
+                per_day = 1
+            ctx["ai_next_available"] = user.ai_next_available_at()
+            ctx["ai_uses_per_day"] = max(1, per_day)
+            ctx["films_rated_count"] = UserFilm.objects.filter(user=user).count()
         return ctx
 
 
@@ -1174,6 +1185,9 @@ def guest_import(request):
         return JsonResponse({"ok": False}, status=400)
     films = data.get("films") if isinstance(data.get("films"), dict) else {}
     goals = data.get("goals") if isinstance(data.get("goals"), list) else []
+    # a taste-pairing sign-up (goals came from /logger2) completes onboarding — the
+    # welcome toast on /canon replaces the step-by-step onboarding toasts.
+    paired = bool(data.get("paired"))
     user = request.user
 
     from scoring.mutations import log_film as _log_film
@@ -1237,9 +1251,33 @@ def guest_import(request):
         target_state = max(target_state, 2)
     if goals_total >= MAX_GOALS:
         target_state = max(target_state, 3)
+    if paired:
+        target_state = 5  # onboarding complete — the pairing welcome toast covers it
     if target_state != user.onboarding_state:
         user.onboarding_state = target_state
         user.save(update_fields=["onboarding_state"])
+
+    # A pairing sign-up carries the three taste answers + counts as one AI use —
+    # persist them so the member can review/edit on /settings and the quota starts.
+    if paired:
+        from django.utils import timezone as _tz
+
+        ans = data.get("answers") if isinstance(data.get("answers"), dict) else {}
+        fc = ans.get("focus")
+        user.taste_foreign = str(ans.get("foreign", ""))[:20]
+        user.taste_oldest_decade = str(ans.get("oldest_decade", ""))[:12]
+        user.taste_collection_types = (
+            [str(x)[:60] for x in fc][:10] if isinstance(fc, list) else []
+        )
+        user.last_ai_use_at = _tz.now()
+        user.save(
+            update_fields=[
+                "taste_foreign",
+                "taste_oldest_decade",
+                "taste_collection_types",
+                "last_ai_use_at",
+            ]
+        )
 
     # The page was server-rendered BEFORE this flush ran, so its top-bar score
     # still shows the pre-import (zero) value. Return the fresh score/% so the
@@ -1485,6 +1523,36 @@ class Logger2View(LoggerView):
     only swaps the template."""
 
     template_name = "logger2.html"
+    POOL = 10  # /logger2 shows a 10-film grid (vs the classic Logger's 5)
+
+    def _first_default_collection(self):
+        # /logger2 ALWAYS defaults to the 21st-century list (not the first-visit
+        # cookie) — the dropdown lets the visitor change it.
+        return (
+            Collection.objects.filter(
+                name__iexact=self.FIRST_DEFAULT_COLLECTION
+            ).first()
+            or Collection.objects.filter(name__icontains="21st Century").first()
+        )
+
+    def get(self, request, *args, **kwargs):
+        # bypass LoggerView.get's lg_seen first-visit cookie so /logger2 stays
+        # fully isolated from /logger's default-filter behavior.
+        return super(LoggerView, self).get(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        # the hero value prop replaces the persistent guest toast here
+        ctx["hide_guest_toast"] = True
+        # "Oldest decade you're up for" slider (see catalog.taste.decade_labels).
+        from catalog.taste import decade_labels
+
+        labels, default_idx = decade_labels()
+        ctx["decade_labels"] = labels
+        ctx["decade_default_idx"] = default_idx
+        ctx["decade_default_label"] = labels[default_idx] if labels else "1930s"
+        ctx["decade_max_idx"] = max(len(labels) - 1, 0)
+        return ctx
 
 
 # Server-side backstop against LLM-cost abuse (the client also gates re-runs to
@@ -1524,10 +1592,121 @@ def logger2_pair(request):
     request.session["pair_calls"] = hist  # count the attempt (bounds LLM spend)
 
     try:
-        picks = pair_collections(ratings, answers, limit=2)
+        picks = pair_collections(ratings, answers, limit=3)
     except PairingError:
         return JsonResponse({"ok": False, "error": "pairing_failed"}, status=503)
     return JsonResponse({"ok": True, "picks": picks})
+
+
+def _collection_tiles(collection, user):
+    """The /canon mosaic tile dicts for one collection's films (tiny poster + full
+    film-modal payload), chronological — same shape DiscoverView builds for c.tiles."""
+    from scoring.scoring import catalog_index
+
+    idx = catalog_index()
+    cent_map = idx["centrality"]
+    value = idx["value"]
+    seen_ratings = (
+        dict(UserFilm.objects.filter(user=user).values_list("film_id", "rating"))
+        if getattr(user, "is_authenticated", False)
+        else {}
+    )
+    seen_ids = set(seen_ratings)
+
+    mems = list(
+        collection.memberships.select_related("film").order_by(
+            "film__release_date", "film__title"
+        )
+    )
+    film_collections = defaultdict(list)
+    for cf in CollectionFilm.objects.filter(
+        film_id__in=[m.film_id for m in mems]
+    ).select_related("collection", "collection__lens"):
+        ln = cf.collection.lens.name
+        lens_sing = ln[:-1] if ln.endswith("s") else ln
+        film_collections[cf.film_id].append(
+            {"name": f"{cf.collection.name} ({lens_sing})", "slug": cf.collection.slug}
+        )
+
+    tiles = []
+    for m in mems:
+        f = m.film
+        tiles.append(
+            {
+                "film_id": f.id,
+                "title": f.title,
+                "seen": f.id in seen_ids,
+                "rating": str(seen_ratings.get(f.id, "")),
+                "collections_json": json.dumps(
+                    film_collections.get(f.id, []), ensure_ascii=False
+                ),
+                "poster": f"https://image.tmdb.org/t/p/w92{f.poster_path}"
+                if f.poster_path
+                else "",
+                "alt": f.alternate_title or "",
+                "director": f.director or "",
+                "country": f.country or "",
+                "year": f.release_date.year if f.release_date else "",
+                "centrality": cent_map.get(f.id, 1),
+                "desc": (m.justification or "").strip() or f.overview,
+                "points": fmt_points(value.get(f.id, 0.0)),
+                "poster_url": f.poster_url,
+                "tmdb_url": f.tmdb_url,
+                "reviews_url": f.reviews_url,
+                "trailer_url": f.trailer_search_url,
+                "analysis_url": f.analysis_search_url,
+                "watch_url": f.watch_url,
+            }
+        )
+    return tiles
+
+
+@login_required
+@require_POST
+def recommend_goal(request):
+    """Member-only: spend one AI use to recommend + SET one fresh Collection goal
+    (from their logged ratings + saved taste answers). Rate-limited by the user's
+    AI quota; never 500s — misconfig/provider errors degrade to a JSON error."""
+    from django.db import transaction
+    from django.utils import timezone
+
+    from ai.pairing import PairingError, recommend_goal_for_user
+
+    user = request.user
+    nxt = user.ai_next_available_at()
+    if nxt is not None:
+        return JsonResponse(
+            {"ok": False, "error": "rate_limited", "next": nxt.isoformat()}, status=429
+        )
+    # a free goal slot must exist
+    used_slots = set(Goal.objects.filter(user=user).values_list("slot", flat=True))
+    slot = next((s for s in range(1, MAX_GOALS + 1) if s not in used_slots), None)
+    if slot is None:
+        return JsonResponse({"ok": False, "error": "no_slots"}, status=400)
+
+    try:
+        pick = recommend_goal_for_user(user)
+    except PairingError as exc:
+        return JsonResponse(
+            {"ok": False, "error": "failed", "detail": str(exc)}, status=503
+        )
+    if not pick:
+        return JsonResponse({"ok": False, "error": "failed"}, status=503)
+
+    # set the goal + spend the AI use atomically (guard against a duplicate goal)
+    with transaction.atomic():
+        _, created = Goal.objects.get_or_create(
+            user=user, collection_id=pick["id"], defaults={"slot": slot}
+        )
+        user.last_ai_use_at = timezone.now()
+        user.save(update_fields=["last_ai_use_at"])
+    # attach the collection's film tiles (posters) for the result modal
+    from catalog.models import Collection
+
+    coll = Collection.objects.select_related("lens").filter(id=pick["id"]).first()
+    if coll:
+        pick["tiles"] = _collection_tiles(coll, user)
+    return JsonResponse({"ok": True, "pick": pick, "created": created, "next": None})
 
 
 # --- Collection page prototype (/lab/) -------------------------------------
