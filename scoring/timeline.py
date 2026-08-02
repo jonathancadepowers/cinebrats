@@ -173,18 +173,25 @@ def _row_display(kind, items):
     as a modal trigger), a ``url`` marks a collection link. The rest go into the
     "and N more" tooltip (plain text). Verb-only for weights/reconcile."""
     verb = _VERB.get(kind, "")
-    # De-dupe subjects: several items in one day+kind group can share the same
-    # event (e.g. one MEMBERSHIP_ADDED event that re-created a collection touches
-    # this user via one item per film they'd seen), which would otherwise list the
-    # same collection once per item. Collapse identical subjects, keep first order.
-    # (The score delta sums over every item separately, so this is display-only.)
-    subjects, _seen = [], set()
+    # De-dupe subjects by their visible title: a same-day day+kind group can name
+    # the same collection several times — one item per affected film, or (as when a
+    # collection is deleted and re-created the same day) once for the now-deleted
+    # collection [no link] and once for the live one [linked]. Both read identically
+    # to the user, so collapse by title, preferring the linked copy. (Display only —
+    # the score delta still sums over every item separately.)
+    subjects, _by_title = [], {}
     for it in items:
-        s = _subject_link(it.event)
-        if not s[0] or s in _seen:
+        t, u, fid = _subject_link(it.event)
+        if not t:
             continue
-        _seen.add(s)
-        subjects.append(s)
+        if t in _by_title:
+            i = _by_title[t]
+            _, ku, kfid = subjects[i]
+            if not ku and not kfid and (u or fid):  # upgrade to the linked copy
+                subjects[i] = (t, u, fid)
+            continue
+        _by_title[t] = len(subjects)
+        subjects.append((t, u, fid))
     shown = [{"title": t, "url": u, "film_id": fid} for t, u, fid in subjects[:3]]
     rest = subjects[3:]
     return verb, shown, len(rest), " · ".join(t for t, _, _ in rest)

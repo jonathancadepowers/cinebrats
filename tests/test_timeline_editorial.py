@@ -75,3 +75,42 @@ def test_added_row_lists_each_collection_once(member):
     assert set(titles) == {"American Independent Cinema", "Spaghetti Western"}
     assert row["more_count"] == 0
     assert row["count"] == 4  # all 4 items still counted (score math unaffected)
+
+
+@pytest.mark.django_db
+def test_added_row_dedupes_deleted_and_recreated_same_collection(member):
+    # Regression (prod): a collection deleted then re-created the same day leaves two
+    # same-day MEMBERSHIP_ADDED events with the SAME title — one for the now-deleted
+    # collection (no live FK -> no link) and one for the live re-created one (linked).
+    # They must collapse to ONE row entry, keeping the working link.
+    from tests.factories import CollectionFactory
+
+    live = CollectionFactory(name="American Independent Cinema")
+    # the re-created, live collection (linked)
+    ev_live = ScoreEvent.objects.create(
+        kind=ScoreEvent.Kind.MEMBERSHIP_ADDED,
+        collection=live,
+        detail={"collection": live.name, "created": True},
+    )
+    ScoreEventItem.objects.create(
+        event=ev_live,
+        user=member,
+        points_delta=Decimal("1.00"),
+        total_after=Decimal("1.00"),
+    )
+    # the first-run collection, since deleted (title only, no live FK -> no link)
+    ev_dead = ScoreEvent.objects.create(
+        kind=ScoreEvent.Kind.MEMBERSHIP_ADDED,
+        detail={"collection": "American Independent Cinema", "created": True},
+    )
+    ScoreEventItem.objects.create(
+        event=ev_dead,
+        user=member,
+        points_delta=Decimal("1.00"),
+        total_after=Decimal("2.00"),
+    )
+
+    row = next(r for r in user_timeline(member)[0] if r["node"] == "editorial")
+    aic = [i for i in row["items"] if i["title"] == "American Independent Cinema"]
+    assert len(aic) == 1  # collapsed despite one linked + one unlinked copy
+    assert aic[0]["url"]  # and the surviving entry keeps the working link
