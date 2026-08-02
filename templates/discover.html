@@ -1425,8 +1425,14 @@
   </div>
   {% endif %}
   {% if not user.is_authenticated %}
-  {% comment %}Client-side scoring data so a guest's browser can compute a live score. (The welcome/sign-in nudge is the persistent site-wide guest toast in base.html.){% endcomment %}
+  {% comment %}Client-side scoring data so a guest's browser can compute a live score.{% endcomment %}
   {{ guest_canon|json_script:"guest-canon" }}
+  {% comment %}Persistent learn-more CTA toast + its pitch modal — only for visitors
+  who aren't a returning member (no cb_member cookie).{% endcomment %}
+  {% if request.COOKIES.cb_member != 'true' %}
+  {% include 'partials/_learn_more_toast.html' %}
+  {% include 'partials/_pitch_modal.html' %}
+  {% endif %}
   {% endif %}
 {% endblock %}
 

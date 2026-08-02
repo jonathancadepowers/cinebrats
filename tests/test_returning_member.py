@@ -26,6 +26,12 @@ class TestReturningMemberRedirect:
         client.cookies["cb_member"] = "true"
         assert client.get(reverse("welcome"), **HTML).status_code == 200
 
+    def test_guide_is_exempt_for_cookie_holders(self, client):
+        # A returning member (cb_member) must still be able to read the Guide
+        # (legal/privacy) while logged out — it is NOT bounced to /welcome.
+        client.cookies["cb_member"] = "true"
+        assert client.get("/guide/", **HTML).status_code == 200
+
     def test_anon_without_cookie_sees_the_logger(self, client):
         # No cookie → normal public front door (the Logger at "/"), not /welcome.
         assert client.get("/", **HTML).status_code == 200

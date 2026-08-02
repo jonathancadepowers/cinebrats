@@ -83,6 +83,24 @@ PD_FILMS = [
 ]
 
 
+def pitch_modal_context():
+    """Context the reusable "What is CineBrats?" pitch modal
+    (``partials/_pitch_modal.html``) needs — its phase-1 poster deck and phase-2
+    Collections mosaic. Used by the marketing homepage and by any page that shows
+    the learn-more toast for logged-out visitors (Canon, Guide).
+
+    ``pitch_films`` are public-domain stills (TMDB imagery is barred on marketing
+    surfaces by its license), rendered as stylized poster cards, never hotlinked.
+    """
+    return {
+        "pitch_films": PD_FILMS,
+        "pitch_collections": [
+            {"name": c.name, "lens": c.lens.slug if c.lens_id else ""}
+            for c in Collection.objects.select_related("lens").all()[:80]
+        ],
+    }
+
+
 class HomeView(TemplateView):
     """Public marketing landing. Signed-in members are sent to /home."""
 
@@ -137,16 +155,7 @@ class HomeView(TemplateView):
                 }
             )
         ctx["reel_films"] = reel
-        # Public-domain films for the modal's phase-1 deck. TMDB imagery is barred
-        # on public marketing pages by its license, so these render as stylized
-        # poster cards (title + year only), never hotlinked art.
-        ctx["pitch_films"] = PD_FILMS
-        # Collections (name + lens slug) for the modal's second animation phase —
-        # they fill the panel as color-by-lens tiles. Consumed by JS via json_script.
-        ctx["pitch_collections"] = [
-            {"name": c.name, "lens": c.lens.slug if c.lens_id else ""}
-            for c in Collection.objects.select_related("lens").all()[:80]
-        ]
+        ctx.update(pitch_modal_context())
         return ctx
 
 
@@ -1044,6 +1053,8 @@ class DiscoverView(TemplateView):
             from scoring.scoring import guest_scoring_payload
 
             ctx["guest_canon"] = guest_scoring_payload()
+            # Context for the learn-more toast's pitch modal (shown to anon).
+            ctx.update(pitch_modal_context())
         else:
             # "Recommend a goal" modal state (members only).
             from ops.models import Setting

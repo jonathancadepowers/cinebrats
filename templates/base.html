@@ -500,9 +500,9 @@
   // onboarding toast sits at the base; transient toasts stack above it.
   (function(){
     var EDGE = 22, GAP = 10;   // px; EDGE ~= 1.4rem
-    function toasts(){ return Array.prototype.slice.call(document.querySelectorAll('.cb-onb-toast, .toast')); }
-    // base -> up: persistent onboarding toast, then transient toasts
-    function rank(t){ return t.classList.contains('cb-onb-toast') ? 0 : 1; }
+    function toasts(){ return Array.prototype.slice.call(document.querySelectorAll('.learn-toast, .cb-onb-toast, .toast')); }
+    // base -> up: persistent learn-more CTA, then onboarding, then transient toasts
+    function rank(t){ return t.classList.contains('learn-toast') ? 0 : t.classList.contains('cb-onb-toast') ? 1 : 2; }
     function layout(){
       var list = toasts().sort(function(a, b){ return rank(a) - rank(b); });
       var bottom = EDGE;

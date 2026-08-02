@@ -169,6 +169,12 @@
       <p>No questions yet.</p>
     {% endfor %}
   </div>
+  {% comment %}Persistent learn-more CTA toast + its pitch modal — only for logged-out
+  visitors who aren't a returning member (no cb_member cookie).{% endcomment %}
+  {% if not user.is_authenticated and request.COOKIES.cb_member != 'true' %}
+  {% include 'partials/_learn_more_toast.html' %}
+  {% include 'partials/_pitch_modal.html' %}
+  {% endif %}
 {% endblock %}
 
 {% block scripts %}

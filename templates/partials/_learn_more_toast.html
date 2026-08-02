@@ -1,0 +1,19 @@
+{% comment %}Persistent, NON-dismissable CTA toast for logged-out visitors (shown only
+when the cb_member cookie is absent — a returning member never sees it). "Learn more"
+opens the reusable pitch modal (_pitch_modal.html must be included on the same page).
+Bottom-left pill; participates in the base.html toast stack (ranked at the base).{% endcomment %}
+<div class="learn-toast is-on" role="status">
+  <span class="learn-toast__body">CineBrats measures your film literacy, and charts a path to go deeper. <button type="button" class="learn-toast__more" data-open-pitch data-umami-event="learn-more-open">Learn more</button></span>
+</div>
+
+<style>
+  .learn-toast{position:fixed;left:1rem;bottom:22px;z-index:55;max-width:min(24rem,calc(100vw - 2rem));
+    display:flex;align-items:flex-start;gap:.55rem;background:var(--ink,#1a1712);color:var(--canvas,#f4efe6);
+    border-radius:12px;padding:.8rem .95rem;box-shadow:0 14px 40px rgba(0,0,0,.32);
+    font-size:.88rem;line-height:1.5}
+  .learn-toast__body{min-width:0}
+  .learn-toast__more{background:none;border:0;padding:0;margin:0;cursor:pointer;font:inherit;
+    color:#e2b866;font-weight:600;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+  .learn-toast__more:hover{color:#efc987}
+  @media (max-width:640px){.learn-toast{left:.6rem;right:.6rem;bottom:.6rem;max-width:none;font-size:.85rem}}
+</style>

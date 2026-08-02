@@ -170,7 +170,43 @@ class TestPublicCanon:
         assert r.status_code == 200
         body = r.content.decode()
         assert 'data-signup="google"' in body  # the marketing sign-in buttons
-        assert "pitch_opened" in body
+        assert "pitch_opened" in body  # the pitch modal (now an included partial)
+
+
+@pytest.mark.django_db
+class TestLearnMoreToast:
+    """The persistent, non-dismissable learn-more CTA toast + its reusable pitch
+    modal show on Canon & Guide for logged-out visitors WITHOUT the cb_member
+    cookie; the modal's CTA routes to the Logger."""
+
+    def test_toast_and_modal_on_anon_canon(self, client):
+        body = client.get("/canon/").content.decode()
+        assert 'class="learn-toast' in body  # the persistent toast markup
+        assert "measures your film literacy" in body  # its copy
+        assert "learn-toast__x" not in body  # NON-dismissable (no close button)
+        # "Learn more" opens the reusable pitch modal, whose CTA goes to /logger
+        assert "data-open-pitch" in body
+        assert 'id="pitch"' in body
+        assert 'class="pitch__go-btn" href="/logger/"' in body
+        assert "rate 10 films" in body  # the new CTA copy
+        assert 'class="pitch__go"' in body  # CTA box (replaced the sign-in buttons)
+
+    def test_toast_and_modal_on_anon_guide(self, client):
+        body = client.get("/guide/").content.decode()
+        assert 'class="learn-toast' in body
+        assert 'id="pitch"' in body
+        assert 'class="pitch__go-btn" href="/logger/"' in body
+
+    def test_hidden_for_returning_member_cookie_on_guide(self, client):
+        # cb_member holders can view /guide (not redirected) but see no toast.
+        client.cookies["cb_member"] = "true"
+        r = client.get("/guide/")
+        assert r.status_code == 200
+        assert 'class="learn-toast' not in r.content.decode()
+
+    def test_hidden_for_signed_in_members(self, member_client):
+        assert 'class="learn-toast' not in member_client.get("/canon/").content.decode()
+        assert 'class="learn-toast' not in member_client.get("/guide/").content.decode()
 
     def test_welcome_redirects_authed_to_canon(self, member_client):
         r = member_client.get("/welcome/")

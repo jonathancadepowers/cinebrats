@@ -59,4 +59,10 @@ class FaqListView(ListView):
                     faq.answer = faq.answer.replace(token, value)
         ctx["faqs"] = faqs
         ctx["object_list"] = faqs
+        # Logged-out visitors get the learn-more toast + its pitch modal, which
+        # needs the poster/collection context (see catalog.views.pitch_modal_context).
+        if not self.request.user.is_authenticated:
+            from catalog.views import pitch_modal_context
+
+            ctx.update(pitch_modal_context())
         return ctx

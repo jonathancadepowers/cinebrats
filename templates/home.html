@@ -129,120 +129,7 @@
     @keyframes fade{from{opacity:0}to{opacity:1}}
     @keyframes reelScroll{from{transform:translateY(0)}to{transform:translateY(-50%)}}
 
-    /* ---- "What is CineBrats?" modal — rendered in the app's own /canon
-       aesthetic (paper canvas, dot grid, Archivo / IBM Plex Mono / Fraunces,
-       blood-red accent, double-rule top), so it feels like the real product
-       surfacing over the dark landing rather than a generic dialog. ---- */
-    .pitch{--cb-canvas:#ecebe8;--cb-panel:#f4f3f1;--cb-ink:#1a1712;--cb-ink2:#6b665c;
-      --cb-faint:rgba(26,23,18,.14);--cb-accent:#9e1b1b;--cb-goal:#1c6e62;
-      --cb-rule:3px double rgba(26,23,18,.34);
-      --cb-sans:"Archivo",-apple-system,BlinkMacSystemFont,sans-serif;
-      --cb-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-      --cb-serif:"Fraunces",Georgia,serif;
-      position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
-      padding:clamp(1rem,4vw,2.5rem);background:rgba(8,7,6,.78);
-      -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
-      opacity:0;visibility:hidden;transition:opacity .3s ease,visibility .3s ease}
-    .pitch.is-open{opacity:1;visibility:visible}
-    .pitch__card{position:relative;width:100%;max-width:560px;max-height:calc(100svh - 2rem);overflow-y:auto;
-      font-family:var(--cb-sans);color:var(--cb-ink);background:var(--cb-canvas);
-      background-image:radial-gradient(var(--cb-faint) .5px,transparent .5px);
-      background-size:22px 22px;background-position:-11px -11px;
-      border:1px solid var(--cb-faint);
-      padding:clamp(1.7rem,4vw,2.5rem);box-shadow:0 40px 90px -28px rgba(0,0,0,.75);
-      transform:translateY(14px) scale(.99);transition:transform .34s cubic-bezier(.16,1,.3,1)}
-    .pitch.is-open .pitch__card{transform:none}
-    .pitch__close{position:absolute;top:.55rem;right:.55rem;width:2rem;height:2rem;border:0;background:none;
-      color:var(--cb-ink);opacity:.4;cursor:pointer;font-size:1.5rem;line-height:1;
-      display:flex;align-items:center;justify-content:center;transition:opacity .2s ease}
-    .pitch__close:hover{opacity:1}
-    .pitch__tag{display:inline-block;background:var(--cb-accent);color:var(--cb-canvas);
-      font-family:var(--cb-mono);font-size:.6rem;font-weight:600;letter-spacing:.16em;
-      text-transform:uppercase;padding:.32rem .5rem;border-radius:3px}
-    .pitch__title{font-family:var(--cb-sans);font-size:clamp(1.45rem,3.3vw,1.95rem);font-weight:700;
-      line-height:1.1;letter-spacing:-.02em;margin:.9rem 0 0}
-    .pitch__lead{font-size:.96rem;line-height:1.5;color:var(--cb-ink2);margin:.5rem 0 0}
-    .pitch__lead em{font-family:var(--cb-serif);font-style:italic;color:var(--cb-ink)}
-
-    /* the demo — phase 1: films get watched, the score rolls; phase 2: Collections
-       tile in to fill the panel. p1 sits in normal flow (defines the box height);
-       p2 is layered over it and cross-fades in. */
-    .pstage{position:relative;margin:1.4rem 0 0;padding:0;border:1px solid var(--cb-faint);
-      border-radius:6px;background:var(--cb-panel);overflow:hidden}
-    /* No fade between phase 1 (light) and phase 2 (dark) — a cross-dissolve of
-       light↔dark always muddies. Instead the gray box WIPES up over phase 1 with
-       a hard edge (opaque cover, zero blending), clipped by the panel's overflow. */
-    .pstage__p1{position:relative;z-index:1;padding:1.1rem;background:var(--cb-panel)}
-    .pstage__p2{position:absolute;inset:0;z-index:2;padding:0;transform:translateY(101%);
-      transition:transform .8s cubic-bezier(.33,0,.15,1)}
-    .pstage__p2.is-in{transform:translateY(0)}
-    /* the collections mosaic — identical box language to the /canon film tiles;
-       fills the whole panel edge-to-edge; tiles fade in slowly, one at a time,
-       in random order, and stretch to perfectly fill the space (built in JS). */
-    .pmosaic{width:100%;height:100%;display:flex;flex-wrap:wrap;
-      gap:1px;background:#3d3d3d;border:1px solid #3d3d3d;border-radius:5px;overflow:hidden}
-    .ptile{flex:1 1 auto;display:flex;align-items:center;justify-content:center;text-align:center;
-      color:rgba(244,239,230,.9);font-family:var(--cb-mono);font-size:.58rem;letter-spacing:.03em;
-      text-transform:uppercase;line-height:1.2;padding:.5rem .7rem;white-space:nowrap;background:#565656;
-      opacity:0;transition:opacity 2s ease}
-    .ptile.is-in{opacity:1}
-    /* two-line right-aligned label, then two IDENTICAL boxes (same width, height,
-       and font) for the score and "% of Max" — the whole cluster hugs the right */
-    .pstage__row{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;
-      gap:.7rem;margin-bottom:.95rem}
-    .pstage__lab{text-align:right;font-family:var(--cb-mono);font-size:.62rem;font-weight:500;
-      letter-spacing:.14em;text-transform:uppercase;color:var(--cb-ink2);line-height:1.35}
-    .pstage__vals{display:flex;align-items:stretch;gap:.5rem}
-    .pstage__box{width:6.6rem;display:flex;align-items:center;justify-content:center;
-      background:var(--cb-canvas);border:1px solid var(--cb-faint);border-radius:6px;padding:.45rem .5rem}
-    .pstage__box--score{transition:transform .3s ease,box-shadow .3s ease}
-    .pstage__box--score.is-bump{transform:scale(1.05);box-shadow:0 4px 14px -6px rgba(0,0,0,.35)}
-    .pstage__score,.pstage__pct{font-family:var(--cb-mono);font-size:.86rem;font-weight:600;
-      letter-spacing:.01em;color:var(--cb-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
-    .pstage__deck{display:grid;grid-template-columns:repeat(5,1fr);gap:.5rem}
-    .poster{position:relative;aspect-ratio:2/3;border-radius:4px;overflow:hidden;border:1px solid var(--cb-faint);
-      display:flex;align-items:flex-end;background:#1a1712;opacity:.45;filter:grayscale(.5) contrast(.95);
-      transition:opacity .5s ease,filter .5s ease,transform .5s ease,box-shadow .5s ease}
-    .poster.is-watched{opacity:1;filter:none;transform:translateY(-4px);box-shadow:0 9px 18px -9px rgba(0,0,0,.55)}
-    .poster__img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-    .poster__meta{position:relative;z-index:1;width:100%;padding:.32rem .34rem;
-      background:linear-gradient(0deg,rgba(0,0,0,.68),rgba(0,0,0,0))}
-    .poster__ttl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
-      font-family:var(--cb-serif);font-style:italic;font-size:.56rem;line-height:1.12;color:rgba(244,239,230,.96)}
-    .poster__yr{display:block;margin-top:.12rem;font-family:var(--cb-mono);font-size:.44rem;
-      letter-spacing:.06em;color:rgba(244,239,230,.6)}
-    .poster__check{position:absolute;top:.28rem;right:.28rem;z-index:2;width:1rem;height:1rem;border-radius:50%;
-      background:var(--cb-goal);color:#fff;display:flex;align-items:center;justify-content:center;
-      opacity:0;transform:scale(.3);transition:opacity .35s ease,transform .4s cubic-bezier(.2,1.5,.4,1)}
-    .poster.is-watched .poster__check{opacity:1;transform:scale(1)}
-    .poster__check svg{width:.58rem;height:.58rem}
-
-    /* how-it-works steps: each is one subtly-bordered rectangle — a Canon/Goals/
-       Share chip cell joined to its description cell by a hairline divider */
-    .pitch__steps{list-style:none;margin:1.3rem 0 0;padding:0;display:flex;flex-direction:column;gap:.55rem}
-    .pstep{display:grid;grid-template-columns:auto 1fr;align-items:stretch;
-      border:1px solid var(--cb-faint);background:var(--cb-panel)}
-    .pstep__chip{display:flex;align-items:center;gap:.42rem;white-space:nowrap;
-      padding:.5rem .7rem;border-right:1px solid var(--cb-faint);
-      font-family:var(--cb-mono);font-size:.58rem;font-weight:600;letter-spacing:.12em;
-      text-transform:uppercase;color:var(--cb-ink)}
-    .pstep__chip svg{width:13px;height:13px;flex:none;color:var(--cb-ink)}
-    .pstep__t{display:flex;align-items:center;padding:.5rem .8rem;
-      font-size:.85rem;line-height:1.4;color:var(--cb-ink)}
-
-    /* commit right here */
-    .pitch__cta{display:flex;flex-direction:column;gap:.55rem;margin-top:1.4rem}
-    .pitch__btn{display:flex;align-items:center;justify-content:center;gap:.6rem;
-      padding:.8rem 1rem;border-radius:4px;font-family:var(--cb-sans);font-weight:600;font-size:.9rem;
-      text-decoration:none;cursor:pointer;transition:opacity .2s,transform .2s,border-color .2s}
-    .pitch__btn:hover{transform:translateY(-1px)}
-    .pitch__btn svg{width:18px;height:18px;flex:none}
-    .pitch__btn--google{background:var(--cb-canvas);color:var(--cb-ink);border:1px solid var(--cb-faint)}
-    .pitch__btn--google:hover{border-color:var(--cb-ink)}
-    .pitch__btn--apple{background:var(--cb-ink);color:var(--cb-canvas);border:1px solid var(--cb-ink)}
-    .pitch__btn--apple:hover{opacity:.9}
-    .pitch__free{margin:.9rem 0 0;text-align:center;font-family:var(--cb-mono);font-size:.6rem;
-      font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--cb-ink2)}
+    /* Pitch-modal styles now live in partials/_pitch_modal.html (reused on Canon/Guide). */
 
     @media (max-width:820px){
       .stage{flex-direction:column}
@@ -264,24 +151,11 @@
       /* full-width, comfortably tappable sign-in buttons */
       .cta{max-width:none}
       .btn{padding:.95rem 1.15rem;font-size:1rem}
-
-      /* pitch modal: near-full-width, capped height, reduced padding */
-      .pitch{padding:.75rem}
-      .pitch__card{max-width:none;max-height:calc(100svh - 1.5rem);
-        padding:1.5rem 1.15rem}
-      .pitch__title{font-size:1.35rem}
-      .pitch__lead{font-size:.92rem}
-      .pstage__box{width:5.6rem}
-      .pitch__btn{padding:.9rem 1rem;font-size:.95rem}
     }
     @media (max-width:400px){
       .panel h1{font-size:1.7rem}
-      .pstage__deck{gap:.32rem}
-      .pstep__chip{padding:.5rem .55rem;letter-spacing:.08em}
-      .pstep__t{padding:.5rem .6rem;font-size:.82rem}
     }
-    @media (prefers-reduced-motion:reduce){*{animation:none!important}
-      .pitch,.pitch__card{transition:opacity .01s linear}}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important}}
   </style>
   {% include 'partials/_analytics.html' %}
 </head>
@@ -306,8 +180,8 @@
     <aside class="panel">
       <div class="mast"><span class="chip">CINE<i>·</i>BRATS</span></div>
 
-      {% comment %}The "What is CineBrats?" pitch modal is kept in this file for reuse
-      elsewhere, but is intentionally NOT linked/triggered from this homepage anymore.{% endcomment %}
+      {% comment %}The "What is CineBrats?" pitch modal is included below (partials/_pitch_modal.html,
+      reused on Canon/Guide) but intentionally NOT linked/triggered from this homepage.{% endcomment %}
       <h1>Welcome&nbsp;back. You CineBrat.</h1>
 
       <div class="cta">
@@ -328,71 +202,9 @@
     </aside>
   </main>
 
-  {% comment %}
-  "What is CineBrats?" — opened by the "Cinephilia Score" word in the hero.
-  Rendered in the app's own /canon aesthetic; the stage animates the core loop.
-  {% endcomment %}
-  <div class="pitch" id="pitch" role="dialog" aria-modal="true" aria-labelledby="pitch-title" aria-hidden="true">
-    <div class="pitch__card">
-      <button type="button" class="pitch__close" data-close-pitch aria-label="Close">&times;</button>
-      <span class="pitch__tag">What is CineBrats?</span>
-      <h2 class="pitch__title" id="pitch-title">An interactive, curated guide through the depths of cinema.</h2>
-
-      <div class="pstage" id="pstage" aria-hidden="true">
-        {# Phase 1: films get "watched", the Cinephilia Score rolls up #}
-        <div class="pstage__p1" data-p1>
-          <div class="pstage__row">
-            <span class="pstage__lab">My Cinephilia<br>Score:</span>
-            <span class="pstage__vals">
-              <span class="pstage__box pstage__box--score"><span class="pstage__score" data-pscore>96.40</span></span>
-              <span class="pstage__box"><span class="pstage__pct" data-ppct>66% of Max</span></span>
-            </span>
-          </div>
-          <div class="pstage__deck" style="grid-template-columns:repeat({{ pitch_films|length|default:5 }},1fr)">
-            {% for f in pitch_films %}
-            <div class="poster">
-              <span class="poster__check"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span>
-              <img class="poster__img" src="{% static f.poster %}" alt="{{ f.title }} poster" loading="lazy">
-              <span class="poster__meta"><span class="poster__ttl">{{ f.title }}</span><span class="poster__yr">{{ f.year }}</span></span>
-            </div>
-            {% endfor %}
-          </div>
-        </div>
-        {# Phase 2: Collections tile in at random, filling the panel, colored by lens #}
-        <div class="pstage__p2" data-p2 aria-hidden="true"><div class="pmosaic" data-pgrid></div></div>
-      </div>
-
-      <ol class="pitch__steps">
-        <li class="pstep">
-          <span class="pstep__chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Canon</span>
-          <span class="pstep__t">Pick from a meticulously curated library of films, organized by movement, auteur, or editorial list. All the films that matter.</span>
-        </li>
-        <li class="pstep">
-          <span class="pstep__chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>Goals</span>
-          <span class="pstep__t">Set your cinephilia goals. For each film you watch and collection you complete, your Cinephilia Score goes up.</span>
-        </li>
-        <li class="pstep">
-          <span class="pstep__chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><line x1="8.3" y1="10.7" x2="15.7" y2="6.3"/><line x1="8.3" y1="13.3" x2="15.7" y2="17.7"/></svg>Share</span>
-          <span class="pstep__t">Share your CineBrats profile with the world. Compare your score with others.</span>
-        </li>
-      </ol>
-
-      <div class="pitch__cta">
-        <a class="pitch__btn pitch__btn--google" href="{% provider_login_url 'google' %}" data-signup="google" data-signup-loc="pitch">
-          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-          Continue with Google
-        </a>
-        <a class="pitch__btn pitch__btn--apple" href="{% provider_login_url 'apple' %}" data-signup="apple" data-signup-loc="pitch">
-          <svg viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
-          Continue with Apple
-        </a>
-      </div>
-      <p class="pitch__free">100% Free &middot; No ads &middot; Obsessively maintained</p>
-    </div>
-  </div>
+  {% include 'partials/_pitch_modal.html' %}
 
   {{ reel_films|json_script:"reel-data" }}
-  {{ pitch_collections|json_script:"pitch-collections" }}
   <script>
   (function () {
     const data = document.getElementById("reel-data");
@@ -472,197 +284,15 @@
   </script>
 
   <script>
-  // "What is CineBrats?" modal: open from the hero word, close on ×, scrim, or Esc.
-  // The stage animates the core loop — films get "watched" and the Cinephilia
-  // Score rolls up with the site's casino effect (jitter → settle, glow, sparks).
-  (function () {
-    var modal = document.getElementById("pitch");
-    if (!modal) return;
-
-    // ---- the two-phase demo: watch → score roll, then Collections fill --------
-    var anim = (function () {
-      var stage = document.getElementById("pstage");
-      if (!stage) return null;
-      var p1 = stage.querySelector("[data-p1]");
-      var p2 = stage.querySelector("[data-p2]");
-      var grid = stage.querySelector("[data-pgrid]");
-      var scoreEl = stage.querySelector("[data-pscore]");
-      var scoreBox = scoreEl ? scoreEl.parentNode : null;
-      var pctEl = stage.querySelector("[data-ppct]");
-      var posters = Array.prototype.slice.call(stage.querySelectorAll(".poster"));
-      var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-      var running = false, timers = [], raf = null;
-      var BASE = 96.40, STEPS = [8.14, 10.72, 6.90, 12.31, 5.84];   // settle → 140.31
-      var BASE_PCT = 66, PCTS = [71, 76, 81, 86, 90];               // "% of Max" per step
-      function setPct(v) { if (pctEl) pctEl.textContent = v + "% of Max"; }
-
-      // Collections for phase 2 (name + lens slug)
-      var collections = [];
-      try { var cd = document.getElementById("pitch-collections"); if (cd) collections = JSON.parse(cd.textContent).slice(); } catch (e) {}
-      var GRAYS = ["#4c4c4c", "#565656", "#606060", "#6a6a6a"];  // tile shades
-
-      function fmt(n) { return Math.max(0, n).toFixed(2); }
-      function after(ms, fn) { var tm = setTimeout(fn, ms); timers.push(tm); return tm; }
-      function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = (Math.random() * (i + 1)) | 0, t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-      function bump() { if (!scoreBox) return; scoreBox.classList.remove("is-bump"); void scoreBox.offsetWidth; scoreBox.classList.add("is-bump"); after(650, function () { scoreBox.classList.remove("is-bump"); }); }
-
-      // number churn with decaying jitter, easeOutQuart settle (per base.html CBScore)
-      function roll(from, to, dur, done) {
-        if (reduce) { scoreEl.textContent = fmt(to); return done && done(); }
-        var t0 = null, spread = Math.min(28, Math.max(4, Math.abs(to - from) * 0.7 + 4));
-        function ease(x) { return 1 - Math.pow(1 - x, 4); }
-        function frame(ts) {
-          if (t0 == null) t0 = ts;
-          var e = Math.min(1, (ts - t0) / dur), b = from + (to - from) * ease(e);
-          if (e < 1) { scoreEl.textContent = fmt(b + (Math.random() * 2 - 1) * spread * (1 - e)); raf = requestAnimationFrame(frame); }
-          else { scoreEl.textContent = fmt(to); raf = null; done && done(); }
-        }
-        raf = requestAnimationFrame(frame);
-      }
-
-      // contained spark burst anchored at the score (per base.html CBFireworks)
-      function sparks() {
-        if (reduce) return;
-        var r = scoreEl.getBoundingClientRect(), ox = r.left + r.width / 2, oy = r.top + r.height / 2;
-        var C = ["#e8c466", "#d9b45e", "#c9a24a", "#9e1b1b", "#1c6e62"];
-        for (var i = 0; i < 20; i++) {
-          var p = document.createElement("span"), c = C[i % C.length], sz = 4 + Math.random() * 5;
-          p.style.cssText = "position:fixed;left:" + ox + "px;top:" + oy + "px;width:" + sz + "px;height:" + sz + "px;border-radius:50%;background:" + c + ";box-shadow:0 0 9px " + c + ";pointer-events:none;z-index:2000";
-          document.body.appendChild(p);
-          var ang = Math.PI * 2 * (i / 20) + (Math.random() - 0.5) * 0.4, dist = 45 + Math.random() * 75;
-          (function (el, dx, dy) {
-            el.animate([{ transform: "translate(-50%,-50%) scale(1.2)", opacity: 1 }, { opacity: 1, offset: 0.5 }, { transform: "translate(calc(-50% + " + dx + "px),calc(-50% + " + dy + "px)) scale(.3)", opacity: 0 }], { duration: 800 + Math.random() * 400, easing: "cubic-bezier(.15,.7,.3,1)" }).onfinish = function () { el.remove(); };
-          })(p, Math.cos(ang) * dist, Math.sin(ang) * dist);
-        }
-      }
-
-      // ----- phase 1: watch films, roll the score -----
-      function reset() { posters.forEach(function (p) { p.classList.remove("is-watched"); }); scoreEl.textContent = fmt(BASE); setPct(BASE_PCT); }
-      function stepAt(i, cur) {
-        if (!running) return;
-        if (i >= posters.length) { after(650, toPhase2); return; }   // brief beat → phase 2
-        posters[i].classList.add("is-watched");
-        bump();
-        if (i === posters.length - 1) after(120, sparks);            // payoff on the last
-        var to = cur + STEPS[i % STEPS.length];
-        roll(cur, to, 850, function () { setPct(PCTS[i]); after(560, function () { stepAt(i + 1, to); }); });
-      }
-
-      // ----- phase 2: WIPE the gray box up over phase 1, then tile in -----
-      var order = null;   // built-but-hidden tiles awaiting their slow reveal
-      function toPhase2() {
-        if (!running) return;
-        if (raf) { cancelAnimationFrame(raf); raf = null; }
-        buildGrid();                    // tiles into the box (off-screen below), invisible
-        p2.classList.add("is-in");      // wipe the gray box up over phase 1 — hard edge, no blend
-        p2.setAttribute("aria-hidden", "false");
-        after(850, revealTiles);        // once it has covered, start the slow tile reveal
-      }
-      function buildGrid() {
-        if (!collections.length) return;
-        // Build the whole mosaic up front (all tiles invisible) so the flex-wrap
-        // layout is stable — then only opacity changes, no reflow jiggle. Add
-        // complete rows until one more would overflow, undo that last tile, then
-        // switch align-content to STRETCH so rows grow to fill the box exactly:
-        // every tile whole, no partial boxes, no empty space, no clipping. (The
-        // grid is measurable even while p2 is still visibility:hidden.)
-        grid.innerHTML = "";
-        // Draw from a shuffled "bag": every collection is used once before ANY
-        // repeats — so no collection shows twice unless there aren't enough to
-        // fill the space, and only then does the bag refill (freshly shuffled).
-        var tiles = [], k = 0, bag = [];
-        function draw() { if (!bag.length) bag = shuffle(collections.slice()); return bag.pop(); }
-        grid.style.alignContent = "flex-start";
-        while (k < 400) {
-          var coll = draw();
-          var t = document.createElement("div");
-          t.className = "ptile";
-          t.style.backgroundColor = GRAYS[(Math.random() * GRAYS.length) | 0];
-          t.textContent = coll.name;
-          grid.appendChild(t); k++;
-          if (grid.scrollHeight > grid.clientHeight + 1) { grid.removeChild(t); break; }
-          tiles.push(t);
-        }
-        grid.style.alignContent = "stretch";   // rows expand to perfectly fill the height
-        order = shuffle(tiles.slice());
-      }
-      function revealTiles() {
-        if (!running || !order) return;
-        // Reveal slowly, one at a time, in random order (non-uniform stagger).
-        (function reveal(i) {
-          if (!running || i >= order.length) return;
-          order[i].classList.add("is-in");
-          after(350 + Math.random() * 700, function () { reveal(i + 1); });
-        })(0);
-      }
-
-      function resetAll() {
-        p1.classList.remove("is-out");
-        p2.classList.remove("is-in");
-        p2.setAttribute("aria-hidden", "true");
-        grid.innerHTML = ""; order = null;
-        reset();
-      }
-
-      return {
-        start: function () {
-          if (running) return;
-          resetAll();
-          if (reduce) { posters.forEach(function (p) { p.classList.add("is-watched"); }); scoreEl.textContent = fmt(140.31); setPct(90); return; }
-          running = true;
-          after(700, function () { stepAt(0, BASE); });
-        },
-        stop: function () {
-          running = false; timers.forEach(clearTimeout); timers = [];
-          if (raf) { cancelAnimationFrame(raf); raf = null; }
-          resetAll();   // back to phase 1 for the next open
-        }
-      };
-    })();
-
-    // ---- open / close ---------------------------------------------------------
-    var opener = null;
-    function open(e) {
-      opener = (e && e.currentTarget) ? e.currentTarget : null;
-      modal.classList.add("is-open");
-      modal.setAttribute("aria-hidden", "false");
-      document.body.style.overflow = "hidden";
-      if (anim) anim.start();
-      var c = modal.querySelector("[data-close-pitch]");
-      if (c) c.focus();
-      window.cbTrack && cbTrack("pitch_opened");
-    }
-    // sign-up clicks (Google/Apple, hero + modal) -> one funnel event with
-    // provider + placement (hero | pitch | signin) so hero/pitch conversions and
-    // returning sign-ins can be told apart in Umami's Properties breakdown.
-    document.addEventListener("click", function (e) {
-      var s = e.target.closest && e.target.closest("[data-signup]");
-      if (s) window.cbTrack && cbTrack("signup_click", {
-        provider: s.getAttribute("data-signup"),
-        placement: s.getAttribute("data-signup-loc") || ""
-      });
+  // Sign-up clicks (Google/Apple, hero) -> one funnel event with provider +
+  // placement so hero conversions and returning sign-ins stay separable in Umami.
+  document.addEventListener("click", function (e) {
+    var s = e.target.closest && e.target.closest("[data-signup]");
+    if (s) window.cbTrack && cbTrack("signup_click", {
+      provider: s.getAttribute("data-signup"),
+      placement: s.getAttribute("data-signup-loc") || ""
     });
-    function close() {
-      modal.classList.remove("is-open");
-      modal.setAttribute("aria-hidden", "true");
-      document.body.style.overflow = "";
-      if (anim) anim.stop();
-      if (opener) opener.focus();
-    }
-    Array.prototype.forEach.call(document.querySelectorAll("[data-open-pitch]"), function (b) {
-      b.addEventListener("click", open);
-    });
-    Array.prototype.forEach.call(modal.querySelectorAll("[data-close-pitch]"), function (b) {
-      b.addEventListener("click", close);
-    });
-    modal.addEventListener("click", function (e) { if (e.target === modal) close(); });
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && modal.classList.contains("is-open")) close();
-    });
-    // Deep-link from the public canon ("What is CineBrats?") -> land here with the
-    // pitch already open: /welcome/?pitch=1
-    if (/[?&]pitch=1\b/.test(location.search)) open();
-  })();
+  });
   </script>
 
   {% comment %}

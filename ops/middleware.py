@@ -103,7 +103,8 @@ class ReturningMemberMiddleware:
     * **Redirect** — an ANONYMOUS request that carries the cookie and is a real page
       navigation (an HTML ``GET``) is redirected to ``/welcome/``. Signed-in users
       are never redirected here (the cookie is "not used" while logged in — the
-      Logger handles routing them on to ``/canon``). Auth/admin/asset paths and the
+      Logger handles routing them on to ``/canon``). Auth/admin/asset paths, the
+      **Guide** (public legal pages a logged-out member must still reach), and the
       welcome page itself are exempt so sign-in still works and there's no loop.
     * **Cookie upkeep** — on any authenticated response we ensure the cookie matches
       the member's preference: set it when they haven't opted out (so it's present
@@ -118,8 +119,16 @@ class ReturningMemberMiddleware:
     COOKIE_VALUE = "true"
     MAX_AGE = 400 * 24 * 3600  # ~400 days (the browser cap); refreshed each visit
     # Anonymous requests under these prefixes are never redirected — sign-in flows,
-    # the admin login, and static assets must stay reachable.
-    EXEMPT_PREFIXES = ("/accounts/", "/admin/", "/static/", "/media/", "/.well-known/")
+    # the admin login, static assets, and the Guide (public legal/privacy pages a
+    # logged-out member must still be able to read) must stay reachable.
+    EXEMPT_PREFIXES = (
+        "/accounts/",
+        "/admin/",
+        "/static/",
+        "/media/",
+        "/.well-known/",
+        "/guide",
+    )
 
     def __init__(self, get_response):
         self.get_response = get_response
