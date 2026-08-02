@@ -73,11 +73,6 @@
          CINE·BRATS chip above stays put */
       margin-top:-7px;
       animation:rise 1.05s .35s cubic-bezier(.16,1,.3,1) both}
-    .panel .sub{font-family:var(--sans);font-weight:400;color:var(--panel-ink);
-      font-size:clamp(1rem,1.25vw,1.22rem);line-height:1.55;letter-spacing:-.005em;
-      /* tuck up under the h1 (gap above → .5rem); add it back below so nothing else moves */
-      margin-top:calc(.5rem - var(--gap));margin-bottom:calc(.8rem - var(--gap));
-      animation:rise 1.05s .55s cubic-bezier(.16,1,.3,1) both}
     .panel .score{text-decoration-line:underline;text-decoration-color:rgba(23,20,13,.18);
       text-decoration-thickness:0.3em;text-underline-offset:-0.22em;text-decoration-skip-ink:none}
     /* the score word doubles as the trigger for the pitch modal — reset the
@@ -99,16 +94,8 @@
     .btn:hover{background:rgba(23,20,13,.055);border-color:var(--panel-ink);transform:translateY(-1px)}
     .btn svg{width:18px;height:18px;flex:none}
 
-    .signin{font-size:.85rem;color:var(--panel-ink);
-      /* tuck up right under the Apple button (reduce the gap above to .7rem) */
-      margin-top:calc(.7rem - var(--gap));
-      animation:fade 1.6s 1.15s ease-out both}
-    .signin a{color:var(--panel-ink);text-decoration:none;border-bottom:1px solid var(--panel-line);padding-bottom:1px;
-      transition:color .2s ease,border-color .2s ease}
-    .signin a:hover{color:var(--panel-ink);border-color:var(--panel-ink)}
-
     .legalnote{font-size:.68rem;line-height:1.4;color:var(--panel-ink);opacity:.4;
-      /* tuck directly under the "Already a member?" line (cancel the panel gap) */
+      /* tuck directly under the sign-in buttons (cancel the panel gap) */
       margin-top:calc(.35rem - var(--gap));animation:fade 1.6s 1.3s ease-out both}
     .legalnote a{color:inherit;text-decoration:none;border-bottom:1px solid var(--panel-line);
       padding-bottom:1px;transition:color .2s ease,border-color .2s ease}
@@ -123,18 +110,20 @@
         rgba(23,20,13,.08) 88%,
         transparent 100%)}
 
-    /* subtle scrolling reel of every film, filling the open gutter space */
+    /* Scrolling reel of every film — now the panel's main visual field. With the
+       sub/sign-in lines gone it flexes into all the freed space; larger, slightly
+       more present rows fill that space elegantly instead of tiny text in a void. */
     .reel{flex:1 1 auto;min-height:0;overflow:hidden;position:relative;
-      /* add back the space removed above .signin so the reel top stays put */
-      margin-top:calc(var(--pad) * -0.45 + 2 * var(--gap) - 2rem);margin-bottom:calc(var(--pad) * -0.6);
-      -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 9%,#000 92%,transparent 100%);
-      mask-image:linear-gradient(180deg,transparent 0,#000 9%,#000 92%,transparent 100%);
+      /* sit just under the hairline; flex:1 does the rest */
+      margin-top:calc(var(--gap) * -0.35);margin-bottom:calc(var(--pad) * -0.6);
+      -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 7%,#000 93%,transparent 100%);
+      mask-image:linear-gradient(180deg,transparent 0,#000 7%,#000 93%,transparent 100%);
       animation:fade 2s 1.3s ease-out both}
     .reel__track{display:flex;flex-direction:column;will-change:transform;
       animation:reelScroll 140s linear infinite}
-    .reel__line{font-family:var(--sans);text-transform:uppercase;letter-spacing:.2em;white-space:nowrap;
-      font-size:.66rem;line-height:2.05;font-weight:400;color:rgba(23,20,13,.17)}
-    .reel__line.bold{font-weight:700;color:rgba(23,20,13,.2)}
+    .reel__line{font-family:var(--sans);text-transform:uppercase;letter-spacing:.22em;white-space:nowrap;
+      font-size:.78rem;line-height:2.35;font-weight:400;color:rgba(23,20,13,.2)}
+    .reel__line.bold{font-weight:700;color:rgba(23,20,13,.24)}
 
     @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
     @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -272,10 +261,6 @@
       .frame{flex:0 0 38svh}
       .panel{padding:1.6rem 1.25rem 2.2rem}
       .panel h1{font-size:1.9rem;margin-top:0}
-      /* keep the "?" attached to "Cinephilia Score" so it never orphans to its
-         own line when the heading wraps on a phone */
-      .panel h1 .hero-q{white-space:nowrap}
-      .panel .sub{font-size:1.02rem}
       /* full-width, comfortably tappable sign-in buttons */
       .cta{max-width:none}
       .btn{padding:.95rem 1.15rem;font-size:1rem}
@@ -321,20 +306,20 @@
     <aside class="panel">
       <div class="mast"><span class="chip">CINE<i>·</i>BRATS</span></div>
 
-      <h1>What&rsquo;s your <span class="hero-q"><button type="button" class="score scorelink" data-open-pitch aria-haspopup="dialog">Cinephilia&nbsp;Score</button>?</span></h1>
-      <p class="sub">Measure your film literacy. Chart a path to go deeper. Only for the obsessed.</p>
+      {% comment %}The "What is CineBrats?" pitch modal is kept in this file for reuse
+      elsewhere, but is intentionally NOT linked/triggered from this homepage anymore.{% endcomment %}
+      <h1>Welcome&nbsp;back. You CineBrat.</h1>
 
       <div class="cta">
         <a class="btn" href="{% provider_login_url 'google' %}" data-signup="google" data-signup-loc="hero">
           <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-          Continue with Google
+          Log In with Google
         </a>
         <a class="btn" href="{% provider_login_url 'apple' %}" data-signup="apple" data-signup-loc="hero">
           <svg viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
-          Continue with Apple
+          Log In with Apple
         </a>
       </div>
-      <p class="signin">Already a member? <a href="{% provider_login_url 'google' %}" data-signup="google" data-signup-loc="signin">Sign in</a></p>
       <p class="legalnote">By continuing, you agree to our <a href="/guide/">Terms &amp; Privacy</a>.</p>
 
       <div class="sep" aria-hidden="true"></div>
