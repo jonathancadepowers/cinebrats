@@ -44,3 +44,34 @@ def test_editorial_row_has_info_user_row_does_not(member):
     assert "counted once" in editorial["info"]  # the key mechanic is spelled out
     assert "+3.00" in editorial["info"]  # spells out the score impact (signed)
     assert by_node["log"][0]["info"] == ""  # user events carry no info text
+
+
+@pytest.mark.django_db
+def test_added_row_lists_each_collection_once(member):
+    # Regression: (re)creating a collection with films fires one MEMBERSHIP_ADDED
+    # event PER film, all naming the same collection; a user who'd seen several of
+    # them gets an item on each event, so the same-day row bucketed them and listed
+    # the collection once per event. The row must list each collection ONCE.
+    total = Decimal("0.00")
+    # three separate add events for the same collection + one for another
+    for coll in (
+        "American Independent Cinema",
+        "American Independent Cinema",
+        "American Independent Cinema",
+        "Spaghetti Western",
+    ):
+        ev = ScoreEvent.objects.create(
+            kind=ScoreEvent.Kind.MEMBERSHIP_ADDED,
+            detail={"collection": coll, "created": True},
+        )
+        total += Decimal("1.00")
+        ScoreEventItem.objects.create(
+            event=ev, user=member, points_delta=Decimal("1.00"), total_after=total
+        )
+
+    row = next(r for r in user_timeline(member)[0] if r["node"] == "editorial")
+    titles = [i["title"] for i in row["items"]]
+    assert len(titles) == 2  # deduped from 4 items to 2 distinct collections
+    assert set(titles) == {"American Independent Cinema", "Spaghetti Western"}
+    assert row["more_count"] == 0
+    assert row["count"] == 4  # all 4 items still counted (score math unaffected)

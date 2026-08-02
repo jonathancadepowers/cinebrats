@@ -645,10 +645,18 @@
       } else if (ddBackdrop && ddBackdrop.parentNode){ ddBackdrop.parentNode.removeChild(ddBackdrop); }
     }
     function ddPosition(){
-      if (ddIsMobile()){ ddMenu.classList.add('lg-dd__menu--sheet'); ddMenu.style.left = ''; ddMenu.style.top = ''; ddMenu.style.width = ''; return; }
+      if (ddIsMobile()){ ddMenu.classList.add('lg-dd__menu--sheet'); ddMenu.style.left = ''; ddMenu.style.top = ''; ddMenu.style.width = ''; ddMenu.style.minWidth = ''; ddMenu.style.maxWidth = ''; return; }
       ddMenu.classList.remove('lg-dd__menu--sheet');
       var r = ddBtn.getBoundingClientRect();
-      ddMenu.style.left = r.left + 'px'; ddMenu.style.top = (r.bottom + 6) + 'px'; ddMenu.style.width = r.width + 'px';
+      ddMenu.style.left = r.left + 'px'; ddMenu.style.top = (r.bottom + 6) + 'px';
+      // Don't pin the menu to the button's width: the button collapses to fit its
+      // current label (min-width:0 cascades through content-sized ancestors), so
+      // pinning would make the menu shrink to a tiny box after a short selection.
+      // Give it a stable floor (its 17rem design width) and let it grow to the
+      // option text, capped to the viewport so it never overflows.
+      ddMenu.style.width = 'auto';
+      ddMenu.style.minWidth = Math.max(r.width, 272) + 'px';
+      ddMenu.style.maxWidth = Math.max(200, window.innerWidth - r.left - 12) + 'px';
     }
     function ddSetOpen(open){
       if (open){ ddPosition(); ddMenu.hidden = false; ddSetBackdrop(ddIsMobile()); }

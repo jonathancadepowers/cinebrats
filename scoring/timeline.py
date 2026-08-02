@@ -173,7 +173,18 @@ def _row_display(kind, items):
     as a modal trigger), a ``url`` marks a collection link. The rest go into the
     "and N more" tooltip (plain text). Verb-only for weights/reconcile."""
     verb = _VERB.get(kind, "")
-    subjects = [s for s in (_subject_link(it.event) for it in items) if s[0]]
+    # De-dupe subjects: several items in one day+kind group can share the same
+    # event (e.g. one MEMBERSHIP_ADDED event that re-created a collection touches
+    # this user via one item per film they'd seen), which would otherwise list the
+    # same collection once per item. Collapse identical subjects, keep first order.
+    # (The score delta sums over every item separately, so this is display-only.)
+    subjects, _seen = [], set()
+    for it in items:
+        s = _subject_link(it.event)
+        if not s[0] or s in _seen:
+            continue
+        _seen.add(s)
+        subjects.append(s)
     shown = [{"title": t, "url": u, "film_id": fid} for t, u, fid in subjects[:3]]
     rest = subjects[3:]
     return verb, shown, len(rest), " · ".join(t for t, _, _ in rest)
