@@ -1474,7 +1474,8 @@ def logger_films(request):
     so guests can replenish the Logger pool as they rate (auth-safe via
     ``_pick_unseen``)."""
     try:
-        n = max(1, min(int(request.GET.get("n", 1)), 12))
+        # Cap matches the largest "# of films" option on the Logger (100).
+        n = max(1, min(int(request.GET.get("n", 1)), 100))
     except (TypeError, ValueError):
         n = 1
     coll = request.GET.get("collection") or ""

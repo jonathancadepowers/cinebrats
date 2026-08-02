@@ -703,7 +703,9 @@
       var s = refreshBtn && refreshBtn.querySelector('span'); if (s) s.textContent = SHOW_N + ' New Films, Please';
       if (refreshBtn) refreshBtn.setAttribute('aria-label', 'Show ' + SHOW_N + ' new films');
       if (window.cbTrack) cbTrack('logger_count', { n: SHOW_N });
-      loadBatch(false);   // reload the grid with SHOW_N films
+      // reset the session-shown set: a count change should show up to SHOW_N films
+      // for the current filter from scratch, not exclude everything shown so far.
+      loadBatch(true);
     });
   }
   }

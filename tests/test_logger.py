@@ -35,6 +35,15 @@ class TestLoggerPage:
         assert 'data-cnt-opt="100"' in body
         assert "# of films:" in body
 
+    def test_logger_films_honors_large_n(self, client):
+        # regression: /logger/films used to cap n at 12, so the 25/50/75/100 count
+        # options silently returned only 12 films. It now honors up to 100.
+        for _ in range(20):
+            CollectionFilmFactory(film__poster_path="/p.jpg")
+        r = client.get("/logger/films/?n=50", HTTP_X_REQUESTED_WITH="fetch")
+        assert r.status_code == 200
+        assert len(r.json()["films"]) == 20  # all available, not capped at 12
+
     def test_hero_default_for_guest(self, client):
         body = client.get("/logger/").content.decode()
         assert "New here?" in body
