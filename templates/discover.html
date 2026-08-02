@@ -386,13 +386,14 @@
     padding:.34rem .6rem;border-radius:3px}
   .crit__name{font-weight:700;text-transform:uppercase;letter-spacing:-.01em;line-height:1.1;
     font-size:clamp(1.4rem,3vw,2rem);margin:.7rem 0 1.4rem;color:var(--ink)}
-  /* top bar: header + metrics on the left, poster montage on the right. Wraps so
-     that when the metrics are wide (e.g. Lists collections carry an extra Sources
-     metric) the poster montage drops to its own full-width row instead of being
-     crushed to a sliver. */
-  .crit__top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;
-    gap:1.6rem 2.2rem;padding-bottom:1.7rem;margin-bottom:1.9rem;border-bottom:1px solid var(--faint)}
-  .crit__head{flex:0 1 auto;min-width:0}
+  /* top bar: the title stacks on top (full width, however long it wraps), then a
+     single row holds the metrics (left) and the poster montage (right). Keeping the
+     long title out of that row is what lets the metrics + posters share one line. */
+  .crit__top{display:flex;flex-direction:column;
+    padding-bottom:1.7rem;margin-bottom:1.9rem;border-bottom:1px solid var(--faint)}
+  .crit__head{min-width:0}
+  .crit__meta{display:flex;flex-wrap:nowrap;align-items:flex-end;justify-content:space-between;
+    gap:1.6rem 2.2rem}
   .crit__metrics{display:flex;flex-wrap:wrap;gap:1.3rem 2.6rem;margin:0}
   .crit__metric dt{font-family:var(--mono);font-size:.6rem;letter-spacing:.13em;text-transform:uppercase;
     color:var(--ink-2);margin-bottom:.4rem}
@@ -429,7 +430,7 @@
   .crit__metric--link dd a:hover .ext-icon{opacity:.85}
   /* poster montage — an elegant overlapping fanned stack. The row fills the
      space left of the metrics; JS shows as many posters as fit (see below). */
-  .crit__posters{flex:1 1 260px;min-width:260px;display:flex;align-items:flex-end;justify-content:flex-end;
+  .crit__posters{flex:1 1 0;min-width:0;display:flex;align-items:flex-end;justify-content:flex-end;
     overflow:hidden;padding-top:9px}
   .crit__posters img{position:relative;width:46px;height:68px;object-fit:cover;border-radius:4px;
     box-shadow:0 6px 18px rgba(0,0,0,.22);
@@ -803,8 +804,9 @@
     .actions__extra .act{width:100%;justify-content:flex-start;border:0;background:none}
     .actions__extra .act:hover{background:rgba(26,23,18,.06)}
 
-    /* dossier modal: header + poster fan STACK instead of colliding (nowrap on desktop) */
-    .crit__top{flex-wrap:wrap;gap:1.2rem 1.6rem}
+    /* dossier modal: on phones the metrics + poster fan STACK (metrics, then the
+       fan on its own line) rather than sharing the row as on desktop. */
+    .crit__meta{flex-wrap:wrap;gap:1.2rem 1.6rem}
     .crit__posters{flex-basis:100%;justify-content:flex-start;padding-top:0}
     .crit__metrics{gap:1rem 1.8rem}
     .crit__metric dd{font-size:1.4rem}
@@ -1336,6 +1338,8 @@
         <div class="crit__head">
           <div class="crit__kicker">Dossier</div>
           <h2 class="crit__name">{{ c.name }}</h2>
+        </div>
+        <div class="crit__meta">
           {% if c.metrics %}
           <dl class="crit__metrics">
             {% for m in c.metrics %}
@@ -1361,12 +1365,12 @@
             {% endfor %}
           </dl>
           {% endif %}
+          {% if c.posters %}
+          <div class="crit__posters">
+            {% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}
+          </div>
+          {% endif %}
         </div>
-        {% if c.posters %}
-        <div class="crit__posters">
-          {% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}
-        </div>
-        {% endif %}
       </div>
       {% if c.desc_body %}<div class="prose">{{ c.desc_body|coll_links|markdown }}</div>{% endif %}
       {% if c.source_links %}
