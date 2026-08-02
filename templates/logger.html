@@ -109,6 +109,9 @@
   .l2-filter{display:flex;align-items:center;gap:.6rem;min-width:0}
   .l2-filter__lbl{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);flex:0 0 auto}
   .l2-filter .lg-dd{flex:0 1 17rem;min-width:0}
+  /* the "# of films" dropdown is compact and never grows */
+  .l2-count{flex:0 0 auto}
+  .l2-count .lg-dd{flex:0 0 auto;width:5.5rem}
   /* the /logger custom "Show films from" dropdown, ported verbatim */
   .lg-dd{position:relative;font-family:var(--sans)}
   .lg-dd__btn{display:flex;align-items:center;justify-content:space-between;gap:.6rem;width:100%;
@@ -140,6 +143,7 @@
   @media (max-width:640px){
     .l2-filter{flex:1 1 100%}
     .l2-filter .lg-dd{flex:1 1 auto}
+    .l2-count{display:none}   /* # of films is desktop-only */
     .l2-refresh{margin-left:0}
     .lg-dd__btn{font-size:16px}
     .lg-dd__opt{font-size:16px;padding:.6rem .7rem}
@@ -268,9 +272,15 @@
 </style>
 
 <div class="lg-hero">
+  {% if user.is_authenticated and rating_count >= 10 %}
+  <span class="pagetag">Rate more films</span>
+  <h1 class="lg-hero__title">More Ratings = Higher Score &amp; Better Recommendations</h1>
+  <p class="l2-vp">Change the filter below to control which films are available to rate.</p>
+  {% else %}
   <span class="pagetag">New here?</span>
   <h1 class="lg-hero__title">Quit watching movies. Start devouring film.</h1>
   <p class="l2-vp">CineBrats hands you a personalized path through the deep corners of essential cinema. We don't just recommend movies — we pair you with Collections: the most important film Movements, Auteurs, and landmark Lists, matched to your taste. <b{% if not user.is_authenticated %} class="l2-vp__hl"{% endif %}>Rate 10 films to get started.</b></p>
+  {% endif %}
   {% if not user.is_authenticated %}
   <div class="l2-prog" data-l2-prog>
     {# the bar IS the button: once 10 films are rated it becomes clickable and opens the pairing #}
@@ -300,6 +310,23 @@
           {% for it in g.items %}<button type="button" class="lg-dd__opt{% if it.id == default_filter_id %} is-selected{% endif %}" role="option" aria-selected="{% if it.id == default_filter_id %}true{% else %}false{% endif %}" data-dd-opt="{{ it.id }}">{{ it.name }}</button>{% endfor %}
         </div>
         {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% comment %}"# of films" — how many films the grid shows at once (desktop only).{% endcomment %}
+  <div class="l2-filter l2-count">
+    <span class="l2-filter__lbl" id="l2-cnt-lbl"># of films:</span>
+    <div class="lg-dd" data-lg-count data-value="10">
+      <button type="button" class="lg-dd__btn" data-cnt-btn aria-haspopup="listbox" aria-expanded="false" aria-labelledby="l2-cnt-lbl">
+        <span class="lg-dd__val" data-cnt-label>10</span>
+        <svg class="lg-dd__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="lg-dd__menu" data-cnt-menu role="listbox" hidden>
+        <button type="button" class="lg-dd__opt is-selected" role="option" aria-selected="true" data-cnt-opt="10">10</button>
+        <button type="button" class="lg-dd__opt" role="option" aria-selected="false" data-cnt-opt="25">25</button>
+        <button type="button" class="lg-dd__opt" role="option" aria-selected="false" data-cnt-opt="50">50</button>
+        <button type="button" class="lg-dd__opt" role="option" aria-selected="false" data-cnt-opt="75">75</button>
+        <button type="button" class="lg-dd__opt" role="option" aria-selected="false" data-cnt-opt="100">100</button>
       </div>
     </div>
   </div>
@@ -396,6 +423,9 @@
   if (!grid) return;
   var filterEl = document.querySelector('[data-lg-filter]');
   var refreshBtn = document.querySelector('[data-l2-refresh]');
+  var countEl = document.querySelector('[data-lg-count]');
+  // how many films the grid shows at once (the "# of films" dropdown; default 10)
+  var SHOW_N = countEl ? (parseInt(countEl.dataset.value, 10) || 10) : 10;
   function currentFilter(){ return filterEl ? (filterEl.dataset.value || '') : ''; }
   var pool;
   try { pool = JSON.parse(document.getElementById('l2-pool').textContent) || []; } catch (e) { pool = []; }
@@ -535,7 +565,7 @@
     if (resetShown) shown = {};
     if (refreshBtn) refreshBtn.classList.add('is-busy');
     Array.prototype.forEach.call(grid.querySelectorAll('.l2-row'), function(r){ r.classList.add('is-leaving'); });
-    var p = new URLSearchParams({ n: 10 });
+    var p = new URLSearchParams({ n: SHOW_N });
     var cf = currentFilter(); if (cf) p.set('collection', cf);
     excludeAll(p);
     fetch('/logger/films/?' + p.toString(), { headers: { 'X-Requested-With': 'fetch' } })
@@ -592,7 +622,7 @@
   grid.appendChild(frag);
   // if the guest had already rated some of the initial batch, top back up to 10
   (function topUp(){
-    if (grid.querySelectorAll('.l2-row').length >= 10) return;
+    if (grid.querySelectorAll('.l2-row').length >= SHOW_N) return;
     replenish(function(nf){ if (nf){ grid.appendChild(makeRow(nf)); topUp(); } });
   })();
   // refresh: swap all 10
@@ -640,6 +670,40 @@
       });
       ddSetOpen(false);
       loadBatch(true);   // reload the batch for the newly chosen collection
+    });
+  }
+
+  // ---- "# of films" count dropdown (desktop only; hidden on mobile via CSS) ----
+  if (countEl){
+    var cBtn = countEl.querySelector('[data-cnt-btn]'),
+        cMenu = countEl.querySelector('[data-cnt-menu]'),
+        cLbl = countEl.querySelector('[data-cnt-label]');
+    document.body.appendChild(cMenu);   // portal so position:fixed is viewport-relative
+    function cPos(){ var r = cBtn.getBoundingClientRect(); cMenu.style.left = r.left + 'px'; cMenu.style.top = (r.bottom + 6) + 'px'; cMenu.style.minWidth = r.width + 'px'; }
+    function cOpen(open){
+      if (open) cPos();
+      cMenu.hidden = !open; countEl.classList.toggle('is-open', open);
+      cBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open){ window.addEventListener('scroll', cPos, true); window.addEventListener('resize', cPos); }
+      else { window.removeEventListener('scroll', cPos, true); window.removeEventListener('resize', cPos); }
+    }
+    cBtn.addEventListener('click', function(e){ e.stopPropagation(); cOpen(cMenu.hidden); });
+    document.addEventListener('click', function(e){ if (!countEl.contains(e.target) && !cMenu.contains(e.target)) cOpen(false); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') cOpen(false); });
+    cMenu.addEventListener('click', function(e){
+      var opt = e.target.closest('[data-cnt-opt]'); if (!opt) return;
+      SHOW_N = parseInt(opt.getAttribute('data-cnt-opt'), 10) || 10;
+      countEl.dataset.value = SHOW_N;
+      if (cLbl) cLbl.textContent = opt.textContent;
+      cMenu.querySelectorAll('.lg-dd__opt').forEach(function(o){
+        var on = (o === opt); o.classList.toggle('is-selected', on); o.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      cOpen(false);
+      // keep the refresh control's label in sync with the chosen count
+      var s = refreshBtn && refreshBtn.querySelector('span'); if (s) s.textContent = SHOW_N + ' New Films, Please';
+      if (refreshBtn) refreshBtn.setAttribute('aria-label', 'Show ' + SHOW_N + ' new films');
+      if (window.cbTrack) cbTrack('logger_count', { n: SHOW_N });
+      loadBatch(false);   // reload the grid with SHOW_N films
     });
   }
   }

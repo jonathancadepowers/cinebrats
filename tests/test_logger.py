@@ -28,6 +28,37 @@ class TestLoggerPage:
         assert "10 New Films, Please" in body  # its label
         assert "data-lg-filter" in body  # filter dropdown present
 
+    def test_count_dropdown_present(self, client):
+        # the "# of films" dropdown (10/25/50/75/100) renders for everyone
+        body = client.get("/logger/").content.decode()
+        assert "data-lg-count" in body
+        assert 'data-cnt-opt="100"' in body
+        assert "# of films:" in body
+
+    def test_hero_default_for_guest(self, client):
+        body = client.get("/logger/").content.decode()
+        assert "New here?" in body
+        assert "Quit watching movies. Start devouring film." in body
+        assert "More Ratings = Higher Score" not in body
+
+    def test_hero_default_for_member_under_10_ratings(self, member, member_client):
+        body = member_client.get("/logger/").content.decode()
+        assert "New here?" in body  # < 10 ratings → same as a newcomer
+        assert "More Ratings = Higher Score" not in body
+
+    def test_hero_switches_for_member_with_10_plus_ratings(self, member, member_client):
+        UserFilmFactory.create_batch(10, user=member)
+        body = member_client.get("/logger/").content.decode()
+        assert "Rate more films" in body  # chip
+        assert (
+            "More Ratings = Higher Score &amp; Better Recommendations" in body
+        )  # hero
+        assert (
+            "Change the filter below to control which films are available to rate."
+            in body
+        )
+        assert "Quit watching movies" not in body  # the newcomer hero is gone
+
     def test_includes_film_modal_overlay_css(self, member, member_client):
         # Regression: the Logger tiles open the shared film modal, which only
         # renders as a centered overlay when _film_modal_css.html is included.
