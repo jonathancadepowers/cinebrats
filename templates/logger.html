@@ -133,6 +133,7 @@
   .lg-dd__opt:hover{background:rgba(26,23,18,.06)}
   .lg-dd__opt.is-selected{background:rgba(28,110,98,.1);color:var(--goal);font-weight:600}
   .lg-dd__opt.is-selected::after{content:'✓';margin-left:auto;padding-left:.7rem;color:var(--goal)}
+  .lg-dd__star{color:#e2b866}   /* gold star marking the spine (Greatest Films of All Time) */
   .l2-refresh{margin-left:auto;display:inline-flex;align-items:center;gap:.4rem;background:none;border:1px solid var(--faint);
     border-radius:8px;font-family:var(--sans);font-size:.82rem;color:var(--ink-2);padding:.45rem .75rem;cursor:pointer;
     transition:color .15s,border-color .15s}
@@ -307,7 +308,7 @@
         {% for g in filter_lens_groups %}
         <div class="lg-dd__group">
           <div class="lg-dd__grouplbl">{{ g.lens }}</div>
-          {% for it in g.items %}<button type="button" class="lg-dd__opt{% if it.id == default_filter_id %} is-selected{% endif %}" role="option" aria-selected="{% if it.id == default_filter_id %}true{% else %}false{% endif %}" data-dd-opt="{{ it.id }}">{{ it.name }}</button>{% endfor %}
+          {% for it in g.items %}<button type="button" class="lg-dd__opt{% if it.id == default_filter_id %} is-selected{% endif %}" role="option" aria-selected="{% if it.id == default_filter_id %}true{% else %}false{% endif %}" data-dd-opt="{{ it.id }}">{% if it.spine %}<span class="lg-dd__star" aria-hidden="true">★</span> {% endif %}{{ it.name }}</button>{% endfor %}
         </div>
         {% endfor %}
       </div>

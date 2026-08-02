@@ -77,6 +77,46 @@ class TestLoggerPage:
         assert ".modal{position:fixed" in body  # overlay styles present
         assert 'id="film-modal"' in body  # modal markup present
 
+    def test_lists_dropdown_orders_spine_then_anchors_then_alpha(self, member_client):
+        lens = LensFactory(slug="lists", name="Lists")
+        CollectionFactory(
+            lens=lens, name="Greatest Cult Films", slug="greatest-cult-films"
+        )
+        CollectionFactory(
+            lens=lens,
+            name="Greatest Animated Films",
+            slug="the-greatest-animated-films",
+        )
+        CollectionFactory(
+            lens=lens,
+            name="Greatest Films of the 21st Century (So Far)",
+            slug="greatest-films-of-the-21st-century-so-far",
+        )
+        CollectionFactory(
+            lens=lens,
+            name="Beyond 250: The Rest of the Greatest Films of All-Time",
+            slug="beyond-250-the-rest-of-the-greatest-films-of-all-t",
+        )
+        CollectionFactory(
+            lens=lens,
+            name="Greatest Films of All Time",
+            slug="the-greatest-films-of-all-time",
+            is_spine=True,
+        )
+        groups = member_client.get("/logger/").context["filter_lens_groups"]
+        lists = next(g for g in groups if g["lens"] == "Lists")["items"]
+        names = [i["name"] for i in lists]
+        # spine first, then the two editorial anchors, then the rest alphabetical
+        assert names[:3] == [
+            "Greatest Films of All Time",
+            "Beyond 250: The Rest of the Greatest Films of All-Time",
+            "Greatest Films of the 21st Century (So Far)",
+        ]
+        assert names[3:] == ["Greatest Animated Films", "Greatest Cult Films"]
+        assert (
+            lists[0]["spine"] is True and lists[1]["spine"] is False
+        )  # star only on spine
+
     def test_auteur_dropdown_sorts_by_last_name(self, member, member_client):
         auteurs = LensFactory(slug="auteurs", name="Auteurs")
         # deliberately out of last-name order by FIRST name (Agnès < Akira < Yasujirō)

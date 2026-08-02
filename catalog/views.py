@@ -238,6 +238,31 @@ def _collection_sort_name(name, lens_slug):
     return name.lower()
 
 
+# Logger "Show films from" dropdown: within the Lists group the spine sorts first
+# (starred), then these two editorial anchors, then everything else alphabetically.
+# Presentation-only ordering (no DB display-order column — see CLAUDE.md).
+_LIST_TOP_SLUGS = (
+    "beyond-250-the-rest-of-the-greatest-films-of-all-t",  # Beyond 250
+    "greatest-films-of-the-21st-century-so-far",  # 21st Century (So Far)
+)
+
+
+def _logger_filter_key(c):
+    """Sort key for the Logger filter dropdown: group by Lens, then — inside Lists
+    — spine, Beyond 250, 21st Century, then alphabetical; other lenses alphabetical."""
+    lens_rank = _LENS_ORDER.get(c.lens.slug, 9)
+    if c.lens.slug == "lists":
+        if c.is_spine:
+            sub = (0, "")
+        elif c.slug in _LIST_TOP_SLUGS:
+            sub = (1 + _LIST_TOP_SLUGS.index(c.slug), "")
+        else:
+            sub = (9, _collection_sort_name(c.name, c.lens.slug))
+    else:
+        sub = (0, _collection_sort_name(c.name, c.lens.slug))
+    return (lens_rank, sub)
+
+
 # One signature color per Lens (drawn from the spectrum palette), used wherever
 # a Lens is shown as a name-chip.
 _LENS_COLORS = {
@@ -1397,17 +1422,16 @@ class LoggerView(TemplateView):
         # ordered Lists → Movements → Auteurs (the canonical lens order).
         colls = sorted(
             Collection.objects.select_related("lens").all(),
-            key=lambda c: (
-                _LENS_ORDER.get(c.lens.slug, 9),
-                _collection_sort_name(c.name, c.lens.slug),
-            ),
+            key=_logger_filter_key,
         )
         lens_groups = []
         for lens_name, items in groupby(colls, key=lambda c: c.lens.name):
             lens_groups.append(
                 {
                     "lens": lens_name,
-                    "items": [{"id": c.id, "name": c.name} for c in items],
+                    "items": [
+                        {"id": c.id, "name": c.name, "spine": c.is_spine} for c in items
+                    ],
                 }
             )
         ctx["filter_lens_groups"] = lens_groups
