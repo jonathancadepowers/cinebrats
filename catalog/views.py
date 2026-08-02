@@ -1446,8 +1446,6 @@ class LoggerView(TemplateView):
             from scoring.scoring import guest_scoring_payload
 
             ctx["guest_canon"] = guest_scoring_payload()
-        # the hero value prop replaces the persistent guest toast on this page
-        ctx["hide_guest_toast"] = True
         # "Oldest decade you're up for" slider (see catalog.taste.decade_labels).
         from catalog.taste import decade_labels
 

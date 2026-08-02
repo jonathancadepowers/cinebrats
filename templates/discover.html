@@ -943,10 +943,13 @@
         </div>
       </div>
       {% endif %}
+      {% comment %}Seen/completed filters only mean something for a signed-in member.{% endcomment %}
+      {% if user.is_authenticated %}
       <div class="cfilter__sec">
         <label class="cfilter__row cfilter__row--toggle"><input type="checkbox" data-cf-almostdone><span>Almost completed (1 film left)</span></label>
         <label class="cfilter__row cfilter__row--toggle"><input type="checkbox" data-cf-hidecompleted><span>Hide completed collections</span></label>
       </div>
+      {% endif %}
     </div>
     </div>
     {% endif %}
@@ -955,6 +958,8 @@
   <span class="pagetag">Canon</span>
   <h1 class="disco__title">{{ disco_title }}</h1>
 
+  {% comment %}The whole canon/your-numbers statbox is member-only.{% endcomment %}
+  {% if user.is_authenticated %}
   <div class="statbox">
     <div class="statbox__stats">
       <div class="statgroup">
@@ -979,9 +984,10 @@
       {% endif %}
     </div>
   </div>
+  {% endif %}
 
-  {% comment %}My Goals box: members (goals on) or any guest (renders client-side off CBGuest local goals).{% endcomment %}
-  {% if user.is_authenticated and user.goals_enabled or not user.is_authenticated %}
+  {% comment %}My Goals box: members only (goals enabled). Hidden for logged-out visitors.{% endcomment %}
+  {% if user.is_authenticated and user.goals_enabled %}
   {{ goal_recs|json_script:"goal-recs" }}
   {{ goal_slots|json_script:"goal-slots" }}
   <details class="goals" data-goals-box data-goal-max="{{ goal_max }}" open>
@@ -1049,10 +1055,13 @@
     <summary class="lensdef__row">
       <h2 class="lensdef__title" style="background:{{ L.color }};color:{{ L.title_color }}"><span class="lensdef__ico" aria-hidden="true">{% if L.slug == "lists" %}<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>{% elif L.slug == "movements" %}<svg viewBox="0 0 24 24"><path d="M2.5 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>{% elif L.slug == "auteurs" %}<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.1"/><path d="M5.6 20a6.4 6.4 0 0 1 12.8 0"/></svg>{% endif %}</span>{{ L.name }} <span class="lensdef__count">({{ L.collections|length }})</span></h2>
       <span class="lensdef__body">{{ L.desc }}</span>
+      {% comment %}Per-lens progress meter is member-only (a guest has no seen counts).{% endcomment %}
+      {% if user.is_authenticated %}
       <span class="lensmeter" data-tip="I've watched {{ L.n_seen }} of {{ L.n_films }} films in this Lens.">
         <span class="lensmeter__track"><span class="lensmeter__fill" style="width:{{ L.pct_num }}%"></span></span>
         <span class="lensmeter__marker" style="left:{{ L.pct_num }}%"><span class="lensmeter__mpct">{{ L.pct_label }}</span></span>
       </span>
+      {% endif %}
       <svg class="lensdef__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </summary>
     {% if L.collections %}
@@ -1066,12 +1075,15 @@
             <button type="button" class="coll__namelink" data-criteria="{{ c.id }}" aria-haspopup="dialog" aria-label="Open the {{ c.name }} dossier"><span class="coll__name">{{ c.name }}</span></button>{% if c.span %}<span class="coll__span">({{ c.span }})</span>{% endif %}
           </span>
           <div class="coll__stats{% if c.not_seen == 0 and c.seen %} is-complete{% endif %}">
+            {% comment %}Seen / not-seen / completed chips are member-only; a logged-out visitor sees only the Dossier button.{% endcomment %}
+            {% if user.is_authenticated %}
             <span class="coll__stat coll__stat--seen"><b>{{ c.seen }}</b> seen</span>
             <span class="coll__stat coll__stat--unseen"><b>{{ c.not_seen }}</b> not seen</span>
             <span class="coll__stat coll__stat--done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>I've Completed this Collection</span>
+            {% endif %}
             <button type="button" class="coll__stat coll__crit" data-criteria="{{ c.id }}" aria-haspopup="dialog">Dossier</button>
-            {% comment %}Goal toggle: members (with goals on) POST; guests toggle locally via CBGuest. Shown to guests always; members only when goals_enabled.{% endcomment %}
-            {% if not user.is_authenticated or user.goals_enabled %}
+            {% comment %}Goal toggle: members with goals on only. Hidden for logged-out visitors.{% endcomment %}
+            {% if user.is_authenticated and user.goals_enabled %}
             <button type="button" class="coll__goal{% if c.is_goal %} is-on{% endif %}" data-goal="{{ c.id }}" data-umami-event="goal-toggle" aria-pressed="{% if c.is_goal %}true{% else %}false{% endif %}"{% if not c.is_goal and goals_full %} hidden{% endif %}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg>
               <span class="coll__goal__txt">{% if c.is_goal %}Goal{% else %}Add to Goals{% endif %}</span>
@@ -1101,10 +1113,13 @@
     <summary class="lensdef__row">
       <h2 class="lensdef__title" style="background:#5b6570;color:var(--canvas)"><span class="lensdef__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></svg></span>All Films <span class="lensdef__count">({{ all_films_count }})</span></h2>
       <span class="lensdef__body">Every film across the entire CineBrats canon.</span>
+      {% comment %}Per-lens progress meter is member-only (a guest has no seen counts).{% endcomment %}
+      {% if user.is_authenticated %}
       <span class="lensmeter" data-tip="I've watched {{ seen_count }} of {{ all_films_count }} films in the canon.">
         <span class="lensmeter__track"><span class="lensmeter__fill" style="width:{% widthratio seen_count all_films_count 100 %}%"></span></span>
         <span class="lensmeter__marker" style="left:{% widthratio seen_count all_films_count 100 %}%"><span class="lensmeter__mpct">{% widthratio seen_count all_films_count 100 %}%</span></span>
       </span>
+      {% endif %}
       <svg class="lensdef__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </summary>
     <div class="colls">
@@ -1117,17 +1132,22 @@
               {% for d in all_directors %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
             </select>
           </label>
+          {% comment %}Seen/Not-Seen filter is member-only (guests have no seen state).{% endcomment %}
+          {% if user.is_authenticated %}
           <div class="tlfilter__seg" data-tl-seen role="group" aria-label="Filter by seen">
             <button type="button" class="tlfilter__opt is-on" data-val="all">All</button>
             <button type="button" class="tlfilter__opt" data-val="seen">Seen</button>
             <button type="button" class="tlfilter__opt" data-val="unseen">Not Seen</button>
           </div>
+          {% endif %}
           <button type="button" class="tlfilter__clear" data-tl-clear hidden>Clear filters</button>
         </div>
+        {% if user.is_authenticated %}
         <div class="tlfacts">
           <span class="coll__stat coll__stat--seen"><b data-num="seen_count">{{ seen_count }}</b> Seen</span>
           <span class="coll__stat coll__stat--unseen"><b data-num="not_seen">{{ not_yet_seen }}</b> Not Seen</span>
         </div>
+        {% endif %}
       </div>
       <div class="tl">
         {% for dec in film_decades %}
@@ -1227,9 +1247,11 @@
             <p class="film__points" id="fm-points" hidden></p>
             <p class="film__just" id="fm-just"></p>
             <div class="actions">
-              {% comment %}Everyone (incl. logged-out guests) can rate: for members the save POSTs; for guests it writes to CBGuest (localStorage) + live score.{% endcomment %}
+              {% comment %}Logging is member-only on Canon — a logged-out visitor gets a browse-only modal (no "Log it").{% endcomment %}
+              {% if user.is_authenticated %}
               <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
+              {% endif %}
               {# On phones (CSS) the buttons below collapse into this "More" dropdown; on desktop it's hidden and they render inline. #}
               <button type="button" class="act act--more" data-actions-more aria-haspopup="true" aria-expanded="false">
                 <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>

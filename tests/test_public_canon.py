@@ -1,8 +1,9 @@
 """The canon is the public front door: a logged-out visitor can browse it
-(root `/` and `/canon/`), gets a welcome/sign-in nudge, and sees member-only
-actions (logging a film) replaced by a sign-in prompt — while an authenticated
-user still gets the real Log-it control and no nudge. The old marketing landing
-is preserved (not deleted) at `/welcome/`.
+(root `/` and `/canon/`) with the site-wide sign-in modal available, but it is
+BROWSE-ONLY — member-only chrome (Log it, My Goals, seen/progress/completed UI,
+the whole-canon statbox, seen-filters) is hidden, leaving only the Dossier. An
+authenticated user gets the full UI. The old marketing landing is preserved (not
+deleted) at `/welcome/`.
 """
 
 import pytest
@@ -62,8 +63,7 @@ class TestPublicLoggerHomepage:
         assert "data-l2-modal" in body  # the pairing modal
         assert "window.CBGuest" in body  # guest mode active
         assert 'id="guest-canon"' in body  # live-score island for guest rating
-        # the persistent site-wide guest toast is suppressed here — the hero's value
-        # prop already carries the "what is this / rate to get started" message
+        # the persistent site-wide guest toast has been removed from the codebase
         assert "data-guest-toast" not in body
 
     def test_logger_path_anon_200(self, client):
@@ -113,29 +113,57 @@ class TestPublicCanon:
         assert client.get("/").status_code == 200
         assert client.get("/canon/").status_code == 200
 
-    def test_anon_canon_has_welcome_and_signin_nudge(self, client):
+    @staticmethod
+    def _seed_collection():
+        # Collections in a lens, each with a poster'd film, so the per-collection /
+        # per-lens markup (Dossier, seen chips, goal button, lens meter) renders.
+        # Five collections trips show_canon_filter (>=5) so the filter box renders.
+        from tests.factories import CollectionFilmFactory
+
+        for i in range(5):
+            CollectionFilmFactory(
+                collection__lens__slug="movements",
+                collection__lens__name="Movements",
+                collection__name=f"Movement {i}",
+                film__poster_path="/p.jpg",
+            )
+
+    def test_anon_canon_is_browse_only_with_signin(self, client):
+        self._seed_collection()
         body = client.get("/canon/").content.decode()
-        # the dismissible welcome/sign-in nudge + its funnel event
-        assert "data-guest-toast" in body  # persistent site-wide guest toast
-        assert "public_canon_view" in body
+        assert "public_canon_view" in body  # funnel event
         # the site-wide sign-in modal is available and gated actions open it
         assert 'id="signin-modal"' in body
         assert "data-open-signin" in body
-        # guests get the REAL rating control (they rate locally), goal buttons, and
-        # the client-side scoring island that powers the live guest score
-        assert 'data-umami-event="film-log-open"' in body  # real "Log it"
-        assert "Sign in to rate" not in body
-        assert 'id="guest-canon"' in body
-        assert "window.CBGuest" in body  # guest state/score engine present
-        # the My Goals box + its recs render for guests too (client-side off CBGuest)
-        assert "data-goals-box" in body
-        assert 'id="goal-recs"' in body
+        # the guest toast has been removed from the codebase entirely
+        assert "data-guest-toast" not in body
+        # Canon is BROWSE-ONLY for a logged-out visitor: no "Log it", no My Goals,
+        # no seen/progress/completed UI, no whole-canon statbox, no seen-filters.
+        assert 'data-umami-event="film-log-open"' not in body  # no "Log it" button
+        assert 'class="goals" data-goals-box' not in body  # My Goals box hidden
+        assert 'id="goal-recs"' not in body  # …and its recs island
+        assert 'class="coll__stat coll__stat--seen"' not in body  # seen/not-seen chips
+        assert 'class="lensmeter"' not in body  # per-lens progress meter
+        assert '<div class="statbox">' not in body  # Entire CineBrats Canon box
+        # completed filter checkboxes hidden (the strings appear in JS, so match markup)
+        assert 'type="checkbox" data-cf-hidecompleted' not in body
+        assert 'type="checkbox" data-cf-almostdone' not in body
+        assert 'class="coll__goal' not in body  # Add to Goals hidden
+        # …but the Dossier button IS still shown (browse affordance)
+        assert "data-criteria" in body
 
-    def test_member_canon_has_real_log_and_no_nudge(self, member_client):
+    def test_member_canon_has_full_ui(self, member_client):
+        self._seed_collection()
         body = member_client.get("/canon/").content.decode()
         assert 'data-umami-event="film-log-open"' in body  # real Log it
-        assert "Sign in to rate" not in body
-        assert "data-guest-toast" not in body  # members get no guest toast
+        assert 'class="coll__stat coll__stat--seen"' in body  # seen chips present
+        assert 'class="lensmeter"' in body  # progress meter present
+        assert '<div class="statbox">' in body  # canon statbox present
+        assert (
+            'type="checkbox" data-cf-hidecompleted' in body
+        )  # completed filters present
+        assert 'class="coll__goal' in body  # Add to Goals present
+        assert "data-guest-toast" not in body  # the deleted toast is gone
 
     def test_welcome_is_public_marketing_for_anon(self, client):
         r = client.get("/welcome/")
