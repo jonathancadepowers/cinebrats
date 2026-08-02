@@ -28,6 +28,15 @@ class TestLoggerPage:
         assert "10 New Films, Please" in body  # its label
         assert "data-lg-filter" in body  # filter dropdown present
 
+    def test_includes_film_modal_overlay_css(self, member, member_client):
+        # Regression: the Logger tiles open the shared film modal, which only
+        # renders as a centered overlay when _film_modal_css.html is included.
+        # Without it the modal lays out inline (position:static) and clicking a
+        # film "does nothing" visibly.
+        body = member_client.get("/logger/").content.decode()
+        assert ".modal{position:fixed" in body  # overlay styles present
+        assert 'id="film-modal"' in body  # modal markup present
+
     def test_auteur_dropdown_sorts_by_last_name(self, member, member_client):
         auteurs = LensFactory(slug="auteurs", name="Auteurs")
         # deliberately out of last-name order by FIRST name (Agnès < Akira < Yasujirō)
