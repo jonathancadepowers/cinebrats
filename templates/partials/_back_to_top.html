@@ -1,0 +1,30 @@
+{% comment %}Shared "Back to Top" control (desktop only). Self-contained: markup + scoped CSS + JS. Reveals once the page is scrolled far enough down; click smooth-scrolls to the top. Mirrors the /canon button. Include once per page.{% endcomment %}
+<style>
+  .cb-top{position:fixed;right:1.4rem;bottom:1.4rem;z-index:80;display:inline-flex;align-items:center;gap:.45rem;
+    font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);
+    background:var(--panel);border:1px solid var(--faint);border-radius:22px;padding:.5rem .85rem;cursor:pointer;
+    box-shadow:0 6px 18px rgba(26,23,18,.14);opacity:0;transform:translateY(8px);pointer-events:none;
+    transition:opacity .2s,transform .2s,color .15s,border-color .15s}
+  .cb-top.is-on{opacity:1;transform:none;pointer-events:auto}
+  .cb-top:hover{color:var(--ink);border-color:var(--ink-2)}
+  .cb-top svg{width:14px;height:14px;flex:0 0 auto}
+  /* clear the persistent beta notice pinned in the same bottom-right corner */
+  body.cb-has-notice .cb-top{bottom:calc(1.4rem + 5.2rem)}
+  @media (max-width:640px){ .cb-top{display:none} }
+</style>
+<button type="button" class="cb-top" data-back-to-top aria-label="Back to top">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  Back to Top
+</button>
+<script>
+  // Reveal once scrolled ~one viewport down; click smooth-scrolls to the top.
+  (function(){
+    var btn = document.querySelector('[data-back-to-top]');
+    if (!btn) return;
+    function onScroll(){ btn.classList.toggle('is-on', window.scrollY > 600); }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    onScroll();
+    btn.addEventListener('click', function(){ window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  })();
+</script>
