@@ -1368,7 +1368,7 @@
         </div>
         {% endif %}
       </div>
-      {% if c.desc_body %}<div class="prose">{{ c.desc_body|markdown }}</div>{% endif %}
+      {% if c.desc_body %}<div class="prose">{{ c.desc_body|coll_links|markdown }}</div>{% endif %}
       {% if c.source_links %}
       <div class="sources">
         <div class="sources__cap">Sources for this {{ c.lens_singular }}</div>
