@@ -87,7 +87,7 @@
   /* rate controls — one aligned row: [track | 0.50 | Save], all vertically centered
      on the same line. The scale labels are absolutely tucked under the track (via
      .l2-track) so they never push the row taller or knock Save out of alignment. */
-  .l2-rate{display:grid;grid-template-columns:1fr auto auto;column-gap:.9rem;align-items:center;padding-bottom:1rem}
+  .l2-rate{display:grid;grid-template-columns:1fr auto auto;column-gap:.9rem;align-items:center;padding-bottom:calc(1rem - 7px)}
   .l2-track{position:relative;grid-column:1;grid-row:1}
   .l2-slider{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:4px;
     background:linear-gradient(90deg,#9e1b1b 0%,#c9c3b6 50%,#1c6e62 100%);outline:none;cursor:pointer}
@@ -95,7 +95,7 @@
     background:var(--ink);border:3px solid var(--panel);box-shadow:0 2px 6px rgba(26,23,18,.35);cursor:grab}
   .l2-slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--ink);
     border:3px solid var(--panel);box-shadow:0 2px 6px rgba(26,23,18,.35);cursor:grab}
-  .l2-slider__ends{position:absolute;left:0;right:0;top:calc(100% + 8px);display:flex;justify-content:space-between;font-size:.66rem;color:var(--ink-2)}
+  .l2-slider__ends{position:absolute;left:0;right:0;top:calc(100% + 1px);display:flex;justify-content:space-between;font-size:.66rem;color:var(--ink-2)}
   .l2-rate__val{grid-column:2;grid-row:1;font-family:var(--mono);font-size:1rem;font-weight:600;color:var(--ink);min-width:3ch;text-align:center}
   .l2-rate__savewrap{grid-column:3;grid-row:1;align-self:center;display:inline-flex}
   .l2-rate__save{width:100%}
