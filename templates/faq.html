@@ -163,7 +163,7 @@
           <a class="faq__perma" href="#{{ faq.slug }}" data-perma aria-label="Permalink to this question"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6"/><path d="M11 6.5l1-1a3.5 3.5 0 0 1 5 5l-1 1"/><path d="M13 17.5l-1 1a3.5 3.5 0 0 1-5-5l1-1"/></svg></a>
           <svg class="faq__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
         </summary>
-        <div class="faq__a">{{ faq.answer|markdown_extlinks }}</div>
+        <div class="faq__a">{{ faq.answer|coll_links|markdown_extlinks }}</div>
       </details>
     {% empty %}
       <p>No questions yet.</p>
