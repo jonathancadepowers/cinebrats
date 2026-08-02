@@ -51,6 +51,7 @@ REQUIRED_SETTINGS = (
     "campaign_max_active_per_user",
     "ai_uses_per_day",
     "ai_goal_rec_seen_cap",
+    "admin_email",
 )
 
 # Settings the app reads but that degrade gracefully to a code-level fallback, so
@@ -62,6 +63,7 @@ REQUIRED_SETTINGS = (
 OPTIONAL_SETTINGS = (
     "canon_hero_titles",  # Setting.choice(..., "<fallback>")
     "visitors_last_viewed_at",  # admin "new since last view" marker; code-defaulted to ""
+    "visitor_notify_after",  # new-visitor email high-water mark; code-defaulted to ""
 )
 
 
