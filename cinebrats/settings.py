@@ -229,6 +229,24 @@ UMAMI_SRC = os.environ.get("UMAMI_SRC", "https://cloud.umami.is/script.js")
 UMAMI_API_KEY = os.environ.get("UMAMI_API_KEY", "")
 UMAMI_API_URL = os.environ.get("UMAMI_API_URL", "https://api.umami.is/v1")
 
+# --- Email (transactional) via Resend over SMTP. When RESEND_API_KEY is set we
+# send through Resend; otherwise fall back to the console backend so dev/CI never
+# send real mail (and nothing external is required to run). The key is a
+# per-environment secret (.env / Heroku config), never committed.
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "DEFAULT_FROM_EMAIL", "CineBrats <hi@cinebrats.com>"
+)
+if RESEND_API_KEY:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = "smtp.resend.com"
+    EMAIL_PORT = 587
+    EMAIL_USE_TLS = True
+    EMAIL_HOST_USER = "resend"
+    EMAIL_HOST_PASSWORD = RESEND_API_KEY
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
 # Sign in with Apple domain-verification token, served at
 # /.well-known/apple-developer-domain-association.txt (the file Apple provides
 # during domain verification). Set as an env var so it needs no redeploy.

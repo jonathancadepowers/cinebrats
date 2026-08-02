@@ -157,6 +157,15 @@ def requirements():
             hint="Per-environment secret — set UMAMI_API_KEY in .env / Heroku config.",
         )
     )
+    reqs.append(
+        Requirement(
+            "API keys",
+            "Resend email API key",
+            ENV,
+            (lambda: bool((getattr(_settings, "RESEND_API_KEY", "") or "").strip())),
+            hint="Per-environment secret — set RESEND_API_KEY in .env / Heroku config.",
+        )
+    )
 
     # ── Prompts (seeded; the pipeline loads these by name) ──────────────────
     reqs.extend(
