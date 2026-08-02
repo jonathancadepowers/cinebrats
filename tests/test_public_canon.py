@@ -182,7 +182,8 @@ class TestLearnMoreToast:
     def test_toast_and_modal_on_anon_canon(self, client):
         body = client.get("/canon/").content.decode()
         assert 'class="learn-toast' in body  # the persistent toast markup
-        assert "measures your film literacy" in body  # its copy
+        assert "measure your film literacy" in body  # its copy
+        assert "How does it work?" in body  # the modal-opening link text
         assert "learn-toast__x" not in body  # NON-dismissable (no close button)
         # "Learn more" opens the reusable pitch modal, whose CTA goes to /logger
         assert "data-open-pitch" in body
