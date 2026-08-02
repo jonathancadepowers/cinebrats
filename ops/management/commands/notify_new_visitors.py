@@ -142,8 +142,23 @@ class Command(BaseCommand):
             and not (metrics.get(s.get("id")) or {}).get("member_only")
         ]
 
+        now = dj_timezone.now()
         mark = _parse_iso(Setting.get(_MARK_KEY, ""))
-        settle_before = dj_timezone.now() - timedelta(minutes=SETTLE_MINUTES)
+
+        # First run ever (no watermark): don't email the pre-existing backlog —
+        # just initialize the mark to now so only visitors from here on alert.
+        if mark is None:
+            if not dry:
+                Setting.objects.update_or_create(
+                    key=_MARK_KEY, defaults={"value": now.isoformat()}
+                )
+                self._record(
+                    Log.Result.SUCCESS, "Initialized watermark; no backlog emailed."
+                )
+            self.stdout.write("First run — initialized watermark; no backlog emailed.")
+            return
+
+        settle_before = now - timedelta(minutes=SETTLE_MINUTES)
 
         # Oldest-first so the mark advances monotonically and we can stop at the
         # first un-settled session without skipping anything after it.
