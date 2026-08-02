@@ -386,8 +386,11 @@
     padding:.34rem .6rem;border-radius:3px}
   .crit__name{font-weight:700;text-transform:uppercase;letter-spacing:-.01em;line-height:1.1;
     font-size:clamp(1.4rem,3vw,2rem);margin:.7rem 0 1.4rem;color:var(--ink)}
-  /* top bar: header + metrics on the left, poster montage on the right */
-  .crit__top{display:flex;flex-wrap:nowrap;align-items:flex-end;justify-content:space-between;
+  /* top bar: header + metrics on the left, poster montage on the right. Wraps so
+     that when the metrics are wide (e.g. Lists collections carry an extra Sources
+     metric) the poster montage drops to its own full-width row instead of being
+     crushed to a sliver. */
+  .crit__top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;
     gap:1.6rem 2.2rem;padding-bottom:1.7rem;margin-bottom:1.9rem;border-bottom:1px solid var(--faint)}
   .crit__head{flex:0 1 auto;min-width:0}
   .crit__metrics{display:flex;flex-wrap:wrap;gap:1.3rem 2.6rem;margin:0}
@@ -426,7 +429,7 @@
   .crit__metric--link dd a:hover .ext-icon{opacity:.85}
   /* poster montage — an elegant overlapping fanned stack. The row fills the
      space left of the metrics; JS shows as many posters as fit (see below). */
-  .crit__posters{flex:1 1 0;min-width:0;display:flex;align-items:flex-end;justify-content:flex-end;
+  .crit__posters{flex:1 1 260px;min-width:260px;display:flex;align-items:flex-end;justify-content:flex-end;
     overflow:hidden;padding-top:9px}
   .crit__posters img{position:relative;width:46px;height:68px;object-fit:cover;border-radius:4px;
     box-shadow:0 6px 18px rgba(0,0,0,.22);
