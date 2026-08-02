@@ -10,6 +10,17 @@
     letter-spacing:-.02em;color:var(--ink);margin:.2rem 0 0}
   .l2-vp{max-width:none;margin:.7rem 0 0;font-family:var(--sans);font-size:1.02rem;line-height:1.5;color:var(--ink-2)}
   .l2-vp b{color:var(--ink)}
+  /* Anon-only: highlight the "Rate 10 films to get started" call-to-action in the
+     site's gold, pulsing to draw the eye. box-decoration-break keeps the highlight
+     tidy if the phrase wraps to a second line. */
+  .l2-vp__hl{color:var(--ink);border-radius:3px;padding:.02em .22em;
+    -webkit-box-decoration-break:clone;box-decoration-break:clone;
+    animation:l2hlPulse 1.6s ease-in-out infinite}
+  @keyframes l2hlPulse{
+    0%,100%{background-color:rgba(232,196,102,.3);box-shadow:0 0 0 0 rgba(232,196,102,0)}
+    50%{background-color:rgba(232,196,102,.92);box-shadow:0 0 12px 2px rgba(232,196,102,.5)}}
+  @media (prefers-reduced-motion:reduce){
+    .l2-vp__hl{animation:none;background-color:rgba(232,196,102,.6)}}
   /* ── progress toward the 10-film pairing milestone (always visible) ── */
   /* spans the full middle container (the hero is already max-width:1180px) */
   .l2-prog{max-width:none;margin:1.2rem 0 .2rem}
@@ -257,7 +268,7 @@
 <div class="lg-hero">
   <span class="pagetag">New here?</span>
   <h1 class="lg-hero__title">Quit watching movies. Start devouring film.</h1>
-  <p class="l2-vp">CineBrats hands you a personalized path through the deep corners of essential cinema. We don't just recommend movies — we pair you with Collections: the most important film Movements, Auteurs, and landmark Lists, matched to your taste. <b>Rate 10 films to get started.</b></p>
+  <p class="l2-vp">CineBrats hands you a personalized path through the deep corners of essential cinema. We don't just recommend movies — we pair you with Collections: the most important film Movements, Auteurs, and landmark Lists, matched to your taste. <b{% if not user.is_authenticated %} class="l2-vp__hl"{% endif %}>Rate 10 films to get started.</b></p>
   {% if not user.is_authenticated %}
   <div class="l2-prog" data-l2-prog>
     {# the bar IS the button: once 10 films are rated it becomes clickable and opens the pairing #}

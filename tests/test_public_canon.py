@@ -106,6 +106,16 @@ class TestPublicLoggerHomepage:
         assert "data-l2-prog" not in body
         assert "data-l2-modal" not in body
 
+    def test_anon_logger_highlights_rate10_cta(self, client):
+        # the "Rate 10 films to get started." phrase gets the pulsing gold highlight
+        body = client.get("/").content.decode()
+        assert 'class="l2-vp__hl">Rate 10 films to get started.' in body
+
+    def test_member_logger_no_cta_highlight(self, member_client):
+        # members on /logger see the plain bold phrase (no highlight class)
+        body = member_client.get("/logger/").content.decode()
+        assert 'class="l2-vp__hl"' not in body
+
 
 @pytest.mark.django_db
 class TestPublicCanon:
