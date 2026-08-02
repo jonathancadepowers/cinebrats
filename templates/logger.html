@@ -21,6 +21,8 @@
     50%{background-color:rgba(232,196,102,.92);box-shadow:0 0 12px 2px rgba(232,196,102,.5)}}
   @media (prefers-reduced-motion:reduce){
     .l2-vp__hl{animation:none;background-color:rgba(232,196,102,.6)}}
+  /* after the first film is rated: stop pulsing, settle to a steady gold */
+  .l2-vp__hl--done{animation:none;background-color:rgba(232,196,102,.6);box-shadow:none}
   /* ── progress toward the 10-film pairing milestone (always visible) ── */
   /* spans the full middle container (the hero is already max-width:1180px) */
   .l2-prog{max-width:none;margin:1.2rem 0 .2rem}
@@ -711,6 +713,10 @@
   }
   function renderProg(){
     var n = count();
+    // Once the guest has rated their first film, settle the pulsing "Rate 10
+    // films" highlight to a steady state (runs on load too, so a returning
+    // guest who already rated never sees it pulse).
+    if (n >= 1){ var hl = document.querySelector('.l2-vp__hl'); if (hl) hl.classList.add('l2-vp__hl--done'); }
     var pct = Math.min(100, Math.round(n * 100 / MIN));
     if (fill) fill.style.width = pct + '%';
     var ready = n >= MIN;
