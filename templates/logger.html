@@ -557,7 +557,7 @@
     row.querySelector('.l2-rate__save').disabled = true;
 
     function afterCommit(){
-      toast('Rated ' + (f.title || 'this film') + ' — ' + rating.toFixed(2) + (window.CBGuest ? '. Sign in to save it.' : '.'), 'add');
+      toast('Rated ' + (f.title || 'this film') + ' — ' + rating.toFixed(2) + '.', 'add');
       swapRow(row);   // fade this row out, fade a fresh film in its place
     }
 
