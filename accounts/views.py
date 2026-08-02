@@ -1164,6 +1164,18 @@ def account_settings(request):
                 request,
                 "Goals enabled." if user.goals_enabled else "Goals disabled.",
             )
+        elif which == "member_cookie":
+            # Instant toggle: checked = keep the cb_member cookie (default),
+            # unchecked = opt out. When opted out, ReturningMemberMiddleware deletes
+            # the cookie on this very response (the redirect below).
+            user.member_cookie_disabled = request.POST.get("member_cookie") != "on"
+            user.save(update_fields=["member_cookie_disabled"])
+            messages.success(
+                request,
+                "Preference saved."
+                if user.member_cookie_disabled
+                else "We'll remember this device.",
+            )
         elif which == "taste":
             from catalog.taste import COLLECTION_TYPES, FOREIGN_CHOICES, decade_labels
 

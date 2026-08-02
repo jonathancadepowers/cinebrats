@@ -635,6 +635,27 @@
                 </form>
               </td>
             </tr>
+            {# remember-this-device cookie (instant toggle — auto-saves) #}
+            <tr>
+              <td class="set-table__label">
+                <div class="set-table__name">Remember this device</div>
+                <div class="set-table__desc">We store a small cookie on this device so that
+                  when you come back <em>while signed out</em>, you land on our welcome page
+                  instead of the guest experience. It holds no personal data. Turn this off to
+                  opt out &mdash; we&rsquo;ll remove the cookie and never set it again.</div>
+              </td>
+              <td class="set-table__control">
+                <form method="post" action="{% url 'account_settings' %}" id="member-cookie-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="form" value="member_cookie">
+                  <label class="set-toggle">
+                    <input type="checkbox" name="member_cookie" {% if not user.member_cookie_disabled %}checked{% endif %}
+                           onchange="document.getElementById('member-cookie-form').submit()">
+                    <span class="set-toggle__track"></span>
+                  </label>
+                </form>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>

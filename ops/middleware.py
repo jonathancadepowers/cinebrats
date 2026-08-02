@@ -90,6 +90,88 @@ class LoginRequiredMiddleware:
         return redirect("/")
 
 
+class ReturningMemberMiddleware:
+    """Recognize a returning *member* who is currently logged out and send them to
+    the marketing homepage (``/welcome/``) — a re-login nudge — instead of the
+    guest Logger front door.
+
+    How the browser is recognized: while a member is signed in (and hasn't opted
+    out), we drop a first-party ``cb_member=true`` cookie on their device. It has no
+    identifier and does no tracking — it's a boolean "this browser has an account"
+    flag (a functional cookie). Two behaviors:
+
+    * **Redirect** — an ANONYMOUS request that carries the cookie and is a real page
+      navigation (an HTML ``GET``) is redirected to ``/welcome/``. Signed-in users
+      are never redirected here (the cookie is "not used" while logged in — the
+      Logger handles routing them on to ``/canon``). Auth/admin/asset paths and the
+      welcome page itself are exempt so sign-in still works and there's no loop.
+    * **Cookie upkeep** — on any authenticated response we ensure the cookie matches
+      the member's preference: set it when they haven't opted out (so it's present
+      from their first signed-in response onward — including right after signup),
+      and delete it the moment they have opted out (``member_cookie_disabled``).
+
+    Must run after ``AuthenticationMiddleware`` (needs ``request.user``) and before
+    ``LoginRequiredMiddleware`` so the ``/welcome`` redirect wins over default-deny.
+    """
+
+    COOKIE = "cb_member"
+    COOKIE_VALUE = "true"
+    MAX_AGE = 400 * 24 * 3600  # ~400 days (the browser cap); refreshed each visit
+    # Anonymous requests under these prefixes are never redirected — sign-in flows,
+    # the admin login, and static assets must stay reachable.
+    EXEMPT_PREFIXES = ("/accounts/", "/admin/", "/static/", "/media/", "/.well-known/")
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self._welcome_path = None
+
+    def welcome_path(self):
+        if self._welcome_path is None:
+            from django.urls import reverse
+
+            self._welcome_path = reverse("welcome")
+        return self._welcome_path
+
+    def _should_redirect(self, request):
+        if request.method != "GET" or request.user.is_authenticated:
+            return False
+        if request.COOKIES.get(self.COOKIE) != self.COOKIE_VALUE:
+            return False
+        # Only real page navigations (browsers send text/html) — never XHR/JSON,
+        # image (card PNGs / OG unfurls), or other asset fetches.
+        if "text/html" not in request.headers.get("Accept", ""):
+            return False
+        path = request.path
+        if path == self.welcome_path() or path.rstrip(
+            "/"
+        ) == self.welcome_path().rstrip("/"):
+            return False
+        return not any(path.startswith(p) for p in self.EXEMPT_PREFIXES)
+
+    def __call__(self, request):
+        if self._should_redirect(request):
+            return redirect(self.welcome_path())
+        response = self.get_response(request)
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated:
+            disabled = getattr(user, "member_cookie_disabled", False)
+            present = request.COOKIES.get(self.COOKIE) == self.COOKIE_VALUE
+            if disabled:
+                if self.COOKIE in request.COOKIES:
+                    response.delete_cookie(self.COOKIE, path="/", samesite="Lax")
+            elif not present:
+                response.set_cookie(
+                    self.COOKIE,
+                    self.COOKIE_VALUE,
+                    max_age=self.MAX_AGE,
+                    secure=settings.SESSION_COOKIE_SECURE,
+                    httponly=True,
+                    samesite="Lax",
+                    path="/",
+                )
+        return response
+
+
 class DevNoCacheHTMLMiddleware:
     """In DEBUG only: tell browsers not to cache HTML pages, so template and
     inline-CSS edits show up on a normal reload (no hard-refresh needed). Never

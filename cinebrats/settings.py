@@ -153,6 +153,11 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # allauth: manages the social-login session state
     "allauth.account.middleware.AccountMiddleware",
+    # Returning logged-out members (carrying the cb_member cookie) are sent to the
+    # marketing homepage; also keeps that cookie in sync with their opt-out prefs.
+    # Must sit after AuthenticationMiddleware and before the default-deny below so
+    # its /welcome redirect wins.
+    "ops.middleware.ReturningMemberMiddleware",
     # default-deny: every page requires login except the homepage and public
     # profiles (must sit after AuthenticationMiddleware).
     "ops.middleware.LoginRequiredMiddleware",

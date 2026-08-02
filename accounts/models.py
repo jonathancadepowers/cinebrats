@@ -171,6 +171,12 @@ class User(AbstractUser):
     # Once the user dismisses the persistent "early beta" notice, it stays dismissed
     # for them everywhere (stored here rather than per-browser localStorage).
     beta_notice_dismissed = models.BooleanField(default=False)
+    # We drop a first-party `cb_member` cookie on a signed-in member's device so that
+    # when they later return LOGGED OUT they land on the marketing homepage (a
+    # re-login nudge) instead of the guest Logger. Members can opt out on /settings;
+    # when True we never set the cookie and delete it on their next authenticated
+    # request. (Functional cookie — see the /settings copy.)
+    member_cookie_disabled = models.BooleanField(default=False)
     # New-user onboarding progress — a small integer state machine:
     #   0  brand-new visitor, not signed in, fewer than 10 films logged
     #   1  logged 10+ films, not yet signed in
