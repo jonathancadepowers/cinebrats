@@ -77,6 +77,15 @@ class TestLoggerPage:
         assert ".modal{position:fixed" in body  # overlay styles present
         assert 'id="film-modal"' in body  # modal markup present
 
+    def test_mobile_rating_slider_has_enlarged_touch_target(self, client):
+        # Regression: the native range input was only 6px tall, so its draggable
+        # hit area was near-impossible on touch. The mobile block grows the input
+        # box to 40px (collapsed by negative margins so the visible track stays 6px)
+        # and sets touch-action:none so a drag rates instead of scrolling.
+        body = client.get("/logger/").content.decode()
+        assert ".l2-slider{display:block;height:40px" in body  # enlarged hit box
+        assert "touch-action:none" in body  # drag sets rating, doesn't scroll
+
     def test_lists_dropdown_orders_spine_then_anchors_then_alpha(self, member_client):
         lens = LensFactory(slug="lists", name="Lists")
         CollectionFactory(

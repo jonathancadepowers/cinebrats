@@ -168,6 +168,20 @@
     /* keep the score value + Save on the track's line, labels tucked under it */
     .l2-rate{column-gap:.6rem}
     .l2-rate__save{padding:.5rem .85rem;font-size:.85rem}
+    /* Fat-finger fix: the native range input was only 6px tall, so its draggable
+       hit area was a near-impossible strip on touch. Grow the input box to ~40px
+       for a comfortable target, absorbed by negative margins so the visible track
+       stays 6px and the row height is unchanged; the gradient moves to the track
+       pseudo (the input box itself goes transparent) and the thumb re-centers.
+       touch-action:none lets a drag set the rating instead of scrolling. */
+    .l2-slider{display:block;height:40px;margin:-17px 0;background:transparent;touch-action:none}
+    .l2-slider::-webkit-slider-runnable-track{height:6px;border-radius:4px;
+      background:linear-gradient(90deg,#9e1b1b 0%,#c9c3b6 50%,#1c6e62 100%)}
+    .l2-slider::-webkit-slider-thumb{margin-top:-8px}   /* center 22px thumb on 6px track */
+    .l2-slider::-moz-range-track{height:6px;border-radius:4px;
+      background:linear-gradient(90deg,#9e1b1b 0%,#c9c3b6 50%,#1c6e62 100%)}
+    /* let the widened slider win touches over the tucked-under scale labels */
+    .l2-slider__ends{pointer-events:none}
   }
 
   /* ── pairing modal ── */
