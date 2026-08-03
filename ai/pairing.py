@@ -26,6 +26,19 @@ from ai.integrations import call_and_log  # patched in tests
 _MAX_TOKENS = 1200
 _TIMEOUT = 60
 
+# Never recommend these Collections (the broad "greatest ever" Lists). They're the
+# canon's spine + its two companion best-of-all-time Lists — too generic to be a
+# taste-matched pairing or a fresh goal, so they're filtered from both the /logger
+# pairing pool and the /canon goal recommender. Keyed by slug (stable, never
+# regenerated). Add a slug here to exclude a Collection from all AI recommendations.
+_EXCLUDED_REC_SLUGS = frozenset(
+    {
+        "the-greatest-films-of-all-time",  # Greatest 250 Films of All Time (the spine)
+        "beyond-250-the-rest-of-the-greatest-films-of-all-t",  # Beyond 250
+        "greatest-films-of-the-21st-century-so-far",  # Greatest Films of the 21st Century (So Far)
+    }
+)
+
 
 class PairingError(Exception):
     """Any reason pairing couldn't produce picks (config, key, provider, parse)."""
@@ -184,6 +197,9 @@ def pair_collections(ratings, answers, *, limit=3, collections=None):
         collections = list(Collection.objects.select_related("lens").order_by("name"))
     else:
         collections = list(collections)
+    # Never surface the broad best-of-all-time Lists as pairings, whatever pool the
+    # caller passed (see _EXCLUDED_REC_SLUGS).
+    collections = [c for c in collections if c.slug not in _EXCLUDED_REC_SLUGS]
     if not collections:
         raise PairingError("There are no Collections to pair with.")
 
@@ -321,6 +337,8 @@ def recommend_goal_for_user(user):
     cap = _seen_fraction_cap()
     candidates = []
     for c in Collection.objects.select_related("lens"):
+        if c.slug in _EXCLUDED_REC_SLUGS:
+            continue  # never recommend the broad best-of-all-time Lists
         if c.id in goal_ids:
             continue
         films = idx["coll_films"].get(c.id, set())

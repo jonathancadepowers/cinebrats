@@ -8,6 +8,9 @@ import pytest
 from cryptography.fernet import Fernet
 
 from ai.pairing import (
+    _EXCLUDED_REC_SLUGS as EXCLUDED,
+)
+from ai.pairing import (
     PairingError,
     _parse_picks,
     pair_collections,
@@ -215,6 +218,36 @@ class TestPairService:
             pair_collections({str(f.id): 0.8}, {}, limit=2)
         assert not m.called
 
+    def test_never_pairs_the_broad_greatest_lists(self, settings):
+        # The spine + its best-of-all-time companion Lists are never surfaced as
+        # pairings — filtered from the pool before the model sees them.
+        settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
+        self._wire_llm_key()
+        lists = LensFactory(slug="lists", name="Lists")
+        CollectionFactory(
+            lens=lists,
+            name="Greatest 250 Films of All Time",
+            slug="the-greatest-films-of-all-time",
+        )
+        CollectionFactory(
+            lens=lists,
+            name="Beyond 250: The Rest of the Greatest Films of All-Time",
+            slug="beyond-250-the-rest-of-the-greatest-films-of-all-t",
+        )
+        fnw = CollectionFactory(
+            lens=LensFactory(slug="movements", name="Movements"), name="French New Wave"
+        )
+        f = FilmFactory(title="Breathless")
+        reply = ('{"picks":[{"collection":"French New Wave","reason":"x"}]}', {})
+        with patch("ai.pairing.call_and_log", return_value=reply) as m:
+            picks = pair_collections({str(f.id): 0.9}, {}, limit=1)
+        prompt_text = m.call_args[0][2]  # the excluded Lists never reach the model
+        assert "Greatest 250 Films of All Time" not in prompt_text
+        assert "Beyond 250" not in prompt_text
+        assert "French New Wave" in prompt_text
+        assert picks and picks[0]["slug"] == fnw.slug
+        assert all(p["slug"] not in EXCLUDED for p in picks)
+
 
 @pytest.mark.django_db
 class TestRecommendGoalForUser:
@@ -245,6 +278,39 @@ class TestRecommendGoalForUser:
         # the mostly-seen collection never reached the model's catalog
         prompt_text = m.call_args[0][2]
         assert "Already Seen" not in prompt_text
+        assert "Fresh One" in prompt_text
+        assert pick["name"] == "Fresh One"
+
+    def test_never_recommends_the_broad_greatest_lists(self, settings):
+        # The spine + companion best-of Lists are never recommended as a goal, even
+        # when they have unseen films (i.e. not filtered by the seen-fraction cap).
+        settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
+        from ai.models import LLM
+        from scoring.models import CanonVersion
+
+        llm = LLM.objects.get(platform="anthropic")
+        llm.api_key = "sk-test"
+        llm.save()
+        lists = LensFactory(slug="lists", name="Lists")
+        spine = CollectionFactory(
+            lens=lists,
+            name="Greatest 250 Films of All Time",
+            slug="the-greatest-films-of-all-time",
+        )
+        fresh = CollectionFactory(
+            lens=LensFactory(slug="movements", name="Movements"), name="Fresh One"
+        )
+        user = UserFactory()
+        for _ in range(2):  # both collections wholly unseen (survive the seen cap)
+            CollectionFilmFactory(collection=spine, film=FilmFactory())
+            CollectionFilmFactory(collection=fresh, film=FilmFactory())
+        UserFilmFactory(user=user, film=FilmFactory(), rating=0.8)  # give them a taste
+        CanonVersion.bump()
+        reply = ('{"picks":[{"collection":"Fresh One","reason":"y"}]}', {})
+        with patch("ai.pairing.call_and_log", return_value=reply) as m:
+            pick = recommend_goal_for_user(user)
+        prompt_text = m.call_args[0][2]
+        assert "Greatest 250 Films of All Time" not in prompt_text  # excluded
         assert "Fresh One" in prompt_text
         assert pick["name"] == "Fresh One"
 
