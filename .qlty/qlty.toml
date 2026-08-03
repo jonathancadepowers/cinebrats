@@ -117,6 +117,11 @@ rules = ["bandit:B110"]
 file_patterns = ["campaigns/services.py", "campaigns/validation.py"]
 
 [[ignore]]
+# Signup analytics arming is best-effort — never let it break signup (ruff S110).
+rules = ["bandit:B110"]
+file_patterns = ["accounts/adapters.py"]
+
+[[ignore]]
 # Trusted first-party https fetches — ruff S310.
 rules = ["bandit:B310"]
 file_patterns = ["catalog/tmdb.py", "catalog/wikidata.py", "siteadmin/umami.py"]
