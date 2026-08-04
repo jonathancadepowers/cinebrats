@@ -26,6 +26,10 @@
     .wf-step--done{border-color:#198754;background:rgba(25,135,84,.1)}
     .wf-step--todo{border-color:#9aa1a9;border-style:dashed;background:#eef0f2}
     .wf-step--todo .wf-step__meta{color:var(--bs-secondary-color)}
+    /* started-but-not-finished (e.g. clicked Google but never completed sign-up) */
+    .wf-step__mark--partial{color:#997404;opacity:.85}
+    .wf-step--partial{border-color:#e0a800;background:rgba(255,193,7,.15)}
+    .wf-step--partial .wf-step__label{color:#8a6d1b}
     .wf-step__label{font-size:.64rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--bs-secondary-color);line-height:1.25}
     .wf-step--done .wf-step__label{color:#198754}
     .wf-step__meta{font-size:1.05rem;font-weight:700;margin-top:.25rem}
@@ -273,11 +277,21 @@
     // The 4-stage funnel path. Each stage: label + a metadata line, derived from
     // the session's events. Event names consumed here are hidden from "Other events".
     var RECS_SHOWN = 3;  // the pairing modal always presents 3 recommendations
-    function step(label, done, meta){
-      var mark = done
-        ? '<i class="bi bi-check-lg wf-step__mark wf-step__mark--done"></i>'
-        : '<i class="bi bi-x-lg wf-step__mark wf-step__mark--todo"></i>';
-      return '<div class="wf-step ' + (done ? 'wf-step--done' : 'wf-step--todo') + '">' + mark +
+    function step(label, state, meta){
+      // state: true = done (green), 'partial' = started-not-finished (amber),
+      // false = todo (dashed). Callers pass a boolean for a simple done/not step.
+      var cls, mark;
+      if (state === true){
+        cls = 'wf-step--done';
+        mark = '<i class="bi bi-check-lg wf-step__mark wf-step__mark--done"></i>';
+      } else if (state === 'partial'){
+        cls = 'wf-step--partial';
+        mark = '<i class="bi bi-exclamation-lg wf-step__mark wf-step__mark--partial"></i>';
+      } else {
+        cls = 'wf-step--todo';
+        mark = '<i class="bi bi-x-lg wf-step__mark wf-step__mark--todo"></i>';
+      }
+      return '<div class="wf-step ' + cls + '">' + mark +
         '<div class="wf-step__label">' + esc(label) + '</div>' +
         '<div class="wf-step__meta">' + esc(meta) + '</div></div>';
     }
@@ -301,7 +315,11 @@
         step('Films Logged', films > 0, films + (films === 1 ? ' film' : ' films')),
         step('Questions Answered', qCount > 0, qCount + ' / 3'),
         step('Recommendations Presented', recsShown, recsShown ? RECS_SHOWN + ' shown' : '—'),
-        step('Sign Up Executed', signed, signed ? (provider ? 'via ' + provider : 'Account created') : '—')
+        step('Sign Up Executed',
+          signed ? true : (provider ? 'partial' : false),
+          signed
+            ? (provider ? 'via ' + provider : 'Account created')
+            : (provider ? 'Clicked ' + provider + ' — didn’t finish' : '—'))
       ];
       var path = '<div class="wf">' + steps.join('<div class="wf-arrow">→</div>') + '</div>';
 

@@ -35,6 +35,10 @@ class TestVisitorsPage:
         assert "Sign Up Executed" in body
         assert "Other events" in body
         assert "Pages visited" in body
+        # the Sign Up card distinguishes a clicked-but-abandoned sign-in from a
+        # never-clicked one (a signup_google/apple click without signed_up)
+        assert "didn’t finish" in body
+        assert "wf-step--partial" in body
 
     def test_page_has_the_new_columns(self, staff_client):
         with patch("siteadmin.umami.is_configured", return_value=True):
