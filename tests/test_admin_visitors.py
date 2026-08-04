@@ -336,3 +336,77 @@ class TestSessionMetricsParsing:
         assert out["s2"]["member_only"] is False  # guest session is kept
         assert out["s2"]["entry_path"] == "/guide/"  # entered on a non-home page
         assert out["s3"]["member_only"] is True  # pure member session → excluded
+
+
+@pytest.mark.django_db
+class TestUmamiGetRetry:
+    """`_get` retries transient 5xx / network blips (Umami Cloud occasionally 500s
+    under load) but fails fast on a 4xx and never on a bad JSON body."""
+
+    def _resp(self, payload):
+        import io
+        import json as _json
+        from contextlib import contextmanager
+
+        @contextmanager
+        def cm():
+            yield io.BytesIO(_json.dumps(payload).encode())
+
+        return cm()
+
+    def _http_error(self, code):
+        import urllib.error
+
+        return urllib.error.HTTPError("http://x", code, "err", {}, None)
+
+    def test_retries_transient_5xx_then_succeeds(self, settings):
+        settings.UMAMI_API_KEY = "k"
+        settings.UMAMI_API_URL = "https://api.umami.is/v1"
+        from siteadmin import umami
+
+        calls = {"n": 0}
+
+        def flaky(req, timeout=None):
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise self._http_error(500)  # two blips, then OK
+            return self._resp({"data": [1, 2]})
+
+        with (
+            patch("urllib.request.urlopen", side_effect=flaky),
+            patch("siteadmin.umami.time.sleep"),  # keep the test instant
+        ):
+            out = umami._get("/x")
+        assert out == {"data": [1, 2]}
+        assert calls["n"] == 3  # retried past the two 500s
+
+    def test_gives_up_after_persistent_5xx(self, settings):
+        settings.UMAMI_API_KEY = "k"
+        settings.UMAMI_API_URL = "https://api.umami.is/v1"
+        from siteadmin import umami
+
+        with (
+            patch("urllib.request.urlopen", side_effect=self._http_error(500)),
+            patch("siteadmin.umami.time.sleep"),
+            pytest.raises(umami.UmamiError, match="500"),
+        ):
+            umami._get("/x")
+
+    def test_4xx_fails_fast_without_retry(self, settings):
+        settings.UMAMI_API_KEY = "k"
+        settings.UMAMI_API_URL = "https://api.umami.is/v1"
+        from siteadmin import umami
+
+        calls = {"n": 0}
+
+        def four04(req, timeout=None):
+            calls["n"] += 1
+            raise self._http_error(404)
+
+        with (
+            patch("urllib.request.urlopen", side_effect=four04),
+            patch("siteadmin.umami.time.sleep"),
+            pytest.raises(umami.UmamiError, match="404"),
+        ):
+            umami._get("/x")
+        assert calls["n"] == 1  # no retry on a client error

@@ -21,6 +21,12 @@ DEFAULT_RANGE = "72h"
 _PAGE_SIZE = 100
 _MAX_SESSIONS = 2000  # hard cap so "all time" can never run away
 _TIMEOUT = 15
+# Umami Cloud occasionally returns a transient 5xx (or a brief network blip) under
+# load; retry a few times before surfacing an error, so a momentary hiccup doesn't
+# fail the Visitors page or fire a scheduled-job alert. 4xx is a real request
+# problem and is never retried.
+_RETRIES = 3
+_RETRY_BACKOFF = 0.6  # seconds, ×attempt (0.6s, 1.2s)
 
 
 class UmamiError(Exception):
@@ -50,13 +56,26 @@ def _get(path):
             "User-Agent": "cinebrats-admin/1.0",  # required; Cloudflare 403s without it
         },
     )
-    try:
-        with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
-            return json.load(resp)
-    except urllib.error.HTTPError as exc:
-        raise UmamiError(f"Umami API returned {exc.code}") from exc
-    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-        raise UmamiError(f"Could not reach Umami ({exc.__class__.__name__})") from exc
+    last = None
+    for attempt in range(_RETRIES):
+        try:
+            with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
+                return json.load(resp)
+        except urllib.error.HTTPError as exc:
+            # 4xx is a real request problem — fail fast. 5xx is a transient server
+            # error — remember it and retry.
+            if not (500 <= exc.code < 600):
+                raise UmamiError(f"Umami API returned {exc.code}") from exc
+            last = UmamiError(f"Umami API returned {exc.code}")
+        except (urllib.error.URLError, TimeoutError) as exc:
+            last = UmamiError(f"Could not reach Umami ({exc.__class__.__name__})")
+        except ValueError as exc:  # malformed JSON body — not retryable
+            raise UmamiError(
+                f"Could not reach Umami ({exc.__class__.__name__})"
+            ) from exc
+        if attempt < _RETRIES - 1:
+            time.sleep(_RETRY_BACKOFF * (attempt + 1))
+    raise last
 
 
 def _range_ms(range_key):
