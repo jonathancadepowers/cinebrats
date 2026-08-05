@@ -1155,6 +1155,12 @@ def log_film(request, film_id):
     from scoring.mutations import log_film as _log_film
 
     _log_film(request.user, film, rating)
+    # Fire the user's outbound webhooks only on a genuinely NEW log (not a re-rate),
+    # off the request thread — best-effort, never blocks or breaks the response.
+    if created:
+        from webhooks.delivery import fire_film_logged
+
+        fire_film_logged(request.user, film, rating)
     agg = UserFilm.objects.filter(user=request.user).aggregate(
         n=Count("id"),
         a=Avg("rating"),

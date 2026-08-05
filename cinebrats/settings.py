@@ -127,6 +127,7 @@ INSTALLED_APPS = [
     "ops",
     "scoring",
     "tracking",
+    "webhooks",
 ]
 
 # Custom user model (thin AbstractUser subclass). Set before the first migrate.

@@ -177,6 +177,11 @@ class User(AbstractUser):
     # when True we never set the cookie and delete it on their next authenticated
     # request. (Functional cookie — see the /settings copy.)
     member_cookie_disabled = models.BooleanField(default=False)
+    # Master switch for outbound film-log webhooks (see the `webhooks` app). OFF
+    # for everyone by default — a user must explicitly enable it AND add a URL on
+    # /settings before any ping fires. Gates the whole feature at the send choke
+    # point, independent of whether any Webhook rows exist.
+    webhooks_enabled = models.BooleanField(default=False)
     # New-user onboarding progress — a small integer state machine:
     #   0  brand-new visitor, not signed in, fewer than 10 films logged
     #   1  logged 10+ films, not yet signed in

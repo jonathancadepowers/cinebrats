@@ -112,6 +112,25 @@
   .set-ai__when b{color:var(--accent)}
   select.set-input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23888'%3E%3Cpath d='M4.5 6l3.5 3.5L11.5 6z'/%3E%3C/svg%3E");
     background-repeat:no-repeat;background-position:right .7rem center;background-size:14px;padding-right:2rem}
+  /* Integrations: outbound webhooks */
+  .wh-list{width:100%;border-collapse:collapse;margin-bottom:1.1rem}
+  .wh-list td{padding:.9rem 0;vertical-align:top;border-top:1px solid var(--faint)}
+  .wh-list tr:first-child td{border-top:0;padding-top:0}
+  .wh-url{font-size:.9rem;font-weight:600;color:var(--ink);word-break:break-all}
+  .wh-meta{margin-top:.3rem;font-size:.8rem;color:var(--ink-2);line-height:1.55}
+  .wh-meta code{font-family:var(--mono);font-size:.72rem;word-break:break-all}
+  .wh-actions{text-align:right;white-space:nowrap;width:1%;padding-left:1rem}
+  .wh-btn{background:none;border:1px solid var(--faint);border-radius:6px;font-family:var(--sans);
+    font-size:.78rem;color:var(--ink-2);padding:.35rem .7rem;cursor:pointer;margin-left:.4rem}
+  .wh-btn:hover{border-color:var(--ink-2);color:var(--ink)}
+  .wh-add{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+  .wh-add .set-input{flex:1 1 16rem;min-width:0}
+  .wh-off{margin:.6rem 0 1rem;font-size:.82rem;color:var(--ink-2)}
+  @media (max-width:640px){
+    .wh-actions{display:block;text-align:left;padding-left:0;margin-top:.5rem}
+    .wh-btn{margin-left:0;margin-right:.4rem}
+    .wh-add .set-input{flex:1 1 100%;font-size:16px}
+  }
 
   /* autocomplete (IMDb people, film answers) */
   .ac{position:relative}
@@ -658,6 +677,81 @@
             </tr>
           </tbody>
         </table>
+      </div>
+    </section>
+
+    {# ---- Integrations: outbound webhooks fired when you log a film ---- #}
+    <section class="setcard" id="webhooks">
+      <h2 class="setcard__h">
+        <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+        </svg>
+        Integrations
+      </h2>
+      <div class="setcard__body">
+        <p class="setcard__desc">Ping an external URL every time you log a film &mdash; connect CineBrats
+          to Zapier, Make, n8n, or anything that accepts a webhook. We POST a JSON payload (the film and
+          your rating) to each URL below; verify it with the signing secret in the
+          <code>X-CineBrats-Signature</code> header.</p>
+        {# master switch — OFF by default; nothing fires until it's on #}
+        <table class="set-table">
+          <tbody>
+            <tr>
+              <td class="set-table__label">
+                <div class="set-table__name">Enable webhooks</div>
+                <div class="set-table__desc">Off by default. When off, CineBrats sends nothing &mdash;
+                  even if you have URLs configured below. Turn it on to start sending pings.</div>
+              </td>
+              <td class="set-table__control">
+                <form method="post" action="{% url 'account_settings' %}" id="webhooks-enabled-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="form" value="webhooks_enabled">
+                  <label class="set-toggle">
+                    <input type="checkbox" name="webhooks_enabled" {% if user.webhooks_enabled %}checked{% endif %}
+                           onchange="document.getElementById('webhooks-enabled-form').submit()">
+                    <span class="set-toggle__track"></span>
+                  </label>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        {% if not user.webhooks_enabled %}
+        <p class="wh-off">Webhooks are currently <strong>off</strong> &mdash; add URLs now if you like; nothing sends until you switch it on above.</p>
+        {% endif %}
+        {% if webhooks %}
+        <table class="wh-list">
+          <tbody>
+            {% for wh in webhooks %}
+            <tr>
+              <td>
+                <div class="wh-url">{{ wh.url }}</div>
+                <div class="wh-meta">
+                  {% if wh.enabled %}Active{% else %}Disabled{% endif %}{% if wh.last_status %} &middot; last delivery: {{ wh.last_status }}{% endif %}{% if wh.last_delivered_at %} &middot; <time datetime="{{ wh.last_delivered_at|date:'c' }}" data-localtime="datetime">{{ wh.last_delivered_at|date:"M j, Y · g:i A" }}</time>{% endif %}
+                  <br>Signing secret: <code>{{ wh.secret }}</code>
+                </div>
+              </td>
+              <td class="wh-actions">
+                <form method="post" action="{% url 'webhook_toggle' wh.pk %}" style="display:inline">
+                  {% csrf_token %}<button type="submit" class="wh-btn">{% if wh.enabled %}Disable{% else %}Enable{% endif %}</button>
+                </form>
+                <form method="post" action="{% url 'webhook_delete' wh.pk %}" style="display:inline">
+                  {% csrf_token %}<button type="submit" class="wh-btn">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% endif %}
+        <form method="post" action="{% url 'webhook_add' %}" class="wh-add">
+          {% csrf_token %}
+          <input type="url" name="url" class="set-input" required
+                 placeholder="https://hooks.zapier.com/hooks/catch/...">
+          <button type="submit" class="set-savebtn">Add webhook</button>
+        </form>
       </div>
     </section>
 

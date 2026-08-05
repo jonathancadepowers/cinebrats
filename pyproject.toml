@@ -49,6 +49,9 @@ ignore = [
 "catalog/tmdb.py" = ["S310"]
 "catalog/wikidata.py" = ["S310"]
 "siteadmin/umami.py" = ["S310"]
+# User-supplied webhook URL, but SSRF-guarded (is_safe_url: https-only + private-IP
+# block) and redirects refused — the scheme audit S310 warns about is handled.
+"webhooks/delivery.py" = ["S310"]
 # mark_safe only on internally-built strings / rendered Markdown (the filter's purpose).
 "catalog/views.py" = ["S308"]
 "ops/templatetags/cb_markdown.py" = ["S308"]

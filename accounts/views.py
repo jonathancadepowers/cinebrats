@@ -1176,6 +1176,15 @@ def account_settings(request):
                 if user.member_cookie_disabled
                 else "We'll remember this device.",
             )
+        elif which == "webhooks_enabled":
+            # Master switch for outbound film-log webhooks (instant toggle). OFF by
+            # default; nothing fires until it's on AND a URL is configured.
+            user.webhooks_enabled = request.POST.get("webhooks_enabled") == "on"
+            user.save(update_fields=["webhooks_enabled"])
+            messages.success(
+                request,
+                "Webhooks enabled." if user.webhooks_enabled else "Webhooks disabled.",
+            )
         elif which == "taste":
             from catalog.taste import COLLECTION_TYPES, FOREIGN_CHOICES, decade_labels
 
@@ -1281,5 +1290,7 @@ def account_settings(request):
             },
             # AI features rate limit: when they can next use one (None = now).
             "ai_next_available": user.ai_next_available_at(),
+            # Outbound webhooks (Integrations card).
+            "webhooks": list(user.webhooks.all()),
         },
     )
