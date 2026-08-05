@@ -634,9 +634,11 @@
       </h2>
       <div class="setcard__body">
         <div class="wh-head">
-          <p class="setcard__desc wh-head__text">Integrate CineBrats with automation platforms (like Make and
-            n8n) or anything that accepts a webhook. Every time you log a new film, we&rsquo;ll POST a JSON
-            payload (the film, your rating, and your current Cinephilia Score) to the URL below.</p>
+          <p class="setcard__desc wh-head__text">Integrate CineBrats with automation platforms (like
+            <a href="https://www.make.com/" target="_blank" rel="noopener">Make</a> and
+            <a href="https://n8n.io/" target="_blank" rel="noopener">n8n</a>) or anything that accepts a
+            webhook. Every time you log a new film, we&rsquo;ll POST a JSON payload (the film, your rating,
+            and your current Cinephilia Score) to the URL below.</p>
           <form method="post" action="{% url 'account_settings' %}" id="webhooks-enabled-form" class="wh-head__toggle">
             {% csrf_token %}
             <input type="hidden" name="form" value="webhooks_enabled">
