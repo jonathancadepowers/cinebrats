@@ -660,16 +660,14 @@
           <div class="wh-item__top">
             <div class="wh-item__url">{{ wh.url }}</div>
             <div class="wh-item__actions">
-              <button type="button" class="wh-btn wh-btn--primary wh-copy" data-secret="{{ wh.secret }}">Copy secret</button>
-              <form method="post" action="{% url 'webhook_test' wh.pk %}">
-                {% csrf_token %}<button type="submit" class="wh-btn">Send test</button>
-              </form>
+              <button type="button" class="wh-btn" data-wh-test="{% url 'webhook_test' wh.pk %}">Send test</button>
               <form method="post" action="{% url 'webhook_toggle' wh.pk %}">
                 {% csrf_token %}<button type="submit" class="wh-btn">{% if wh.enabled %}Disable{% else %}Enable{% endif %}</button>
               </form>
               <form method="post" action="{% url 'webhook_delete' wh.pk %}">
                 {% csrf_token %}<button type="submit" class="wh-btn">Delete</button>
               </form>
+              <button type="button" class="wh-btn wh-btn--primary wh-copy" data-secret="{{ wh.secret }}">Copy secret</button>
             </div>
           </div>
           {% if wh.last_status %}
@@ -771,6 +769,42 @@
           ta.select(); try { document.execCommand('copy'); done(); } catch (e) {}
           document.body.removeChild(ta);
         }
+      });
+    });
+  })();
+</script>
+<script>
+  // Send a test ping without reloading — keeps the Integrations box open and
+  // shows the result as a toast (reuses the site .toast styles).
+  (function(){
+    var buttons = document.querySelectorAll('[data-wh-test]');
+    if (!buttons.length) return;
+    function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
+    var host;
+    function toast(text, ok){
+      if (!host){
+        host = document.createElement('div');
+        host.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>';
+        document.body.appendChild(host);
+      }
+      host.className = 'toast ' + (ok ? 'toast--ok' : 'toast--error');
+      host.querySelector('.toast__msg').textContent = text;
+      void host.offsetWidth; host.classList.add('is-on');
+      clearTimeout(host._t);
+      host._t = setTimeout(function(){ host.classList.remove('is-on'); }, ok ? 5600 : 9000);
+    }
+    buttons.forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var url = btn.getAttribute('data-wh-test'), label = btn.textContent;
+        btn.disabled = true; btn.textContent = 'Sending…';
+        fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrf() } })
+          .then(function(r){ return r.json().catch(function(){ return { ok: false, error: 'bad response' }; }); })
+          .then(function(j){
+            if (j.ok) toast('Test ping delivered (' + (j.status || '200') + ').', true);
+            else toast('Test ping failed: ' + (j.error || j.status || 'error') + '.', false);
+          })
+          .catch(function(){ toast('Test ping failed.', false); })
+          .finally(function(){ btn.disabled = false; btn.textContent = label; });
       });
     });
   })();

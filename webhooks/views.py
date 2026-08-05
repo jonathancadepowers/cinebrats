@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
@@ -44,6 +45,10 @@ def webhook_test(request, pk):
     not count against the webhook's failure streak."""
     wh = get_object_or_404(Webhook, pk=pk, user=request.user)
     ok, status, err = delivery.send_test(wh)
+    # AJAX (the /settings button): return JSON so the page doesn't reload and the
+    # Integrations box stays open. Non-JS fallback keeps the flash + redirect.
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        return JsonResponse({"ok": ok, "status": status, "error": err})
     if ok:
         messages.success(request, f"Test ping delivered ({status}).")
     else:

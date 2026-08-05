@@ -357,6 +357,16 @@ class TestWebhookViews:
         assert r.status_code == 302
         assert st.called
 
+    def test_send_test_ajax_returns_json_no_redirect(self, member, member_client):
+        wh = Webhook.objects.create(user=member, url="https://x.example/h")
+        with patch("webhooks.views.delivery.send_test", return_value=(True, "200", "")):
+            r = member_client.post(
+                reverse("webhook_test", args=[wh.pk]),
+                HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+            )
+        assert r.status_code == 200  # JSON, not a 302 redirect (no page reload)
+        assert r.json() == {"ok": True, "status": "200", "error": ""}
+
     def test_send_test_is_owner_scoped(self, member_client):
         other = Webhook.objects.create(user=UserFactory(), url="https://x.example/h")
         with patch("webhooks.views.delivery.send_test") as st:
