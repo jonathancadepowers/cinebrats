@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
+from . import delivery
 from .delivery import is_safe_url
 from .models import Webhook
 
@@ -32,6 +33,21 @@ def webhook_delete(request, pk):
     """Remove one of the current user's webhooks (owner-scoped)."""
     Webhook.objects.filter(pk=pk, user=request.user).delete()
     messages.success(request, "Webhook removed.")
+    return redirect("account_settings")
+
+
+@login_required
+@require_POST
+def webhook_test(request, pk):
+    """Send a one-off test ping to one of the user's webhooks and report the result
+    (owner-scoped). Runs synchronously so the user gets immediate pass/fail; does
+    not count against the webhook's failure streak."""
+    wh = get_object_or_404(Webhook, pk=pk, user=request.user)
+    ok, status, err = delivery.send_test(wh)
+    if ok:
+        messages.success(request, f"Test ping delivered ({status}).")
+    else:
+        messages.error(request, f"Test ping failed: {err or status}.")
     return redirect("account_settings")
 
 

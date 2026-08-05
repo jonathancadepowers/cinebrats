@@ -20,6 +20,7 @@ import socket
 import threading
 import urllib.error
 import urllib.request
+import uuid
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -84,6 +85,19 @@ def is_safe_url(url):
     return True
 
 
+def _user_block(user):
+    """The ``user`` object in every payload: profile_slug + the live Cinephilia
+    Score (no email — the identity rule). Computed at send time, so a film-logged
+    ping reflects the score *after* the new film."""
+    from scoring.scoring import user_score
+
+    score, _pct = user_score(user)
+    return {
+        "profile_slug": user.profile_slug,
+        "cinephilia_score": round(float(score), 2),
+    }
+
+
 def build_payload(user, film, rating):
     """The generic JSON body. No email (the identity rule) — ``profile_slug``
     identifies the user; ``rating`` is the [0,1] resonance score."""
@@ -100,7 +114,7 @@ def build_payload(user, film, rating):
     return {
         "event": "film_logged",
         "logged_at": timezone.now().isoformat(),
-        "user": {"profile_slug": user.profile_slug},
+        "user": _user_block(user),
         "film": {
             "tmdb_id": film.tmdb_id,
             "title": film.title,
@@ -109,6 +123,24 @@ def build_payload(user, film, rating):
             "rating": float(rating),
         },
         "collections": colls,
+    }
+
+
+def build_test_payload(user):
+    """A one-off ``test_ping`` body (with a sample film so the receiver can see the
+    ``film_logged`` shape). Distinct ``event`` so receivers don't treat it as real."""
+    return {
+        "event": "test_ping",
+        "sent_at": timezone.now().isoformat(),
+        "message": "This is a test ping from CineBrats.",
+        "user": _user_block(user),
+        "film": {
+            "tmdb_id": 680,
+            "title": "Pulp Fiction",
+            "year": 1994,
+            "director": "Quentin Tarantino",
+            "rating": 0.9,
+        },
     }
 
 
@@ -121,30 +153,43 @@ def _http_post(url, body, headers):
         return resp.status
 
 
+def _send(webhook, payload):
+    """Sign + POST ``payload`` to one webhook. Returns ``(ok, status, err)`` and
+    writes nothing — the shared core used by both ``deliver`` (which records status)
+    and ``send_test`` (which must not touch the real failure streak)."""
+    body = json.dumps(payload).encode()
+    if not is_safe_url(webhook.url):
+        return False, "blocked", "URL is not a public https endpoint"
+    sig = hmac.new(webhook.secret.encode(), body, hashlib.sha256).hexdigest()
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": _USER_AGENT,
+        "X-CineBrats-Event": payload.get("event", ""),
+        # A unique id per POST so receivers can dedupe idempotently.
+        "X-CineBrats-Delivery": uuid.uuid4().hex,
+        "X-CineBrats-Signature": f"sha256={sig}",
+    }
+    try:
+        code = _http_post(webhook.url, body, headers)
+        return (200 <= code < 300), str(code), ""
+    except urllib.error.HTTPError as exc:
+        return False, str(exc.code), f"HTTP {exc.code}"
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return False, "error", exc.__class__.__name__
+
+
+def send_test(webhook):
+    """Synchronously deliver a one-off ``test_ping`` to ``webhook`` and return
+    ``(ok, status, err)`` for immediate UI feedback. Deliberately does NOT record
+    status or touch the failure streak — a test must never auto-disable a webhook."""
+    return _send(webhook, build_test_payload(webhook.user))
+
+
 def deliver(webhook, payload):
     """POST ``payload`` to one webhook, recording its delivery status. Returns True
     on a 2xx. Never raises — a failure is recorded, and the streak auto-disables the
     webhook once it hits ``AUTO_DISABLE_AFTER``."""
-    body = json.dumps(payload).encode()
-    ok, status, err = False, "", ""
-    if not is_safe_url(webhook.url):
-        status, err = "blocked", "URL is not a public https endpoint"
-    else:
-        sig = hmac.new(webhook.secret.encode(), body, hashlib.sha256).hexdigest()
-        headers = {
-            "Content-Type": "application/json",
-            "User-Agent": _USER_AGENT,
-            "X-CineBrats-Event": payload.get("event", ""),
-            "X-CineBrats-Signature": f"sha256={sig}",
-        }
-        try:
-            code = _http_post(webhook.url, body, headers)
-            status, ok = str(code), 200 <= code < 300
-        except urllib.error.HTTPError as exc:
-            status, err = str(exc.code), f"HTTP {exc.code}"
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            status, err = "error", exc.__class__.__name__
-
+    ok, status, err = _send(webhook, payload)
     webhook.last_status = status
     webhook.last_error = err[:300]
     if ok:

@@ -59,7 +59,12 @@ from catalog.views import (
 from editorial.views import cast_vote as editorial_cast_vote
 from editorial.views import revoke_vote as editorial_revoke_vote
 from ops.views import FaqListView, apple_domain_association
-from webhooks.views import webhook_add, webhook_delete, webhook_toggle
+from webhooks.views import (
+    webhook_add,
+    webhook_delete,
+    webhook_test,
+    webhook_toggle,
+)
 
 # Throwaway border-style comparison pages (remove once a style is chosen).
 _border_demo = "border_demo/page.html"
@@ -160,6 +165,7 @@ urlpatterns = [
     path("settings/webhooks/add/", webhook_add, name="webhook_add"),
     path("settings/webhooks/<int:pk>/delete/", webhook_delete, name="webhook_delete"),
     path("settings/webhooks/<int:pk>/toggle/", webhook_toggle, name="webhook_toggle"),
+    path("settings/webhooks/<int:pk>/test/", webhook_test, name="webhook_test"),
     path(
         "settings/tracking/<slug:key>/",
         tracking_group_feed,

@@ -125,7 +125,10 @@
   .wh-btn:hover{border-color:var(--ink-2);color:var(--ink)}
   .wh-add{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
   .wh-add .set-input{flex:1 1 16rem;min-width:0}
-  .wh-off{margin:.6rem 0 1rem;font-size:.82rem;color:var(--ink-2)}
+  /* description + master toggle on one row (toggle to the right) */
+  .wh-head{display:flex;align-items:flex-start;gap:1.1rem;margin-bottom:1.1rem}
+  .wh-head__text{margin:0;flex:1 1 auto}
+  .wh-head__toggle{flex:0 0 auto;margin-top:.15rem}
   @media (max-width:640px){
     .wh-actions{display:block;text-align:left;padding-left:0;margin-top:.5rem}
     .wh-btn{margin-left:0;margin-right:.4rem}
@@ -619,7 +622,69 @@
       </div>
     </section>
 
-    {# ---- Nit Picky Stuff: instant-save toggles (Goals + Onboarding) ---- #}
+    {# ---- Integrations: outbound webhooks fired when you log a film ---- #}
+    <section class="setcard" id="webhooks">
+      <h2 class="setcard__h">
+        <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+        </svg>
+        Integrations
+      </h2>
+      <div class="setcard__body">
+        <div class="wh-head">
+          <p class="setcard__desc wh-head__text">Integrate CineBrats with automation platforms (like Make and
+            n8n) or anything that accepts a webhook. Every time you log a new film, we&rsquo;ll POST a JSON
+            payload (the film, your rating, and your current Cinephilia Score) to the URL below.</p>
+          <form method="post" action="{% url 'account_settings' %}" id="webhooks-enabled-form" class="wh-head__toggle">
+            {% csrf_token %}
+            <input type="hidden" name="form" value="webhooks_enabled">
+            <label class="set-toggle" data-tip="{% if user.webhooks_enabled %}Webhooks on &mdash; click to disable{% else %}Webhooks off &mdash; click to enable{% endif %}">
+              <input type="checkbox" name="webhooks_enabled" {% if user.webhooks_enabled %}checked{% endif %}
+                     onchange="document.getElementById('webhooks-enabled-form').submit()">
+              <span class="set-toggle__track"></span>
+            </label>
+          </form>
+        </div>
+        {% if webhooks %}
+        <table class="wh-list">
+          <tbody>
+            {% for wh in webhooks %}
+            <tr>
+              <td>
+                <div class="wh-url">{{ wh.url }}</div>
+                <div class="wh-meta">
+                  {% if wh.enabled %}Active{% else %}Disabled{% endif %}{% if wh.last_status %} &middot; last delivery: {{ wh.last_status }}{% endif %}{% if wh.last_delivered_at %} &middot; <time datetime="{{ wh.last_delivered_at|date:'c' }}" data-localtime="datetime">{{ wh.last_delivered_at|date:"M j, Y · g:i A" }}</time>{% endif %}
+                  <br>Signing secret: <code>{{ wh.secret }}</code>
+                </div>
+              </td>
+              <td class="wh-actions">
+                <form method="post" action="{% url 'webhook_test' wh.pk %}" style="display:inline">
+                  {% csrf_token %}<button type="submit" class="wh-btn">Send test</button>
+                </form>
+                <form method="post" action="{% url 'webhook_toggle' wh.pk %}" style="display:inline">
+                  {% csrf_token %}<button type="submit" class="wh-btn">{% if wh.enabled %}Disable{% else %}Enable{% endif %}</button>
+                </form>
+                <form method="post" action="{% url 'webhook_delete' wh.pk %}" style="display:inline">
+                  {% csrf_token %}<button type="submit" class="wh-btn">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% endif %}
+        <form method="post" action="{% url 'webhook_add' %}" class="wh-add">
+          {% csrf_token %}
+          <input type="url" name="url" class="set-input" required
+                 placeholder="https://hooks.zapier.com/hooks/catch/...">
+          <button type="submit" class="set-savebtn">Add webhook</button>
+        </form>
+      </div>
+    </section>
+
+    {# ---- Nit Picky Stuff: instant-save toggles (Goals + Onboarding) — kept bottom-most ---- #}
     <section class="setcard" id="nit-picky">
       <h2 class="setcard__h">
         <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -677,81 +742,6 @@
             </tr>
           </tbody>
         </table>
-      </div>
-    </section>
-
-    {# ---- Integrations: outbound webhooks fired when you log a film ---- #}
-    <section class="setcard" id="webhooks">
-      <h2 class="setcard__h">
-        <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-        </svg>
-        Integrations
-      </h2>
-      <div class="setcard__body">
-        <p class="setcard__desc">Ping an external URL every time you log a film &mdash; connect CineBrats
-          to Zapier, Make, n8n, or anything that accepts a webhook. We POST a JSON payload (the film and
-          your rating) to each URL below; verify it with the signing secret in the
-          <code>X-CineBrats-Signature</code> header.</p>
-        {# master switch — OFF by default; nothing fires until it's on #}
-        <table class="set-table">
-          <tbody>
-            <tr>
-              <td class="set-table__label">
-                <div class="set-table__name">Enable webhooks</div>
-                <div class="set-table__desc">Off by default. When off, CineBrats sends nothing &mdash;
-                  even if you have URLs configured below. Turn it on to start sending pings.</div>
-              </td>
-              <td class="set-table__control">
-                <form method="post" action="{% url 'account_settings' %}" id="webhooks-enabled-form">
-                  {% csrf_token %}
-                  <input type="hidden" name="form" value="webhooks_enabled">
-                  <label class="set-toggle">
-                    <input type="checkbox" name="webhooks_enabled" {% if user.webhooks_enabled %}checked{% endif %}
-                           onchange="document.getElementById('webhooks-enabled-form').submit()">
-                    <span class="set-toggle__track"></span>
-                  </label>
-                </form>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        {% if not user.webhooks_enabled %}
-        <p class="wh-off">Webhooks are currently <strong>off</strong> &mdash; add URLs now if you like; nothing sends until you switch it on above.</p>
-        {% endif %}
-        {% if webhooks %}
-        <table class="wh-list">
-          <tbody>
-            {% for wh in webhooks %}
-            <tr>
-              <td>
-                <div class="wh-url">{{ wh.url }}</div>
-                <div class="wh-meta">
-                  {% if wh.enabled %}Active{% else %}Disabled{% endif %}{% if wh.last_status %} &middot; last delivery: {{ wh.last_status }}{% endif %}{% if wh.last_delivered_at %} &middot; <time datetime="{{ wh.last_delivered_at|date:'c' }}" data-localtime="datetime">{{ wh.last_delivered_at|date:"M j, Y · g:i A" }}</time>{% endif %}
-                  <br>Signing secret: <code>{{ wh.secret }}</code>
-                </div>
-              </td>
-              <td class="wh-actions">
-                <form method="post" action="{% url 'webhook_toggle' wh.pk %}" style="display:inline">
-                  {% csrf_token %}<button type="submit" class="wh-btn">{% if wh.enabled %}Disable{% else %}Enable{% endif %}</button>
-                </form>
-                <form method="post" action="{% url 'webhook_delete' wh.pk %}" style="display:inline">
-                  {% csrf_token %}<button type="submit" class="wh-btn">Delete</button>
-                </form>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        {% endif %}
-        <form method="post" action="{% url 'webhook_add' %}" class="wh-add">
-          {% csrf_token %}
-          <input type="url" name="url" class="set-input" required
-                 placeholder="https://hooks.zapier.com/hooks/catch/...">
-          <button type="submit" class="set-savebtn">Add webhook</button>
-        </form>
       </div>
     </section>
 

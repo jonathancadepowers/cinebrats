@@ -4,6 +4,7 @@ chokepoint is patched and the suite blocks sockets."""
 
 import hashlib
 import hmac
+import json
 import urllib.error
 from unittest.mock import patch
 
@@ -104,7 +105,10 @@ class TestBuildPayload:
         assert p["film"]["rating"] == 0.75
         assert p["film"]["tmdb_id"] == f.tmdb_id
         assert p["film"]["director"] == "Andrei Tarkovsky"
-        assert p["user"] == {"profile_slug": u.profile_slug}  # slug only, no email
+        # user block: slug + live Cinephilia Score, and NO email (identity rule)
+        assert set(p["user"]) == {"profile_slug", "cinephilia_score"}
+        assert p["user"]["profile_slug"] == u.profile_slug
+        assert isinstance(p["user"]["cinephilia_score"], float)
         assert {"name": "Science Fiction", "slug": col.slug} in p["collections"]
 
 
@@ -140,7 +144,7 @@ class TestDeliver:
         assert not post.called  # never attempted the request
         assert wh.failure_count == 1
 
-    def test_signature_is_hmac_of_body(self):
+    def test_signature_and_delivery_id_headers(self):
         wh = self._wh()
         captured = {}
 
@@ -161,6 +165,24 @@ class TestDeliver:
         assert captured["headers"]["X-CineBrats-Signature"] == expected
         assert captured["headers"]["X-CineBrats-Event"] == "film_logged"
         assert captured["headers"]["Content-Type"] == "application/json"
+        # a unique per-POST delivery id for receiver-side idempotency
+        assert len(captured["headers"]["X-CineBrats-Delivery"]) == 32
+
+    def test_delivery_ids_are_unique_per_post(self):
+        wh = self._wh()
+        seen = []
+
+        def fake_post(url, body, headers):
+            seen.append(headers["X-CineBrats-Delivery"])
+            return 200
+
+        with (
+            patch("webhooks.delivery.is_safe_url", return_value=True),
+            patch("webhooks.delivery._http_post", side_effect=fake_post),
+        ):
+            delivery.deliver(wh, {"event": "film_logged"})
+            delivery.deliver(wh, {"event": "film_logged"})
+        assert seen[0] != seen[1]
 
     def test_http_error_records_code(self):
         wh = self._wh()
@@ -188,6 +210,46 @@ class TestDeliver:
         wh.refresh_from_db()
         assert wh.failure_count == Webhook.AUTO_DISABLE_AFTER
         assert wh.enabled is False
+
+
+@pytest.mark.django_db
+class TestSendTest:
+    def test_sends_test_ping_and_returns_result(self):
+        wh = Webhook.objects.create(user=UserFactory(), url="https://example.com/h")
+        captured = {}
+
+        def fake_post(url, body, headers):
+            captured["payload"] = json.loads(body)
+            return 200
+
+        with (
+            patch("webhooks.delivery.is_safe_url", return_value=True),
+            patch("webhooks.delivery._http_post", side_effect=fake_post),
+        ):
+            ok, status, _ = delivery.send_test(wh)
+        assert (ok, status) == (True, "200")
+        assert captured["payload"]["event"] == "test_ping"
+
+    def test_does_not_touch_failure_streak_or_status(self):
+        # a test must never record status or auto-disable, even on failure
+        wh = Webhook.objects.create(
+            user=UserFactory(),
+            url="https://example.com/h",
+            failure_count=3,
+            last_status="200",
+        )
+        with (
+            patch("webhooks.delivery.is_safe_url", return_value=True),
+            patch(
+                "webhooks.delivery._http_post",
+                side_effect=urllib.error.URLError("down"),
+            ),
+        ):
+            ok, _, _ = delivery.send_test(wh)
+        assert ok is False
+        wh.refresh_from_db()
+        assert wh.failure_count == 3  # unchanged — no DB write from a test
+        assert wh.last_status == "200"
 
 
 @pytest.mark.django_db
@@ -286,12 +348,29 @@ class TestWebhookViews:
         assert wh.enabled is True
         assert wh.failure_count == 0  # re-enabling resets the failure streak
 
+    def test_send_test_view_reports_result(self, member, member_client):
+        wh = Webhook.objects.create(user=member, url="https://x.example/h")
+        with patch(
+            "webhooks.views.delivery.send_test", return_value=(True, "200", "")
+        ) as st:
+            r = member_client.post(reverse("webhook_test", args=[wh.pk]))
+        assert r.status_code == 302
+        assert st.called
+
+    def test_send_test_is_owner_scoped(self, member_client):
+        other = Webhook.objects.create(user=UserFactory(), url="https://x.example/h")
+        with patch("webhooks.views.delivery.send_test") as st:
+            r = member_client.post(reverse("webhook_test", args=[other.pk]))
+        assert r.status_code == 404
+        assert not st.called  # never sends to someone else's webhook
+
     def test_settings_page_shows_integrations_card(self, member, member_client):
         Webhook.objects.create(user=member, url="https://shown.example/hook")
         body = member_client.get(reverse("account_settings")).content.decode()
         assert "Integrations" in body
         assert "https://shown.example/hook" in body
-        assert "Enable webhooks" in body  # the master switch is rendered
+        assert 'id="webhooks-enabled-form"' in body  # the master toggle is rendered
+        assert "current Cinephilia Score" in body  # the new description copy
 
     def test_master_toggle_enables_and_disables(self, member, member_client):
         assert member.webhooks_enabled is False  # default off
