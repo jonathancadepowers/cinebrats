@@ -113,25 +113,30 @@
   select.set-input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23888'%3E%3Cpath d='M4.5 6l3.5 3.5L11.5 6z'/%3E%3C/svg%3E");
     background-repeat:no-repeat;background-position:right .7rem center;background-size:14px;padding-right:2rem}
   /* Integrations: outbound webhooks */
-  .wh-list{width:100%;border-collapse:collapse;margin-bottom:1.1rem}
-  .wh-list td{padding:.9rem 0;vertical-align:top;border-top:1px solid var(--faint)}
-  .wh-list tr:first-child td{border-top:0;padding-top:0}
-  .wh-url{font-size:.9rem;font-weight:600;color:var(--ink);word-break:break-all}
-  .wh-meta{margin-top:.3rem;font-size:.8rem;color:var(--ink-2);line-height:1.55}
-  .wh-meta code{font-family:var(--mono);font-size:.72rem;word-break:break-all}
-  .wh-actions{text-align:right;white-space:nowrap;width:1%;padding-left:1rem}
+  /* each configured webhook, in its own subtly shaded/bordered box */
+  .wh-item{border:1px solid var(--faint);border-radius:10px;background:var(--canvas);
+    padding:.9rem 1rem;margin-bottom:.8rem}
+  .wh-item__top{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+  .wh-item__url{font-size:.92rem;font-weight:600;color:var(--ink);word-break:break-all;min-width:0}
+  .wh-item__actions{flex:0 0 auto;display:flex;gap:.4rem}
+  .wh-meta{margin:.75rem 0 0;display:grid;grid-template-columns:auto 1fr;gap:.35rem .9rem}
+  .wh-meta dt{margin:0;font-family:var(--mono);font-size:.62rem;letter-spacing:.09em;
+    text-transform:uppercase;color:var(--ink-2);padding-top:.2rem}
+  .wh-meta dd{margin:0;font-size:.84rem;color:var(--ink)}
+  .wh-secret{display:flex;align-items:center;gap:.55rem}
+  .wh-secret__mask{font-family:var(--mono);letter-spacing:.12em;color:var(--ink-2);user-select:none}
   .wh-btn{background:none;border:1px solid var(--faint);border-radius:6px;font-family:var(--sans);
-    font-size:.78rem;color:var(--ink-2);padding:.35rem .7rem;cursor:pointer;margin-left:.4rem}
+    font-size:.78rem;color:var(--ink-2);padding:.35rem .7rem;cursor:pointer}
   .wh-btn:hover{border-color:var(--ink-2);color:var(--ink)}
-  .wh-add{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+  .wh-add{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.2rem}
   .wh-add .set-input{flex:1 1 16rem;min-width:0}
   /* description + master toggle on one row (toggle to the right) */
   .wh-head{display:flex;align-items:flex-start;gap:1.1rem;margin-bottom:1.1rem}
   .wh-head__text{margin:0;flex:1 1 auto}
   .wh-head__toggle{flex:0 0 auto;margin-top:.15rem}
   @media (max-width:640px){
-    .wh-actions{display:block;text-align:left;padding-left:0;margin-top:.5rem}
-    .wh-btn{margin-left:0;margin-right:.4rem}
+    .wh-item__top{flex-direction:column;gap:.6rem}
+    .wh-item__actions{flex-wrap:wrap}
     .wh-add .set-input{flex:1 1 100%;font-size:16px}
   }
 
@@ -644,39 +649,40 @@
             <input type="hidden" name="form" value="webhooks_enabled">
             <label class="set-toggle" data-tip="{% if user.webhooks_enabled %}Webhooks on &mdash; click to disable{% else %}Webhooks off &mdash; click to enable{% endif %}">
               <input type="checkbox" name="webhooks_enabled" {% if user.webhooks_enabled %}checked{% endif %}
-                     onchange="var c=document.getElementById('webhooks');if(c)c.classList.remove('is-open');this.form.submit()">
+                     onchange="if(location.hash)history.replaceState(null,'',location.pathname+location.search);this.form.submit()">
               <span class="set-toggle__track"></span>
             </label>
           </form>
         </div>
-        {% if webhooks %}
-        <table class="wh-list">
-          <tbody>
-            {% for wh in webhooks %}
-            <tr>
-              <td>
-                <div class="wh-url">{{ wh.url }}</div>
-                <div class="wh-meta">
-                  {% if wh.enabled %}Active{% else %}Disabled{% endif %}{% if wh.last_status %} &middot; last delivery: {{ wh.last_status }}{% endif %}{% if wh.last_delivered_at %} &middot; <time datetime="{{ wh.last_delivered_at|date:'c' }}" data-localtime="datetime">{{ wh.last_delivered_at|date:"M j, Y · g:i A" }}</time>{% endif %}
-                  <br>Signing secret: <code>{{ wh.secret }}</code>
-                </div>
-              </td>
-              <td class="wh-actions">
-                <form method="post" action="{% url 'webhook_test' wh.pk %}" style="display:inline">
-                  {% csrf_token %}<button type="submit" class="wh-btn">Send test</button>
-                </form>
-                <form method="post" action="{% url 'webhook_toggle' wh.pk %}" style="display:inline">
-                  {% csrf_token %}<button type="submit" class="wh-btn">{% if wh.enabled %}Disable{% else %}Enable{% endif %}</button>
-                </form>
-                <form method="post" action="{% url 'webhook_delete' wh.pk %}" style="display:inline">
-                  {% csrf_token %}<button type="submit" class="wh-btn">Delete</button>
-                </form>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        {% endif %}
+        {% for wh in webhooks %}
+        <div class="wh-item">
+          <div class="wh-item__top">
+            <div class="wh-item__url">{{ wh.url }}</div>
+            <div class="wh-item__actions">
+              <form method="post" action="{% url 'webhook_test' wh.pk %}">
+                {% csrf_token %}<button type="submit" class="wh-btn">Send test</button>
+              </form>
+              <form method="post" action="{% url 'webhook_toggle' wh.pk %}">
+                {% csrf_token %}<button type="submit" class="wh-btn">{% if wh.enabled %}Disable{% else %}Enable{% endif %}</button>
+              </form>
+              <form method="post" action="{% url 'webhook_delete' wh.pk %}">
+                {% csrf_token %}<button type="submit" class="wh-btn">Delete</button>
+              </form>
+            </div>
+          </div>
+          <dl class="wh-meta">
+            <dt>Status</dt>
+            <dd>{% if wh.enabled %}Active{% else %}Disabled{% endif %}{% if wh.last_status %} &middot; last delivery {{ wh.last_status }}{% endif %}{% if wh.last_delivered_at %} &middot; <time datetime="{{ wh.last_delivered_at|date:'c' }}" data-localtime="datetime">{{ wh.last_delivered_at|date:"M j, Y · g:i A" }}</time>{% endif %}</dd>
+            <dt>Signing secret</dt>
+            <dd>
+              <span class="wh-secret">
+                <span class="wh-secret__mask" aria-hidden="true">••••••••••••••••••••••••</span>
+                <button type="button" class="wh-btn wh-copy" data-secret="{{ wh.secret }}">Copy</button>
+              </span>
+            </dd>
+          </dl>
+        </div>
+        {% endfor %}
         <form method="post" action="{% url 'webhook_add' %}" class="wh-add">
           {% csrf_token %}
           <input type="url" name="url" class="set-input" required
@@ -752,6 +758,26 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+  // Copy a webhook's signing secret to the clipboard (the value is never shown).
+  (function(){
+    document.querySelectorAll('.wh-copy').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var secret = btn.getAttribute('data-secret') || '';
+        function done(){ var t = btn.textContent; btn.textContent = 'Copied!';
+          setTimeout(function(){ btn.textContent = t; }, 1500); }
+        if (navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(secret).then(done).catch(function(){});
+        } else {
+          var ta = document.createElement('textarea'); ta.value = secret;
+          ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta);
+          ta.select(); try { document.execCommand('copy'); done(); } catch (e) {}
+          document.body.removeChild(ta);
+        }
+      });
+    });
+  })();
+</script>
 <script>
   (function(){
     var input = document.querySelector('[data-header-input]');

@@ -372,6 +372,16 @@ class TestWebhookViews:
         assert 'id="webhooks-enabled-form"' in body  # the master toggle is rendered
         assert "current Cinephilia Score" in body  # the new description copy
 
+    def test_secret_is_not_displayed_but_is_copyable(self, member, member_client):
+        wh = Webhook.objects.create(user=member, url="https://x.example/hook")
+        body = member_client.get(reverse("account_settings")).content.decode()
+        # the secret is never rendered as visible text — only as a masked field...
+        assert f"Signing secret: <code>{wh.secret}</code>" not in body
+        assert "wh-secret__mask" in body
+        # ...and it's available to the copy button via a data attribute
+        assert f'data-secret="{wh.secret}"' in body
+        assert "wh-copy" in body
+
     def test_master_toggle_enables_and_disables(self, member, member_client):
         assert member.webhooks_enabled is False  # default off
         member_client.post(
