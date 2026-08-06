@@ -1,6 +1,6 @@
 {% comment %}Shared styles + controller for the passwordless email sign-in button (partials/_email_signin.html). Include ONCE per page (base.html anon block covers the modal + logger + canon; home.html includes it directly). Delegated listeners, so any number of _email_signin instances on one page all work.{% endcomment %}
 <style>
-  .sgn__btn--email{background:var(--panel,#f4f3f1);color:var(--ink,#1a1712)}
+  .sgn__btn--email{background:rgba(26,23,18,.03);color:var(--ink,#1a1712)}
   .emlsi{display:flex;flex-direction:column;gap:.55rem}
   .emlsi__nb{font-weight:500;color:var(--ink-2,#6b665c);font-size:.86em}
   .emlsi__panel{display:flex;flex-direction:column;gap:.55rem;padding:.75rem;border-radius:10px;
@@ -89,7 +89,7 @@
       .then(function(j){
         if (j && j.ok){
           form.style.display = 'none';
-          show('Check your inbox ✉ — we sent a sign-in link to ' + email + '. It expires in an hour.', true);
+          show('Check your inbox at ' + email + '.', true);
           if (window.cbTrack) cbTrack('email_link_requested');
         } else {
           send.disabled = false;

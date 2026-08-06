@@ -52,13 +52,16 @@
   .sgn__progress[hidden]{display:none}
   .sgn__progress b{color:var(--goal,#1c6e62)}
   .sgn__cta{display:flex;flex-direction:column;gap:.6rem}
+  /* One uniform, understated treatment for all three providers — a light panel
+     tint with a subtle border and dark text (Google/Apple brand fills stay in
+     the icons). Matches the home hero's .btn set. */
   .sgn__btn{display:flex;align-items:center;justify-content:center;gap:.6rem;text-decoration:none;
     font-family:var(--sans,system-ui);font-size:.98rem;font-weight:600;padding:.72rem 1rem;border-radius:10px;
-    border:1px solid var(--ink,#1a1712);transition:transform .1s,box-shadow .15s}
+    border:1px solid var(--faint,#dcd9d2);background:rgba(26,23,18,.03);color:var(--ink,#1a1712);
+    transition:background .2s,border-color .2s,transform .1s}
   .sgn__btn svg{width:20px;height:20px;flex:0 0 auto}
-  .sgn__btn--google{background:#fff;color:#1a1712}
-  .sgn__btn--apple{background:#000;color:#fff;border-color:#000}
-  .sgn__btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,0,0,.18)}
+  .sgn__btn--google,.sgn__btn--apple{background:rgba(26,23,18,.03);color:var(--ink,#1a1712)}
+  .sgn__btn:hover{background:rgba(26,23,18,.06);border-color:var(--ink-2,#6b665c);transform:translateY(-1px)}
   .sgn__legal{margin:.9rem 0 0;font-size:.76rem;color:var(--ink-2,#6b665c);text-align:center}
   .sgn__legal a{color:var(--ink-2,#6b665c);text-decoration:underline;text-underline-offset:2px}
   @media (max-width:640px){.sgn{padding:.6rem}.sgn__card{padding:1.6rem 1.2rem 1.3rem}.sgn__title{font-size:1.32rem}
