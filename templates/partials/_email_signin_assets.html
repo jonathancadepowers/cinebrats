@@ -1,0 +1,102 @@
+{% comment %}Shared styles + controller for the passwordless email sign-in button (partials/_email_signin.html). Include ONCE per page (base.html anon block covers the modal + logger + canon; home.html includes it directly). Delegated listeners, so any number of _email_signin instances on one page all work.{% endcomment %}
+<style>
+  .sgn__btn--email{background:var(--panel,#f4f3f1);color:var(--ink,#1a1712)}
+  .emlsi{display:flex;flex-direction:column;gap:.55rem}
+  .emlsi__nb{font-weight:500;color:var(--ink-2,#6b665c);font-size:.86em}
+  .emlsi__panel{display:flex;flex-direction:column;gap:.55rem;padding:.75rem;border-radius:10px;
+    border:1px solid var(--faint,#dcd9d2);background:rgba(26,23,18,.03)}
+  .emlsi__panel[hidden]{display:none}
+  .emlsi__hint{margin:0;font-size:.82rem;line-height:1.45;color:var(--ink-2,#6b665c)}
+  .emlsi__form{display:flex;gap:.5rem}
+  .emlsi__input{flex:1 1 auto;min-width:0;padding:.62rem .7rem;border-radius:8px;
+    border:1px solid var(--ink,#1a1712);background:#fff;color:var(--ink,#1a1712);
+    font-family:var(--sans,system-ui);font-size:.95rem}
+  .emlsi__send{flex:0 0 auto;white-space:nowrap;padding:.62rem .9rem;border-radius:8px;cursor:pointer;
+    border:1px solid var(--accent,#9e1b1b);background:var(--accent,#9e1b1b);color:#fff;
+    font-family:var(--sans,system-ui);font-weight:600;font-size:.9rem}
+  .emlsi__send:disabled{opacity:.6;cursor:default}
+  .emlsi__msg{margin:0;font-size:.85rem;line-height:1.45}
+  .emlsi__msg[hidden]{display:none}
+  .emlsi__msg.is-ok{color:var(--goal,#1c6e62)}
+  .emlsi__msg.is-err{color:var(--accent,#9e1b1b)}
+  @media (max-width:640px){.emlsi__form{flex-direction:column}.emlsi__input,.emlsi__send{font-size:16px}}
+</style>
+<script>
+(function(){
+  function csrf(form){
+    var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/);
+    if (m) return m[1];
+    var i = form.querySelector('input[name=csrfmiddlewaretoken]');
+    return i ? i.value : '';
+  }
+  function read(key, dflt){
+    try { var v = JSON.parse(localStorage.getItem(key)); return (v === null || v === undefined) ? dflt : v; }
+    catch (e) { return dflt; }
+  }
+  // Reveal / hide the email field.
+  document.addEventListener('click', function(e){
+    var open = e.target.closest && e.target.closest('[data-emlsi-open]');
+    if (!open) return;
+    e.preventDefault();
+    var wrap = open.closest('[data-emlsi]');
+    var panel = wrap.querySelector('.emlsi__panel');
+    if (panel.hasAttribute('hidden')){
+      panel.removeAttribute('hidden');
+      open.setAttribute('aria-expanded', 'true');
+      var inp = panel.querySelector('.emlsi__input');
+      if (inp) inp.focus();
+    } else {
+      panel.setAttribute('hidden', '');
+      open.setAttribute('aria-expanded', 'false');
+    }
+    if (window.cbTrack) cbTrack('signup_click', { provider: 'email', placement: open.getAttribute('data-signup-loc') || 'signin' });
+  });
+  // Submit → request the link (AJAX; the <form> still works with JS off).
+  document.addEventListener('submit', function(e){
+    var form = e.target.closest && e.target.closest('.emlsi__form');
+    if (!form) return;
+    e.preventDefault();
+    var wrap = form.closest('[data-emlsi]');
+    var msg = wrap.querySelector('.emlsi__msg');
+    var send = form.querySelector('.emlsi__send');
+    var input = form.querySelector('.emlsi__input');
+    var email = (input && input.value || '').trim();
+    if (!email) { if (input) input.focus(); return; }
+    // On the pairing-results surface, run its stash first so the recommended
+    // Collections + taste answers are in localStorage before we read them.
+    if (wrap.hasAttribute('data-emlsi-paired') && window.__cbStashPaired){
+      try { window.__cbStashPaired(); } catch (err) {}
+    }
+    var paired = wrap.hasAttribute('data-emlsi-paired');
+    try { paired = paired || localStorage.getItem('cb_pair_welcome') === '1'; } catch (err) {}
+    var nextEl = form.querySelector('input[name=next]');
+    var body = {
+      email: email,
+      next: (nextEl && nextEl.value) || '/canon/',
+      films: read('cb_guest_films', {}),
+      goals: read('cb_guest_goals', []),
+      answers: read('cb_l2_answers', null),
+      paired: paired
+    };
+    function show(text, ok){ if (!msg) return; msg.textContent = text; msg.className = 'emlsi__msg ' + (ok ? 'is-ok' : 'is-err'); msg.hidden = false; }
+    send.disabled = true;
+    fetch(form.action, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf(form) },
+      body: JSON.stringify(body)
+    })
+      .then(function(r){ return r.json().catch(function(){ return {}; }); })
+      .then(function(j){
+        if (j && j.ok){
+          form.style.display = 'none';
+          show('Check your inbox ✉ — we sent a sign-in link to ' + email + '. It expires in an hour.', true);
+          if (window.cbTrack) cbTrack('email_link_requested');
+        } else {
+          send.disabled = false;
+          show((j && j.error) || 'Something went wrong — please try again.', false);
+        }
+      })
+      .catch(function(){ send.disabled = false; show('Network hiccup — please try again.', false); });
+  });
+})();
+</script>

@@ -21,6 +21,7 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView, TemplateView
 
+from accounts.magiclink import magic_link_request, magic_link_verify
 from accounts.views import (
     MemberHomeView,
     ProfileView,
@@ -178,6 +179,15 @@ urlpatterns = [
     # staff-only admin console (its own Bootstrap UI); Django's built-in admin
     # moved to /django-admin/ so this can live at /admin/.
     path("admin/", include("siteadmin.urls")),
+    # Passwordless email sign-in (magic links) — must precede the allauth include
+    # so these specific paths win. Under /accounts/ so they're already public
+    # (ops.middleware PUBLIC_PREFIXES) and exempt from the returning-member bounce.
+    path("accounts/email/", magic_link_request, name="magic_link_request"),
+    path(
+        "accounts/email/verify/<str:token>/",
+        magic_link_verify,
+        name="magic_link_verify",
+    ),
     path("accounts/", include("allauth.urls")),
     path("django-admin/", admin.site.urls),
     # Shareable score card (OG:image). Two segments, so it wins over the

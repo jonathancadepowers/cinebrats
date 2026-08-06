@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check your inbox · CineBrats</title>
+  <style>
+    body{margin:0;background:#ecebe8;color:#1a1712;font-family:Archivo,system-ui,Arial,sans-serif;
+      display:flex;min-height:100vh;align-items:center;justify-content:center;padding:1.2rem}
+    .box{width:min(29rem,100%);background:#f4f3f1;border:1px solid #dcd9d2;border-radius:16px;
+      padding:2rem 1.8rem;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.14)}
+    .tag{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:.6rem;letter-spacing:.18em;
+      text-transform:uppercase;color:#ecebe8;background:#9e1b1b;padding:.3rem .55rem;border-radius:3px}
+    h1{font-family:Fraunces,Georgia,serif;font-weight:500;font-size:1.5rem;margin:1rem 0 .5rem}
+    p{color:#6b665c;font-size:.98rem;line-height:1.55;margin:0 0 .6rem}
+    b{color:#1a1712}
+    .err{color:#9e1b1b}
+    a{color:#1a1712}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <span class="tag">CineBrats</span>
+    {% if error %}
+      <h1>Hmm — that didn't work.</h1>
+      <p class="err">{{ error }}</p>
+      <p><a href="/logger/">Go back</a></p>
+    {% else %}
+      <h1>Check your inbox ✉️</h1>
+      <p>We sent a one-time sign-in link{% if email %} to <b>{{ email }}</b>{% endif %}. Click it and you're in — no password needed.</p>
+      <p>The link expires in an hour. You can close this tab.</p>
+    {% endif %}
+  </div>
+</body>
+</html>

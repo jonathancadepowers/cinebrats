@@ -416,6 +416,7 @@
           Continue with Apple
         </a>
       </div>
+      {% include 'partials/_email_signin.html' with btn_class="sgn__btn sgn__btn--email" loc="logger-results" next_url="/canon/" paired=True %}
     </div>
     <div class="l2-stage l2-stage--error">
       <h2 class="l2-modal__title">Hmm — that didn't work.</h2>
@@ -905,24 +906,29 @@
   });
   Array.prototype.forEach.call(card.querySelectorAll('[data-l2-pair]'), function(b){ b.addEventListener('click', runPair); });
   if (rerunBtn) rerunBtn.addEventListener('click', function(){ stage('questions'); });
-  // Sign-up from the results modal: stash the recommended Collections as guest goals
-  // (imported on landing) + flag the pairing-welcome flow, THEN let the OAuth link go.
+  // Stash the recommended Collections as guest goals (imported on landing) + the
+  // taste answers + the pairing-welcome flag. Shared by the OAuth links AND the
+  // email sign-in button (window.__cbStashPaired, read by _email_signin_assets).
+  window.__cbStashPaired = function(){
+    try {
+      var s = saved();
+      if (s && s.picks){
+        var ids = s.picks.map(function(p){ return String(p.id); })
+                        .filter(function(x){ return x && x !== 'undefined' && x !== 'null'; });
+        var have = JSON.parse(localStorage.getItem('cb_guest_goals') || '[]');
+        var merged = ids.concat(have).filter(function(v, i, a){ return a.indexOf(v) === i; });
+        localStorage.setItem('cb_guest_goals', JSON.stringify(merged));
+      }
+      if (s && s.answers) localStorage.setItem('cb_l2_answers', JSON.stringify(s.answers));
+      localStorage.setItem('cb_pair_welcome', '1');
+    } catch (e) {}
+  };
+  // Sign-up from the results modal: stash, THEN let the OAuth link navigate.
   Array.prototype.forEach.call(card.querySelectorAll('[data-l2-signup]'), function(b){
     b.addEventListener('click', function(){
       // clicked "Continue with Google/Apple" from the recommendations modal
       if (window.cbTrack) cbTrack(b.getAttribute('data-signup') === 'apple' ? 'signup_apple' : 'signup_google');
-      try {
-        var s = saved();
-        if (s && s.picks){
-          var ids = s.picks.map(function(p){ return String(p.id); })
-                          .filter(function(x){ return x && x !== 'undefined' && x !== 'null'; });
-          var have = JSON.parse(localStorage.getItem('cb_guest_goals') || '[]');
-          var merged = ids.concat(have).filter(function(v, i, a){ return a.indexOf(v) === i; });
-          localStorage.setItem('cb_guest_goals', JSON.stringify(merged));
-        }
-        if (s && s.answers) localStorage.setItem('cb_l2_answers', JSON.stringify(s.answers));
-        localStorage.setItem('cb_pair_welcome', '1');
-      } catch (e) {}
+      window.__cbStashPaired();
       // do NOT preventDefault — the anchor navigates to the OAuth provider
     });
   });

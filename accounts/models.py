@@ -1,4 +1,7 @@
+import hashlib
 import random
+import secrets
+from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -8,7 +11,7 @@ from django.core.validators import (
     MinValueValidator,
     RegexValidator,
 )
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.text import slugify
 from django_countries.fields import CountryField
@@ -461,3 +464,76 @@ class ProfileAnswer(models.Model):
 
     def __str__(self):
         return f"{self.user} — {self.question}"
+
+
+class MagicLinkToken(models.Model):
+    """A single-use, one-hour passwordless sign-in link.
+
+    The raw token is emailed to the user and is **never stored** — only its
+    SHA-256 hash lives in the DB, so a database leak can't be replayed into a
+    live link. The row also carries the guest's locally-rated films/goals/taste
+    answers (captured at request time) so the sign-in works even when the link
+    is opened in a *different* browser than the one they rated in — the payload
+    is applied server-side on verify, then re-applied idempotently by the usual
+    client-side flush if it happens to be the same browser.
+
+    No password is ever collected; clicking a valid link creates the account (if
+    new) and logs the user in. Identity stays the surrogate ``User.id`` — email
+    is only the match key / login label (see CLAUDE.md).
+    """
+
+    TTL = timedelta(hours=1)
+
+    email = models.EmailField()
+    token_hash = models.CharField(max_length=64, unique=True)
+    # Where to land after sign-in — validated to a same-host relative path at
+    # issue time (open-redirect guard). Defaults to the canon browse page.
+    next_url = models.CharField(max_length=255, default="/canon/")
+    # {films: {film_id: rating}, goals: [collection_id], paired: bool, answers: {}}
+    guest_payload = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["email", "created_at"])]
+
+    def __str__(self):
+        state = "used" if self.used_at else ("expired" if self.is_expired else "active")
+        return f"magic link · {self.email} · {state}"
+
+    @staticmethod
+    def _hash(raw):
+        return hashlib.sha256((raw or "").encode()).hexdigest()
+
+    @property
+    def is_expired(self):
+        return timezone.now() >= self.created_at + self.TTL
+
+    @classmethod
+    def issue(cls, email, *, next_url="/canon/", guest_payload=None):
+        """Mint a token for ``email``. Returns ``(instance, raw_token)`` — the raw
+        token goes only into the emailed link; the DB keeps just its hash."""
+        raw = secrets.token_urlsafe(32)
+        obj = cls.objects.create(
+            email=(email or "").strip().lower(),
+            token_hash=cls._hash(raw),
+            next_url=next_url or "/canon/",
+            guest_payload=guest_payload or {},
+        )
+        return obj, raw
+
+    @classmethod
+    def consume(cls, raw):
+        """Atomically validate + burn a token. Returns the row on success, else
+        ``None`` (unknown / already used / expired). Row-locked so a double click
+        can't sign in twice off one link."""
+        if not raw:
+            return None
+        h = cls._hash(raw)
+        with transaction.atomic():
+            obj = cls.objects.select_for_update().filter(token_hash=h).first()
+            if obj is None or obj.used_at is not None or obj.is_expired:
+                return None
+            obj.used_at = timezone.now()
+            obj.save(update_fields=["used_at"])
+            return obj

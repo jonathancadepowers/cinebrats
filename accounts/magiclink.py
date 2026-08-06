@@ -1,0 +1,261 @@
+"""Passwordless email sign-in (magic links).
+
+The third sign-in option alongside Google/Apple: a member (new or returning)
+enters their email, we mail them a one-time link that expires in an hour, and
+clicking it signs them in — no password is ever collected or stored.
+
+Two views:
+
+* ``magic_link_request`` (POST) — validate the email, throttle abuse, capture the
+  guest's locally-rated films/goals (so they survive being opened in another
+  browser), mint a token, and email the link. Never reveals whether an account
+  exists (an unknown email just creates the account when the link is clicked).
+* ``magic_link_verify`` (GET) — burn the token (single-use), create the account
+  if new, log in, apply the carried guest data, and land on ``/canon/``.
+
+Both live under the already-public ``/accounts/`` prefix (see ``ops.middleware``),
+so anonymous visitors can reach them.
+"""
+
+import contextlib
+import json
+import logging
+
+from django.conf import settings
+from django.contrib.auth import get_user_model, login
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.core.mail import EmailMultiAlternatives
+from django.core.validators import validate_email
+from django.http import JsonResponse
+from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_http_methods, require_POST
+
+from accounts.models import MagicLinkToken
+
+log = logging.getLogger(__name__)
+
+# Abuse backstops (magic mail is free to trigger, so cap it): per-email and
+# per-IP request budgets over a rolling hour. Generous enough for real typo
+# retries, tight enough that a link can't be weaponized to flood an inbox.
+MAX_PER_EMAIL_PER_HOUR = 5
+MAX_PER_IP_PER_HOUR = 20
+# Bound the carried guest payload so a crafted request can't bloat the row; the
+# importer re-validates every id anyway, so anything junk is simply dropped there.
+MAX_GUEST_FILMS = 200
+MAX_GUEST_GOALS = 20
+
+# allauth's backend logs the user in the same way a social sign-in does (so the
+# session, adapters, and account plumbing all behave identically). Explicit
+# because AUTHENTICATION_BACKENDS has more than one entry.
+LOGIN_BACKEND = "allauth.account.auth_backends.AuthenticationBackend"
+
+
+def _client_ip(request):
+    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR", "") or "?"
+
+
+def _safe_next(request, candidate):
+    """A same-host relative path or ``/canon/`` — never an open redirect."""
+    if (
+        candidate
+        and candidate.startswith("/")
+        and not candidate.startswith("//")
+        and url_has_allowed_host_and_scheme(
+            candidate,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        )
+    ):
+        return candidate
+    return "/canon/"
+
+
+def _clean_guest(payload):
+    """Bound + shape the guest data from the request body. Loose on purpose —
+    ``apply_guest_import`` re-validates every film/collection id and clamps
+    ratings — but size-capped so it can't be abused to store a huge blob."""
+    out = {"paired": bool(payload.get("paired"))}
+    films = payload.get("films")
+    if isinstance(films, dict):
+        out["films"] = {str(k): v for k, v in list(films.items())[:MAX_GUEST_FILMS]}
+    goals = payload.get("goals")
+    if isinstance(goals, list):
+        out["goals"] = goals[:MAX_GUEST_GOALS]
+    answers = payload.get("answers")
+    if isinstance(answers, dict):
+        # keep only the three known taste keys (the importer reads exactly these)
+        out["answers"] = {
+            k: answers.get(k) for k in ("foreign", "oldest_decade", "focus")
+        }
+    return out
+
+
+def _throttled(request, email):
+    """True if this email or IP has requested too many links in the last hour."""
+    from datetime import timedelta
+
+    since = timezone.now() - timedelta(hours=1)
+    if (
+        MagicLinkToken.objects.filter(email=email, created_at__gte=since).count()
+        >= MAX_PER_EMAIL_PER_HOUR
+    ):
+        return True
+    key = f"mlink:ip:{_client_ip(request)}"
+    # a cache hiccup must never block a legitimate sign-in
+    with contextlib.suppress(Exception):
+        n = cache.get(key, 0)
+        if n >= MAX_PER_IP_PER_HOUR:
+            return True
+        cache.set(key, n + 1, 3600)
+    return False
+
+
+def _notify_infra(title, message):
+    """Best-effort admin alert for a systemic email outage (an admin-actionable
+    infra failure). Wrapped so a notification hiccup can't mask the send error."""
+    with contextlib.suppress(Exception):
+        from ops.models import InfraNotification
+
+        InfraNotification.push(title, message, source="magic_link", level="error")
+
+
+def _send_link(email, link):
+    """Send the sign-in email. Returns True on success. A deliverability failure
+    is logged + surfaced to admins (never a 500)."""
+    ctx = {"link": link, "ttl_hours": 1}
+    subject = "Your CineBrats sign-in link"
+    text = render_to_string("accounts/email/magic_link.txt", ctx)
+    html = render_to_string("accounts/email/magic_link.html", ctx)
+    try:
+        msg = EmailMultiAlternatives(
+            subject, text, settings.DEFAULT_FROM_EMAIL, [email]
+        )
+        msg.attach_alternative(html, "text/html")
+        msg.send()
+        return True
+    except Exception as exc:
+        log.warning("magic-link send failed for %s: %s", email, exc)
+        _notify_infra("Magic-link email failed to send", f"{email}: {exc}")
+        return False
+
+
+@require_POST
+def magic_link_request(request):
+    """Issue + email a one-time sign-in link. Accepts JSON (the in-page button)
+    or a plain form POST (no-JS fallback)."""
+    as_json = request.content_type == "application/json"
+    if as_json:
+        try:
+            data = json.loads(request.body.decode() or "{}")
+        except (ValueError, UnicodeDecodeError):
+            data = {}
+        email = str(data.get("email", "")).strip()
+        next_url = _safe_next(request, str(data.get("next", "")))
+        guest = _clean_guest(data)
+    else:
+        email = request.POST.get("email", "").strip()
+        next_url = _safe_next(request, request.POST.get("next", ""))
+        guest = {}
+
+    def ok():
+        if as_json:
+            return JsonResponse({"ok": True})
+        return render(request, "accounts/magic_link_sent.html", {"email": email})
+
+    def err(msg, status=400):
+        if as_json:
+            return JsonResponse({"ok": False, "error": msg}, status=status)
+        return render(
+            request, "accounts/magic_link_sent.html", {"error": msg}, status=status
+        )
+
+    try:
+        validate_email(email)
+    except ValidationError:
+        return err("Enter a valid email address.")
+    email = email.lower()
+
+    # Over budget → act as if it succeeded (don't enumerate, don't send more).
+    if _throttled(request, email):
+        return ok()
+
+    _token, raw = MagicLinkToken.issue(email, next_url=next_url, guest_payload=guest)
+    link = request.build_absolute_uri(reverse("magic_link_verify", args=[raw]))
+    if not _send_link(email, link):
+        return err(
+            "We couldn't send the email just now — please try again.", status=502
+        )
+    return ok()
+
+
+@require_http_methods(["GET"])
+def magic_link_verify(request, token):
+    """Consume a link → create/sign in the user → apply guest data → land."""
+    obj = MagicLinkToken.consume(token)
+    if obj is None:
+        # Unknown / already used / expired. 410 Gone — a friendly "request a new
+        # one" page, never a login.
+        return render(request, "accounts/magic_link_invalid.html", status=410)
+
+    User = get_user_model()
+    user = User.objects.filter(email__iexact=obj.email).first()
+    created = False
+    if user is None:
+        # Brand-new account from just an email — profile_slug / avatar /
+        # onboarding_state all auto-populate (see User.save), is_staff=False.
+        user = User.objects.create_user(email=obj.email)
+        created = True
+
+    # Mirror the social-signup contract: a verified allauth EmailAddress so a
+    # later Google/Apple sign-in with the same email links to this same account.
+    try:
+        from allauth.account.models import EmailAddress
+
+        EmailAddress.objects.get_or_create(
+            user=user,
+            email=user.email,
+            defaults={"verified": True, "primary": True},
+        )
+    except Exception:
+        log.exception("magic-link EmailAddress upsert failed for user %s", user.pk)
+
+    login(request, user, backend=LOGIN_BACKEND)
+
+    if created:
+        # Fire allauth's signal so the analytics conversion (cb_signed_up) and any
+        # other new-signup hooks run exactly as they do for a social sign-up.
+        try:
+            from allauth.account.signals import user_signed_up
+
+            user_signed_up.send(sender=user.__class__, request=request, user=user)
+        except Exception:
+            log.exception(
+                "magic-link user_signed_up signal failed for user %s", user.pk
+            )
+
+    # Apply the guest data carried through the link (works cross-browser). Safe +
+    # idempotent, so the same-browser client flush re-running it later is a no-op.
+    gp = obj.guest_payload or {}
+    if gp.get("films") or gp.get("goals"):
+        try:
+            from catalog.views import apply_guest_import
+
+            apply_guest_import(
+                user,
+                films=gp.get("films") or {},
+                goals=gp.get("goals") or [],
+                paired=bool(gp.get("paired")),
+                answers=gp.get("answers") or {},
+            )
+        except Exception:
+            log.exception("magic-link guest import failed for user %s", user.pk)
+
+    return redirect(obj.next_url or "/canon/")

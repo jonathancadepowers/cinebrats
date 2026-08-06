@@ -397,6 +397,7 @@
   {% if not user.is_authenticated %}
     {% comment %}Guest mode: local rate/goal state + live score, and the site-wide sign-in modal (opened by any [data-open-signin]).{% endcomment %}
     {% include 'partials/_guest_mode.html' %}
+    {% include 'partials/_email_signin_assets.html' %}
     {% include 'partials/_signin_modal.html' %}
   {% else %}
   {% if just_signed_up %}<script>

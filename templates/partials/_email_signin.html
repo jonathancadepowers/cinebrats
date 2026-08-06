@@ -1,0 +1,17 @@
+{% comment %}Passwordless email sign-in — a third "Continue with email" button that reveals an inline email field. Needs the shared controller in partials/_email_signin_assets.html (included once per page). Params (via {% include ... with %}): btn_class (match the sibling Google/Apple buttons), loc (analytics placement), next_url (post-sign-in landing), paired (True only on the /logger results modal, so the recommended Collections + taste answers ride along).{% endcomment %}
+<div class="emlsi" data-emlsi{% if paired %} data-emlsi-paired{% endif %}>
+  <button type="button" class="{{ btn_class|default:'sgn__btn sgn__btn--email' }}" data-emlsi-open data-signup="email" data-signup-loc="{{ loc|default:'signin' }}" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+    Continue with email <span class="emlsi__nb">(no&nbsp;password&nbsp;needed)</span>
+  </button>
+  <div class="emlsi__panel" hidden>
+    <p class="emlsi__hint">Enter your email and we&rsquo;ll send you a one-time sign-in link. No password &mdash; click the link and you&rsquo;re in. It expires in an hour.</p>
+    <form class="emlsi__form" method="post" action="{% url 'magic_link_request' %}" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url|default:'/canon/' }}">
+      <input class="emlsi__input" type="email" name="email" required autocomplete="email" inputmode="email" placeholder="you@example.com" aria-label="Email address">
+      <button class="emlsi__send" type="submit">Email me a link</button>
+    </form>
+    <p class="emlsi__msg" role="status" hidden></p>
+  </div>
+</div>

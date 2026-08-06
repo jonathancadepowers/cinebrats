@@ -1192,28 +1192,22 @@ def unlog_film(request, film_id):
     return JsonResponse(resp)
 
 
-@login_required
-@require_POST
-def guest_import(request):
-    """Flush a guest's browser-saved (guest-mode) ratings + goals into their
-    account on first sign-in. Idempotent + safe: films already logged and goals
-    already set are left untouched (existing DB value wins), goals honor the
-    ``MAX_GOALS`` cap, and unknown/invalid ids are ignored. Body is JSON:
-    ``{"films": {film_id: rating}, "goals": [collection_id, ...]}``."""
-    import json
+def apply_guest_import(user, *, films, goals, paired, answers):
+    """Idempotently import a guest's locally-saved ratings + goals (and, for a
+    taste-pairing sign-up, their three taste answers) into ``user``'s account.
 
-    try:
-        data = json.loads(request.body.decode() or "{}")
-    except (ValueError, UnicodeDecodeError):
-        return JsonResponse({"ok": False}, status=400)
-    films = data.get("films") if isinstance(data.get("films"), dict) else {}
-    goals = data.get("goals") if isinstance(data.get("goals"), list) else []
-    # a taste-pairing sign-up (goals came from /logger) — used only to route the
-    # new member to /canon and to persist their taste answers below. Onboarding
-    # state is not touched here: a freshly created account already starts at 2 (the
-    # welcome toast), and an import must never regress a returning user off state 3.
-    paired = bool(data.get("paired"))
-    user = request.user
+    The single source of truth for the guest→account save, shared by the
+    client-side flush (``guest_import``) and the passwordless magic-link verify.
+    Safe + additive: films already logged and goals already set are left
+    untouched (existing DB value wins), goals honor the ``MAX_GOALS`` cap, and
+    unknown/invalid ids are ignored — so it can run more than once (e.g. the
+    magic-link server import plus the same-browser client flush) with no harm.
+    Onboarding state is deliberately NOT touched: a fresh account already starts
+    at 2 (the welcome toast) and an import must never regress a returning user
+    off state 3. Returns ``(imported_films, imported_goals)``."""
+    films = films if isinstance(films, dict) else {}
+    goals = goals if isinstance(goals, list) else []
+    answers = answers if isinstance(answers, dict) else {}
 
     from scoring.mutations import log_film as _log_film
 
@@ -1270,10 +1264,9 @@ def guest_import(request):
     if paired:
         from django.utils import timezone as _tz
 
-        ans = data.get("answers") if isinstance(data.get("answers"), dict) else {}
-        fc = ans.get("focus")
-        user.taste_foreign = str(ans.get("foreign", ""))[:20]
-        user.taste_oldest_decade = str(ans.get("oldest_decade", ""))[:12]
+        fc = answers.get("focus")
+        user.taste_foreign = str(answers.get("foreign", ""))[:20]
+        user.taste_oldest_decade = str(answers.get("oldest_decade", ""))[:12]
         user.taste_collection_types = (
             [str(x)[:60] for x in fc][:10] if isinstance(fc, list) else []
         )
@@ -1286,6 +1279,32 @@ def guest_import(request):
                 "last_ai_use_at",
             ]
         )
+
+    return imported_films, imported_goals
+
+
+@login_required
+@require_POST
+def guest_import(request):
+    """Flush a guest's browser-saved (guest-mode) ratings + goals into their
+    account on first sign-in. Idempotent + safe (see ``apply_guest_import``).
+    Body is JSON: ``{"films": {film_id: rating}, "goals": [collection_id, ...],
+    "paired": bool, "answers": {...}}``."""
+    import json
+
+    try:
+        data = json.loads(request.body.decode() or "{}")
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"ok": False}, status=400)
+    films = data.get("films") if isinstance(data.get("films"), dict) else {}
+    goals = data.get("goals") if isinstance(data.get("goals"), list) else []
+    paired = bool(data.get("paired"))
+    answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
+    user = request.user
+
+    imported_films, imported_goals = apply_guest_import(
+        user, films=films, goals=goals, paired=paired, answers=answers
+    )
 
     # The page was server-rendered BEFORE this flush ran, so its top-bar score
     # still shows the pre-import (zero) value. Return the fresh score/% so the

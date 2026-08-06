@@ -1,7 +1,14 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import Goal, ProfileAnswer, ProfileQuestion, User, UserFilm
+from .models import (
+    Goal,
+    MagicLinkToken,
+    ProfileAnswer,
+    ProfileQuestion,
+    User,
+    UserFilm,
+)
 
 
 @admin.register(User)
@@ -94,3 +101,27 @@ class ProfileAnswerAdmin(admin.ModelAdmin):
     list_filter = ("question", "question__type")
     search_fields = ("user__email", "question__question", "answer_text")
     autocomplete_fields = ("user", "question")
+
+
+@admin.register(MagicLinkToken)
+class MagicLinkTokenAdmin(admin.ModelAdmin):
+    # Read-only audit view of passwordless sign-in links. The raw token is never
+    # stored (only its hash), so nothing here can be replayed into a live link.
+    list_display = ("email", "created_at", "used_at", "is_expired", "next_url")
+    list_filter = ("created_at", "used_at")
+    search_fields = ("email",)
+    readonly_fields = (
+        "email",
+        "token_hash",
+        "next_url",
+        "guest_payload",
+        "created_at",
+        "used_at",
+    )
+
+    @admin.display(boolean=True, description="Expired")
+    def is_expired(self, obj):
+        return obj.is_expired
+
+    def has_add_permission(self, request):
+        return False
