@@ -162,6 +162,8 @@ MIDDLEWARE = [
     # default-deny: every page requires login except the homepage and public
     # profiles (must sit after AuthenticationMiddleware).
     "ops.middleware.LoginRequiredMiddleware",
+    # tracks per-user presence (throttled) for the /admin "online now" indicator.
+    "ops.middleware.LastSeenMiddleware",
 ]
 
 # Dev only: stop browsers caching HTML so template/inline-CSS edits show up on a

@@ -182,6 +182,10 @@ class User(AbstractUser):
     # /settings before any ping fires. Gates the whole feature at the send choke
     # point, independent of whether any Webhook rows exist.
     webhooks_enabled = models.BooleanField(default=False)
+    # Refreshed (throttled) on each authenticated request by ops.LastSeenMiddleware
+    # so /admin can show who's currently active. Distinct from ``last_login`` (which
+    # only stamps at sign-in) — this tracks ongoing presence.
+    last_seen_at = models.DateTimeField(null=True, blank=True, db_index=True)
     # New-user onboarding progress — a small integer state machine:
     #   0  brand-new visitor, not signed in, fewer than 10 films logged
     #   1  logged 10+ films, not yet signed in

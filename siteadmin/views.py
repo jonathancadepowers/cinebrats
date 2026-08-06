@@ -250,6 +250,10 @@ def analytics_session_activity(request, session_id):
 
 # ---------------------------------------------------------------- Users --------
 
+# A user counts as "online now" if seen within this many minutes (last_seen_at is
+# stamped no more than once/min by ops.LastSeenMiddleware, so this stays accurate).
+ONLINE_WINDOW_MINUTES = 5
+
 
 @staff_required
 def users_list(request):
@@ -263,9 +267,17 @@ def users_list(request):
     logins = {}
     for sa in SocialAccount.objects.all():
         logins.setdefault(sa.user_id, []).append(sa.provider)
+    # "online now" = seen within the window (last_seen_at is stamped, throttled, by
+    # ops.LastSeenMiddleware on each authenticated request).
+    online_cutoff = timezone.now() - timedelta(minutes=ONLINE_WINDOW_MINUTES)
     for u in users:
         u.logins = sorted(logins.get(u.id, []))
-    return render(request, "siteadmin/users_list.html", {"users": users})
+        u.is_online = bool(u.last_seen_at and u.last_seen_at >= online_cutoff)
+    return render(
+        request,
+        "siteadmin/users_list.html",
+        {"users": users, "online_window": ONLINE_WINDOW_MINUTES},
+    )
 
 
 @staff_required

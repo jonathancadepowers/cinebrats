@@ -1,8 +1,10 @@
+import contextlib
 import hmac
 
 from django.conf import settings
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
+from django.utils import timezone
 
 
 class OriginVerifyMiddleware:
@@ -178,6 +180,29 @@ class ReturningMemberMiddleware:
                     samesite="Lax",
                     path="/",
                 )
+        return response
+
+
+class LastSeenMiddleware:
+    """Stamp ``User.last_seen_at`` on each authenticated request so /admin can show
+    who's currently active. Throttled to at most one write per user per ``THROTTLE``
+    seconds (a single cheap UPDATE, no save signals), and best-effort — a hiccup
+    here must never affect the response. Must sit after AuthenticationMiddleware."""
+
+    THROTTLE = 60  # seconds between writes for a given user
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        with contextlib.suppress(Exception):
+            user = getattr(request, "user", None)
+            if user is not None and user.is_authenticated:
+                now = timezone.now()
+                last = getattr(user, "last_seen_at", None)
+                if last is None or (now - last).total_seconds() >= self.THROTTLE:
+                    type(user).objects.filter(pk=user.pk).update(last_seen_at=now)
         return response
 
 

@@ -18,6 +18,7 @@
             <th class="text-end">Goals Set</th>
             <th class="text-end">Onboarding State</th>
             <th>Last login</th>
+            <th>Last seen</th>
             <th>Joined</th>
             <th class="text-end">Actions</th>
           </tr>
@@ -25,7 +26,7 @@
         <tbody>
           {% for u in users %}
           <tr{% if not u.is_active %} class="table-secondary text-muted"{% endif %}>
-            <td class="fw-semibold">{{ u.email }}</td>
+            <td class="fw-semibold">{% if u.is_online %}<span class="d-inline-block rounded-circle bg-success align-middle me-1" style="width:.5rem;height:.5rem" aria-label="Online now"></span>{% endif %}{{ u.email }}</td>
             <td>
               {% for p in u.logins %}<span class="badge text-bg-light border text-dark me-1"><i class="bi bi-{{ p }}"></i> {{ p|capfirst }}</span>{% empty %}<span class="text-secondary small">—</span>{% endfor %}
             </td>
@@ -37,6 +38,7 @@
             <td class="text-end">{{ u.goals_set }}</td>
             <td class="text-end">{{ u.onboarding_state }}</td>
             <td class="small">{% if u.last_login %}<time datetime="{{ u.last_login|date:'c' }}" data-localtime="datetime">{{ u.last_login|date:"M j, Y · g:i A" }}</time>{% else %}never{% endif %}</td>
+            <td class="small">{% if u.is_online %}<span class="badge text-bg-success-subtle text-success border border-success-subtle">Online now</span>{% elif u.last_seen_at %}<time datetime="{{ u.last_seen_at|date:'c' }}" data-localtime="datetime">{{ u.last_seen_at|date:"M j, Y · g:i A" }}</time>{% else %}<span class="text-secondary">—</span>{% endif %}</td>
             <td class="small"><time datetime="{{ u.date_joined|date:'c' }}" data-localtime="date">{{ u.date_joined|date:"M j, Y" }}</time></td>
             <td class="text-end">
               {% if u.pk == request.user.pk %}
@@ -53,7 +55,7 @@
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="9" class="text-center text-secondary py-4">No users.</td></tr>
+          <tr><td colspan="10" class="text-center text-secondary py-4">No users.</td></tr>
           {% endfor %}
         </tbody>
       </table>
