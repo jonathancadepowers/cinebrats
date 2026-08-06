@@ -46,6 +46,15 @@ class TestLastSeenMiddleware:
     def test_anonymous_request_is_ignored(self):
         assert _run(AnonymousUser()) == "response"  # no error, passes through
 
+    def test_stamped_through_a_real_request(self, member, member_client):
+        # Regression: request.user is a SimpleLazyObject, so type(user) is NOT the
+        # User class — the write must use the concrete model. Exercise the full
+        # middleware stack (a plain unit call with a concrete user missed this).
+        assert member.last_seen_at is None
+        member_client.get("/canon/")
+        member.refresh_from_db()
+        assert member.last_seen_at is not None
+
 
 @pytest.mark.django_db
 def test_users_page_shows_online_and_last_seen(staff_client):

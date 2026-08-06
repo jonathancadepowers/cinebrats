@@ -2,6 +2,7 @@ import contextlib
 import hmac
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
 from django.utils import timezone
@@ -202,7 +203,9 @@ class LastSeenMiddleware:
                 now = timezone.now()
                 last = getattr(user, "last_seen_at", None)
                 if last is None or (now - last).total_seconds() >= self.THROTTLE:
-                    type(user).objects.filter(pk=user.pk).update(last_seen_at=now)
+                    # NB: request.user is a SimpleLazyObject, so type(user) is NOT
+                    # the User class — use the concrete model for the .update().
+                    get_user_model().objects.filter(pk=user.pk).update(last_seen_at=now)
         return response
 
 
