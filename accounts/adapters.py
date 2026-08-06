@@ -5,6 +5,8 @@ never superuser — regardless of what a provider sends. /admin access is grante
 by hand to explicitly-elevated accounts only.
 """
 
+import contextlib
+
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 
@@ -45,3 +47,40 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         except Exception:  # noqa: S110 - never let analytics wiring break signup
             pass
         return user
+
+    def on_authentication_error(
+        self, request, provider, error=None, exception=None, extra_context=None
+    ):
+        """Surface a failed social sign-in to admins so a later "clicked Google —
+        didn't finish" can be diagnosed: this hook fires when the user returned to
+        our callback but the cycle failed — either a real technical error (token
+        exchange, state mismatch, provider misconfig → warning) or the user
+        declining at the provider (cancelled/denied → info). Pure abandonment,
+        where the user never comes back to our callback, can't reach this hook by
+        nature, so it stays invisible. Best-effort: never let logging disturb the
+        (already-failing) auth flow."""
+        with contextlib.suppress(Exception):
+            from allauth.socialaccount.providers.base.constants import AuthError
+
+            from ops.models import InfraNotification
+
+            pid = getattr(provider, "id", provider)
+            benign = error in (AuthError.CANCELLED, AuthError.DENIED)
+            detail = f"provider={pid} · error={error}"
+            if exception is not None:
+                detail += f" · {type(exception).__name__}: {exception}"
+            InfraNotification.push(
+                f"Social sign-in {'declined by user' if benign else 'error'}: {pid}",
+                detail,
+                source="oauth",
+                level=InfraNotification.Level.INFO
+                if benign
+                else InfraNotification.Level.WARNING,
+            )
+        return super().on_authentication_error(
+            request,
+            provider,
+            error=error,
+            exception=exception,
+            extra_context=extra_context,
+        )

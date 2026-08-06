@@ -66,3 +66,5 @@ def test_users_page_shows_online_and_last_seen(staff_client):
     body = staff_client.get(reverse("siteadmin:users_list")).content.decode()
     assert "Last seen" in body  # the new column header
     assert "Online now" in body  # the recently-seen user is flagged online
+    assert "Slug" in body  # the profile-slug column header
+    assert 'href="/online/"' in body  # the user's slug links to their public profile

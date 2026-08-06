@@ -12,6 +12,7 @@
         <thead class="table-light">
           <tr>
             <th>Email</th>
+            <th>Slug</th>
             <th>Logins</th>
             <th>Status</th>
             <th class="text-end">Films Logged</th>
@@ -27,6 +28,7 @@
           {% for u in users %}
           <tr{% if not u.is_active %} class="table-secondary text-muted"{% endif %}>
             <td class="fw-semibold">{% if u.is_online %}<span class="d-inline-block rounded-circle bg-success align-middle me-1" style="width:.5rem;height:.5rem" aria-label="Online now"></span>{% endif %}{{ u.email }}</td>
+            <td class="small"><a href="/{{ u.profile_slug }}/" target="_blank" rel="noopener" class="font-monospace text-decoration-none">{{ u.profile_slug }}</a></td>
             <td>
               {% for p in u.logins %}<span class="badge text-bg-light border text-dark me-1"><i class="bi bi-{{ p }}"></i> {{ p|capfirst }}</span>{% empty %}<span class="text-secondary small">—</span>{% endfor %}
             </td>
@@ -55,7 +57,7 @@
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="10" class="text-center text-secondary py-4">No users.</td></tr>
+          <tr><td colspan="11" class="text-center text-secondary py-4">No users.</td></tr>
           {% endfor %}
         </tbody>
       </table>
