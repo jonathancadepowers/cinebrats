@@ -15,6 +15,12 @@ from .scoring import fmt_points
 
 PER_PAGE = 10
 
+# Cap how many titles the "and N more" hover tooltip lists. The tooltip is a quick
+# peek, not an exhaustive index — a huge batch (e.g. a 152-film guest import) would
+# otherwise build a tooltip taller than the viewport that clips + can't scroll. The
+# "and N more" label still shows the true count.
+_TIP_MAX_TITLES = 30
+
 # kinds the *site* did to the user (vs. things the user did) — for styling.
 _EDITORIAL = {
     ScoreEvent.Kind.MEMBERSHIP_ADDED,
@@ -193,8 +199,15 @@ def _row_display(kind, items):
         _by_title[t] = len(subjects)
         subjects.append((t, u, fid))
     shown = [{"title": t, "url": u, "film_id": fid} for t, u, fid in subjects[:3]]
-    rest = subjects[3:]
-    return verb, shown, len(rest), " · ".join(t for t, _, _ in rest)
+    rest = [t for t, _, _ in subjects[3:]]
+    # Cap the tooltip text so a very large batch can't build an off-screen tooltip
+    # (the "and N more" label below still reflects the full count).
+    if len(rest) > _TIP_MAX_TITLES:
+        hidden = len(rest) - _TIP_MAX_TITLES
+        more_titles = " · ".join(rest[:_TIP_MAX_TITLES]) + f" · …and {hidden} more"
+    else:
+        more_titles = " · ".join(rest)
+    return verb, shown, len(rest), more_titles
 
 
 def user_timeline(user, page=1, per_page=PER_PAGE):

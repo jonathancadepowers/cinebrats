@@ -517,6 +517,22 @@ class TimelineTests(CanonMixin, TestCase):
         self.assertEqual(row["more_count"], 2)  # 2 more
         self.assertTrue(row["more_titles"])
 
+    def test_more_titles_tooltip_is_capped(self):
+        # A huge same-day batch (e.g. a guest import of 150 films) must not build an
+        # off-screen tooltip: the "and N more" label keeps the true count, but the
+        # tooltip TEXT is capped so it can't grow taller than the viewport.
+        from scoring.timeline import _TIP_MAX_TITLES
+
+        n = _TIP_MAX_TITLES + 10  # comfortably past the cap
+        for i in range(n):
+            mutations.log_film(self.u, self.film(f"Cap{i:03d}"), Decimal("0.5"))
+        row = next(r for r in user_timeline(self.u, 1)[0] if r["icon"] == "film")
+        self.assertEqual(row["more_count"], n - 3)  # true count (beyond the 3 shown)
+        parts = row["more_titles"].split(" · ")
+        self.assertEqual(len(parts), _TIP_MAX_TITLES + 1)  # cap titles + a summary tail
+        self.assertTrue(parts[-1].startswith("…and "))
+        self.assertIn(f"{n - 3 - _TIP_MAX_TITLES} more", parts[-1])
+
     def test_pagination_across_days(self):
         from datetime import timedelta
 

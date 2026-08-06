@@ -16,7 +16,7 @@ Never use the native `title=""` attribute for tooltips — use these.
     background:#1a1712;color:#ecebe8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
     font-size:.7rem;letter-spacing:.03em;line-height:1.35;text-align:center;
     padding:.4rem .58rem;border-radius:5px;width:max-content;max-width:min(260px,80vw);
-    box-shadow:0 6px 18px rgba(0,0,0,.24);opacity:0;transition:opacity .12s ease}
+    overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.24);opacity:0;transition:opacity .12s ease}
   .tip.is-on{opacity:1}
   .tip.tip--below{transform:translate(-50%,0)}
   .tip .tip-check{color:#3f8f5b;font-weight:700;margin-right:.05em}
@@ -53,15 +53,22 @@ Never use the native `title=""` attribute for tooltips — use these.
       if (!text) return;
       host.textContent = text;
       host.classList.remove("tip--below");
+      host.style.maxHeight = "";                 // clear any prior clamp before measuring
       host.classList.add("is-on");
       var r = el.getBoundingClientRect();
-      var top = r.top - 8;
-      // Flip below when forced (data-tip-below — e.g. a control pinned under the
-      // fixed nav bar, where "above" would be unreadable) or when there's no room.
-      if (el.hasAttribute("data-tip-below") || r.top - host.offsetHeight - 12 < 0) {
-        top = r.bottom + 8;
-        host.classList.add("tip--below");
-      }
+      var margin = 8;
+      var aboveRoom = r.top - margin, belowRoom = window.innerHeight - r.bottom - margin;
+      // Default above; flip below when forced (data-tip-below — e.g. a control pinned
+      // under the fixed nav bar) or when it doesn't fit above and there's more room
+      // below. Then cap the height to the chosen side so a tall tip (e.g. a long
+      // "and N more" list) stays inside the viewport instead of clipping off-screen.
+      var below = el.hasAttribute("data-tip-below") ||
+                  (host.offsetHeight > aboveRoom && belowRoom > aboveRoom);
+      var room = below ? belowRoom : aboveRoom;
+      if (host.offsetHeight > room) host.style.maxHeight = room + "px";
+      var top;
+      if (below) { top = r.bottom + margin; host.classList.add("tip--below"); }
+      else { top = r.top - margin; }
       // center over the target, but clamp horizontally so the pill never runs off
       // (or gets shrink-wrapped by) the viewport edge
       var half = host.offsetWidth / 2, cx = r.left + r.width / 2;
