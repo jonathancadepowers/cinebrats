@@ -317,20 +317,15 @@ def _run(ratings, answers, *, limit=3, collections=None):
         raise PairingError("The pairing model call failed.") from exc
 
     picks = _parse_picks(text, collections, ask)
-    orch.status = (
-        Orchestration.Status.COMPLETED if picks else Orchestration.Status.FAILED
-    )
-    orch.save(update_fields=["status"])
-    if not picks:
-        raise PairingError("The model returned no usable recommendations.")
 
     from scoring.scoring import fmt_points, points_to_finish
 
     # idx + seen_ids already computed above (the Auteur-membership prune); reuse them.
     seen = seen_ids
 
-    # guarantee exactly `limit` picks: if the model still came up short, pad with the
-    # highest-value collections it didn't pick (a warm generic reason)
+    # Fallback: top up to `limit` from the highest-value collections the model didn't
+    # pick — so the viewer always gets recommendations even when the model returned
+    # too few or NOTHING usable (unparseable/empty output). Runs even at 0 picks.
     if len(picks) < limit:
         chosen = {p["id"] for p in picks}
         extras = sorted(
@@ -353,6 +348,16 @@ def _run(ratings, answers, *, limit=3, collections=None):
                     "match": _match_value(None, len(picks)),
                 }
             )
+
+    # Record the outcome now that the fallback has had its chance. Fall-fall-back:
+    # if there was genuinely nothing to pad from (no candidate collections at all),
+    # surface the "try again" error to the client instead of empty results.
+    orch.status = (
+        Orchestration.Status.COMPLETED if picks else Orchestration.Status.FAILED
+    )
+    orch.save(update_fields=["status"])
+    if not picks:
+        raise PairingError("No collections available to recommend.")
 
     picks = picks[:limit]
     # enrich each pick with its film count + the points the viewer would gain by

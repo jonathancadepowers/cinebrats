@@ -316,6 +316,34 @@ class TestPairService:
         assert picks[0]["name"] == "French New Wave"
         assert len({p["slug"] for p in picks}) == 3  # distinct
 
+    def test_falls_back_when_model_returns_nothing_usable(self, settings):
+        # Transient/garbage model output must not error the viewer: fall back to the
+        # highest-value collections so they always get recommendations.
+        settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
+        self._wire_llm_key()
+        lens = LensFactory(slug="movements", name="Movements")
+        for name in ("French New Wave", "Mumblecore", "New Hollywood"):
+            CollectionFactory(lens=lens, name=name)
+        f = FilmFactory(title="Breathless")
+        reply = ("not json at all — no usable picks", {})  # unparseable
+        with patch("ai.pairing.call_and_log", return_value=reply):
+            picks = pair_collections({str(f.id): 0.9}, {}, limit=3)
+        assert len(picks) == 3  # padded from top-value collections, no error
+        assert len({p["slug"] for p in picks}) == 3
+
+    def test_still_errors_when_there_are_no_collections(self, settings):
+        # Fall-fall-back: genuinely nothing to recommend → PairingError (→ "try again")
+        settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
+        self._wire_llm_key()
+        LensFactory(slug="movements", name="Movements")  # a lens, but no collections
+        f = FilmFactory(title="Breathless")
+        reply = ("garbage", {})
+        with (
+            patch("ai.pairing.call_and_log", return_value=reply),
+            pytest.raises(PairingError),
+        ):
+            pair_collections({str(f.id): 0.9}, {}, limit=3)
+
     def test_no_api_key_raises(self):
         # anthropic LLM seeded with a blank key → PairingError, no LLM call
         CollectionFactory(lens=LensFactory(slug="lists", name="Lists"))
