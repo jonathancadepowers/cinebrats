@@ -84,6 +84,10 @@
   .l2-rate__save:disabled{background:var(--faint);color:var(--ink-2);cursor:not-allowed}
   /* /logger opens the shared film modal read-only — hide its "Log it" action */
   #film-modal .act--log{display:none}
+  /* …EXCEPT when opened from a pairing film chip: reveal "Log it" so it can be logged */
+  #film-modal.allow-log .act--log{display:inline-flex}
+  /* the film modal must stack ABOVE the pairing modal (z-index:130), not under it */
+  #film-modal{z-index:300}
   /* rate controls — one aligned row: [track | 0.50 | Save], all vertically centered
      on the same line. The scale labels are absolutely tucked under the track (via
      .l2-track) so they never push the row taller or knock Save out of alignment. */
@@ -135,7 +139,7 @@
   .lg-dd__opt.is-selected::after{content:'✓';margin-left:auto;padding-left:.7rem;color:var(--goal)}
   .lg-dd__star{color:#e2b866;margin-right:.35rem}   /* gold star marking the spine (Greatest Films of All Time) */
   .l2-refresh{margin-left:auto;display:inline-flex;align-items:center;gap:.4rem;background:none;border:1px solid var(--faint);
-    border-radius:8px;font-family:var(--sans);font-size:.82rem;color:var(--ink-2);padding:.45rem .75rem;cursor:pointer;
+    border-radius:8px;font-family:var(--sans);font-size:.92rem;color:var(--ink-2);padding:.55rem .8rem;cursor:pointer;
     transition:color .15s,border-color .15s}
   .l2-refresh:hover{color:var(--ink);border-color:var(--ink-2)}
   .l2-refresh.is-busy{opacity:.5;pointer-events:none}
@@ -189,7 +193,8 @@
   .l2-modal[hidden]{display:none}
   .l2-modal__backdrop{position:absolute;inset:0;background:rgba(26,23,18,.6)}
   .l2-modal__card{position:relative;width:min(34rem,100%);max-height:calc(100dvh - 2.4rem);overflow-y:auto;
-    background:var(--panel);border-radius:16px;padding:1.8rem 1.7rem;box-shadow:0 24px 70px rgba(26,23,18,.4)}
+    background:var(--panel);border-radius:16px;padding:1.8rem 1.7rem;box-shadow:0 24px 70px rgba(26,23,18,.4);
+    transition:width .25s ease}
   .l2-modal__x{position:absolute;top:.7rem;right:.8rem;width:30px;height:30px;border:0;background:none;
     font-size:1.5rem;line-height:1;color:var(--ink-2);cursor:pointer;border-radius:6px}
   .l2-modal__x:hover{background:var(--faint);color:var(--ink)}
@@ -227,67 +232,159 @@
   .l2-btn--primary:disabled{background:var(--faint);color:var(--ink-2);cursor:not-allowed}
   .l2-btn--subtle{background:none;border-color:transparent;color:var(--ink-2);font-weight:500;padding:.3rem .4rem}
   .l2-btn--subtle:hover{color:var(--ink);text-decoration:underline}
-  /* picks laid out as columns — one per recommended goal, divided vertically */
-  .l2-picks{display:grid;grid-template-columns:repeat(3,1fr);margin:0}
-  .l2-pick{padding:0 1.3rem;display:flex;flex-direction:column}
-  .l2-pick + .l2-pick{border-left:1px solid var(--faint)}
-  .l2-pick:first-child{padding-left:0}
-  .l2-pick:last-child{padding-right:0}
-  /* RECOMMENDED GOAL #N as a subtle accent chip */
-  .l2-pick__rank{display:inline-block;font-family:var(--mono);font-size:.54rem;letter-spacing:.11em;text-transform:uppercase;
-    font-weight:600;color:var(--accent);background:rgba(158,27,27,.08);border:1px solid rgba(158,27,27,.28);
-    border-radius:20px;padding:.22rem .6rem;margin-bottom:.7rem}
-  .l2-pick__lens{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
-  .l2-pick__name{font-family:var(--serif);font-size:1.15rem;line-height:1.15;color:var(--ink);margin:.1rem 0 .3rem}
-  .l2-pick__reason{font-size:.86rem;line-height:1.45;color:var(--ink-2)}
-  .l2-pick__reason b{color:var(--ink);font-weight:600}
-  /* films + points-to-finish stat line */
-  /* margin-top:auto pins the meta to the bottom of each equal-height column, so the
-     "N FILMS · WORTH …" lines align across all three picks regardless of reason length */
-  .l2-pick__meta{margin-top:auto;padding-top:.6rem;font-family:var(--mono);font-size:.6rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
-  .l2-pick__meta .tip-rich__wrap{border-bottom:1px dotted var(--faint)}
-  .l2-pick__meta .tip-rich{text-transform:none;letter-spacing:normal}
-  .l2-pick__meta .tip-rich__head{font-size:.54rem}
-  .l2-pick__meta .tip-rich li{font-size:.78rem}
-  .l2-pick__meta b{color:var(--ink);font-weight:700}
-  /* sign-in: the three provider buttons in one equal-width row, gate copy below.
-     The email button's .emlsi wrapper is display:contents so its button joins the
-     row while its reveal panel drops to its own full-width line beneath the row. */
-  .l2-signrow{display:flex;flex-wrap:wrap;align-items:stretch;gap:.6rem;margin:0}
+  /* ── results: the bespoke taste verdict (centred editorial header) ── */
+  /* two columns: narrower title block on the left (a vertical accent rule down the
+     two rows of header text, in place of an icon), sub-text on the right */
+  /* single column: header, then description below (accent rule down the header) */
+  .l2v{text-align:left}
+  .l2v__titlerow{border-left:3px solid var(--accent);padding-left:1.1rem}
+  .l2v__title{font-family:var(--serif);font-weight:500;font-size:2.2rem;line-height:1.2;letter-spacing:-.015em;color:var(--ink);margin:0}
+  .l2v__pop{font-style:italic;color:var(--accent)}   /* the one LLM-emphasised phrase */
+  .l2v__sum{font-size:1rem;line-height:1.55;color:#413c34;text-align:left;margin:.8rem 0 0}
+  .l2v__lead{color:var(--ink);font-weight:700}   /* "Our Analysis of Your Taste:" lead-in */
+  .l2v__sum b{color:var(--ink);font-weight:700}   /* film titles the model marks with ** */
+
+  /* ── results: recommendation cards (editorial, centred; footer filmstrip) ── */
+  .l2-picks{display:flex;flex-direction:column;gap:1.75rem;margin:0}
+  /* outline via an outset box-shadow ring (not a layout border): a border + radius +
+     overflow:hidden leaves a 1px light sliver at the clipped filmstrip corners — the
+     ring follows the radius exactly and isn't clipped, so the corners stay clean */
+  .l2-pick{position:relative;border-radius:14px;background:var(--panel);overflow:hidden;box-shadow:0 0 0 1px var(--faint);transition:opacity .22s ease}
+  .l2-pick.is-fading{opacity:0}   /* "Don't like" fades the card out, then the backup fades in */
+  /* click-to-reveal: the content stays visible but BLURRED (fuzzy) until clicked,
+     with a readable CTA pill floating over it. Clicking un-blurs + fades the CTA out. */
+  .l2-pick__body,.l2-pick__chips,.l2-pick__strip{transition:filter .3s ease}
+  .l2-pick.is-veiled .l2-pick__body,
+  .l2-pick.is-veiled .l2-pick__chips,
+  .l2-pick.is-veiled .l2-pick__strip{filter:blur(5px);pointer-events:none;user-select:none}
+  .l2-pick__veil{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;padding:.8rem;
+    border:0;cursor:pointer;background:rgba(244,243,241,.35);opacity:0;pointer-events:none;transition:opacity .3s ease}
+  .l2-pick.is-veiled .l2-pick__veil{opacity:1;pointer-events:auto}
+  .l2-pick__veilinner{display:inline-flex;align-items:center;gap:.5rem;text-align:center;
+    background:var(--panel);border:1px solid var(--faint);border-radius:999px;padding:.5rem .95rem;
+    box-shadow:0 3px 14px rgba(26,23,18,.14);font-family:var(--sans);font-size:.8rem;font-weight:600;color:var(--ink)}
+  .l2-pick__veilinner svg{width:16px;height:16px;flex:0 0 auto;color:var(--accent)}
+  .l2-pick__veilinner b{font-weight:700;color:var(--goal)}   /* the teaser match % */
+  .l2-pick__veil:hover .l2-pick__veilinner{background:#efeeeb}
+  /* full-width text; the three chips form ONE connected cluster flush to the card's
+     top-right corner, with hairline separators between the three values */
+  .l2-pick__body{padding:1.05rem 1.15rem 1.1rem;text-align:left}
+  .l2-pick__rec{font-family:var(--serif);font-style:italic;font-size:.9rem;color:var(--ink-2);margin:0 0 .2rem}
+  .l2-pick__name{font-family:var(--serif);font-weight:600;font-size:1.5rem;line-height:1.12;letter-spacing:-.01em;color:var(--ink);margin:0 0 .35rem}
+  /* always reserve exactly two lines so every card is the same height (long text clamps) */
+  .l2-pick__reason{font-size:.92rem;line-height:1.5;color:#413c34;margin:0;min-height:3em;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+  .l2-pick__reason b{color:var(--ink);font-weight:700}
+  .l2-pick__chips{position:absolute;top:0;right:0;z-index:1;display:flex;align-items:stretch;background:#edece9;
+    border-left:1px solid var(--faint);border-bottom:1px solid var(--faint);border-bottom-left-radius:10px;overflow:hidden}
+  .l2-chipm{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;font-family:var(--mono);font-size:.62rem;
+    letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);padding:.45rem .75rem}
+  .l2-chipm + .l2-chipm{border-left:1px solid var(--faint)}   /* separators between the segments */
+  .l2-chipm b{font-weight:700;color:var(--ink)}
+  .l2-chipm--pts b,.l2-chipm--match b{color:var(--goal)}
+  /* "Don't like" — an interactive chip in the cluster; keeps its left separator */
+  .l2-chipm--dislike{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:var(--ink-2);cursor:pointer;transition:.12s}
+  .l2-chipm--dislike:hover{color:var(--accent);background:rgba(158,27,27,.08)}
+  .l2-chipm--dislike.is-exhausted{color:var(--ink-2);opacity:.4;cursor:default}   /* backups spent → locked (tooltip → sign up) */
+  .l2-chipm--dislike.is-exhausted:hover{color:var(--ink-2);background:transparent}
+  /* footer filmstrip: flush to the card's edges (card overflow:hidden clips corners) */
+  .l2-pick__strip{border:0;border-top:1px solid #3d3d3d;border-radius:0 0 14px 14px}
+  .l2-pick__strip .coll__tile{cursor:pointer;transition:filter .12s}
+  .l2-pick__strip .coll__tile:hover{filter:brightness(1.14)}
+  .l2-pick__strip .coll__tile:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .coll__tile__sw{height:11px;width:8px;flex:0 0 auto;background:#7c7c7c;border-radius:1px}
+  .coll__tile--seen .coll__tile__sw{background:#8a8579}
+  /* /canon film chips (mosaic) — reused for the card footer filmstrip (display-only) */
+  .coll__mosaic{display:flex;flex-wrap:wrap;gap:1px;background:#3d3d3d;border:1px solid #3d3d3d;overflow:hidden}
+  .coll__tile{flex:1 1 auto;display:flex;align-items:center;justify-content:center;text-align:center;gap:.45rem;
+    color:rgba(244,239,230,.9);font-family:var(--mono);font-size:.58rem;letter-spacing:.03em;
+    text-transform:uppercase;line-height:1.2;padding:.5rem .7rem;white-space:nowrap;background:#565656}
+  .coll__tile--seen{background:var(--canvas);color:rgba(26,23,18,.82)}
+  .coll__tile__p{height:11px;width:auto;flex:0 0 auto;border-radius:1px;box-shadow:0 0 0 .5px rgba(0,0,0,.28)}
+  .coll__tile__chk{display:none;flex:0 0 auto;color:var(--goal);font-weight:700}
+  .coll__tile--seen .coll__tile__chk{display:inline}
+  /* ── results outro: two full-width rows — prose, then the three sign-up buttons ──
+     email .emlsi is display:contents so its button joins the 3-up row; the reveal
+     panel drops onto its own full-width line beneath the row. */
+  .l2-outro{display:flex;flex-direction:column;gap:1.1rem}
+  .l2-outro__prose{display:flex;flex-direction:column;gap:.7rem}
+  .l2-outro__prose p{margin:0;font-size:.95rem;line-height:1.55;color:var(--ink-2);text-align:left}
+  .l2-outro__prose a{color:var(--accent);text-decoration:underline}
+  .l2-heart{font-size:calc(1em - 1.5px)}   /* nudge the heart emoji down 1.5px */
+  /* "Continue with email" takes over the whole results modal: hide everything but
+     the email form, and shrink the modal to fit it. */
+  .l2-modal__card.is-email[data-stage="results"]{width:min(34rem,100%)}
+  .l2-modal__card.is-email .l2v,
+  .l2-modal__card.is-email .l2-picks,
+  .l2-modal__card.is-email .l2-outro__prose,
+  .l2-modal__card.is-email .sgn__btn--google,
+  .l2-modal__card.is-email .sgn__btn--apple,
+  .l2-modal__card.is-email [data-emlsi-open]{display:none}
+  /* in takeover mode: no second bordered box, and the hint matches the collection description size */
+  .l2-modal__card.is-email .emlsi__panel{border:0;background:none;padding:0}
+  .l2-modal__card.is-email .emlsi__hint{font-size:.92rem;line-height:1.5}
+  .l2-email-back{display:none;align-self:flex-start;background:none;border:0;cursor:pointer;
+    font-family:var(--sans);font-size:.85rem;color:var(--ink-2);padding:.2rem .1rem}
+  .l2-email-back:hover{color:var(--ink);text-decoration:underline}
+  .l2-modal__card.is-email .l2-email-back{display:inline-flex;align-items:center;gap:.3rem}
+  .l2-signrow{display:flex;flex-wrap:wrap;gap:.6rem;margin:0}
   .l2-signrow .emlsi{display:contents}
-  .l2-signrow .sgn__btn{flex:1 1 0;min-width:0;padding:.7rem .7rem;font-size:.86rem;gap:.45rem;text-align:center}
+  .l2-signrow .sgn__btn{flex:1 1 0;min-width:0;padding:.7rem .8rem;font-size:.86rem;gap:.45rem;text-align:center}
   .l2-signrow .sgn__btn svg{width:18px;height:18px}
   .l2-signrow .emlsi__nb{display:none}       /* keep the 3-up row tidy */
   .l2-signrow .emlsi__panel{flex:1 1 100%;margin-top:.1rem}
-  .l2-stage--results .l2-modal__gate{margin:.9rem 0 0}
+  .l2-legal{margin:0;text-align:center;font-size:.8rem;line-height:1.5;color:var(--ink-2);transform:translateY(-8px)}
+  .l2-legal a{color:var(--accent);text-decoration:underline}
   @media (max-width:640px){
-    .l2-signrow .sgn__btn{flex:1 1 100%}     /* stack full-width on phones */
+    .l2v__titlerow{padding-left:.9rem}
+    .l2v__title{font-size:1.7rem;line-height:1.15}
+    .l2-pick__name{font-size:1.35rem}
+    .l2-pick__body{padding:1.15rem 1.1rem .35rem}
+    /* chips detach from the corner and WRAP as individual pills below the text
+       (4 chips incl. "Don't like" would overflow a phone width as one bar) */
+    .l2-pick__chips{position:static;display:flex;flex-wrap:wrap;gap:.4rem;margin:.1rem 1.1rem 1rem;
+      width:auto;max-width:none;background:none;border:0}
+    .l2-pick__chips .l2-chipm{border:1px solid var(--faint);border-radius:9px}
+    .l2-signrow .sgn__btn{flex:1 1 100%}     /* stack buttons full-width on phones */
+    .l2-outro__prose p{text-align:center}
   }
-  @media (max-width:640px){
-    .l2-picks{grid-template-columns:1fr}
-    .l2-pick{padding:.9rem 0 0}
-    .l2-pick + .l2-pick{border-left:0;border-top:1px solid var(--faint)}
-    .l2-pick:first-child{padding-top:0}
-  }
-  .l2-spinner{width:38px;height:38px;margin:1rem auto 1.4rem;border:4px solid var(--faint);
-    border-top-color:var(--accent);border-radius:50%;animation:l2spin .8s linear infinite}
   @keyframes l2spin{to{transform:rotate(360deg)}}
+  /* "AI at work" loader: an accent gradient ring + a counter-rotating teal ring +
+     a pulsing core — reads as multi-step processing, and stays on-brand. */
+  .l2-ai{position:relative;width:74px;height:74px;margin:0 auto 1.2rem}
+  .l2-ai__ring{position:absolute;border-radius:50%;
+    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));
+            mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
+  .l2-ai__ring--outer{inset:0;background:conic-gradient(from 0deg,transparent 0 25%,var(--accent));
+    animation:l2spin .9s linear infinite}
+  .l2-ai__ring--inner{inset:13px;background:conic-gradient(from 200deg,transparent 0 35%,var(--goal));
+    animation:l2spin 1.5s linear infinite reverse;opacity:.85}
+  .l2-ai__core{position:absolute;inset:0;margin:auto;width:8px;height:8px;border-radius:50%;
+    background:var(--accent);animation:l2pulse 1.5s ease-out infinite}
+  @keyframes l2pulse{0%{box-shadow:0 0 0 0 rgba(158,27,27,.45)}70%{box-shadow:0 0 0 15px rgba(158,27,27,0)}100%{box-shadow:0 0 0 0 rgba(158,27,27,0)}}
+  /* cycling status line — fades between the multi-step messages */
+  .l2-ai__status{text-align:center;margin:0;min-height:1.45em}   /* no inherited lead margin → symmetric = centred */
+  @media (prefers-reduced-motion:reduce){
+    .l2-ai__ring--outer{animation-duration:2.4s}.l2-ai__ring--inner{animation-duration:3.2s}
+    .l2-ai__core{animation:none}
+  }
   .l2-stage{display:none}
   .l2-modal__card[data-stage="questions"] .l2-stage--questions,
   .l2-modal__card[data-stage="loading"] .l2-stage--loading,
   .l2-modal__card[data-stage="error"] .l2-stage--error{display:block}
   /* results = three groups (head · picks · sign-up) evenly spaced with room to breathe */
-  .l2-modal__card[data-stage="results"] .l2-stage--results{display:flex;flex-direction:column;gap:2.1rem}
-  .l2-results__head .l2-modal__title{margin:0 0 .45rem}   /* subtext tucks under the title */
-  .l2-results__head .l2-modal__lead{margin:0}
-  /* the results stage is wider — three goal columns need the room */
+  /* Results is the wide/landscape state. The loading + error states hug their own
+     (small) content — the modal overlay centres the content-sized card, so the
+     processing state stays compact and centred instead of a giant empty box. */
   .l2-modal__card[data-stage="results"]{width:min(50rem,100%)}
+  .l2-modal__card[data-stage="results"] .l2-stage--results{display:flex;flex-direction:column;gap:1.5rem}
+  .l2-modal__card[data-stage="loading"]{width:min(26rem,100%)}   /* snug — only as wide as the content needs */
+  .l2-stage--loading{text-align:center;transform:translateY(3px)}   /* fine 3px downward nudge */
   /* tuck the "Now answer…" intro right under the questions title */
   .l2-stage--questions .l2-modal__title{margin-bottom:.4rem}
   .l2-q__intro{margin:0 0 .74rem}   /* pulls the question cards up ~9px */
-  .l2-modal__card[data-stage="loading"] .l2-modal__x{display:none}
+  .l2-modal__card[data-stage="loading"] .l2-modal__x{display:none}   /* results keeps its X (dismissible) */
   /* on results the user must sign up to continue — no X, no dismiss */
-  .l2-modal__card[data-stage="results"] .l2-modal__x{display:none}
   @media (max-width:640px){ .l2-modal__card{padding:1.4rem 1.2rem} .l2-modal__title{font-size:1.35rem} }
 </style>
 
@@ -352,7 +449,7 @@
   </div>
   <button type="button" class="l2-refresh" data-l2-refresh aria-label="Show 10 new films">
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-    <span>10 New Films, Please</span>
+    <span>Get 10 New Films</span>
   </button>
 </div>
 
@@ -401,16 +498,23 @@
       </div>
     </div>
     <div class="l2-stage l2-stage--loading">
-      <div class="l2-spinner" aria-hidden="true"></div>
-      <p class="l2-modal__lead" style="text-align:center">Reading your taste and searching the canon…</p>
+      <div class="l2-ai" aria-hidden="true">
+        <div class="l2-ai__ring l2-ai__ring--outer"></div>
+        <div class="l2-ai__ring l2-ai__ring--inner"></div>
+        <span class="l2-ai__core"></span>
+      </div>
+      <p class="l2-modal__lead l2-ai__status" data-l2-status role="status" aria-live="polite">Reading your taste…</p>
     </div>
     <div class="l2-stage l2-stage--results">
-      <div class="l2-results__head">
-        <h2 class="l2-modal__title">Your Recommended Collections</h2>
-        <p class="l2-modal__lead">Based on your ratings, we've selected three CineBrats Collections for you to explore.</p>
-      </div>
+      <div class="l2v" data-l2-verdict></div>
       <div class="l2-picks" data-l2-picks></div>
-      <div class="l2-signrow">
+      <div class="l2-outro">
+        <button type="button" class="l2-email-back" data-l2-email-back>&larr; Back to recommendations</button>
+        <div class="l2-outro__prose">
+          <p class="l2-based" data-l2-based></p>
+          <p>CineBrats is <b>100% free</b>, has no ads, and is in early beta. It was created by a <a href="/guide/#who-created-cinebrats" target="_blank" rel="noopener">film nerd</a> who&rsquo;d <span class="l2-heart">❤️</span> your feedback.</p>
+        </div>
+        <div class="l2-signrow">
         <a class="sgn__btn sgn__btn--google" href="{% provider_login_url 'google' next='/canon/' %}" data-signup="google" data-signup-loc="logger-results" data-l2-signup>
           <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
           Continue with Google
@@ -420,8 +524,9 @@
           Continue with Apple
         </a>
         {% include 'partials/_email_signin.html' with btn_class="sgn__btn sgn__btn--email" loc="logger-results" next_url="/canon/" paired=True %}
+        </div>
+        <p class="l2-legal">By continuing, you agree to our <a href="/guide/" target="_blank" rel="noopener">Terms &amp; Privacy</a>.</p>
       </div>
-      <p class="l2-modal__gate">Once logged in you can change your goals, rate more films, and explore our full canon.</p>
     </div>
     <div class="l2-stage l2-stage--error">
       <h2 class="l2-modal__title">Hmm — that didn't work.</h2>
@@ -729,7 +834,7 @@
       });
       cOpen(false);
       // keep the refresh control's label in sync with the chosen count
-      var s = refreshBtn && refreshBtn.querySelector('span'); if (s) s.textContent = SHOW_N + ' New Films, Please';
+      var s = refreshBtn && refreshBtn.querySelector('span'); if (s) s.textContent = 'Get ' + SHOW_N + ' New Films';
       if (refreshBtn) refreshBtn.setAttribute('aria-label', 'Show ' + SHOW_N + ' new films');
       if (window.cbTrack) cbTrack('logger_count', { n: SHOW_N });
       // reset the session-shown set: a count change should show up to SHOW_N films
@@ -794,12 +899,27 @@
   function save(o){ try { localStorage.setItem(LKEY, JSON.stringify(o)); } catch (e) {} }
   function count(){ return CBGuest.filmCount(); }
   function esc(s){ var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
-  function stage(s){ card.setAttribute('data-stage', s); }
+  // Cycling "AI at work" status — implies multi-step reasoning while /logger/pair
+  // runs. Started/stopped centrally by stage() so every path in/out is covered.
+  var AI_STEPS = ['Reading your taste…', 'Scanning the canon…',
+    'Weighing movements, auteurs & lists…', 'Matching films to collections…',
+    'Consulting the curators…', 'Assembling your matches…'];
+  var aiTimer = null;
+  function startAiStatus(){
+    var s = card.querySelector('[data-l2-status]'); if (!s) return;
+    stopAiStatus(); var i = 0; s.textContent = AI_STEPS[0];
+    aiTimer = setInterval(function(){
+      i = (i + 1) % AI_STEPS.length;
+      s.textContent = AI_STEPS[i];   // instant swap — no opacity crossfade, no ghosting
+    }, 1600);
+  }
+  function stopAiStatus(){ if (aiTimer){ clearInterval(aiTimer); aiTimer = null; } }
+  function stage(s){ card.classList.remove('is-email'); card.setAttribute('data-stage', s); if (s === 'loading') startAiStatus(); else stopAiStatus(); }
   function open(s){ modal.hidden = false; document.body.style.overflow = 'hidden'; stage(s || 'questions'); }
-  function close(){ modal.hidden = true; document.body.style.overflow = ''; }
+  function close(){ modal.hidden = true; document.body.style.overflow = ''; stopAiStatus(); }
   // X / backdrop / Escape close — EXCEPT on the results stage, where the user must
   // sign up to continue (no dismiss). Only [data-l2-pair] runs the pairing.
-  function onDismiss(){ if (card.getAttribute('data-stage') === 'results') return; close(); }
+  function onDismiss(){ close(); }   // results is dismissible; its state persists + reopens via the bar
   function csrf(){ var m = document.cookie.match(/csrftoken=([^;]+)/); return m ? m[1] : ''; }
 
   function setProgMsg(text, pct){
@@ -808,10 +928,13 @@
   }
   function renderProg(){
     var n = count();
-    // Once the guest has rated their first film, settle the pulsing "Rate 10
-    // films" highlight to a steady state (runs on load too, so a returning
-    // guest who already rated never sees it pulse).
-    if (n >= 1){ var hl = document.querySelector('.l2-vp__hl'); if (hl) hl.classList.add('l2-vp__hl--done'); }
+    // The "Rate 10 films to get started." highlight: settle its pulse after the
+    // first rating, and drop it entirely once they've rated 10 (goal reached).
+    var hl = document.querySelector('.l2-vp__hl');
+    if (hl){
+      hl.style.display = n >= MIN ? 'none' : '';
+      if (n >= 1) hl.classList.add('l2-vp__hl--done');
+    }
     var pct = Math.min(100, Math.round(n * 100 / MIN));
     if (fill) fill.style.width = pct + '%';
     var ready = n >= MIN;
@@ -828,31 +951,216 @@
     }
     if (countEl) countEl.textContent = n;
   }
+  // ── results state: all AI picks, the 3 shown, the full catalog (for the picker) ──
+  // We fetch 6 picks, show 3, and keep the rest in reserve; nextBackup points at
+  // the next unshown pick to swap in when the guest clicks "Don't like".
+  var allPicks = [], shown = [], canonCount = 0, nextBackup = 3, revealed = {}, verdict = { headline: '', summary: '' };
+  function escAttr(s){ return esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function lensSingular(l){ return String(l || '').replace(/s$/, ''); }
+  function lensTip(l){
+    var s = String(l || '').toLowerCase();
+    if (s.indexOf('auteur') === 0) return 'An Auteur Collection — the essential films of a single filmmaker.';
+    if (s.indexOf('movement') === 0) return 'A Movement Collection — films bound by a shared style, era, or idea.';
+    if (s.indexOf('list') === 0) return 'A List Collection — a curated canon of essential films.';
+    return 'The kind of Collection this is.';
+  }
+  // one film in a card's footer filmstrip — a static /canon-style tile (tiny poster
+  // or a swatch fallback + title + a ✓ when the guest has rated it). Display-only.
+  function stripTile(t){
+    var a = function(k, v){ return ' data-' + k + '="' + escAttr(v == null ? '' : v) + '"'; };
+    var art = t.poster
+      ? '<img class="coll__tile__p" src="' + escAttr(t.poster) + '" alt="" loading="lazy">'
+      : '<span class="coll__tile__sw" aria-hidden="true"></span>';
+    // full film-modal payload so a click opens the shared modal (stacked) to log it
+    return '<span class="coll__tile' + (t.seen ? ' coll__tile--seen' : '') + '" data-film role="button" tabindex="0"' +
+      a('film-id', t.film_id) + a('seen', t.seen ? '1' : '') + a('rating', t.rating) + a('title', t.title) +
+      a('alt', t.alt) + a('dir', t.director) + a('country', t.country) + a('year', t.year) + a('cent', t.centrality) +
+      a('desc', t.desc) + a('points', t.points) + a('poster', t.poster_url) + a('tmdb', t.tmdb_url) +
+      a('reviews', t.reviews_url) + a('trailer', t.trailer_url) + a('analysis', t.analysis_url) +
+      a('watch', t.watch_url) + a('collections', t.collections_json) + '>' +
+      art + '<span class="coll__tile__t">' + esc(t.title || '') + '</span>' +
+      '<span class="coll__tile__chk" aria-hidden="true">✓</span></span>';
+  }
+  // the LLM wraps one phrase in *single asterisks* to pop; escape then style it
+  function emph(s){ return esc(s).replace(/\*([^*]+)\*/, '<em class="l2v__pop">$1</em>'); }
+  // render the model's **film title** markers as bold (escape first → safe HTML)
+  function boldStars(s){ return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
+  function renderVerdict(headline, summary){
+    var v = document.querySelector('[data-l2-verdict]'); if (!v) return;
+    v.innerHTML =
+      '<div class="l2v__titlerow"><h2 class="l2v__title"></h2></div>' +
+      '<p class="l2v__sum"></p>';
+    v.querySelector('.l2v__title').innerHTML = emph(headline || '');  // escaped in emph()
+    v.querySelector('.l2v__sum').innerHTML = boldStars(summary || '');
+  }
+  var REVEAL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+  function pickHtml(p, i){
+    // Auteur collections read as "Essential <Name>"
+    var name = (p.lens === 'Auteurs') ? 'Essential ' + p.name : p.name;
+    var pts = parseFloat(String(p.points || '0').replace(/,/g, ''));
+    var lensChip = '<span class="l2-chipm" data-tip="' + escAttr(lensTip(p.lens)) + '">' +
+      esc(lensSingular(p.lens)) + '</span>';
+    var ptsTip = pts > 0
+      ? 'Points added to your Cinephilia Score once you’ve seen every film in this Collection.'
+      : 'You’ve already seen every film in this Collection.';
+    var ptsChip = pts > 0
+      ? '<span class="l2-chipm l2-chipm--pts" data-tip="' + escAttr(ptsTip) + '"><b>+' + esc(p.points) + '</b> pts</span>'
+      : '<span class="l2-chipm l2-chipm--pts" data-tip="' + escAttr(ptsTip) + '"><b>Completed</b></span>';
+    var matchChip = (p.match == null) ? ''
+      : '<span class="l2-chipm l2-chipm--match" data-tip="How closely this Collection fits the taste in the films you rated.">' +
+        '<b>' + esc(String(p.match)) + '%</b> taste match</span>';
+    // "Don't like" swaps in a reserve pick; once the reserves run out it locks and
+    // its tooltip points to sign-up. A tooltip is present in BOTH states.
+    var dislikeChip = (nextBackup < allPicks.length)
+      ? '<button type="button" class="l2-chipm l2-chipm--dislike" data-l2-dislike="' + i + '" data-tip="Not for me — swap in a different recommendation.">Don’t like</button>'
+      : '<button type="button" class="l2-chipm l2-chipm--dislike is-exhausted" data-l2-dislike="' + i + '" aria-disabled="true" data-tip="Sign up below to get more recommendations.">Don’t like</button>';
+    var chips = lensChip + ptsChip + matchChip + dislikeChip;
+    var films = (p.film_chips || []).map(stripTile).join('');
+    // until revealed, the card is covered by a click-to-reveal veil — distinct
+    // wording per slot, with the taste-match % as a teaser
+    var revLabels = ['Click to Reveal Your Top Match',
+      'Click to Reveal Your Next Pick', 'Click to Reveal One More Match'];
+    var revLabel = revLabels[i] || ('Click to Reveal Recommendation №' + (i + 1));
+    var revPct = (p.match == null) ? '' : ' <b>· ' + esc(String(p.match)) + '% fit</b>';
+    var veil = revealed[i] ? '' :
+      '<button type="button" class="l2-pick__veil" data-l2-reveal="' + i + '">' +
+      '<span class="l2-pick__veilinner">' + REVEAL_ICON +
+      '<span>' + revLabel + revPct + '</span></span></button>';
+    // p.reason is server-sanitized HTML (escaped text + <b> around film titles)
+    return '<div class="l2-pick' + (revealed[i] ? '' : ' is-veiled') + '" data-slot="' + i + '">' + veil +
+      '<div class="l2-pick__body">' +
+        '<p class="l2-pick__rec">CineBrats Recommendation №' + (i + 1) + '</p>' +
+        '<h3 class="l2-pick__name">' + esc(name) + '</h3>' +
+        '<p class="l2-pick__reason">' + (p.reason || '') + '</p>' +
+      '</div>' +
+      '<div class="l2-pick__chips">' + chips + '</div>' +
+      (films ? '<div class="coll__mosaic l2-pick__strip">' + films + '</div>' : '') +
+    '</div>';
+  }
   function renderPicks(picks){
     if (!picksEl) return;
-    picksEl.innerHTML = (picks || []).map(function(p, i){
-      // Auteur collections read as "Essential <Name>"
-      var name = (p.lens === 'Auteurs') ? 'Essential ' + p.name : p.name;
-      var meta = '';
-      if (p.films != null){
-        var pts = parseFloat(String(p.points || '0').replace(/,/g, ''));
-        var ptsBit = pts > 0 ? ' · worth <b>+' + esc(p.points) + '</b> pts' : ' · <b>completed</b>';
-        // "N films" carries a hover tooltip listing the first 5 films (+ "And X more…")
-        var titles = p.film_titles || [];
-        var items = titles.map(function(t){ return '<li>' + esc(t) + '</li>'; });
-        if (p.films > titles.length) items.push('<li>And ' + (p.films - titles.length) + ' more…</li>');
-        var filmsBit = '<span class="tip-rich__wrap" tabindex="0"><b>' + esc(String(p.films)) + '</b> film' + (p.films === 1 ? '' : 's') +
-          (items.length ? '<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Films</span><ul>' + items.join('') + '</ul></span>' : '') + '</span>';
-        meta = '<div class="l2-pick__meta">' + filmsBit + ptsBit + '</div>';
-      }
-      // p.reason is server-sanitized HTML (escaped text + <b> around film titles)
-      return '<div class="l2-pick">' +
-             '<div class="l2-pick__rank">Recommended Goal #' + (i + 1) + '</div>' +
-             '<div class="l2-pick__lens">' + esc(p.lens) + '</div>' +
-             '<div class="l2-pick__name">' + esc(name) + '</div>' +
-             '<div class="l2-pick__reason">' + (p.reason || '') + '</div>' +
-             meta + '</div>';
-    }).join('');
+    picksEl.innerHTML = (picks || []).map(pickHtml).join('');
+    if (window.CBTip) CBTip.refresh();   // wire the chip data-tip tooltips on the fresh nodes
+  }
+  // "Don't like" → fade the card out, fade a reserve pick in. When the reserves are
+  // spent, every "Don't like" locks (still hoverable → its tooltip points to sign-up).
+  function markDislikeExhausted(){
+    if (!picksEl) return;
+    Array.prototype.forEach.call(picksEl.querySelectorAll('[data-l2-dislike]'), function(btn){
+      btn.classList.add('is-exhausted');
+      btn.setAttribute('aria-disabled', 'true');
+      btn.setAttribute('data-tip', 'Sign up below to get more recommendations.');
+    });
+    if (window.CBTip) CBTip.refresh();
+  }
+  if (picksEl) picksEl.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-l2-dislike]'); if (!b) return;
+    if (b.classList.contains('is-exhausted') || nextBackup >= allPicks.length) return;
+    var slot = parseInt(b.getAttribute('data-l2-dislike'), 10); if (isNaN(slot)) return;
+    var card = b.closest('.l2-pick'); if (!card) return;
+    var backup = allPicks[nextBackup++];
+    shown[slot] = backup;
+    persistResults();
+    if (window.cbTrack) cbTrack('pairing_dislike');
+    card.classList.add('is-fading');
+    setTimeout(function(){
+      var tmp = document.createElement('div');
+      tmp.innerHTML = pickHtml(backup, slot);
+      var fresh = tmp.firstElementChild;
+      if (!fresh || !card.parentNode) return;
+      fresh.classList.add('is-fading');
+      card.parentNode.replaceChild(fresh, card);
+      if (window.CBTip) CBTip.refresh();
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){ fresh.classList.remove('is-fading'); }); });
+      if (nextBackup >= allPicks.length) markDislikeExhausted();
+    }, 230);
+  });
+  // Click-to-reveal: each card starts veiled; a click fades the veil out (revealing
+  // the content beneath). Revealed slots persist, so a swapped-in backup and a
+  // reopened modal both show already-revealed.
+  if (picksEl) picksEl.addEventListener('click', function(e){
+    var v = e.target.closest && e.target.closest('[data-l2-reveal]'); if (!v) return;
+    var card = v.closest('.l2-pick'); if (!card) return;
+    var slot = parseInt(v.getAttribute('data-l2-reveal'), 10);
+    card.classList.remove('is-veiled');
+    if (!isNaN(slot)) revealed[slot] = true;
+    persistResults();
+    if (window.cbTrack) cbTrack('pairing_reveal');
+  });
+  // A film tile opens the shared modal (stacked above this one) so it can be LOGGED —
+  // reveal the modal's "Log it" only for these tiles.
+  document.addEventListener('click', function(e){
+    var f = e.target.closest && e.target.closest('[data-film]'); if (!f) return;
+    var fm = document.getElementById('film-modal');
+    if (fm) fm.classList.toggle('allow-log', !!f.closest('.coll__tile'));
+  }, true);
+  // Keep every pick's tile data in sync when a film is logged/unlogged elsewhere, so
+  // a later re-render (swap) preserves the seen colour and completion is detectable.
+  function syncChipSeen(fid, seen){
+    if (fid == null) return;
+    allPicks.forEach(function(p){
+      (p.film_chips || []).forEach(function(t){ if (String(t.film_id) === String(fid)) t.seen = seen; });
+      p.seen_count = (p.film_chips || []).filter(function(t){ return t.seen; }).length;
+    });
+  }
+  // Guests log via CBGuest (localStorage) + a cb:guest-change event, NOT cb:film-logged —
+  // so rebuild every pick's seen-state from CBGuest's rated set on each guest change.
+  function resyncSeen(){
+    if (!window.CBGuest) return;
+    var films = {};
+    try { films = CBGuest.films() || {}; } catch (e) { films = {}; }
+    allPicks.forEach(function(p){
+      (p.film_chips || []).forEach(function(t){ t.seen = (String(t.film_id) in films); });
+      p.seen_count = (p.film_chips || []).filter(function(t){ return t.seen; }).length;
+    });
+  }
+  document.addEventListener('cb:film-logged', function(e){ syncChipSeen(e.detail && e.detail.filmId, true); });
+  document.addEventListener('cb:film-unlogged', function(e){ syncChipSeen(e.detail && e.detail.filmId, false); });
+  // "Continue with email" on the results modal collapses it to just the email form
+  // (the shared controller reveals the panel; we hide everything else + shrink the modal).
+  if (card) card.addEventListener('click', function(e){
+    if (card.getAttribute('data-stage') !== 'results') return;
+    if (e.target.closest && e.target.closest('[data-emlsi-open]')){ card.classList.add('is-email'); return; }
+    if (e.target.closest && e.target.closest('[data-l2-email-back]')){
+      card.classList.remove('is-email');
+      var panel = card.querySelector('.emlsi__panel'); if (panel) panel.setAttribute('hidden', '');
+      var btn = card.querySelector('[data-emlsi-open]'); if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+  });
+  // the sign-up prompt beneath the cards: the guest's rated count + the live canon size
+  function renderBased(){
+    var el = document.querySelector('[data-l2-based]'); if (!el) return;
+    el.innerHTML = '<span class="l2-vp__hl">Sign in to save your ratings/recommendations</span>, rate more ' +
+      'films, and view our full film canon' +
+      (canonCount ? ' of ' + canonCount + ' films' : '') + '.';
+  }
+  function persistResults(){
+    save({ headline: verdict.headline, summary: verdict.summary,
+           all: allPicks, shown: shown, nb: nextBackup, rev: revealed, canon_count: canonCount,
+           at: count(), answers: answers() });
+  }
+  function setupResults(j){
+    allPicks = (j.picks || []).slice();
+    shown = allPicks.slice(0, 3);
+    nextBackup = 3;
+    revealed = {};   // fresh results start veiled
+    verdict = { headline: j.headline || '', summary: j.summary || '' };
+    if (j.canon_count) canonCount = j.canon_count;
+    persistResults();
+    renderVerdict(verdict.headline, verdict.summary);
+    renderPicks(shown);
+    renderBased();
+  }
+  function restoreResults(s){
+    allPicks = (s.all || s.shown || s.picks || []).slice();
+    shown = (s.shown || allPicks.slice(0, 3)).slice();
+    nextBackup = (s.nb != null) ? s.nb : 3;
+    revealed = s.rev || {};
+    verdict = { headline: s.headline || '', summary: s.summary || '' };
+    canonCount = s.canon_count || canonCount;
+    renderVerdict(verdict.headline, verdict.summary);
+    renderPicks(shown);
+    renderBased();
   }
   function updateRerun(){
     var s = saved(); if (!s || !rerunBtn) return;
@@ -876,18 +1184,17 @@
       focus: chips('focus'),   // multi-select → array of Collection types
     };
   }
-  function runPair(){
-    if (window.cbTrack) cbTrack('pairing_submit');   // clicked "Get My Recommendations" / "Try again"
+  function runPair(ans){
+    if (window.cbTrack) cbTrack('pairing_submit');   // clicked "Get My Recommendations" / "Try again" / auto-rerun
     fireQ('decade');   // the decade slider always has a value → counts as answered on submit
     stage('loading');
     fetch('/logger/pair/', { method: 'POST',
       headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ratings: CBGuest.films(), answers: answers() }) })
+      body: JSON.stringify({ ratings: CBGuest.films(), answers: ans || answers() }) })
       .then(function(r){ return r.json().catch(function(){ return { ok: false }; }); })
       .then(function(j){
         if (j && j.ok && j.picks && j.picks.length){
-          save({ picks: j.picks, at: count(), answers: answers() });
-          renderPicks(j.picks); updateRerun(); stage('results'); renderProg();
+          setupResults(j); updateRerun(); stage('results'); renderProg();
           if (window.cbTrack) cbTrack('pairing_results');   // reached "Your Recommended Collections"
         } else {
           var err = j && j.error;
@@ -917,8 +1224,9 @@
   window.__cbStashPaired = function(){
     try {
       var s = saved();
-      if (s && s.picks){
-        var ids = s.picks.map(function(p){ return String(p.id); })
+      var picks = s && (s.shown || s.picks);   // the 3 currently shown recommendations
+      if (picks){
+        var ids = picks.map(function(p){ return String(p.id); })
                         .filter(function(x){ return x && x !== 'undefined' && x !== 'null'; });
         var have = JSON.parse(localStorage.getItem('cb_guest_goals') || '[]');
         var merged = ids.concat(have).filter(function(v, i, a){ return a.indexOf(v) === i; });
@@ -961,8 +1269,10 @@
   function openFlow(){
     if (!bar || !bar.classList.contains('is-ready')) return;
     var s = saved();
-    if (s && s.picks){ renderPicks(s.picks); updateRerun(); open('results'); if (window.cbTrack) cbTrack('pairing_results'); }
-    else open('questions');
+    if (s && (s.all || s.shown || s.picks)){
+      // reopen the existing results exactly as left — never trigger a new AI call
+      restoreResults(s); updateRerun(); open('results'); if (window.cbTrack) cbTrack('pairing_results');
+    } else open('questions');
   }
   if (bar){
     bar.addEventListener('click', openFlow);
@@ -971,11 +1281,11 @@
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !modal.hidden) onDismiss(); });
 
   document.addEventListener('cb:guest-change', function(){
-    renderProg(); updateRerun(); maybeFire10();
+    renderProg(); updateRerun(); maybeFire10(); resyncSeen();
     if (count() >= MIN && !autoOpened && !saved()){ autoOpened = true; open('questions'); }
   });
 
-  var s0 = saved(); if (s0 && s0.picks) renderPicks(s0.picks);
+  var s0 = saved(); if (s0 && (s0.all || s0.shown || s0.picks)) restoreResults(s0);
   renderProg(); updateRerun();
   }
   // run after full parse so window.CBGuest (defined later in base.html) exists

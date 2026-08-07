@@ -64,6 +64,7 @@ class LoginRequiredMiddleware:
         "logger2",  # legacy path → 301 redirect to /logger/ (must reach anon)
         "logger_films",
         "logger_pair",
+        "logger_collection_card",
         "canon",
         "welcome",
         "profile",

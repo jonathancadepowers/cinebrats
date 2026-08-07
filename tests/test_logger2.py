@@ -94,18 +94,124 @@ class TestLogger2PairEndpoint:
                 "reason": "x",
             }
         ]
-        with patch("ai.pairing.pair_collections", return_value=picks):
+        rich = {"headline": "You like X films.", "summary": "S.", "picks": picks}
+        with patch("ai.pairing.pair_collections_rich", return_value=rich):
             r = self._post(
                 client, {"ratings": ratings, "answers": {"foreign": "Love them"}}
             )
         assert r.status_code == 200
         j = r.json()
         assert j["ok"] is True
+        assert j["headline"] == "You like X films."
         assert j["picks"][0]["name"] == "French New Wave"
+        assert (
+            j["picks"][0]["film_chips"] == []
+        )  # unknown collection → no chips, no error
+
+    def test_enriches_picks_with_film_chips(self, client):
+        # a real collection → the pick is decorated with /canon-style film chips
+        # (title · poster · seen), and "seen" reflects the films the guest rated.
+        from datetime import date
+
+        lens = LensFactory(slug="auteurs", name="Auteurs")
+        col = CollectionFactory(lens=lens, name="Malick")
+        seen_film = FilmFactory(
+            title="The Tree of Life",
+            poster_path="/tol.jpg",
+            release_date=date(2011, 5, 1),
+        )
+        other = FilmFactory(
+            title="Days of Heaven", poster_path="", release_date=date(1978, 9, 1)
+        )
+        CollectionFilmFactory(collection=col, film=seen_film)
+        CollectionFilmFactory(collection=col, film=other)
+        pick = {
+            "id": col.id,
+            "name": col.name,
+            "slug": col.slug,
+            "lens": "Auteurs",
+            "reason": "r",
+            "match": 94,
+            "films": 2,
+            "points": "5.00",
+        }
+        rich = {"headline": "H", "summary": "S", "picks": [pick]}
+        ratings = {str(seen_film.id): 0.9}
+        ratings.update({str(90000 + i): 0.5 for i in range(9)})
+        with patch("ai.pairing.pair_collections_rich", return_value=rich):
+            r = self._post(client, {"ratings": ratings, "answers": {}})
+        chips = r.json()["picks"][0]["film_chips"]
+        # chronological order (release_date, then title), like the /canon mosaic
+        assert [c["title"] for c in chips] == ["Days of Heaven", "The Tree of Life"]
+        assert chips[0]["seen"] is False and chips[1]["seen"] is True
+        assert chips[1]["poster"].endswith("/tol.jpg") and chips[0]["poster"] == ""
+        assert r.json()["picks"][0]["seen_count"] == 1
+
+    def test_mock_pairing_skips_the_llm(self, client, settings):
+        # DEV mock: canned picks from real collections, no LLM call, no throttle
+        settings.PAIRING_MOCK = True
+        lens = LensFactory(slug="movements", name="Movements")
+        for i in range(6):
+            col = CollectionFactory(lens=lens, name=f"Mock Coll {i}")
+            CollectionFilmFactory(collection=col, film=FilmFactory())
+        ratings = {str(i): 0.7 for i in range(1, 11)}
+        import json
+
+        with patch("ai.pairing.pair_collections_rich") as m:
+            r = client.post(
+                "/logger/pair/",
+                data=json.dumps({"ratings": ratings, "answers": {}}),
+                content_type="application/json",
+            )
+        assert not m.called  # the billable LLM path was skipped
+        j = r.json()
+        assert j["ok"] and j["headline"] and len(j["picks"]) == 6
+        assert "*bold, dreamlike*" in j["headline"]  # the emphasis marker for the pop
+
+    def test_collection_card_endpoint(self, client):
+        # the picker fetches any collection's card (films + worth), no LLM/match
+        from datetime import date
+
+        lens = LensFactory(slug="movements", name="Movements")
+        col = CollectionFactory(
+            lens=lens, name="Film Noir", short_description="Shadows."
+        )
+        seen = FilmFactory(title="Double Indemnity", release_date=date(1944, 4, 1))
+        unseen = FilmFactory(title="Detour", release_date=date(1945, 11, 1))
+        CollectionFilmFactory(collection=col, film=seen)
+        CollectionFilmFactory(collection=col, film=unseen)
+        import json
+
+        r = client.post(
+            "/logger/collection-card/",
+            data=json.dumps({"collection_id": col.id, "ratings": {str(seen.id): 0.9}}),
+            content_type="application/json",
+        )
+        assert r.status_code == 200
+        pick = r.json()["pick"]
+        assert pick["match"] is None  # manual pick — no taste score
+        assert pick["lens"] == "Movements"
+        assert pick["seen_count"] == 1
+        assert [c["title"] for c in pick["film_chips"]] == [
+            "Double Indemnity",
+            "Detour",
+        ]
+
+    def test_collection_card_unknown_404(self, client):
+        import json
+
+        r = client.post(
+            "/logger/collection-card/",
+            data=json.dumps({"collection_id": 999999, "ratings": {}}),
+            content_type="application/json",
+        )
+        assert r.status_code == 404
 
     def test_pairing_failure_degrades_to_503(self, client):
         ratings = {str(i): 0.7 for i in range(1, 11)}
-        with patch("ai.pairing.pair_collections", side_effect=PairingError("no key")):
+        with patch(
+            "ai.pairing.pair_collections_rich", side_effect=PairingError("no key")
+        ):
             r = self._post(client, {"ratings": ratings, "answers": {}})
         assert r.status_code == 503
         assert r.json()["error"] == "pairing_failed"
@@ -113,8 +219,8 @@ class TestLogger2PairEndpoint:
     def test_throttled_after_the_window_cap(self, client):
         ratings = {str(i): 0.7 for i in range(1, 11)}
         with patch(
-            "ai.pairing.pair_collections",
-            return_value=[{"name": "A", "slug": "a", "lens": "L", "reason": ""}],
+            "ai.pairing.pair_collections_rich",
+            return_value={"headline": "h", "summary": "s", "picks": []},
         ):
             codes = [
                 self._post(client, {"ratings": ratings, "answers": {}}).status_code
@@ -217,6 +323,28 @@ class TestPairService:
         with patch("ai.pairing.call_and_log") as m, pytest.raises(PairingError):
             pair_collections({str(f.id): 0.8}, {}, limit=2)
         assert not m.called
+
+    def test_never_pairs_an_auteur_for_a_rated_director(self, settings):
+        # Rating a film by a director means the viewer has likely seen that
+        # director's work — so their Auteur collection is a stale pairing and is
+        # filtered from the pool before the model sees it. Matching is accent-,
+        # hyphen- and case-insensitive (collection "Bong Joon-ho" vs film
+        # director "Bong Joon Ho").
+        settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
+        self._wire_llm_key()
+        auteurs = LensFactory(slug="auteurs", name="Auteurs")
+        CollectionFactory(lens=auteurs, name="Bong Joon-ho")
+        movements = LensFactory(slug="movements", name="Movements")
+        fnw = CollectionFactory(lens=movements, name="French New Wave")
+        f = FilmFactory(title="Parasite", director="Bong Joon Ho")
+        reply = ('{"picks":[{"collection":"French New Wave","reason":"x"}]}', {})
+        with patch("ai.pairing.call_and_log", return_value=reply) as m:
+            picks = pair_collections({str(f.id): 0.95}, {}, limit=1)
+        prompt_text = m.call_args[0][2]  # the auteur never reaches the model
+        assert "Bong Joon" not in prompt_text
+        assert "French New Wave" in prompt_text
+        assert picks and picks[0]["slug"] == fnw.slug
+        assert all("Bong Joon" not in p["name"] for p in picks)
 
     def test_never_pairs_the_broad_greatest_lists(self, settings):
         # The spine + its best-of-all-time companion Lists are never surfaced as

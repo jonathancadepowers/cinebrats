@@ -25,7 +25,7 @@ class TestLoggerPage:
         assert r.status_code == 200
         body = r.content.decode()
         assert "data-l2-refresh" in body  # refresh button present
-        assert "10 New Films, Please" in body  # its label
+        assert "Get 10 New Films" in body  # its label
         assert "data-lg-filter" in body  # filter dropdown present
 
     def test_count_dropdown_present(self, client):

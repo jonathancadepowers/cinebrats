@@ -17,14 +17,22 @@ view degrades gracefully, never 500s.
 
 import json
 import re
+import unicodedata
 
 from django.utils.html import escape
 
 from ai.integrations import call_and_log  # patched in tests
 
-# How long/large the single pairing call may run. Small — one JSON reply.
-_MAX_TOKENS = 1200
+# How long/large the single pairing call may run. One JSON reply — now also
+# carrying a taste headline + summary and up to ~8 picks, so a touch more room.
+_MAX_TOKENS = 1600
 _TIMEOUT = 60
+
+# Shown when the model omits the bespoke taste read (rare). Editorial, generic.
+_DEFAULT_HEADLINE = "You like films with a point of view."
+_DEFAULT_SUMMARY = (
+    "Based on what you've rated, here are the corners of the canon that fit you best."
+)
 
 # Never recommend these Collections (the broad "greatest ever" Lists). They're the
 # canon's spine + its two companion best-of-all-time Lists — too generic to be a
@@ -81,11 +89,27 @@ def _build_context(rated_text, answers, catalog_text, limit):
         f"Oldest decade they'll watch: {answers.get('oldest_decade', '—')}\n"
         "\n--- THE COLLECTIONS YOU MAY CHOOSE FROM (pick ONLY from this list, "
         "by exact name) ---\n" + catalog_text + "\n\n--- OUTPUT ---\n"
-        'Return ONLY minified JSON, no prose: {"picks":[{"collection":"<exact '
-        'name from the list above>","reason":"<one warm sentence, under 160 '
-        "characters, naming why it fits THEIR taste and citing a film or two "
-        "they rated highly — wrap EVERY film title you name in double asterisks, "
-        'e.g. **Zodiac**>"}]}. '
+        "Return ONLY minified JSON, no prose, with this exact shape: "
+        '{"headline":"...","summary":"...","picks":[{"collection":"<exact name '
+        'from the list above>","reason":"...","match":<int>}]}.\n'
+        '"headline": one sentence of the form "You like ___ films." where the blank '
+        "is a 2-4 word taste descriptor. Wrap that descriptor (and ONLY that "
+        "descriptor) in single asterisks so it can be visually emphasised, e.g. "
+        '"You like *patient, painterly* films." or "You like *brash, formally '
+        'daring* films." Editorial register — confident and precise, like a New '
+        "Yorker critic. No jokes, no puns, no cutesiness.\n"
+        '"summary": one or two sentences (<=240 characters), same editorial register, '
+        'written in the SECOND PERSON — address the reader directly as "you" '
+        '(e.g. "You gravitate toward…", "leaves you cold"), never "they", "them", or '
+        '"this viewer". Describe what you are drawn to AND what tends to leave you '
+        "cold, grounded in the films you rated. Wrap EVERY film title you name in "
+        "double asterisks (e.g. **Caché**). State it plainly; do not hedge.\n"
+        '"picks": each has "reason" (one warm sentence under 160 characters, written '
+        'in the SECOND PERSON — address the reader as "you", never "they"/"them" — '
+        "naming why it fits your taste and citing a film or two you rated highly; wrap "
+        'EVERY film title in double asterisks, e.g. **Zodiac**) and "match" (an '
+        "integer 70-99 for how strongly it fits your taste; the FIRST pick highest, "
+        "strictly descending, never below 70).\n"
         f"You MUST return exactly {limit} DISTINCT collections — no more, no fewer — "
         "ordered best-fit first. If fewer than that are perfect matches, include the "
         "next-strongest fits so you always reach the count."
@@ -105,6 +129,16 @@ def _norm(s):
     which the model sometimes echoes back), collapse whitespace, lowercase."""
     s = re.sub(r"\s*[\[(][^\])]*[\])]\s*$", "", s or "")
     return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def _norm_person(s):
+    """Normalize a person's name for forgiving matching: strip accents, lowercase,
+    turn hyphens/periods into spaces, collapse whitespace. So ``Bong Joon-ho`` and
+    ``Bong Joon Ho`` match, as do ``Almodóvar`` and ``Almodovar``."""
+    s = unicodedata.normalize("NFKD", s or "")
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    s = s.lower().replace("-", " ").replace(".", "")
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def _parse_picks(text, collections, limit):
@@ -160,6 +194,7 @@ def _parse_picks(text, collections, limit):
                 "slug": col.slug,
                 "lens": col.lens.name,
                 "reason": _format_reason(reason),
+                "match": _match_value(item.get("match"), len(picks)),
             }
         )
         if len(picks) >= limit:
@@ -167,12 +202,45 @@ def _parse_picks(text, collections, limit):
     return picks
 
 
-def pair_collections(ratings, answers, *, limit=3, collections=None):
-    """Pick ``limit`` Collections that fit ``ratings`` (``{film_id: rating}``) +
-    ``answers`` (foreign / focus / oldest_decade). ``collections`` restricts the
-    candidate pool (default: the whole canon) — callers pass a pre-filtered pool to,
-    e.g., exclude Collections the viewer has already mostly seen. Returns a list of
-    pick dicts; raises ``PairingError`` on any failure."""
+def _match_value(raw, rank):
+    """A flattering taste-match percentage. Honors the model's number when it's a
+    sane int (clamped 70-99); otherwise falls back to a descending default by rank
+    (96, 91, 86, …, floor 70) so the figure always reads as a strong, ranked fit.
+    It's a marketing signal, not a measurement."""
+    try:
+        return min(99, max(70, round(float(raw))))
+    except (TypeError, ValueError):
+        return max(70, 96 - rank * 5)
+
+
+def _extract_taste(text):
+    """Pull the bespoke taste ``headline`` + ``summary`` from the reply. Best-effort
+    (same tolerant JSON scan as the picks); returns ``(None, None)`` when absent."""
+    if not text:
+        return None, None
+    for pat in (r"\{.*\}", r"\[.*\]"):
+        m = re.search(pat, text, re.DOTALL)
+        if not m:
+            continue
+        try:
+            data = json.loads(m.group(0))
+        except (ValueError, TypeError):
+            continue
+        if isinstance(data, dict):
+            return (data.get("headline") or "").strip() or None, (
+                data.get("summary") or ""
+            ).strip() or None
+        return None, None
+    return None, None
+
+
+def _run(ratings, answers, *, limit=3, collections=None):
+    """Core pairing: pick ``limit`` Collections that fit ``ratings``
+    (``{film_id: rating}``) + ``answers`` (foreign / focus / oldest_decade).
+    ``collections`` restricts the candidate pool (default: the whole canon).
+    Returns ``(picks, raw_reply_text)``; raises ``PairingError`` on any failure.
+    Wrapped by ``pair_collections`` (list) and ``pair_collections_rich`` (dict with
+    the taste headline/summary)."""
     from catalog.models import Collection, Film
 
     from .models import Orchestration, Prompt
@@ -208,6 +276,29 @@ def pair_collections(ratings, answers, *, limit=3, collections=None):
     rated_text = _rated_lines(ratings, films_by_id)
     if not rated_text:
         raise PairingError("None of the provided ratings match real films.")
+
+    # Never recommend an Auteur collection for a director the viewer has already
+    # rated: they've very likely seen that body of work, so it would come back
+    # mostly-complete (a stale pairing). An Auteur collection is named for its
+    # director, so match its name against the rated films' directors (accent-,
+    # hyphen- and case-insensitive). Guard against pruning the pool to nothing.
+    rated_directors = {
+        d
+        for f in films_by_id.values()
+        for d in map(_norm_person, (f.director or "").split(","))
+        if d
+    }
+    if rated_directors:
+        pruned = [
+            c
+            for c in collections
+            if not (
+                getattr(c.lens, "slug", "") == "auteurs"
+                and _norm_person(c.name) in rated_directors
+            )
+        ]
+        if pruned:
+            collections = pruned
 
     # over-request: the model occasionally returns fewer than asked, so request a
     # couple extra and slice back to `limit` — keeps three reliable without a retry
@@ -265,6 +356,7 @@ def pair_collections(ratings, answers, *, limit=3, collections=None):
                     "reason": _format_reason(
                         "A strong fit for your taste — dive in and explore it."
                     ),
+                    "match": _match_value(None, len(picks)),
                 }
             )
 
@@ -285,7 +377,30 @@ def pair_collections(ratings, answers, *, limit=3, collections=None):
             .order_by("film__release_date", "film__title")
             .values_list("film__title", flat=True)[:5]
         )
+    return picks, text
+
+
+def pair_collections(ratings, answers, *, limit=3, collections=None):
+    """Pick ``limit`` best-fit Collections. Returns a list of pick dicts (each with
+    ``id, name, slug, lens, reason, match, films, points, film_titles``); raises
+    ``PairingError`` on failure. The stable list API used by the goal recommender
+    and tests — the taste headline/summary are available via ``pair_collections_rich``."""
+    picks, _text = _run(ratings, answers, limit=limit, collections=collections)
     return picks
+
+
+def pair_collections_rich(ratings, answers, *, limit=6, collections=None):
+    """Like ``pair_collections`` but also returns the bespoke taste read for the
+    /logger results modal: ``{"headline", "summary", "picks"}``. Defaults to 6 picks
+    so the client can show three and keep the rest as swap candidates (no extra LLM
+    call). Falls back to a generic editorial headline/summary if the model omits them."""
+    picks, text = _run(ratings, answers, limit=limit, collections=collections)
+    headline, summary = _extract_taste(text)
+    return {
+        "headline": headline or _DEFAULT_HEADLINE,
+        "summary": summary or _DEFAULT_SUMMARY,
+        "picks": picks,
+    }
 
 
 # Default: exclude a Collection from goal recommendations once the member has seen

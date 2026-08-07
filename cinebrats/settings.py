@@ -48,6 +48,12 @@ SECRET_KEY = os.environ.get(
 # Defaults to True for local dev; Heroku sets DEBUG=False.
 DEBUG = os.environ.get("DEBUG", "True").lower() not in ("0", "false", "no", "off")
 
+# DEV-only: when CB_PAIR_MOCK is set (and DEBUG is on), /logger/pair/ returns canned
+# recommendations instead of calling the (billable) pairing LLM — so the pairing
+# modal UI can be iterated on for free. Hard-gated on DEBUG, so it can never fire in
+# production regardless of the env var.
+PAIRING_MOCK = DEBUG and bool(os.environ.get("CB_PAIR_MOCK", ""))
+
 # Dev: localhost, this machine's Tailscale IP, and its Tailscale HTTPS (MagicDNS)
 # name — the latter is what `tailscale serve` exposes over TLS, and the only
 # remote host OAuth providers will accept (https + real domain). Prod hosts

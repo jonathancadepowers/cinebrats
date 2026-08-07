@@ -322,6 +322,13 @@ catalog.views.pitch_modal_context). Load static for the poster art.
   // ---- open / close ---------------------------------------------------------
   var opener = null;
   function open(e) {
+    // A logged-out visitor who has already rated 10 films doesn't need the
+    // "rate 10 films" pitch — send them to the sign-in modal instead. (CBGuest
+    // exists only for logged-out users, so this never affects members.)
+    if (window.CBGuest && CBGuest.filmCount && CBGuest.filmCount() >= 10 && window.CBSignin) {
+      window.CBSignin.open();
+      return;
+    }
     opener = (e && e.currentTarget) ? e.currentTarget : null;
     modal.classList.add("is-open");
     modal.setAttribute("aria-hidden", "false");

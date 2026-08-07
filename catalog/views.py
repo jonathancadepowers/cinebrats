@@ -1550,7 +1550,9 @@ def logger_pair(request):
     misconfig / provider error degrades to a JSON error the client can show."""
     import time
 
-    from ai.pairing import PairingError, pair_collections
+    from django.conf import settings
+
+    from ai.pairing import PairingError, pair_collections_rich
 
     try:
         data = json.loads(request.body.decode() or "{}")
@@ -1564,35 +1566,176 @@ def logger_pair(request):
     if len(ratings) > 60:
         ratings = dict(list(ratings.items())[:60])
 
-    now = time.time()
-    hist = [
-        t for t in request.session.get("pair_calls", []) if now - t < _PAIR_WINDOW_SECS
+    # DEV MOCK: skip the (billable) LLM call entirely and return canned picks built
+    # from real collections — lets the modal UI be tuned for free. Gated on DEBUG so
+    # it can never fire in production (see settings.PAIRING_MOCK / CB_PAIR_MOCK).
+    if getattr(settings, "PAIRING_MOCK", False):
+        result = _mock_pairing_result(ratings)
+    else:
+        now = time.time()
+        hist = [
+            t
+            for t in request.session.get("pair_calls", [])
+            if now - t < _PAIR_WINDOW_SECS
+        ]
+        if len(hist) >= _PAIR_MAX_PER_WINDOW:
+            return JsonResponse({"ok": False, "error": "throttled"}, status=429)
+        hist.append(now)
+        request.session["pair_calls"] = hist  # count the attempt (bounds LLM spend)
+        try:
+            # Six picks: the modal shows three and keeps the rest as swap candidates
+            # so "not for me" needs no extra LLM call. Also carries the taste read.
+            result = pair_collections_rich(ratings, answers, limit=6)
+        except PairingError:
+            return JsonResponse({"ok": False, "error": "pairing_failed"}, status=503)
+    picks = result.get("picks") or []
+    # a guest's "seen" set = the films they rated (localStorage, not the DB); attach
+    # each pick's films as full /canon mosaic tiles so the chips open the film modal.
+    rated = {int(k): v for k, v in ratings.items() if str(k).isdigit()}
+    _attach_pairing_film_chips(picks, rated)
+    # ship the whole canon (id · name · lens) so the picker can swap in ANY
+    # collection, not just the AI's reserves (the broad best-of Lists stay out).
+    from ai.pairing import _EXCLUDED_REC_SLUGS
+
+    catalog = [
+        {"id": c.id, "name": c.name, "lens": c.lens.name, "slug": c.slug}
+        for c in Collection.objects.select_related("lens").order_by(
+            "lens__name", "name"
+        )
+        if c.slug not in _EXCLUDED_REC_SLUGS
     ]
-    if len(hist) >= _PAIR_MAX_PER_WINDOW:
-        return JsonResponse({"ok": False, "error": "throttled"}, status=429)
-    hist.append(now)
-    request.session["pair_calls"] = hist  # count the attempt (bounds LLM spend)
+    from scoring.scoring import catalog_index
+
+    canon_count = len(catalog_index()["film_ids"])
+    return JsonResponse(
+        {
+            "ok": True,
+            "headline": result.get("headline"),
+            "summary": result.get("summary"),
+            "picks": picks,
+            "catalog": catalog,
+            "canon_count": canon_count,
+        }
+    )
+
+
+@require_POST
+def logger_collection_card(request):
+    """One collection as a pairing-card payload (films + worth) so the /logger
+    picker can swap in ANY collection the user chooses. No LLM — a manual pick,
+    so there's no taste-match/reason; the client renders it as 'your pick' and
+    uses the collection's own blurb. Public, cheap (a DB read), never 500s."""
+    import json
+
+    from django.utils.html import escape
+
+    from scoring.scoring import catalog_index, fmt_points, points_to_finish
 
     try:
-        picks = pair_collections(ratings, answers, limit=3)
-    except PairingError:
-        return JsonResponse({"ok": False, "error": "pairing_failed"}, status=503)
-    return JsonResponse({"ok": True, "picks": picks})
+        data = json.loads(request.body.decode() or "{}")
+        cid = int(data.get("collection_id"))
+    except (ValueError, TypeError, UnicodeDecodeError):
+        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
+    col = Collection.objects.filter(id=cid).select_related("lens").first()
+    if not col:
+        return JsonResponse({"ok": False, "error": "not_found"}, status=404)
+    ratings = data.get("ratings") if isinstance(data.get("ratings"), dict) else {}
+    rated = {int(k): v for k, v in ratings.items() if str(k).isdigit()}
+    tiles = _collection_tiles(col, None, ratings_override=rated)
+    blurb = (col.short_description or (col.description or "").strip().split("\n")[0])[
+        :200
+    ]
+    idx = catalog_index()
+    return JsonResponse(
+        {
+            "ok": True,
+            "pick": {
+                "id": col.id,
+                "name": col.name,
+                "slug": col.slug,
+                "lens": col.lens.name,
+                "reason": escape(blurb),  # plain blurb → safe as innerHTML client-side
+                "match": None,  # manual pick, no taste score
+                "films": len(tiles),
+                "points": fmt_points(points_to_finish(idx, cid, set(rated))),
+                "film_chips": tiles,
+                "seen_count": sum(1 for t in tiles if t.get("seen")),
+            },
+        }
+    )
 
 
-def _collection_tiles(collection, user):
+def _mock_pairing_result(ratings):
+    """DEV-only canned pairing (NO LLM call). Builds six picks from real collections
+    with fabricated match %/reasons + a taste read, so the /logger modal can be
+    styled/tested for free. Only reached when settings.PAIRING_MOCK is on (DEBUG)."""
+    from django.utils.html import escape
+
+    from ai.pairing import _EXCLUDED_REC_SLUGS
+    from scoring.scoring import catalog_index, fmt_points, points_to_finish
+
+    idx = catalog_index()
+    seen = {int(k) for k in ratings if str(k).isdigit()}
+    cols = [
+        c
+        for c in Collection.objects.select_related("lens").order_by("id")
+        if c.slug not in _EXCLUDED_REC_SLUGS
+    ][:6]
+    picks = [
+        {
+            "id": c.id,
+            "name": c.name,
+            "slug": c.slug,
+            "lens": c.lens.name,
+            "reason": f"Your ratings point straight here — you'll love <b>{escape(c.name)}</b>.",
+            "match": max(70, 96 - i * 4),
+            "points": fmt_points(points_to_finish(idx, c.id, seen)),
+        }
+        for i, c in enumerate(cols)
+    ]
+    return {
+        "headline": "You like *bold, dreamlike* films.",
+        "summary": "Mock analysis — visually daring, emotionally charged cinema like "
+        "**Persona** that trusts mood over plot; tidy resolution leaves you cold.",
+        "picks": picks,
+    }
+
+
+def _attach_pairing_film_chips(picks, rated):
+    """Decorate each pick with ``film_chips`` — the full /canon mosaic tile payload
+    (so a chip opens the shared film modal and can be logged) — plus ``seen_count``.
+    ``rated`` is the guest's ``{film_id: rating}`` (localStorage, not the DB); it marks
+    which films read as 'seen'."""
+    ids = [p.get("id") for p in picks if p.get("id")]
+    cols = {
+        c.id: c for c in Collection.objects.filter(id__in=ids).select_related("lens")
+    }
+    for p in picks:
+        col = cols.get(p.get("id"))
+        tiles = _collection_tiles(col, None, ratings_override=rated) if col else []
+        p["film_chips"] = tiles
+        p["seen_count"] = sum(1 for t in tiles if t.get("seen"))
+
+
+def _collection_tiles(collection, user, ratings_override=None):
     """The /canon mosaic tile dicts for one collection's films (tiny poster + full
-    film-modal payload), chronological — same shape DiscoverView builds for c.tiles."""
+    film-modal payload), chronological — same shape DiscoverView builds for c.tiles.
+    ``ratings_override`` ({film_id: rating}) supplies the seen set directly (used by
+    the /logger pairing flow, where 'seen' = the guest's localStorage ratings, not
+    the DB); otherwise seen comes from the signed-in user's UserFilm rows."""
     from scoring.scoring import catalog_index
 
     idx = catalog_index()
     cent_map = idx["centrality"]
     value = idx["value"]
-    seen_ratings = (
-        dict(UserFilm.objects.filter(user=user).values_list("film_id", "rating"))
-        if getattr(user, "is_authenticated", False)
-        else {}
-    )
+    if ratings_override is not None:
+        seen_ratings = ratings_override
+    elif getattr(user, "is_authenticated", False):
+        seen_ratings = dict(
+            UserFilm.objects.filter(user=user).values_list("film_id", "rating")
+        )
+    else:
+        seen_ratings = {}
     seen_ids = set(seen_ratings)
 
     mems = list(

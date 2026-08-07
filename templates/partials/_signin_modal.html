@@ -10,8 +10,7 @@
 
     {# Guest progress line — shown only once they've rated/goal'd something. #}
     <p class="sgn__progress" data-guest-progress hidden>
-      You&rsquo;ve rated <b data-guest-films>0</b> <span data-guest-films-word>films</span>
-      and set <b data-guest-goals>0</b> <span data-guest-goals-word>goals</span>.
+      You&rsquo;ve rated <b data-guest-films>0</b> <span data-guest-films-word>films</span>.
       <strong>Sign in to save them.</strong>
     </p>
 
@@ -45,7 +44,9 @@
   .sgn__tag{display:inline-block;font-family:var(--mono,monospace);font-size:.6rem;letter-spacing:.18em;
     text-transform:uppercase;color:var(--canvas,#ecebe8);background:var(--accent,#9e1b1b);padding:.3rem .55rem;border-radius:3px}
   .sgn__title{font-family:var(--serif,Georgia,serif);font-size:1.5rem;line-height:1.14;margin:.9rem 0 .5rem}
-  .sgn__lead{margin:0 0 1.1rem;font-size:.96rem;line-height:1.55;color:var(--ink-2,#6b665c)}
+  /* mb < the progress box's mb (1.1rem) to offset the lead's line-leading, so the
+     progress box reads as vertically centred between the lead and the buttons */
+  .sgn__lead{margin:0 0 .85rem;font-size:.96rem;line-height:1.55;color:var(--ink-2,#6b665c)}
   .sgn__lead b{color:var(--ink,#1a1712)}
   .sgn__progress{margin:0 0 1.1rem;padding:.7rem .85rem;border-radius:9px;background:rgba(28,110,98,.1);
     border:1px solid rgba(28,110,98,.28);font-size:.92rem;line-height:1.5;color:var(--ink,#1a1712)}

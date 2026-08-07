@@ -51,6 +51,7 @@ from catalog.views import (
     collection_films,
     guest_import,
     log_film,
+    logger_collection_card,
     logger_films,
     logger_pair,
     recommend_goal,
@@ -98,6 +99,9 @@ urlpatterns = [
     path("logger/", LoggerView.as_view(), name="logger"),
     path("logger/films/", logger_films, name="logger_films"),
     path("logger/pair/", logger_pair, name="logger_pair"),
+    path(
+        "logger/collection-card/", logger_collection_card, name="logger_collection_card"
+    ),
     # /logger2 moved to /logger — redirect any lingering links (public so a
     # logged-out visitor's bookmark still lands on the new page)
     path(

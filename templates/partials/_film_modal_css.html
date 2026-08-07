@@ -83,6 +83,7 @@
   .rateslider{position:relative;padding:2.4rem 1.2rem 2.2rem}
   .rateslider__scale{display:flex;align-items:center}
   .rateslider__track{position:relative;flex:1 1 auto;height:3px;border-radius:3px;background:var(--faint)}
+  .rateslider__track::before{content:"";position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);height:24px}
   /* a drag on the thumb/track/stops must set the rating, never scroll the page
      (without this, touch devices treat the drag as a scroll and cancel it) */
   .rateslider__track,.rateslider__thumb,.rateslider__stop{touch-action:none}

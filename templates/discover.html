@@ -600,6 +600,7 @@
   .rateslider{position:relative;padding:2.4rem 1.2rem 2.2rem}
   .rateslider__scale{display:flex;align-items:center}
   .rateslider__track{position:relative;flex:1 1 auto;height:3px;border-radius:3px;background:var(--faint)}
+  .rateslider__track::before{content:"";position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);height:24px}
   /* a drag on the thumb/track/stops must set the rating, never scroll the page
      (without this, touch devices treat the drag as a scroll and cancel it) */
   .rateslider__track,.rateslider__thumb,.rateslider__stop{touch-action:none}
@@ -696,6 +697,9 @@
   .goalcol + .goalcol{border-left:1px solid var(--faint)}
   .goalcol__head{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.18em;
     text-transform:uppercase;color:var(--ink-2);margin-bottom:.9rem}
+  /* a completed goal: tint the header teal + a small check, so "done" reads at a glance */
+  .goalcol__head--done{color:var(--goal)}
+  .goalcol__check{width:.9em;height:.9em;vertical-align:-.12em;margin-left:.4em}
   @media (max-width:760px){
     .goals__cols{grid-template-columns:1fr}
     .goalcol,.goalcol:first-child,.goalcol:last-child{padding:0}
@@ -995,7 +999,7 @@
   {% if user.is_authenticated and user.goals_enabled %}
   {{ goal_recs|json_script:"goal-recs" }}
   {{ goal_slots|json_script:"goal-slots" }}
-  <details class="goals" data-goals-box data-goal-max="{{ goal_max }}" open>
+  <details class="goals" id="goals" data-goals-box data-goal-max="{{ goal_max }}" open>
     <summary class="goals__bar">
       <h2 class="goals__chip"><span class="goals__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg></span>My Goals</h2>
       <span class="goals__desc" data-goals-desc>{{ goals_desc }}</span>
@@ -1004,7 +1008,7 @@
     <div class="goals__cols" data-goals-cols>
       {% for col in goal_columns %}
       <div class="goalcol">
-        <div class="goalcol__head">Goal #{{ col.num }}</div>
+        <div class="goalcol__head{% if col.filled and not col.has_film %} goalcol__head--done{% endif %}">Goal #{{ col.num }}{% if col.filled and not col.has_film %}<svg class="goalcol__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>{% endif %}</div>
         {% if col.filled and col.has_film %}
         <div class="goalfilm" data-film-id="{{ col.film_id }}" data-seen="{% if col.seen %}1{% endif %}" data-rating="{{ col.rating }}" data-title="{{ col.title }}" data-alt="{{ col.alt }}" data-dir="{{ col.director }}" data-country="{{ col.country }}" data-year="{{ col.year }}" data-cent="{{ col.centrality }}" data-desc="{{ col.desc }}" data-points="{{ col.points }}" data-poster="{{ col.poster_url }}" data-tmdb="{{ col.tmdb_url }}" data-reviews="{{ col.reviews_url }}" data-trailer="{{ col.trailer_url }}" data-analysis="{{ col.analysis_url }}" data-watch="{{ col.watch_url }}" data-collections="{{ col.collections_json }}">
           <div class="goalfilm__row">
@@ -1969,6 +1973,7 @@ window.CBToast = (function(){
   function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
   function nameOf(id){ return recs[id] && recs[id].name ? recs[id].name : 'Collection'; }
   var REMOVE_SVG = '<svg viewBox="0 0 100 12" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="0" y="9.5" textLength="100" lengthAdjust="spacingAndGlyphs">REMOVE GOAL</text></svg>';
+  var CHECK_SVG = '<svg class="goalcol__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
   var DONE_SVG = '<svg viewBox="0 0 60 90" role="img" aria-label="Collection complete"><rect x="1.5" y="1.5" width="57" height="87" rx="4" fill="#eaf1ee" stroke="#1c6e62" stroke-width="1.5"/><path d="M18 46l9 9 16-19" fill="none" stroke="#1c6e62" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   // A film is "seen" iff any of its tiles is marked seen (kept live on log).
   function tileFor(fid){ return document.querySelector('.coll__tile[data-film-id="' + fid + '"]'); }
@@ -1994,7 +1999,11 @@ window.CBToast = (function(){
   function filledColumn(num, id){
     var pr = pickRec(id);
     var col = el('div', 'goalcol');
-    var head = el('div', 'goalcol__head'); head.textContent = 'Goal #' + num; col.appendChild(head);
+    var done = !pr.filmId;   // no next film to watch → the Collection is complete
+    var head = el('div', 'goalcol__head' + (done ? ' goalcol__head--done' : ''));
+    head.textContent = 'Goal #' + num;
+    if (done) head.insertAdjacentHTML('beforeend', CHECK_SVG);
+    col.appendChild(head);
     var row = el('div', 'goalfilm__row');
     var side = el('div', 'goalfilm__side');
     var rm = el('button', 'goalfilm__remove'); rm.type = 'button';

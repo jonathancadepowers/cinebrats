@@ -216,7 +216,7 @@
       <div class="scoremeta">
         <span class="scorelabel">My Cinephilia<br>Score:</span>
         <a class="scoreband" href="{% url 'my_profile' %}" data-umami-event="nav-score-profile" aria-label="View my profile">
-          <span class="val" data-tip="Every film/collection I complete increases my score. Not all are equal." data-tip-nomobile>{{ user_score }}</span><span class="pct" data-tip="My percentage of the max possible score." data-tip-nomobile>{{ user_pct }}</span>
+          <span class="val" data-tip="Every film/collection you complete increases your score. Not all are equal." data-tip-nomobile>{{ user_score }}</span><span class="pct" data-tip="Your percentage of the max possible score." data-tip-nomobile>{{ user_pct }}</span>
         </a>
       </div>
       <details class="menu">
@@ -240,7 +240,7 @@
       {% comment %}Live guest score — shown once a logged-out visitor has rated a film (filled by CBGuest); clicking it opens the sign-in modal to save.{% endcomment %}
       <a class="scoreband scoreband--guest" data-guest-score data-open-signin href="#" hidden
          aria-label="Your score so far — sign in to save it">
-        <span class="val" data-guest-score-val data-tip="Every film/collection I complete increases my score. Not all are equal." data-tip-nomobile>0.00</span><span class="pct" data-guest-score-pct data-tip="My percentage of the max possible score." data-tip-nomobile>0%</span>
+        <span class="val" data-guest-score-val data-tip="Every film/collection you complete increases your score. Not all are equal." data-tip-nomobile>0.00</span><span class="pct" data-guest-score-pct data-tip="Your percentage of the max possible score." data-tip-nomobile>0%</span>
       </a>
       <a class="banner__signin" href="#" data-open-signin data-umami-event="signin-topbar">Sign in</a>
     </div>
@@ -393,7 +393,6 @@
   {% include 'partials/_tooltips.html' %}
   {% include 'partials/_localize_timestamps.html' %}
   {% include 'partials/_campaign_toasts.html' %}
-  {% if user.is_authenticated and not user.beta_notice_dismissed %}{% include 'partials/_beta_notice.html' %}{% endif %}
   {% if not user.is_authenticated %}
     {% comment %}Guest mode: local rate/goal state + live score, and the site-wide sign-in modal (opened by any [data-open-signin]).{% endcomment %}
     {% include 'partials/_guest_mode.html' %}
