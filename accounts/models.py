@@ -523,6 +523,19 @@ class MagicLinkToken(models.Model):
         return obj, raw
 
     @classmethod
+    def peek(cls, raw):
+        """Validate a token WITHOUT burning it. Returns the row if it's still
+        usable (found, unused, unexpired), else ``None``. Used by the GET confirm
+        page so an email scanner's prefetch can't consume the link before the
+        human clicks — only ``consume`` (on POST) burns it."""
+        if not raw:
+            return None
+        obj = cls.objects.filter(token_hash=cls._hash(raw)).first()
+        if obj is None or obj.used_at is not None or obj.is_expired:
+            return None
+        return obj
+
+    @classmethod
     def consume(cls, raw):
         """Atomically validate + burn a token. Returns the row on success, else
         ``None`` (unknown / already used / expired). Row-locked so a double click

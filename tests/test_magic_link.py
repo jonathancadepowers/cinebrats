@@ -136,16 +136,28 @@ class TestVerifyView:
     def test_new_user_created_logged_in_and_landed(self, anon_client, mailoutbox):
         _request(anon_client, "fresh@example.com")
         link = _link_from(mailoutbox)
-        r = anon_client.get(link)
+        r = anon_client.post(link)
         assert r.status_code == 302 and r.headers["Location"] == "/canon/"
         assert "_auth_user_id" in anon_client.session
         from django.contrib.auth import get_user_model
 
         assert get_user_model().objects.filter(email="fresh@example.com").exists()
 
+    def test_get_is_prefetch_safe_only_post_consumes(self, anon_client, mailoutbox):
+        # Email scanners/prefetchers issue a GET — it must NOT burn the token or
+        # sign anyone in (just show the confirm page). Only the human's POST consumes.
+        _request(anon_client, "prefetch@example.com")
+        link = _link_from(mailoutbox)
+        r = anon_client.get(link)  # a scanner-style prefetch
+        assert r.status_code == 200  # the confirm page, not a sign-in redirect
+        assert "_auth_user_id" not in anon_client.session
+        assert MagicLinkToken.objects.get().used_at is None  # token NOT burned
+        r2 = anon_client.post(link)  # the human clicks the confirm button
+        assert r2.status_code == 302 and "_auth_user_id" in anon_client.session
+
     def test_verified_emailaddress_created(self, anon_client, mailoutbox):
         _request(anon_client, "fresh@example.com")
-        anon_client.get(_link_from(mailoutbox))
+        anon_client.post(_link_from(mailoutbox))
         from allauth.account.models import EmailAddress
 
         assert EmailAddress.objects.filter(
@@ -154,14 +166,14 @@ class TestVerifyView:
 
     def test_new_signup_fires_signal_flag(self, anon_client, mailoutbox):
         _request(anon_client, "fresh@example.com")
-        anon_client.get(_link_from(mailoutbox))
+        anon_client.post(_link_from(mailoutbox))
         # allauth's user_signed_up → accounts.signals sets the analytics flag
         assert anon_client.session.get("cb_signed_up") is True
 
     def test_existing_user_signs_in_without_duplicate(self, anon_client, mailoutbox):
         UserFactory(email="member@example.com")
         _request(anon_client, "member@example.com")
-        r = anon_client.get(_link_from(mailoutbox))
+        r = anon_client.post(_link_from(mailoutbox))
         assert r.status_code == 302
         assert "_auth_user_id" in anon_client.session
         from django.contrib.auth import get_user_model
@@ -183,7 +195,7 @@ class TestVerifyView:
             goals=[coll.id],
         )
         opener = Client()  # a "different browser"
-        opener.get(_link_from(mailoutbox))
+        opener.post(_link_from(mailoutbox))
         from django.contrib.auth import get_user_model
 
         user = get_user_model().objects.get(email="cross@example.com")
@@ -203,7 +215,7 @@ class TestVerifyView:
                 "focus": ["Movements"],
             },
         )
-        anon_client.get(_link_from(mailoutbox))
+        anon_client.post(_link_from(mailoutbox))
         from django.contrib.auth import get_user_model
 
         user = get_user_model().objects.get(email="taste@example.com")
@@ -216,7 +228,7 @@ class TestVerifyView:
     ):
         _request(anon_client, "fresh@example.com")
         link = _link_from(mailoutbox)
-        anon_client.get(link)  # burn it
+        anon_client.post(link)  # burn it
         opener = anon_client.__class__()
         r = opener.get(link)  # reuse → invalid
         assert r.status_code == 410
@@ -225,7 +237,7 @@ class TestVerifyView:
 
     def test_custom_safe_next_is_honored(self, anon_client, mailoutbox):
         _request(anon_client, "fresh@example.com", next="/settings/")
-        r = anon_client.get(_link_from(mailoutbox))
+        r = anon_client.post(_link_from(mailoutbox))
         assert r.headers["Location"] == "/settings/"
 
 

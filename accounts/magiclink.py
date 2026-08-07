@@ -196,9 +196,22 @@ def magic_link_request(request):
     return ok()
 
 
-@require_http_methods(["GET"])
+@require_http_methods(["GET", "POST"])
 def magic_link_verify(request, token):
-    """Consume a link → create/sign in the user → apply guest data → land."""
+    """GET shows a one-click confirm page; POST burns the token → create/sign in →
+    apply guest data → land.
+
+    Why the two steps: email providers and security scanners (e.g. Proton, corporate
+    filters) PREFETCH links with a GET to scan them. If the GET consumed the token,
+    that prefetch would burn the single-use link before the human ever clicked, and
+    the real click would land on "expired". So GET never mutates — it only shows a
+    button that POSTs back here to actually sign in (scanners issue GETs, not POSTs)."""
+    if request.method == "GET":
+        # Peek (no state change) so a truly dead link still shows the friendly page.
+        if MagicLinkToken.peek(token) is None:
+            return render(request, "accounts/magic_link_invalid.html", status=410)
+        return render(request, "accounts/magic_link_confirm.html", {"token": token})
+
     obj = MagicLinkToken.consume(token)
     if obj is None:
         # Unknown / already used / expired. 410 Gone — a friendly "request a new
