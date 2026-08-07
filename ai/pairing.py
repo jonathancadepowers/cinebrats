@@ -17,7 +17,6 @@ view degrades gracefully, never 500s.
 
 import json
 import re
-import unicodedata
 
 from django.utils.html import escape
 
@@ -112,7 +111,14 @@ def _build_context(rated_text, answers, catalog_text, limit):
         "strictly descending, never below 70).\n"
         f"You MUST return exactly {limit} DISTINCT collections — no more, no fewer — "
         "ordered best-fit first. If fewer than that are perfect matches, include the "
-        "next-strongest fits so you always reach the count."
+        "next-strongest fits so you always reach the count.\n"
+        "COLLECTION-TYPE PREFERENCE (important): honor the viewer's chosen Collection "
+        "types above. Map them to the Lens tag in brackets — 'All-time greatest Lists' "
+        "→ [Lists], 'Important film Movements' → [Movements], 'Works of Essential "
+        "Directors' → [Auteurs]. Strongly prefer Collections of the requested Lens "
+        "type(s): fill the count with those first, and only fall back to another Lens "
+        "type when there genuinely aren't enough decent matches of the requested "
+        "type(s) to reach the count."
     )
 
 
@@ -129,16 +135,6 @@ def _norm(s):
     which the model sometimes echoes back), collapse whitespace, lowercase."""
     s = re.sub(r"\s*[\[(][^\])]*[\])]\s*$", "", s or "")
     return re.sub(r"\s+", " ", s).strip().lower()
-
-
-def _norm_person(s):
-    """Normalize a person's name for forgiving matching: strip accents, lowercase,
-    turn hyphens/periods into spaces, collapse whitespace. So ``Bong Joon-ho`` and
-    ``Bong Joon Ho`` match, as do ``Almodóvar`` and ``Almodovar``."""
-    s = unicodedata.normalize("NFKD", s or "")
-    s = "".join(c for c in s if not unicodedata.combining(c))
-    s = s.lower().replace("-", " ").replace(".", "")
-    return re.sub(r"\s+", " ", s).strip()
 
 
 def _parse_picks(text, collections, limit):
@@ -277,28 +273,26 @@ def _run(ratings, answers, *, limit=3, collections=None):
     if not rated_text:
         raise PairingError("None of the provided ratings match real films.")
 
-    # Never recommend an Auteur collection for a director the viewer has already
-    # rated: they've very likely seen that body of work, so it would come back
-    # mostly-complete (a stale pairing). An Auteur collection is named for its
-    # director, so match its name against the rated films' directors (accent-,
-    # hyphen- and case-insensitive). Guard against pruning the pool to nothing.
-    rated_directors = {
-        d
-        for f in films_by_id.values()
-        for d in map(_norm_person, (f.director or "").split(","))
-        if d
-    }
-    if rated_directors:
-        pruned = [
-            c
-            for c in collections
-            if not (
-                getattr(c.lens, "slug", "") == "auteurs"
-                and _norm_person(c.name) in rated_directors
-            )
-        ]
-        if pruned:
-            collections = pruned
+    # Never recommend an Auteur collection the viewer has already dipped into: if
+    # they rated ANY film that belongs to it, they know that director's work, so
+    # "Essential <Director>" is a stale, mostly-complete pairing. Membership-based
+    # (not name-matching), so it's robust to directing duos and name-format variance
+    # — e.g. the collection "Joel and Ethan Coen" vs a film's "Joel Coen, Ethan Coen".
+    # Guard against pruning the pool to nothing.
+    from scoring.scoring import catalog_index
+
+    idx = catalog_index()
+    seen_ids = {int(k) for k in ratings if str(k).isdigit()}
+    pruned = [
+        c
+        for c in collections
+        if not (
+            getattr(c.lens, "slug", "") == "auteurs"
+            and (idx["coll_films"].get(c.id, set()) & seen_ids)
+        )
+    ]
+    if pruned:
+        collections = pruned
 
     # over-request: the model occasionally returns fewer than asked, so request a
     # couple extra and slice back to `limit` — keeps three reliable without a retry
@@ -330,10 +324,10 @@ def _run(ratings, answers, *, limit=3, collections=None):
     if not picks:
         raise PairingError("The model returned no usable recommendations.")
 
-    from scoring.scoring import catalog_index, fmt_points, points_to_finish
+    from scoring.scoring import fmt_points, points_to_finish
 
-    idx = catalog_index()
-    seen = {int(k) for k in ratings if str(k).isdigit()}
+    # idx + seen_ids already computed above (the Auteur-membership prune); reuse them.
+    seen = seen_ids
 
     # guarantee exactly `limit` picks: if the model still came up short, pad with the
     # highest-value collections it didn't pick (a warm generic reason)

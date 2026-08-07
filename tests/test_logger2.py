@@ -324,27 +324,50 @@ class TestPairService:
             pair_collections({str(f.id): 0.8}, {}, limit=2)
         assert not m.called
 
-    def test_never_pairs_an_auteur_for_a_rated_director(self, settings):
-        # Rating a film by a director means the viewer has likely seen that
-        # director's work — so their Auteur collection is a stale pairing and is
-        # filtered from the pool before the model sees it. Matching is accent-,
-        # hyphen- and case-insensitive (collection "Bong Joon-ho" vs film
-        # director "Bong Joon Ho").
+    def test_never_pairs_an_auteur_whose_film_was_rated(self, settings):
+        # Rating ANY film that belongs to an Auteur collection means the viewer
+        # knows that director's work — so it's a stale pairing and is filtered from
+        # the pool before the model sees it. Membership-based (not name-matching),
+        # so a directing DUO works: the collection "Joel and Ethan Coen" is pruned
+        # from a rated "No Country for Old Men" whose director field is the split
+        # "Joel Coen, Ethan Coen" (the prod bug that name-matching missed).
         settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
         self._wire_llm_key()
         auteurs = LensFactory(slug="auteurs", name="Auteurs")
-        CollectionFactory(lens=auteurs, name="Bong Joon-ho")
+        coen = CollectionFactory(lens=auteurs, name="Joel and Ethan Coen")
+        rated = FilmFactory(
+            title="No Country for Old Men", director="Joel Coen, Ethan Coen"
+        )
+        CollectionFilmFactory(collection=coen, film=rated)
         movements = LensFactory(slug="movements", name="Movements")
         fnw = CollectionFactory(lens=movements, name="French New Wave")
-        f = FilmFactory(title="Parasite", director="Bong Joon Ho")
         reply = ('{"picks":[{"collection":"French New Wave","reason":"x"}]}', {})
         with patch("ai.pairing.call_and_log", return_value=reply) as m:
-            picks = pair_collections({str(f.id): 0.95}, {}, limit=1)
-        prompt_text = m.call_args[0][2]  # the auteur never reaches the model
-        assert "Bong Joon" not in prompt_text
+            picks = pair_collections({str(rated.id): 0.95}, {}, limit=1)
+        prompt_text = m.call_args[0][2]  # the Coen auteur never reaches the model
+        assert "Joel and Ethan Coen" not in prompt_text
         assert "French New Wave" in prompt_text
         assert picks and picks[0]["slug"] == fnw.slug
-        assert all("Bong Joon" not in p["name"] for p in picks)
+        assert all(p["slug"] != coen.slug for p in picks)
+
+    def test_prompt_honors_collection_type_preference(self, settings):
+        # The viewer's chosen Collection type + the honor directive (with the
+        # phrase→Lens mapping) must reach the model, so it prefers that Lens.
+        settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
+        self._wire_llm_key()
+        CollectionFactory(
+            lens=LensFactory(slug="lists", name="Lists"), name="Best of Noir"
+        )
+        f = FilmFactory(title="Breathless")
+        reply = ('{"picks":[{"collection":"Best of Noir","reason":"x"}]}', {})
+        with patch("ai.pairing.call_and_log", return_value=reply) as m:
+            pair_collections(
+                {str(f.id): 0.9}, {"focus": ["All-time greatest Lists"]}, limit=1
+            )
+        prompt = m.call_args[0][2]
+        assert "All-time greatest Lists" in prompt  # the stated preference
+        assert "COLLECTION-TYPE PREFERENCE" in prompt  # the honor directive
+        assert "[Lists]" in prompt  # the phrase→Lens mapping
 
     def test_never_pairs_the_broad_greatest_lists(self, settings):
         # The spine + its best-of-all-time companion Lists are never surfaced as

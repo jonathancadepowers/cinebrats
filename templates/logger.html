@@ -323,6 +323,14 @@
   /* in takeover mode: no second bordered box, and the hint matches the collection description size */
   .l2-modal__card.is-email .emlsi__panel{border:0;background:none;padding:0}
   .l2-modal__card.is-email .emlsi__hint{font-size:.92rem;line-height:1.5}
+  /* after the link is sent: nothing but the centred confirmation; modal hugs it */
+  .l2-modal__card.is-email-sent[data-stage="results"]{width:min(26rem,100%)}
+  .l2-modal__card.is-email-sent .l2-modal__x,
+  .l2-modal__card.is-email-sent .l2-email-back,
+  .l2-modal__card.is-email-sent .emlsi__hint,
+  .l2-modal__card.is-email-sent .emlsi__form,
+  .l2-modal__card.is-email-sent .l2-legal{display:none}
+  .l2-modal__card.is-email-sent .emlsi__msg{margin:0;text-align:center;font-size:1rem}
   .l2-email-back{display:none;align-self:flex-start;background:none;border:0;cursor:pointer;
     font-family:var(--sans);font-size:.85rem;color:var(--ink-2);padding:.2rem .1rem}
   .l2-email-back:hover{color:var(--ink);text-decoration:underline}
@@ -914,7 +922,7 @@
     }, 1600);
   }
   function stopAiStatus(){ if (aiTimer){ clearInterval(aiTimer); aiTimer = null; } }
-  function stage(s){ card.classList.remove('is-email'); card.setAttribute('data-stage', s); if (s === 'loading') startAiStatus(); else stopAiStatus(); }
+  function stage(s){ card.classList.remove('is-email', 'is-email-sent'); card.setAttribute('data-stage', s); if (s === 'loading') startAiStatus(); else stopAiStatus(); }
   function open(s){ modal.hidden = false; document.body.style.overflow = 'hidden'; stage(s || 'questions'); }
   function close(){ modal.hidden = true; document.body.style.overflow = ''; stopAiStatus(); }
   // X / backdrop / Escape close — EXCEPT on the results stage, where the user must
@@ -1126,6 +1134,10 @@
       var panel = card.querySelector('.emlsi__panel'); if (panel) panel.setAttribute('hidden', '');
       var btn = card.querySelector('[data-emlsi-open]'); if (btn) btn.setAttribute('aria-expanded', 'false');
     }
+  });
+  // once the magic link is sent, collapse the modal to JUST the centered confirmation
+  document.addEventListener('cb:email-link-sent', function(){
+    if (card && card.getAttribute('data-stage') === 'results') card.classList.add('is-email-sent');
   });
   // the sign-up prompt beneath the cards: the guest's rated count + the live canon size
   function renderBased(){

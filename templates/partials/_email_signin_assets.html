@@ -91,6 +91,7 @@
           form.style.display = 'none';
           show('Check your inbox at ' + email + '.', true);
           if (window.cbTrack) cbTrack('email_link_requested');
+          document.dispatchEvent(new CustomEvent('cb:email-link-sent', { detail: { email: email } }));
         } else {
           send.disabled = false;
           show((j && j.error) || 'Something went wrong — please try again.', false);
