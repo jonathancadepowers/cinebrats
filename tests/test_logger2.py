@@ -378,24 +378,28 @@ class TestPairService:
         assert picks and picks[0]["slug"] == fnw.slug
         assert all(p["slug"] != coen.slug for p in picks)
 
-    def test_prompt_honors_collection_type_preference(self, settings):
-        # The viewer's chosen Collection type + the honor directive (with the
-        # phrase→Lens mapping) must reach the model, so it prefers that Lens.
+    def test_focus_restricts_pool_to_requested_lens(self, settings):
+        # The pool is heavily Auteur-tilted, so a chosen Collection type must RESTRICT
+        # the candidate pool to that Lens — otherwise auteurs drown the results.
         settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
         self._wire_llm_key()
-        CollectionFactory(
-            lens=LensFactory(slug="lists", name="Lists"), name="Best of Noir"
-        )
+        movements = LensFactory(slug="movements", name="Movements")
+        auteurs = LensFactory(slug="auteurs", name="Auteurs")
+        for n in ("French New Wave", "Mumblecore", "New Hollywood"):
+            CollectionFactory(lens=movements, name=n)
+        for n in ("Kubrick", "Kurosawa", "Varda"):
+            CollectionFactory(lens=auteurs, name=n)
         f = FilmFactory(title="Breathless")
-        reply = ('{"picks":[{"collection":"Best of Noir","reason":"x"}]}', {})
+        reply = ('{"picks":[{"collection":"French New Wave","reason":"x"}]}', {})
         with patch("ai.pairing.call_and_log", return_value=reply) as m:
-            pair_collections(
-                {str(f.id): 0.9}, {"focus": ["All-time greatest Lists"]}, limit=1
+            picks = pair_collections(
+                {str(f.id): 0.9}, {"focus": ["Important film Movements"]}, limit=3
             )
         prompt = m.call_args[0][2]
-        assert "All-time greatest Lists" in prompt  # the stated preference
-        assert "COLLECTION-TYPE PREFERENCE" in prompt  # the honor directive
-        assert "[Lists]" in prompt  # the phrase→Lens mapping
+        assert "French New Wave" in prompt  # the requested lens is in the pool
+        assert "Kubrick" not in prompt  # auteurs excluded from the pool entirely
+        assert "VIEWER PREFERENCES" in prompt  # the honor directive (all three prefs)
+        assert all(p["lens"] == "Movements" for p in picks)  # results all match
 
     def test_never_pairs_the_broad_greatest_lists(self, settings):
         # The spine + its best-of-all-time companion Lists are never surfaced as

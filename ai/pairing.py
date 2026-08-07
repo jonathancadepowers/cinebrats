@@ -47,6 +47,19 @@ _EXCLUDED_REC_SLUGS = frozenset(
 )
 
 
+# The questionnaire's "Collection types" answers → the Lens slug each maps to, so a
+# stated preference can restrict the candidate pool (the pool is heavily Auteur-tilted).
+_FOCUS_LENS = {
+    "all-time greatest lists": "lists",
+    "important film movements": "movements",
+    "works of essential directors": "auteurs",
+    # tolerate the bare lens names too, in case a caller passes those
+    "lists": "lists",
+    "movements": "movements",
+    "auteurs": "auteurs",
+}
+
+
 class PairingError(Exception):
     """Any reason pairing couldn't produce picks (config, key, provider, parse)."""
 
@@ -112,13 +125,20 @@ def _build_context(rated_text, answers, catalog_text, limit):
         f"You MUST return exactly {limit} DISTINCT collections — no more, no fewer — "
         "ordered best-fit first. If fewer than that are perfect matches, include the "
         "next-strongest fits so you always reach the count.\n"
-        "COLLECTION-TYPE PREFERENCE (important): honor the viewer's chosen Collection "
-        "types above. Map them to the Lens tag in brackets — 'All-time greatest Lists' "
-        "→ [Lists], 'Important film Movements' → [Movements], 'Works of Essential "
-        "Directors' → [Auteurs]. Strongly prefer Collections of the requested Lens "
-        "type(s): fill the count with those first, and only fall back to another Lens "
-        "type when there genuinely aren't enough decent matches of the requested "
-        "type(s) to reach the count."
+        "VIEWER PREFERENCES — weigh ALL THREE answers above (foreign-language, oldest "
+        "decade, Collection types), using what you know about each Collection's films:\n"
+        "• Foreign-language: if they prefer English, favor mostly-English Collections "
+        "and avoid heavily-subtitled ones unless the taste fit is overwhelming; if they "
+        "love non-English film, foreign-language Collections are very welcome.\n"
+        "• Oldest decade: prefer Collections whose films largely fall at or after that "
+        "decade; avoid ones centered on older films unless the fit is overwhelming.\n"
+        "• Collection types: map each choice to the Lens tag in brackets — 'All-time "
+        "greatest Lists' → [Lists], 'Important film Movements' → [Movements], 'Works of "
+        "Essential Directors' → [Auteurs]; strongly prefer the requested Lens type(s), "
+        "filling the count with those first and only falling back to another type when "
+        "there genuinely aren't enough decent matches to reach the count.\n"
+        "These are strong preferences, not hard filters — the rated films still drive "
+        "the taste match, but respect all three whenever you can."
     )
 
 
@@ -293,6 +313,22 @@ def _run(ratings, answers, *, limit=3, collections=None):
     ]
     if pruned:
         collections = pruned
+
+    # Honor the viewer's chosen Collection types by RESTRICTING the candidate pool to
+    # those Lens types (the pool is ~72% Auteurs, so a prompt hint alone gets drowned
+    # out). Only restrict if it leaves enough to work with — otherwise keep the full
+    # pool so we never starve the results.
+    focus_raw = (answers or {}).get("focus") or []
+    if isinstance(focus_raw, str):
+        focus_raw = [focus_raw]
+    wanted_lenses = {_FOCUS_LENS.get(str(f).strip().lower()) for f in focus_raw}
+    wanted_lenses.discard(None)
+    if wanted_lenses:
+        focused = [
+            c for c in collections if getattr(c.lens, "slug", "") in wanted_lenses
+        ]
+        if len(focused) >= min(limit, 3):
+            collections = focused
 
     # over-request: the model occasionally returns fewer than asked, so request a
     # couple extra and slice back to `limit` — keeps three reliable without a retry
