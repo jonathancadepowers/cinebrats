@@ -89,7 +89,12 @@
       .then(function(j){
         if (j && j.ok){
           form.style.display = 'none';
-          show('Check your inbox at ' + email + '.', true);
+          if (msg){
+            msg.innerHTML = 'Check your inbox at <b class="emlsi__addr"></b>.';
+            msg.querySelector('.emlsi__addr').textContent = email;  // bold + injection-safe
+            msg.className = 'emlsi__msg is-ok';
+            msg.hidden = false;
+          }
           if (window.cbTrack) cbTrack('email_link_requested');
           document.dispatchEvent(new CustomEvent('cb:email-link-sent', { detail: { email: email } }));
         } else {

@@ -4,7 +4,4 @@ Click below to sign in. It works once and expires in {{ ttl_hours }} hour:
 
 {{ link }}
 
-Didn't ask for this? You can safely ignore this email — nothing changes on your
-account until the link is clicked.
-
 — CineBrats
