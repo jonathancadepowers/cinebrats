@@ -92,6 +92,8 @@ class Orchestration(models.Model):
         CONNECTIVITY_TEST = "connectivity_test", "Connectivity test"
         CAMPAIGN_VALIDATION = "campaign_validation", "Campaign validation"
         COLLECTION_PAIRING = "collection_pairing", "Collection pairing"
+        AUTEUR_SOURCES = "auteur_sources", "Auteur sources"
+        AUTEUR_ARTICLE = "auteur_article", "Auteur article"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -186,3 +188,76 @@ class LLMLog(models.Model):
 
     def __str__(self):
         return f"{self.get_direction_display()} · {self.llm} · orch#{self.orchestration_id}"
+
+
+class AuteurSource(models.Model):
+    """A holistic, career-spanning source (article / interview / video) about one
+    Auteur, gathered for a Substack guide. Two origins: ``ai`` (found by the
+    ``auteur_sources`` LLM run, arrives as a ``candidate`` for the editor to keep
+    or discard) and ``manual`` (a link the editor added, kept by default). The
+    ``kept`` rows are the final curated source list — the input to a later step.
+
+    Keyed to the Auteur ``Collection`` (lens == "auteurs"). ``(collection, url)``
+    is unique so re-running the finder / re-adding a link is idempotent.
+    """
+
+    class Kind(models.TextChoices):
+        ARTICLE = "article", "Article"
+        INTERVIEW = "interview", "Interview"
+        VIDEO = "video", "Video"
+        OTHER = "other", "Other"
+
+    class Origin(models.TextChoices):
+        AI = "ai", "Found by AI"
+        MANUAL = "manual", "Added manually"
+
+    class Status(models.TextChoices):
+        CANDIDATE = "candidate", "Candidate"  # AI-found, awaiting a keep/discard
+        KEPT = "kept", "Kept"  # in the final source list
+        DISCARDED = "discarded", "Discarded"
+
+    collection = models.ForeignKey(
+        "catalog.Collection", on_delete=models.CASCADE, related_name="auteur_sources"
+    )
+    url = models.URLField(max_length=600)
+    title = models.CharField(max_length=300)
+    kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.ARTICLE)
+    origin = models.CharField(max_length=8, choices=Origin.choices, default=Origin.AI)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.CANDIDATE
+    )
+    # The finder's one-line note on what the piece is / why it's holistic.
+    summary = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["collection", "url"], name="uniq_auteur_source_url"
+            )
+        ]
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.title} · {self.collection_id} · {self.status}"
+
+
+class AuteurArticle(models.Model):
+    """The in-progress Substack guide for one Auteur — built section by section from
+    the auteur's kept sources by the ``auteur_article`` LLM run, then hand-edited.
+
+    One row per Auteur ``Collection``. ``content`` is rendered HTML (headings, bullet
+    lists, attributed source links) suitable for pasting straight into the Substack
+    editor; the editor tweaks it in place and saves. Regenerating overwrites it.
+    """
+
+    collection = models.OneToOneField(
+        "catalog.Collection",
+        on_delete=models.CASCADE,
+        related_name="auteur_article",
+    )
+    content = models.TextField(blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Article · {self.collection_id}"

@@ -1,0 +1,265 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}{{ collection.name }} — Substack Post · CineBrats Admin{% endblock %}
+{% block heading %}Substack Post — {{ collection.name }}{% endblock %}
+{% block nav_collections %}active{% endblock %}
+
+{% block content %}
+  <style>
+    /* Collapsible sections (native <details>) with a rotating chevron. */
+    .asrc details > summary { cursor: pointer; list-style: none; }
+    .asrc details > summary::-webkit-details-marker { display: none; }
+    .asrc .asrc-chev { transition: transform .15s ease; font-size: .8rem; color: #6c757d; }
+    .asrc details[open] > summary .asrc-chev { transform: rotate(90deg); }
+    #article-box { min-height: 22rem; overflow-y: auto; max-height: 40rem; }
+    #article-box:focus { outline: 2px solid #0d6efd33; }
+    #article-box h1 { font-size: 1.6rem; margin: .2rem 0 .3rem; }
+    #article-box h2 { font-size: 1.3rem; margin: 1rem 0 .6rem; }
+    #article-box h3 { font-size: 1.08rem; margin: .9rem 0 .3rem; }
+    #article-box ul { padding-left: 1.2rem; }
+    #article-box li { margin-bottom: .5rem; }
+    #article-box p { margin-bottom: .5rem; }
+  </style>
+
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'siteadmin:collections_list' %}" class="text-decoration-none">Collections</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Substack Post — {{ collection.name }}</li>
+    </ol>
+  </nav>
+
+  <div class="asrc">
+    {# Hidden forms driven by controls elsewhere (via the form= attribute). #}
+    <form id="asrc-find" method="post" action="{% url 'siteadmin:auteur_sources_find' collection.pk %}" class="d-none">{% csrf_token %}</form>
+    <form id="asrc-add" method="post" action="{% url 'siteadmin:auteur_source_add' collection.pk %}" class="d-none">{% csrf_token %}</form>
+    <form id="asrc-generate" method="post" action="{% url 'siteadmin:auteur_article_generate' collection.pk %}" class="d-none">{% csrf_token %}</form>
+
+    {# ================= Step 1: Find Sources ================= #}
+    <details class="card border-0 shadow-sm mb-4"{% if running %} open{% endif %}>
+      <summary class="card-header bg-white fw-semibold py-3 d-flex align-items-center gap-2">
+        <i class="bi bi-chevron-right asrc-chev"></i>
+        <span>Step 1: Find Sources</span>
+        {% if active_count %}<span class="badge text-bg-light border fw-normal">{{ active_count }} source{{ active_count|pluralize }}</span>{% endif %}
+        {% if latest and latest.status == "failed" %}<span class="small text-danger fw-normal">· last run failed</span>{% endif %}
+        <span class="ms-auto">
+          {% if running %}
+            <span class="spinner-border spinner-border-sm text-primary align-middle" role="status" aria-hidden="true"></span>
+            <span class="small text-secondary ms-1">Searching…</span>
+          {% else %}
+            <button type="submit" form="asrc-find" class="btn btn-primary btn-sm" onclick="event.stopPropagation()">
+              <i class="bi bi-search"></i> {% if has_sources %}Find Additional Sources{% else %}Find Sources{% endif %}
+            </button>
+          {% endif %}
+        </span>
+      </summary>
+      <div class="card-body p-0">
+        {% include "siteadmin/_auteur_source_rows.html" %}
+      </div>
+    </details>
+
+    {# ================= Step 2: Build Article ================= #}
+    <details class="card border-0 shadow-sm mb-4"{% if article_running %} open{% endif %}>
+      <summary class="card-header bg-white fw-semibold py-3 d-flex align-items-center gap-2">
+        <i class="bi bi-chevron-right asrc-chev"></i>
+        <span>Step 2: Build Article</span>
+        {% if article_latest and article_latest.status == "failed" %}<span class="small text-danger fw-normal">· last run failed</span>{% endif %}
+        <span class="ms-auto">
+          {% if article_running %}
+            <span class="spinner-border spinner-border-sm text-primary align-middle" role="status" aria-hidden="true"></span>
+            <span class="small text-secondary ms-1">Generating…</span>
+          {% elif active_count %}
+            {% if article.content %}
+            <button type="button" class="btn btn-primary btn-sm" data-gen-confirm onclick="event.stopPropagation()">
+              <i class="bi bi-stars"></i> Generate Post
+            </button>
+            {% else %}
+            <button type="submit" form="asrc-generate" class="btn btn-primary btn-sm" onclick="event.stopPropagation()">
+              <i class="bi bi-stars"></i> Generate Post
+            </button>
+            {% endif %}
+          {% else %}
+            <span class="small text-secondary">Add sources in Step 1 first</span>
+          {% endif %}
+        </span>
+      </summary>
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <small class="text-secondary ms-auto" data-save-status aria-live="polite"></small>
+        </div>
+        <div id="article-box" contenteditable="true" class="border rounded p-3 bg-white">{{ article.content|safe }}</div>
+      </div>
+    </details>
+
+    {# ================= Step 3: Move to Substack ================= #}
+    <details class="card border-0 shadow-sm mb-4">
+      <summary class="card-header bg-white fw-semibold py-3 d-flex align-items-center gap-2">
+        <i class="bi bi-chevron-right asrc-chev"></i>
+        <span>Step 3: Move to Substack</span>
+        <span class="ms-auto">
+          <button type="button" class="btn btn-primary btn-sm" data-copy-substack onclick="event.stopPropagation()">
+            <i class="bi bi-clipboard"></i> Copy prompt
+          </button>
+        </span>
+      </summary>
+      <div class="card-body">
+        <p class="text-secondary mb-0">
+          Copies a ready-to-run prompt — plus the article above — to your clipboard.
+          Open Chrome to the Substack post editor, then paste it into a Claude Code
+          chat to have it move the article over (formatted, links set) and save it as
+          a draft.
+        </p>
+      </div>
+    </details>
+
+    {# Confirm modal for regenerating over existing article content. #}
+    <div class="modal fade" id="genConfirmModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Replace article content?</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            Generating a new post will replace everything currently in the box. This can't be undone.
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" form="asrc-generate" class="btn btn-primary"><i class="bi bi-stars"></i> Replace &amp; generate</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // Auto-save the article box as you type (debounced AJAX, no reload).
+  var box = document.getElementById("article-box");
+  var status = document.querySelector("[data-save-status]");
+  if (box) {
+    var saveUrl = "{% url 'siteadmin:auteur_article_save' collection.pk %}";
+    var csrf = document.querySelector("#asrc-add [name=csrfmiddlewaretoken]").value;
+    var timer = null, last = box.innerHTML;
+    function setStatus(t) { if (status) status.textContent = t; }
+    async function save() {
+      if (box.innerHTML === last) return;
+      last = box.innerHTML;
+      setStatus("Saving…");
+      try {
+        var body = new URLSearchParams();
+        body.set("content", last);
+        var r = await fetch(saveUrl, {
+          method: "POST",
+          headers: { "X-CSRFToken": csrf, "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" },
+          body: body,
+        });
+        var d = await r.json();
+        setStatus(d.ok ? "Saved" : "Save failed");
+      } catch (e) {
+        setStatus("Save failed");
+      }
+    }
+    box.addEventListener("input", function () {
+      setStatus("Editing…");
+      clearTimeout(timer);
+      timer = setTimeout(save, 900);
+    });
+    // Flush a pending edit if you leave the page.
+    box.addEventListener("blur", function () { clearTimeout(timer); save(); });
+  }
+
+  // Custom "replace content?" confirm (Bootstrap modal, not the browser dialog).
+  var genBtn = document.querySelector("[data-gen-confirm]");
+  var genModalEl = document.getElementById("genConfirmModal");
+  if (genBtn && genModalEl && window.bootstrap) {
+    var genModal = new bootstrap.Modal(genModalEl);
+    genBtn.addEventListener("click", function (e) {
+      e.preventDefault();      // don't toggle the <details>
+      e.stopPropagation();
+      genModal.show();
+    });
+  }
+
+  // Step 3 — copy a Claude Code prompt (instructions + the article HTML) to the
+  // clipboard. Not part of the AI pipeline; the user pastes it into Claude Code.
+  var SUBSTACK_PROMPT =
+    "I've written a Substack article and I need you to move it into the Substack " +
+    "editor for me using the Claude Chrome extension. Chrome is already open to the " +
+    "Substack post editor.\n\n" +
+    "The full article is included at the bottom of this message as HTML (headings, " +
+    "bullet lists, and links).\n\n" +
+    "Please:\n" +
+    "- The very first line is the post title and the italic line beneath it is the " +
+    "subtitle — put those in Substack's title and subtitle fields, not in the body.\n" +
+    "- Don't just paste the raw text and stop. Recreate the article in the Substack " +
+    "editor with proper formatting: real headings, bullet lists, bold/italic, and a " +
+    "working hyperlink for every link.\n" +
+    "- Headings: make each SECTION header a Heading 1, and each film's sub-header " +
+    "(inside the Essential Films section) a Heading 4.\n" +
+    "- For every film in the \"Essential Films\" section, go to YouTube, find that " +
+    "film's trailer, and paste the trailer link on its own line directly below that " +
+    "film's header (so Substack embeds it). One trailer per film.\n" +
+    "- Get it as close to ready-to-publish as possible — clean styling, correct " +
+    "links, sensible spacing.\n" +
+    "- Do NOT publish the article. Only save it as a draft.\n\n" +
+    "When you're finished, leave it as a saved draft and tell me what you did.\n\n" +
+    "--- ARTICLE (HTML) ---\n";
+
+  async function copyText(t) {
+    try {
+      await navigator.clipboard.writeText(t);
+      return true;
+    } catch (e) {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = t;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e2) {
+        return false;
+      }
+    }
+  }
+
+  var copyBtn = document.querySelector("[data-copy-substack]");
+  if (copyBtn && box) {
+    copyBtn.addEventListener("click", async function () {
+      if (!box.innerHTML.trim()) {
+        window.admToast("Generate the article in Step 2 first", "error");
+        return;
+      }
+      var ok = await copyText(SUBSTACK_PROMPT + box.innerHTML);
+      window.admToast(
+        ok ? "Prompt copied — paste it into Claude Code" : "Copy failed",
+        ok ? "success" : "error"
+      );
+    });
+  }
+})();
+</script>
+{% if running or article_running %}
+<script>
+(function () {
+  // Poll whichever job is running; reload when it finishes so results appear.
+  var url = {% if running %}"{% url 'siteadmin:auteur_sources_status' collection.pk %}"{% else %}"{% url 'siteadmin:auteur_article_status' collection.pk %}"{% endif %};
+  var stop = false;
+  async function poll() {
+    if (stop) return;
+    try {
+      var r = await fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+      var d = await r.json();
+      if (d.terminal) { stop = true; location.reload(); return; }
+    } catch (e) { /* transient — keep polling */ }
+    setTimeout(poll, 3000);
+  }
+  poll();
+})();
+</script>
+{% endif %}
+{% endblock %}

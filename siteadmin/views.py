@@ -23,7 +23,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.models import ProfileQuestion
 from ai.lenses import LENSES
-from ai.models import LLM, Orchestration, Prompt
+from ai.models import LLM, AuteurArticle, AuteurSource, Orchestration, Prompt
 from campaigns.models import Campaign, CampaignReason, CampaignType
 from campaigns.services import EnactmentError, enact
 from catalog import tmdb
@@ -2048,4 +2048,184 @@ def campaign_reason_reorder(request):
     with transaction.atomic():
         for pos, rid in enumerate(i for i in ids if i in valid):
             CampaignReason.objects.filter(pk=rid).update(position=pos)
+    return JsonResponse({"ok": True})
+
+
+# --------------------------------------------------------- Auteur sources ------
+# Research holistic (career-spanning) sources for an Auteur, toward a Substack
+# guide. Entered per-collection from the Collections list ("Substack Post"): an AI
+# web-search run finds candidate articles/interviews/videos → keep/discard them +
+# add your own → the "kept" set is the final list.
+
+
+def _latest_orch(collection, kind):
+    return (
+        Orchestration.objects.filter(kind=kind, collection=collection)
+        .order_by("-id")
+        .first()
+    )
+
+
+_ORCH_TERMINAL = {
+    Orchestration.Status.COMPLETED,
+    Orchestration.Status.FAILED,
+    Orchestration.Status.REJECTED,
+}
+
+
+@staff_required
+def auteur_sources_detail(request, pk):
+    collection = get_object_or_404(Collection, pk=pk, lens__slug="auteurs")
+    # One flat list — discarded rows are shown struck-out, not in a separate bucket.
+    sources = list(collection.auteur_sources.all())
+    active_count = sum(1 for s in sources if s.status != AuteurSource.Status.DISCARDED)
+    latest = _latest_orch(collection, Orchestration.Kind.AUTEUR_SOURCES)
+    article_orch = _latest_orch(collection, Orchestration.Kind.AUTEUR_ARTICLE)
+    article = getattr(collection, "auteur_article", None)
+    return render(
+        request,
+        "siteadmin/auteur_sources.html",
+        {
+            "collection": collection,
+            "sources": sources,
+            "active_count": active_count,
+            "has_sources": bool(sources),
+            "latest": latest,
+            "running": bool(latest and latest.status not in _ORCH_TERMINAL),
+            "kinds": AuteurSource.Kind.choices,
+            # Step 2 — build the article
+            "article": article,
+            "article_running": bool(
+                article_orch and article_orch.status not in _ORCH_TERMINAL
+            ),
+            "article_latest": article_orch,
+        },
+    )
+
+
+@staff_required
+@require_POST
+def auteur_sources_find(request, pk):
+    collection = get_object_or_404(Collection, pk=pk, lens__slug="auteurs")
+    from ai.auteur_sources import start_source_search_async
+
+    start_source_search_async(collection)
+    return redirect("siteadmin:auteur_sources_detail", pk=pk)
+
+
+@staff_required
+def auteur_sources_status(request, pk):
+    """JSON poll for the detail page while a search runs."""
+    collection = get_object_or_404(Collection, pk=pk, lens__slug="auteurs")
+    latest = (
+        Orchestration.objects.filter(
+            kind=Orchestration.Kind.AUTEUR_SOURCES, collection=collection
+        )
+        .order_by("-id")
+        .first()
+    )
+    if not latest:
+        return JsonResponse({"terminal": True, "status": "", "found": 0})
+    terminal = latest.status in (
+        Orchestration.Status.COMPLETED,
+        Orchestration.Status.FAILED,
+        Orchestration.Status.REJECTED,
+    )
+    return JsonResponse(
+        {
+            "terminal": terminal,
+            "status": latest.status,
+            "status_display": latest.get_status_display(),
+            "error": latest.error,
+            "found": (latest.result or {}).get("found", 0),
+            "created": (latest.result or {}).get("created", 0),
+        }
+    )
+
+
+@staff_required
+@require_POST
+def auteur_source_action(request, pk):
+    """Keep / discard / restore-to-candidate a single source, or delete it."""
+    source = get_object_or_404(AuteurSource, pk=pk)
+    cid = source.collection_id
+    action = request.POST.get("action", "")
+    if action == "delete":
+        source.delete()
+    elif action in {
+        AuteurSource.Status.KEPT,
+        AuteurSource.Status.DISCARDED,
+        AuteurSource.Status.CANDIDATE,
+    }:
+        source.status = action
+        source.save(update_fields=["status"])
+    return redirect("siteadmin:auteur_sources_detail", pk=cid)
+
+
+@staff_required
+@require_POST
+def auteur_source_add(request, pk):
+    """Manually add a source link — kept by default (you added it on purpose)."""
+    collection = get_object_or_404(Collection, pk=pk, lens__slug="auteurs")
+    url = (request.POST.get("url") or "").strip()
+    title = (request.POST.get("title") or "").strip()
+    kind = (request.POST.get("kind") or "").strip()
+    if kind not in dict(AuteurSource.Kind.choices):
+        kind = AuteurSource.Kind.OTHER
+    if not url.startswith("http") or not title:
+        messages.error(request, "A valid URL and a title are both required.")
+        return redirect("siteadmin:auteur_sources_detail", pk=pk)
+    _obj, created = AuteurSource.objects.get_or_create(
+        collection=collection,
+        url=url[:600],
+        defaults={
+            "title": title[:300],
+            "kind": kind,
+            "origin": AuteurSource.Origin.MANUAL,
+            "status": AuteurSource.Status.KEPT,
+        },
+    )
+    if not created:
+        messages.info(request, "That URL is already in the list.")
+    return redirect("siteadmin:auteur_sources_detail", pk=pk)
+
+
+# ---------------------------------------------- Step 2: build the article ------
+
+
+@staff_required
+@require_POST
+def auteur_article_generate(request, pk):
+    collection = get_object_or_404(Collection, pk=pk, lens__slug="auteurs")
+    from ai.auteur_article import start_article_generation_async
+
+    start_article_generation_async(collection)
+    return redirect("siteadmin:auteur_sources_detail", pk=pk)
+
+
+@staff_required
+def auteur_article_status(request, pk):
+    """JSON poll for the article-generation run."""
+    collection = get_object_or_404(Collection, pk=pk, lens__slug="auteurs")
+    latest = _latest_orch(collection, Orchestration.Kind.AUTEUR_ARTICLE)
+    if not latest:
+        return JsonResponse({"terminal": True, "status": "", "error": ""})
+    return JsonResponse(
+        {
+            "terminal": latest.status in _ORCH_TERMINAL,
+            "status": latest.status,
+            "error": latest.error,
+        }
+    )
+
+
+@staff_required
+@require_POST
+def auteur_article_save(request, pk):
+    """Persist hand-edited article HTML (AJAX; save-as-you-work)."""
+    collection = get_object_or_404(Collection, pk=pk, lens__slug="auteurs")
+    content = request.POST.get("content", "")
+    AuteurArticle.objects.update_or_create(
+        collection=collection, defaults={"content": content}
+    )
     return JsonResponse({"ok": True})

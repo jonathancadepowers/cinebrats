@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib import admin
 
-from .models import LLM, LLMLog, Orchestration, Prompt
+from .models import LLM, AuteurArticle, AuteurSource, LLMLog, Orchestration, Prompt
 
 
 class LLMAdminForm(forms.ModelForm):
@@ -67,3 +67,17 @@ class LLMLogAdmin(admin.ModelAdmin):
     list_filter = ("direction", "llm", "status")
     date_hierarchy = "timestamp"
     readonly_fields = ("timestamp",)
+
+
+@admin.register(AuteurSource)
+class AuteurSourceAdmin(admin.ModelAdmin):
+    list_display = ("title", "collection", "kind", "origin", "status", "created_at")
+    list_filter = ("status", "origin", "kind")
+    search_fields = ("title", "url", "collection__name")
+    readonly_fields = ("created_at",)
+
+
+@admin.register(AuteurArticle)
+class AuteurArticleAdmin(admin.ModelAdmin):
+    list_display = ("collection", "updated_at")
+    readonly_fields = ("updated_at",)

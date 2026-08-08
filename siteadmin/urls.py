@@ -189,4 +189,46 @@ urlpatterns = [
         views.campaign_reason_delete,
         name="campaign_reason_delete",
     ),
+    # Auteur sources (Substack research) — entered from the Collections list
+    path(
+        "auteur-sources/<int:pk>/",
+        views.auteur_sources_detail,
+        name="auteur_sources_detail",
+    ),
+    path(
+        "auteur-sources/<int:pk>/find/",
+        views.auteur_sources_find,
+        name="auteur_sources_find",
+    ),
+    path(
+        "auteur-sources/<int:pk>/status/",
+        views.auteur_sources_status,
+        name="auteur_sources_status",
+    ),
+    path(
+        "auteur-sources/<int:pk>/add/",
+        views.auteur_source_add,
+        name="auteur_source_add",
+    ),
+    path(
+        "auteur-source/<int:pk>/action/",
+        views.auteur_source_action,
+        name="auteur_source_action",
+    ),
+    # Step 2 — build the article
+    path(
+        "auteur-sources/<int:pk>/article/generate/",
+        views.auteur_article_generate,
+        name="auteur_article_generate",
+    ),
+    path(
+        "auteur-sources/<int:pk>/article/status/",
+        views.auteur_article_status,
+        name="auteur_article_status",
+    ),
+    path(
+        "auteur-sources/<int:pk>/article/save/",
+        views.auteur_article_save,
+        name="auteur_article_save",
+    ),
 ]

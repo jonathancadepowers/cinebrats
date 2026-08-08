@@ -48,6 +48,9 @@
             <td class="text-end px-4">{{ c.nfilm }}</td>
             <td class="text-end">
               <div class="d-inline-flex gap-2">
+                {% if c.lens.slug == "auteurs" %}
+                <a href="{% url 'siteadmin:auteur_sources_detail' c.pk %}" class="btn btn-sm btn-outline-primary">Substack Post</a>
+                {% endif %}
                 <a href="{% url 'siteadmin:collection_edit' c.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
                 <button type="button" class="btn btn-sm btn-outline-danger" data-del-coll
                         data-name="{{ c.name }}" data-films="{{ c.nfilm }}"

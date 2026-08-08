@@ -40,6 +40,8 @@ REQUIRED_PROMPTS = (
     "lists_manual_synthesis",
     "campaign_validation",
     "collection_pairing",
+    "auteur_sources",
+    "auteur_article",
 )
 
 # Settings the app reads with a hard dependency (seeded by campaigns/scoring
