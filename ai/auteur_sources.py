@@ -99,8 +99,13 @@ def _build_prompt(prompt_body, name, film_text, exclude=None):
         "whether the source is career-spanning. A few targeted searches, then decide.\n"
         + "\n--- OUTPUT ---\nReturn ONLY minified JSON, no prose, of this exact "
         'shape: {"sources":[{"title":"...","url":"https://...","kind":"article|'
-        'interview|video","summary":"one line on what it is / why it is holistic"}]}. '
-        "Every url must be a real, reachable link (do not invent). Return AT MOST "
+        'interview|video","summary":"one sentence on what it is"}]}. '
+        "Every url must be a real, reachable link (do not invent). "
+        "EVERY source MUST include a non-empty `summary` — one clear sentence "
+        'describing what the piece is (its format and what it covers, e.g. "A '
+        'career-spanning Film Comment interview" or "A video essay on his recurring '
+        'themes"). Never leave `summary` blank or omit it; a source without a '
+        "summary is invalid, so write one for every single source. Return AT MOST "
         f"{_MAX_SOURCES} sources — only the very best, with a spread of formats. "
         "Returning fewer is fine if only a few are genuinely strong."
     )

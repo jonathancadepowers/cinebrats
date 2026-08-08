@@ -193,9 +193,8 @@ def _bullet_rows(bullets):
             and (q.get("text") or "").strip()
             and (q.get("url") or "").strip()
         ):
-            attrib = ", ".join(
-                x.strip() for x in (q.get("writer"), q.get("source")) if x and x.strip()
-            )
+            # Cite the author only, never the publication.
+            attrib = (q.get("writer") or q.get("source") or "").strip()
             rows.append(
                 format_html(
                     '<li>{} <em>“{}” — <a href="{}" target="_blank" '
@@ -211,31 +210,44 @@ def _bullet_rows(bullets):
     return rows
 
 
-def _worth_html(collection):
-    """The "Worth +N Points on CineBrats" line for the Essential Films section,
-    linking to the collection on canon. Built here (not by the model) from the live
-    scoring index; formatted via fmt_points (the single source of truth). Best-effort
-    — a scoring hiccup just omits the line."""
+def _norm_title(t):
+    return (t or "").strip().casefold()
+
+
+def _film_worth_lines(collection):
+    """Map of normalized film title -> the per-film "Worth +N Points on CineBrats"
+    line (linking to the collection on canon). A film's worth is what logging it
+    earns — √(membership_count) — from the live scoring index; formatted via
+    fmt_points (the single source of truth). Built in Python, not by the model.
+    Best-effort — a scoring hiccup just omits the lines."""
     try:
-        from scoring.scoring import catalog_index, collection_worth, fmt_points
+        from scoring.scoring import catalog_index, fmt_points
 
-        worth = collection_worth(catalog_index(), collection.pk)
+        idx = catalog_index()
     except Exception:
-        log.exception("could not compute collection worth")
-        return ""
-    return format_html(
-        '<p><a href="https://cinebrats.com/canon/#{}" target="_blank" '
-        'rel="noopener noreferrer">Worth +{} Points on CineBrats</a></p>',
-        collection.slug,
-        fmt_points(worth),
-    )
+        log.exception("could not load scoring index for film worth")
+        return {}
+    value = idx.get("value", {})
+    base = idx["weights"].base_z
+    url = f"https://cinebrats.com/canon/#{collection.slug}"
+    out = {}
+    for m in collection.memberships.select_related("film"):
+        worth = value.get(m.film_id, base)
+        out[_norm_title(m.film.title)] = format_html(
+            '<p><a href="{}" target="_blank" rel="noopener noreferrer">Worth +{} '
+            "Points on CineBrats</a></p>",
+            url,
+            fmt_points(worth),
+        )
+    return out
 
 
-def _render_films(name, section, worth_html=""):
-    """Render the Essential Films section — a subtitle, an optional "worth N points"
-    line linking to the collection on canon, then one entry per film sorted by
-    importance rank, each with a plot/themes description, optional cultural context,
-    and a short critical/cultural-response summary."""
+def _render_films(name, section, film_worth=None):
+    """Render the Essential Films section — a subtitle, then one entry per film
+    sorted by importance rank: title, a per-film "Worth +N Points" line, a
+    plot/themes description, optional cultural context, and a short critical/
+    cultural-response summary."""
+    film_worth = film_worth or {}
     if not isinstance(section, dict):
         return ""
     films = [
@@ -252,13 +264,11 @@ def _render_films(name, section, worth_html=""):
     blocks = [
         format_html("<h2>{}</h2>", title),
         format_html(
-            "<p><em>Here is the definitive {} canon, listed in order of "
-            "importance.</em></p>",
+            "<p><em>Here is the definitive {} canon, listed in rough, admittedly "
+            "subjective order of importance.</em></p>",
             name,
         ),
     ]
-    if worth_html:
-        blocks.append(worth_html)
     for f in films:
         ft = (f.get("title") or "").strip()
         year = f.get("year")
@@ -267,6 +277,10 @@ def _render_films(name, section, worth_html=""):
         if isinstance(rank, (int, float)):
             heading = f"{int(rank)}. {heading}"
         blocks.append(format_html("<h3>{}</h3>", heading))
+
+        worth_line = film_worth.get(_norm_title(ft))
+        if worth_line:
+            blocks.append(worth_line)
 
         desc = (f.get("description") or "").strip()
         if desc:
@@ -280,7 +294,7 @@ def _render_films(name, section, worth_html=""):
         if resp:
             blocks.append(
                 format_html(
-                    "<p><strong>Critical &amp; cultural response:</strong> {}</p>",
+                    "<p>{}</p>",
                     resp,
                 )
             )
@@ -340,11 +354,8 @@ def _render_questions(name, section):
         url = ""
         if credit:
             url = (credit.get("url") or "").strip()
-            attrib = ", ".join(
-                x.strip()
-                for x in (credit.get("writer"), credit.get("source"))
-                if x and x.strip()
-            )
+            # Cite the author only, never the publication.
+            attrib = (credit.get("writer") or credit.get("source") or "").strip()
         if url:
             rows.append(
                 format_html(
@@ -392,12 +403,12 @@ def _render_what_now():
     )
 
 
-def _render_html(name, data, sources, worth_html=""):
+def _render_html(name, data, sources, film_worth=None):
     """Assemble the full article HTML in section order — a standard title/subtitle/
-    cold-open header, the LLM prose sections, the Essential Films section (with a
-    "worth N points" canon link), a static Hot Take placeholder, the Dive Deeper
-    source list (from the kept DB sources), the Discussion Questions, and a closing
-    What Now? section."""
+    cold-open header, the LLM prose sections, the Essential Films section (each film
+    with its own "worth N points" canon link), a static Hot Take placeholder, the
+    Dive Deeper source list (from the kept DB sources), the Discussion Questions, and
+    a closing What Now? section."""
     blocks = [_render_header(name)]
     for key, default in _SECTIONS:
         section = data.get(key)
@@ -410,7 +421,7 @@ def _render_html(name, data, sources, worth_html=""):
         items = format_html_join("\n", "{}", ((r,) for r in rows))
         blocks.append(format_html("<h2>{}</h2>\n<ul>\n{}\n</ul>", title, items))
 
-    films_html = _render_films(name, data.get("essential_films"), worth_html)
+    films_html = _render_films(name, data.get("essential_films"), film_worth)
     if films_html:
         blocks.append(films_html)
 
@@ -496,7 +507,9 @@ def _run_generate(orch_pk, collection_pk):
         if not data:
             _fail(orch, "The model did not return usable article JSON.")
             return
-        html = _render_html(collection.name, data, sources, _worth_html(collection))
+        html = _render_html(
+            collection.name, data, sources, _film_worth_lines(collection)
+        )
         AuteurArticle.objects.update_or_create(
             collection=collection, defaults={"content": html}
         )
