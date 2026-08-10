@@ -233,11 +233,14 @@ class TestSigninModalAndProfile:
         assert "window.CBGuest" in body  # the guest state/score module
         assert "data-guest-score" in body  # the live guest-score band in the top bar
 
-    def test_anon_profile_opens_signin_modal_immediately(self, member, client):
+    def test_anon_profile_renders_without_forced_signin_modal(self, member, client):
+        # A shared profile must render cleanly for a logged-out visitor — the modal
+        # is NOT auto-opened (product decision reversed). It's still reachable, so
+        # the modal markup + the Settings-link rewire remain present.
         body = client.get(f"/{member.profile_slug}/").content.decode()
-        assert 'id="signin-modal"' in body
-        assert "CBSignin.open()" in body  # opened right away on an anon profile view
-        # account/Settings links are rewired to open the modal
+        assert 'id="signin-modal"' in body  # modal still available on click
+        assert "CBSignin.open()" not in body  # but NOT auto-opened on load
+        # account/Settings links are still rewired to open the modal on click
         assert "data-open-signin" in body
 
     def test_member_gets_no_signin_modal(self, member_client, member):

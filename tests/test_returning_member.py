@@ -32,6 +32,16 @@ class TestReturningMemberRedirect:
         client.cookies["cb_member"] = "true"
         assert client.get("/guide/", **HTML).status_code == 200
 
+    def test_public_profile_renders_for_a_logged_out_member(self, client):
+        # A shared profile link must render for everyone — a logged-out member
+        # (cb_member cookie) viewing a public profile is NOT bounced to /welcome.
+        from tests.factories import UserFactory
+
+        member = UserFactory()
+        client.cookies["cb_member"] = "true"
+        r = client.get(f"/{member.profile_slug}/", **HTML)
+        assert r.status_code == 200
+
     def test_anon_without_cookie_sees_the_logger(self, client):
         # No cookie → normal public front door (the Logger at "/"), not /welcome.
         assert client.get("/", **HTML).status_code == 200

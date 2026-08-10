@@ -6,9 +6,9 @@ and "What Is <Auteur> Known For?" (the recurring things they do), kept deliberat
 non-overlapping — each 5–7 attributed bullets — then "<Auteur>'s Essential Films"
 (one entry per canon film, sorted by importance), a static "My Hot Take" placeholder
 the editor fills in, "Where to Dive Deeper" (the kept DB sources, rendered in code),
-and "Discussion Questions" (5–7 from the model, crediting any borrowed from a
-source). The LLM only produces the prose/films/questions; Hot Take and Dive Deeper
-are assembled in code. The seeded ``auteur_article`` Prompt holds the *general* voice
+and a closing "Epilogue" (static placeholder + the CineBrats blurb). The LLM only
+produces the prose/films; Hot Take, Dive Deeper, and Epilogue are assembled in code.
+The seeded ``auteur_article`` Prompt holds the *general* voice
 and quoting rules; the per-section instructions + JSON output contract are appended
 in code here, so adding sections later is a code change with no re-seed. Runs async
 (an ``Orchestration`` + daemon thread) like the source finder, with Anthropic
@@ -22,7 +22,7 @@ import re
 import threading
 
 from django.db import close_old_connections, connection, transaction
-from django.utils.html import format_html, format_html_join
+from django.utils.html import conditional_escape, format_html, format_html_join
 
 from ai.auteur_sources import _film_lines  # reuse the filmography formatter
 from ai.integrations import call_and_log  # patched in tests
@@ -120,14 +120,20 @@ def _build_prompt(prompt_body, name, film_text, source_text):
         "measured and honest; do not inflate a lesser film.\n"
         "- rank: an integer for where this film ranks in importance WITHIN this "
         "collection, judged from how the provided sources weight the films. 1 = most "
-        "important; ranks must be distinct across the films.\n\n"
-        + 'SECTION 4 — "Discussion Questions"\n5–7 questions a viewer should sit with '
-        "AFTER watching all of this director's essential films — about their themes, "
-        "preoccupations, and what the films add up to. Make them specific to this "
-        "director, not generic. If a question is drawn from or clearly inspired by "
-        "one of the SOURCES, credit that source (writer/publication + url) — never "
-        "present someone else's question as your own.\n"
+        "important; ranks must be distinct across the films.\n"
         + "\nKeep all writing measured and plain — no hype, no purple prose.\n"
+        + "TITLES: whenever you name the title of any work — a film, book, TV show, "
+        "play, album, etc., in ANY section (bullets, descriptions, context, "
+        "responses) — wrap that title in **double asterisks** so it renders bold. "
+        "Bold ONLY titles, nothing else. Additionally, the FIRST time a FILM is "
+        "mentioned anywhere in the article, put its release year in parentheses right "
+        "after the title, e.g. **Easy Rider** (1969); later mentions of the same film "
+        "need no year.\n"
+        + "CITATIONS: any time you paraphrase or attribute a view to a person or "
+        'publication (e.g. "the BFI calls it…", "Ari Aster ranks it…"), you MUST '
+        "cite the source inline as a markdown link on the name — [Ari Aster](https://…) "
+        "or [the BFI](https://…) — pointing to the SOURCE URL it came from. Never "
+        "attribute a claim to someone without linking to where it came from.\n"
         + "\n--- OUTPUT (JSON only, no prose) ---\nReturn exactly this shape: "
         f'{{"why_important":{{"title":"Why Is {name} Important?","bullets":[{{"text":'
         '"the bullet, in plain measured prose","quote":{"text":"exact quoted words",'
@@ -137,14 +143,10 @@ def _build_prompt(prompt_body, name, film_text, source_text):
         f'"essential_films":{{"title":"{name}\'s Essential Films","films":[{{"title":'
         '"Film Title","year":1979,"rank":1,"description":"2–3 sentences on plot and '
         'themes","context":"background or null","response":"2–3 sentences on the '
-        'critical/cultural response and importance"}]}},'
-        '"discussion_questions":{"title":"Discussion Questions","questions":[{"text":'
-        '"the question","credit":{"writer":"Writer Name","source":"Publication",'
-        '"url":"https://…"}}]}}. '
-        'The bullet "quote", the film "context", and a question\'s "credit" are '
-        "OPTIONAL — use null (or omit) when not applicable. Return 5–7 bullets in "
-        "each of sections 1 and 2, one film entry per canon film in section 3, and "
-        "5–7 discussion questions in section 4."
+        'critical/cultural response and importance"}]}}}. '
+        'The bullet "quote" and the film "context" are OPTIONAL — use null (or omit) '
+        "when not applicable. Return 5–7 bullets in each of sections 1 and 2, and one "
+        "film entry per canon film in section 3."
     )
 
 
@@ -167,16 +169,53 @@ def _parse(text):
         return None
     if not isinstance(data, dict):
         return None
-    # Valid if any bullet section, the essential-films, or the questions section is present.
+    # Valid if any bullet section or the essential-films section is present.
     has_bullets = any(
         isinstance(data.get(key), dict) and isinstance(data[key].get("bullets"), list)
         for key, _ in _SECTIONS
     )
     ef = data.get("essential_films")
     has_films = isinstance(ef, dict) and isinstance(ef.get("films"), list)
-    dq = data.get("discussion_questions")
-    has_qs = isinstance(dq, dict) and isinstance(dq.get("questions"), list)
-    return data if (has_bullets or has_films or has_qs) else None
+    return data if (has_bullets or has_films) else None
+
+
+# One tokenizer for the two markdown forms the model may emit in prose:
+# **bold** (used to mark the title of any work) and [text](https://url) (used to
+# cite/link a paraphrased source). Everything else is escaped, so it's injection-safe.
+_MD_TOKEN = re.compile(
+    r"\*\*(?P<b>.+?)\*\*|\[(?P<lt>[^\]]+)\]\((?P<lu>https?://[^\s)]+)\)",
+    re.DOTALL,
+)
+
+
+def _rich(text):
+    """Escape LLM prose for HTML, converting **markdown bold** → <b> and
+    [markdown links](https://…) → <a> (new tab). Everything outside those tokens is
+    escaped, and both the link text and URL are escaped, so this is injection-safe."""
+    text = (text or "").strip()
+    if not text:
+        return ""
+    parts = []
+    last = 0
+    for mt in _MD_TOKEN.finditer(text):
+        if mt.start() > last:
+            parts.append(conditional_escape(text[last : mt.start()]))
+        if mt.group("b") is not None:
+            parts.append(format_html("<b>{}</b>", mt.group("b").strip()))
+        else:
+            parts.append(
+                format_html(
+                    '<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>',
+                    mt.group("lu"),
+                    mt.group("lt").strip(),
+                )
+            )
+        last = mt.end()
+    if last < len(text):
+        parts.append(conditional_escape(text[last:]))
+    # Each part is already escaped/safe; format_html_join passes SafeStrings through
+    # unchanged, so this joins without re-escaping and without needing mark_safe.
+    return format_html_join("", "{}", ((p,) for p in parts))
 
 
 def _bullet_rows(bullets):
@@ -199,14 +238,14 @@ def _bullet_rows(bullets):
                 format_html(
                     '<li>{} <em>“{}” — <a href="{}" target="_blank" '
                     'rel="noopener noreferrer">{}</a></em></li>',
-                    text,
-                    q["text"].strip(),
+                    _rich(text),
+                    _rich(q["text"].strip()),
                     q["url"].strip(),
                     attrib or "source",
                 )
             )
         else:
-            rows.append(format_html("<li>{}</li>", text))
+            rows.append(format_html("<li>{}</li>", _rich(text)))
     return rows
 
 
@@ -234,8 +273,8 @@ def _film_worth_lines(collection):
     for m in collection.memberships.select_related("film"):
         worth = value.get(m.film_id, base)
         out[_norm_title(m.film.title)] = format_html(
-            '<p><a href="{}" target="_blank" rel="noopener noreferrer">Worth +{} '
-            "Points on CineBrats</a></p>",
+            '<p><em><a href="{}" target="_blank" rel="noopener noreferrer">Worth +{} '
+            "Points on CineBrats</a></em></p>",
             url,
             fmt_points(worth),
         )
@@ -284,20 +323,15 @@ def _render_films(name, section, film_worth=None):
 
         desc = (f.get("description") or "").strip()
         if desc:
-            blocks.append(format_html("<p>{}</p>", desc))
+            blocks.append(format_html("<p>{}</p>", _rich(desc)))
 
         ctx = (f.get("context") or "").strip()
         if ctx:
-            blocks.append(format_html("<p><strong>Context:</strong> {}</p>", ctx))
+            blocks.append(format_html("<p>{}</p>", _rich(ctx)))
 
         resp = (f.get("response") or "").strip()
         if resp:
-            blocks.append(
-                format_html(
-                    "<p>{}</p>",
-                    resp,
-                )
-            )
+            blocks.append(format_html("<p>{}</p>", _rich(resp)))
     return format_html_join("\n", "{}", ((b,) for b in blocks))
 
 
@@ -339,55 +373,10 @@ def _render_dive_deeper(name, sources):
     )
 
 
-def _render_questions(name, section):
-    if not isinstance(section, dict):
-        return ""
-    rows = []
-    for q in section.get("questions") or []:
-        if not isinstance(q, dict):
-            continue
-        text = (q.get("text") or "").strip()
-        if not text:
-            continue
-        credit = q.get("credit") if isinstance(q.get("credit"), dict) else None
-        attrib = ""
-        url = ""
-        if credit:
-            url = (credit.get("url") or "").strip()
-            # Cite the author only, never the publication.
-            attrib = (credit.get("writer") or credit.get("source") or "").strip()
-        if url:
-            rows.append(
-                format_html(
-                    '<li>{} <em>(via <a href="{}" target="_blank" rel="noopener '
-                    'noreferrer">{}</a>)</em></li>',
-                    text,
-                    url,
-                    attrib or "source",
-                )
-            )
-        elif attrib:
-            rows.append(format_html("<li>{} <em>(via {})</em></li>", text, attrib))
-        else:
-            rows.append(format_html("<li>{}</li>", text))
-    if not rows:
-        return ""
-    title = (section.get("title") or "Discussion Questions").strip()
-    items = format_html_join("\n", "{}", ((r,) for r in rows))
-    return format_html(
-        "<h2>{}</h2>\n<p><em>Spoiler Alert: You might consider some of the questions "
-        "below to be spoilers. Maybe read them AFTER you watch {}'s films?</em></p>\n"
-        "<ul>\n{}\n</ul>",
-        title,
-        name,
-        items,
-    )
-
-
 def _render_header(name):
     """Standard title + subtitle + a cold-open TODO the editor writes by hand."""
     return format_html(
-        "<h1>A Guide to Watching the Films of {}</h1>\n<p><em>{}</em></p>\n<p>TODO</p>",
+        "<h1>A Guide to the Films of {}</h1>\n<p><em>{}</em></p>\n<p>TODO</p>",
         name,
         _SUBTITLE,
     )
@@ -397,7 +386,7 @@ def _render_what_now():
     """Closing section — a TODO plus the standard CineBrats blurb, with the link on
     'check it out'."""
     return format_html(
-        '<h2>What Now?</h2>\n<p>TODO.</p>\n<p>{}<a href="https://cinebrats.com" '
+        '<h2>Epilogue</h2>\n<p>TODO.</p>\n<p>{}<a href="https://cinebrats.com" '
         'target="_blank" rel="noopener noreferrer">check it out</a>!</p>',
         _WHAT_NOW_BLURB,
     )
@@ -407,8 +396,8 @@ def _render_html(name, data, sources, film_worth=None):
     """Assemble the full article HTML in section order — a standard title/subtitle/
     cold-open header, the LLM prose sections, the Essential Films section (each film
     with its own "worth N points" canon link), a static Hot Take placeholder, the
-    Dive Deeper source list (from the kept DB sources), the Discussion Questions, and
-    a closing What Now? section."""
+    Dive Deeper source list (from the kept DB sources), and a closing Epilogue
+    section."""
     blocks = [_render_header(name)]
     for key, default in _SECTIONS:
         section = data.get(key)
@@ -430,10 +419,6 @@ def _render_html(name, data, sources, film_worth=None):
     dive = _render_dive_deeper(name, sources)
     if dive:
         blocks.append(dive)
-
-    questions = _render_questions(name, data.get("discussion_questions"))
-    if questions:
-        blocks.append(questions)
 
     blocks.append(_render_what_now())
 

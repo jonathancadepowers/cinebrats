@@ -1149,11 +1149,9 @@
     if (a.closest('.topbar')) return;
     a.setAttribute('href', '#'); a.setAttribute('data-open-signin', '');
   });
-  // Product decision: a logged-out visitor viewing ANY profile gets the sign-in /
-  // site-explanation modal right away (the profile shows underneath once closed).
-  function openSignin(){ if (window.CBSignin) window.CBSignin.open(); }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openSignin);
-  else openSignin();
+  // A logged-out visitor just sees the public profile — no forced sign-in modal.
+  // (A dismissible bottom-left "Join free" pill is the only nudge; sign-in is still
+  // reachable via the neutralized Settings/About links above.)
 })();
 </script>
 {% endif %}

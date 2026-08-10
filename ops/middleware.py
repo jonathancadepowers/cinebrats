@@ -133,6 +133,12 @@ class ReturningMemberMiddleware:
         "/.well-known/",
         "/guide",
     )
+    # Public profiles live at the root (``/<slug>/``), so they can't be exempted by
+    # prefix — exempt them by URL name instead, so a shared profile link renders for
+    # everyone (including a logged-out member who still has the cb_member cookie).
+    EXEMPT_URL_NAMES = frozenset(
+        {"profile", "profile_timeline", "profile_card", "profile_card_instagram"}
+    )
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -159,7 +165,17 @@ class ReturningMemberMiddleware:
             "/"
         ) == self.welcome_path().rstrip("/"):
             return False
-        return not any(path.startswith(p) for p in self.EXEMPT_PREFIXES)
+        if any(path.startswith(p) for p in self.EXEMPT_PREFIXES):
+            return False
+        # Public profile routes (root-level, so not prefix-matchable) stay reachable.
+        from django.urls import Resolver404, resolve
+
+        try:
+            if resolve(path).url_name in self.EXEMPT_URL_NAMES:
+                return False
+        except Resolver404:
+            pass
+        return True
 
     def __call__(self, request):
         if self._should_redirect(request):
