@@ -85,8 +85,16 @@ DJANGO_SETTINGS_MODULE = "cinebrats.settings"
 python_files = ["tests.py", "test_*.py", "*_tests.py"]
 # --disable-socket blocks real network; DB (127.0.0.1) + localhost are allowed so
 # the test Postgres still connects but any external call (TMDB, allauth) fails loud.
-# --reuse-db keeps the test DB between runs for speed (use --create-db after migrations).
-addopts = "--strict-markers --strict-config -ra --disable-socket --allow-hosts=127.0.0.1,::1,localhost --reuse-db"
+# NOTE: we deliberately do NOT default to --reuse-db. The TransactionTestCase suites
+# (scoring/tests.py::ConcurrencyTests, scoring/test_properties.py) flush the DB after
+# each test, which wipes rows created by data migrations (seeded Settings/Prompts/
+# Reasons/weights/questions/FAQ/LLMs) and leaves the *persisted* DB seedless — so a
+# reused DB fails the config-manifest + tracking tests on the next run. A freshly
+# created DB is serialized at build time and restored after each flush, so it stays
+# correct. Creating the DB each run costs a few seconds of migrations; correctness
+# wins. For fast local iteration on non-transactional tests you can still pass
+# --reuse-db explicitly (just re-run with --create-db if config/tracking tests fail).
+addopts = "--strict-markers --strict-config -ra --disable-socket --allow-hosts=127.0.0.1,::1,localhost"
 markers = [
     "unit: pure logic, no database",
     "slow: excluded from the fast path",
