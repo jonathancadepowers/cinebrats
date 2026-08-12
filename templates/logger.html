@@ -349,6 +349,9 @@
     .l2v__title{font-size:1.7rem;line-height:1.15}
     .l2-pick__name{font-size:1.35rem}
     .l2-pick__body{padding:1.15rem 1.1rem .35rem}
+    /* show the full justification on phones — the 2-line desktop clamp truncates it */
+    .l2-pick__reason{display:block;-webkit-line-clamp:unset;line-clamp:unset;
+      min-height:0;overflow:visible}
     /* chips detach from the corner and WRAP as individual pills below the text
        (4 chips incl. "Don't like" would overflow a phone width as one bar) */
     .l2-pick__chips{position:static;display:flex;flex-wrap:wrap;gap:.4rem;margin:.1rem 1.1rem 1rem;
