@@ -250,7 +250,7 @@
     text-transform:uppercase;color:var(--ink)}
   .diary__month:first-of-type{margin-top:1.3rem}
   .diary__count{font-weight:400;font-size:.56rem;letter-spacing:.1em;color:var(--ink-2)}
-  .diary__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:calc(.55rem + 4px) .5rem}
+  .diary__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(55px,1fr));gap:calc(.55rem + 4px) .5rem}
   .dtile{position:relative;display:block;cursor:pointer;outline:none;transition:transform .12s}
   .dtile:hover,.dtile:focus-visible{transform:translateY(-2px)}
   .dtile__poster{position:relative;aspect-ratio:2/3;border-radius:4px;overflow:hidden;background:#dddcd8;
@@ -259,12 +259,14 @@
   .dtile__fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     text-align:center;padding:.3rem;font-family:var(--mono);font-size:.46rem;line-height:1.2;
     text-transform:uppercase;color:var(--ink-2)}
-  /* rating dial — white circle bottom-right, accent ring shows the fraction */
-  .dtile__badge{position:absolute;right:2px;bottom:-4px;width:22px;height:22px;border-radius:50%;
-    display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.3);
-    background:conic-gradient(var(--accent) calc(var(--r) * 1%), rgba(26,23,18,.16) 0)}
-  .dtile__badge::before{content:"";position:absolute;inset:2.5px;border-radius:50%;background:#fff}
-  .dtile__badgeval{position:relative;font-family:var(--mono);font-size:6.5px;font-weight:700;
+  /* rating dial — bottom-right corner: subtle disc, accent ring set INSIDE it */
+  .dtile__badge{position:absolute;right:3px;bottom:3px;width:23px;height:23px;border-radius:50%;
+    display:grid;place-items:center;background:var(--panel);
+    box-shadow:0 1px 2px rgba(26,23,18,.16)}
+  .dtile__badge::before{content:"";position:absolute;inset:3px;border-radius:50%;
+    background:conic-gradient(var(--accent) calc(var(--r) * 1%), rgba(26,23,18,.12) 0)}
+  .dtile__badge::after{content:"";position:absolute;inset:5.5px;border-radius:50%;background:var(--panel)}
+  .dtile__badgeval{position:relative;z-index:1;font-family:var(--mono);font-size:6.5px;font-weight:700;
     color:var(--ink);font-variant-numeric:tabular-nums}
 </style>
 {% include 'partials/_film_modal_css.html' %}
