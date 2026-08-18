@@ -1414,10 +1414,9 @@ def _home_top_ten(profile):
     return rows
 
 
-def _home_watched_groups(profile, shown=50):
-    """Every film the user has logged, bucketed into resonance bands (high→low),
-    each capped at ``shown`` with the remainder in ``extra`` for the More expander.
-    Each tile carries the full payload the shared film modal needs."""
+def _canon_maps():
+    """(film_value, cent_map, film_collections) — the canon lookups the shared
+    film-modal payload needs. Computed once per request and passed to builders."""
     film_value = catalog_index()["value"]
     cent_map = dict(
         Film.objects.filter(orphaned_via_campaign=False)
@@ -1427,7 +1426,42 @@ def _home_watched_groups(profile, shown=50):
     film_collections = {}
     for cf in CollectionFilm.objects.select_related("collection"):
         film_collections.setdefault(cf.film_id, []).append(cf.collection.name)
+    return film_value, cent_map, film_collections
 
+
+def _film_modal_payload(f, rating, maps):
+    """Full data-* payload for the shared film modal, for one Film + its rating.
+    ``value`` is the film's canon Cinephilia value (0.0 if not in the canon) — the
+    Activity diary shows a points chip only when it's > 0."""
+    film_value, cent_map, film_collections = maps
+    value = film_value.get(f.id, 0.0)
+    return {
+        "film_id": f.id,
+        "title": f.title,
+        "poster": f.poster_url,
+        "rating": f"{rating:.2f}",
+        "desc": f.overview,
+        "value": value,
+        "points": fmt_points(value),
+        "alt": f.alternate_title or "",
+        "director": f.director or "",
+        "country": f.country or "",
+        "year": f.release_date.year if f.release_date else "",
+        "centrality": cent_map.get(f.id, 1),
+        "tmdb_url": f.tmdb_url,
+        "reviews_url": f.reviews_url,
+        "trailer_url": f.trailer_search_url,
+        "analysis_url": f.analysis_search_url,
+        "watch_url": f.watch_url,
+        "collections_json": json.dumps(
+            film_collections.get(f.id, []), ensure_ascii=False
+        ),
+    }
+
+
+def _home_watched_groups(profile, maps, shown=50):
+    """Every film the user has logged, bucketed into resonance bands (high→low),
+    each capped at ``shown`` with the remainder in ``extra`` for the More expander."""
     buckets = [[] for _ in _RATING_BANDS]
     for uf in (
         UserFilm.objects.filter(user=profile)
@@ -1438,30 +1472,7 @@ def _home_watched_groups(profile, shown=50):
         r = float(uf.rating)
         for bi, band in enumerate(_RATING_BANDS):
             if band[0] <= r < band[1]:
-                f = uf.film
-                buckets[bi].append(
-                    {
-                        "film_id": f.id,
-                        "title": f.title,
-                        "poster": f.poster_url,
-                        "rating": f"{uf.rating:.2f}",
-                        "desc": f.overview,
-                        "points": fmt_points(film_value.get(f.id, 0.0)),
-                        "alt": f.alternate_title or "",
-                        "director": f.director or "",
-                        "country": f.country or "",
-                        "year": f.release_date.year if f.release_date else "",
-                        "centrality": cent_map.get(f.id, 1),
-                        "tmdb_url": f.tmdb_url,
-                        "reviews_url": f.reviews_url,
-                        "trailer_url": f.trailer_search_url,
-                        "analysis_url": f.analysis_search_url,
-                        "watch_url": f.watch_url,
-                        "collections_json": json.dumps(
-                            film_collections.get(f.id, []), ensure_ascii=False
-                        ),
-                    }
-                )
+                buckets[bi].append(_film_modal_payload(uf.film, uf.rating, maps))
                 break
     groups = []
     for bi, fl in enumerate(buckets):
@@ -1483,6 +1494,29 @@ def _home_watched_groups(profile, shown=50):
             }
         )
     return groups
+
+
+def _home_diary(profile, maps):
+    """The Activity 'Watch Diary': every logged film, newest first, grouped by the
+    month it was logged. A poster wall — rating in the corner, and a points chip
+    only on films that are worth Cinephilia points (canon). Driven by UserFilm, so
+    non-canon logs appear too (they just carry no points)."""
+    months, cur_key, cur = [], None, None
+    for uf in (
+        UserFilm.objects.filter(user=profile)
+        .exclude(film__orphaned_via_campaign=True)
+        .select_related("film")
+        .order_by("-created_at")
+    ):
+        key = (uf.created_at.year, uf.created_at.month)
+        if key != cur_key:
+            cur_key = key
+            cur = {"label": uf.created_at.strftime("%B %Y"), "films": []}
+            months.append(cur)
+        cur["films"].append(_film_modal_payload(uf.film, uf.rating, maps))
+    for m in months:
+        m["count"] = len(m["films"])
+    return months
 
 
 def home_page_mock(request):
@@ -1524,7 +1558,7 @@ def home_page_mock(request):
         ]
         if b
     )
-    timeline_rows, _ = user_timeline(profile, page=1)
+    maps = _canon_maps()
 
     return render(
         request,
@@ -1567,8 +1601,8 @@ def home_page_mock(request):
             ],
             "taste": _home_taste(profile),
             "moments": _home_moments(profile),
-            "watched_groups": _home_watched_groups(profile),
-            "timeline_rows": timeline_rows,
+            "watched_groups": _home_watched_groups(profile, maps),
+            "diary": _home_diary(profile, maps),
             "top_ten": _home_top_ten(profile),
         },
     )

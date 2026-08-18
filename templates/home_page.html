@@ -244,43 +244,26 @@
     border:1px solid var(--faint);border-radius:5px;padding:.45rem .8rem;cursor:pointer;transition:.13s}
   .watch-more:hover{background:rgba(26,23,18,.06);border-color:var(--ink-2)}
 
-  /* --- Activity: score Timeline (copied from profile.html) --- */
-  .spine{list-style:none;margin:1.4rem 0 0;padding:0;position:relative}
-  .spine::before{content:"";position:absolute;left:11px;top:11px;bottom:11px;width:2px;
-    margin-left:-1px;background:var(--faint)}
-  .spine__row{position:relative;padding:0 0 1.25rem 2.5rem}
-  .spine__row:last-of-type{padding-bottom:0}
-  .spine__node{position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;
-    background:var(--canvas);border:1px solid var(--faint);box-sizing:border-box;
-    display:flex;align-items:center;justify-content:center;color:var(--ink-2)}
-  .spine__node svg{width:11px;height:11px;display:block}
-  .spine__row--log .spine__node{color:var(--ink)}
-  .spine__row--milestone .spine__node{width:24px;height:24px;left:-1px;top:-1px;
-    background:var(--accent);border-color:var(--accent);color:var(--canvas);
-    box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent)}
-  .spine__row--milestone .spine__node svg{width:12px;height:12px}
-  .spine__top{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
-  .spine__label{font-size:.95rem;color:var(--ink);overflow-wrap:anywhere}
-  .spine__label a{color:inherit;text-decoration:underline;text-underline-offset:2px;
-    text-decoration-color:rgba(26,23,18,.32)}
-  .spine__label a:hover{text-decoration-color:var(--ink)}
-  .spine__amt{white-space:nowrap;font-family:var(--mono);font-size:.8rem;color:var(--ink-2)}
-  .spine__arw{margin:0 .1rem}
-  .spine__new.is-pos{color:#1c6e62}
-  .spine__new.is-neg{color:var(--accent)}
-  .spine__more{text-decoration:underline dotted;text-underline-offset:2px;
-    text-decoration-color:var(--faint);color:var(--ink);outline:none}
-  .spine__more:hover,.spine__more:focus-visible{text-decoration-color:var(--ink-2)}
-  .spine__info{display:inline-flex;vertical-align:middle;line-height:0;color:var(--ink-2);
-    opacity:.6;outline:none;transition:opacity .12s;position:relative;left:2px}
-  .spine__info:hover,.spine__info:focus-visible{opacity:1}
-  .spine__info svg{width:11px;height:11px;display:block}
-  .spine__sub{margin-top:.18rem;font-family:var(--mono);font-size:.6rem;
-    text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
-  @media (max-width:640px){
-    .spine__top{flex-direction:column;gap:.25rem}
-    .spine__amt{align-self:flex-start}
-  }
+  /* --- Activity: Watch Diary — poster wall grouped by month --- */
+  .diary__month{display:flex;align-items:baseline;gap:.6rem;margin:1.7rem 0 .8rem;
+    font-family:var(--mono);font-size:.66rem;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink)}
+  .diary__month:first-of-type{margin-top:1.3rem}
+  .diary__count{font-weight:400;font-size:.56rem;letter-spacing:.1em;color:var(--ink-2)}
+  .diary__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:.7rem}
+  .dtile{position:relative;aspect-ratio:2/3;border-radius:6px;overflow:hidden;background:#dddcd8;
+    cursor:pointer;outline:none;box-shadow:0 1px 2px rgba(26,23,18,.1);transition:filter .12s,transform .12s}
+  .dtile:hover,.dtile:focus-visible{filter:brightness(.96);transform:translateY(-2px)}
+  .dtile img{width:100%;height:100%;object-fit:cover;display:block}
+  .dtile__fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    text-align:center;padding:.4rem;font-family:var(--mono);font-size:.54rem;line-height:1.25;
+    text-transform:uppercase;color:var(--ink-2)}
+  .dtile__rating{position:absolute;left:4px;bottom:4px;font-family:var(--mono);font-size:.56rem;
+    font-weight:700;color:#fff;background:rgba(0,0,0,.72);padding:.08rem .32rem;border-radius:3px;
+    font-variant-numeric:tabular-nums}
+  .dtile__pts{position:absolute;right:4px;top:4px;font-family:var(--mono);font-size:.5rem;
+    font-weight:700;letter-spacing:.02em;color:#fff;background:var(--accent);
+    padding:.08rem .32rem;border-radius:999px}
 </style>
 {% include 'partials/_film_modal_css.html' %}
 {% endblock %}
@@ -481,24 +464,24 @@
   </div>
 
   <div class="hp-panel" data-panel="activity" hidden>
-    <section class="favs">
+    <section class="favs" id="live-activity">
       <div class="favbox">
-        <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0"/></svg>Timeline</p>
-        <span class="box-info" data-tip="How my Cinephilia Score was built — every scoring event, newest first." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
-        <ol class="spine">
-          {% for r in timeline_rows %}
-          <li class="spine__row spine__row--{{ r.node }}">
-            <span class="spine__node" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor">{% include 'partials/_tl_icon.html' with icon=r.icon %}</svg></span>
-            <div class="spine__body">
-              <div class="spine__top">
-                <span class="spine__label">{{ r.verb }}{% if r.items %}: {% for it in r.items %}{% if not forloop.first %} · {% endif %}{{ it.title }}{% endfor %}{% endif %}{% if r.more_count %} <span class="spine__more" data-tip="{{ r.more_titles }}" tabindex="0">and {{ r.more_count }} more</span>{% endif %}{% if r.node == 'editorial' and r.info %} <span class="spine__info" data-tip="{{ r.info }}" tabindex="0" aria-label="{{ r.info }}"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>{% endif %}</span>
-                <span class="spine__amt"><span class="spine__beg">{{ r.beg }}</span> <span class="spine__arw">&rarr;</span> <span class="spine__new {% if r.positive %}is-pos{% else %}is-neg{% endif %}">{{ r.new }}</span></span>
-              </div>
-              <div class="spine__sub">{{ r.when|date:"M j, Y" }}</div>
-            </div>
-          </li>
+        <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/></svg>Watch Diary</p>
+        <span class="box-info" data-tip="Every film I've logged, newest first. Films in the canon show the points they're worth." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
+        {% for mth in diary %}
+        <div class="diary__month">{{ mth.label }} <span class="diary__count">{{ mth.count }} film{{ mth.count|pluralize }}</span></div>
+        <div class="diary__grid">
+          {% for f in mth.films %}
+          <span class="dtile" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
+            {% if f.poster %}<img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy">{% else %}<span class="dtile__fallback">{{ f.title }}</span>{% endif %}
+            <span class="dtile__rating">{{ f.rating }}</span>
+            {% if f.value %}<span class="dtile__pts">+{{ f.points }}</span>{% endif %}
+          </span>
           {% endfor %}
-        </ol>
+        </div>
+        {% empty %}
+        <p class="hp-stub">No films logged yet.</p>
+        {% endfor %}
       </div>
     </section>
   </div>
@@ -570,7 +553,7 @@
         .then(function (r) { return r.text(); })
         .then(function (html) {
           var doc = new DOMParser().parseFromString(html, 'text/html');
-          ['live-top', 'live-allfilms'].forEach(function (id) {
+          ['live-top', 'live-allfilms', 'live-activity'].forEach(function (id) {
             var fresh = doc.getElementById(id), live = document.getElementById(id);
             if (fresh && live) live.innerHTML = fresh.innerHTML;
           });
