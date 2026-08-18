@@ -1360,6 +1360,7 @@ def _home_taste(profile):
                     "title": c["name"],
                     "meta": c["name"],
                     "collage": c["posters"],
+                    "link": f"https://www.themoviedb.org/person/{a.answer_person_tmdb_id}",
                 }
             )
         elif a.answer_tmdb_id:
@@ -1376,6 +1377,7 @@ def _home_taste(profile):
                     "title": b["title"],
                     "meta": meta,
                     "img": b.get("poster_url", ""),
+                    "link": b.get("tmdb_url", ""),
                 }
             )
     return out
@@ -1406,6 +1408,7 @@ def _home_top_ten(profile):
                 "title": b["title"],
                 "director_last": b.get("director_last", ""),
                 "year": b.get("year", ""),
+                "tmdb": b.get("tmdb_url", ""),
             }
         )
     return rows
@@ -1413,7 +1416,18 @@ def _home_top_ten(profile):
 
 def _home_watched_groups(profile, shown=50):
     """Every film the user has logged, bucketed into resonance bands (high→low),
-    each capped at ``shown`` with the remainder in ``extra`` for the More expander."""
+    each capped at ``shown`` with the remainder in ``extra`` for the More expander.
+    Each tile carries the full payload the shared film modal needs."""
+    film_value = catalog_index()["value"]
+    cent_map = dict(
+        Film.objects.filter(orphaned_via_campaign=False)
+        .annotate(k=Count("memberships"))
+        .values_list("id", "k")
+    )
+    film_collections = {}
+    for cf in CollectionFilm.objects.select_related("collection"):
+        film_collections.setdefault(cf.film_id, []).append(cf.collection.name)
+
     buckets = [[] for _ in _RATING_BANDS]
     for uf in (
         UserFilm.objects.filter(user=profile)
@@ -1424,11 +1438,28 @@ def _home_watched_groups(profile, shown=50):
         r = float(uf.rating)
         for bi, band in enumerate(_RATING_BANDS):
             if band[0] <= r < band[1]:
+                f = uf.film
                 buckets[bi].append(
                     {
-                        "title": uf.film.title,
-                        "poster": uf.film.poster_url,
+                        "film_id": f.id,
+                        "title": f.title,
+                        "poster": f.poster_url,
                         "rating": f"{uf.rating:.2f}",
+                        "desc": f.overview,
+                        "points": fmt_points(film_value.get(f.id, 0.0)),
+                        "alt": f.alternate_title or "",
+                        "director": f.director or "",
+                        "country": f.country or "",
+                        "year": f.release_date.year if f.release_date else "",
+                        "centrality": cent_map.get(f.id, 1),
+                        "tmdb_url": f.tmdb_url,
+                        "reviews_url": f.reviews_url,
+                        "trailer_url": f.trailer_search_url,
+                        "analysis_url": f.analysis_search_url,
+                        "watch_url": f.watch_url,
+                        "collections_json": json.dumps(
+                            film_collections.get(f.id, []), ensure_ascii=False
+                        ),
                     }
                 )
                 break

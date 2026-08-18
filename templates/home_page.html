@@ -132,7 +132,7 @@
   .tcard__q{font-family:var(--mono);font-size:.5rem;line-height:1.4;letter-spacing:.05em;text-transform:uppercase;
     color:var(--ink);height:2.8em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .tcard__rule{height:1px;background:var(--hair);margin:.5rem 0 .6rem}
-  .tcard__frame{position:relative;width:75%;align-self:flex-start;aspect-ratio:2/3;
+  .tcard__frame{display:block;position:relative;width:75%;align-self:flex-start;aspect-ratio:2/3;
     border-radius:5px;overflow:hidden;background:#dddcd8}
   .tcard__img{width:100%;height:100%;object-fit:cover;display:block}
   .tcard__collage{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
@@ -282,6 +282,7 @@
     .spine__amt{align-self:flex-start}
   }
 </style>
+{% include 'partials/_film_modal_css.html' %}
 {% endblock %}
 
 {% block content %}
@@ -404,7 +405,7 @@
         <span class="tcard__tick" aria-hidden="true"></span>
         <div class="tcard__q">{{ t.q }}</div>
         <div class="tcard__rule" aria-hidden="true"></div>
-        <div class="tcard__frame">
+        <a class="tcard__frame" href="{{ t.link }}" target="_blank" rel="noopener" aria-label="{{ t.title }} on TMDB">
           {% if t.collage %}
           <div class="tcard__collage">
             {% for p in t.collage %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}
@@ -412,7 +413,7 @@
           {% else %}
           <img class="tcard__img" src="{{ t.img }}" alt="{{ t.title }}" loading="lazy" width="500" height="750">
           {% endif %}
-        </div>
+        </a>
         <div class="tcard__meta">{{ t.meta }}</div>
       </article>
       {% endfor %}
@@ -426,11 +427,11 @@
       <ol class="toplist">
         {% for s in top_ten %}
         <li class="topitem">
-          <div class="toprow">
+          <a class="toprow" href="{{ s.tmdb }}" target="_blank" rel="noopener" aria-label="{{ s.title }} on TMDB">
             <span class="toprow__num">{{ s.pos|stringformat:"02d" }}</span>
             <span class="toprow__title">{{ s.title }}</span>
             <span class="toprow__meta">{{ s.director_last }}, {{ s.year }}</span>
-          </div>
+          </a>
         </li>
         {% endfor %}
       </ol>
@@ -439,6 +440,7 @@
     {% if moments %}
     <div class="favbox">
       <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="M6.271 5.055a.5.5 0 0 1 .52.038l3.5 2.5a.5.5 0 0 1 0 .814l-3.5 2.5A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445"/></svg>Moments</p>
+      <span class="box-info" data-tip="Scenes I love — a few clips that stuck with me." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
       <div class="moments">
         {% for m in moments %}
         <div class="momentcard">
@@ -461,7 +463,7 @@
   </div>
 
   <div class="hp-panel" data-panel="all-films" hidden>
-    <section class="favs">
+    <section class="favs" id="live-allfilms">
       <div class="favbox">
         <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/></svg>All Films Watched</p>
         <span class="box-info" data-tip="Every film I've logged, grouped by how much it resonated." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
@@ -469,7 +471,7 @@
         <div class="watchgroup">
           <div class="watchgroup__label">{{ g.phrase }} <span class="watchgroup__range">({{ g.range }})</span></div>
           <div class="allfilms" style="background:{{ g.bed }};border-color:{{ g.bed }}">
-            {% for f in g.films %}<span class="allfilm{% if g.pattern %} allfilm--{{ g.pattern }}{% endif %}" style="background-color:{{ g.bg }};color:{{ g.text }}" data-tip="{{ f.title }} — rated {{ f.rating }}" tabindex="0"><span class="allfilm__t">{{ f.title }}</span>{% if f.poster %}<img class="allfilm__p" src="{{ f.poster }}" alt="" loading="lazy">{% endif %}</span>{% endfor %}{% for f in g.extra %}<span class="allfilm allfilm--extra hp-hidden{% if g.pattern %} allfilm--{{ g.pattern }}{% endif %}" style="background-color:{{ g.bg }};color:{{ g.text }}" data-tip="{{ f.title }} — rated {{ f.rating }}" tabindex="0"><span class="allfilm__t">{{ f.title }}</span>{% if f.poster %}<img class="allfilm__p" src="{{ f.poster }}" alt="" loading="lazy">{% endif %}</span>{% endfor %}
+            {% for f in g.films %}<span class="allfilm{% if g.pattern %} allfilm--{{ g.pattern }}{% endif %}" style="background-color:{{ g.bg }};color:{{ g.text }}" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film role="button" tabindex="0" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}"><span class="allfilm__t">{{ f.title }}</span>{% if f.poster %}<img class="allfilm__p" src="{{ f.poster }}" alt="" loading="lazy">{% endif %}</span>{% endfor %}{% for f in g.extra %}<span class="allfilm allfilm--extra hp-hidden{% if g.pattern %} allfilm--{{ g.pattern }}{% endif %}" style="background-color:{{ g.bg }};color:{{ g.text }}" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film role="button" tabindex="0" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}"><span class="allfilm__t">{{ f.title }}</span>{% if f.poster %}<img class="allfilm__p" src="{{ f.poster }}" alt="" loading="lazy">{% endif %}</span>{% endfor %}
           </div>
           {% if g.more %}<button type="button" class="watch-more" data-watch-more>Show all {{ g.total }} — {{ g.more }} more</button>{% endif %}
         </div>
@@ -503,31 +505,35 @@
   <div class="hp-panel" data-panel="tracks" hidden><section class="favs"><div class="favbox"><p class="favbox__head">Tracks</p><p class="hp-stub">Coming soon.</p></div></section></div>
   <div class="hp-panel" data-panel="canon-progress" hidden><section class="favs"><div class="favbox"><p class="favbox__head">Canon Progress</p><p class="hp-stub">Coming soon.</p></div></section></div>
 </section>
+
+{# shared film modal (same component as /canon and the profile) + toast host #}
+{% include 'partials/_film_modal.html' %}
+<div class="toast" data-toast aria-live="polite"></div>
 {% endblock %}
 
 {% block scripts %}
 {{ block.super }}
+{% include 'partials/_film_modal_js.html' %}
 <script>
-  document.querySelectorAll('.moment__mask').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var moment = btn.closest('.moment');
-      var src = moment.getAttribute('data-embed');
-      var f = document.createElement('iframe');
-      f.src = src;
-      f.title = 'Moment';
-      f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-      f.referrerPolicy = 'strict-origin-when-cross-origin';
-      f.setAttribute('allowfullscreen', '');
-      moment.innerHTML = '';
-      moment.appendChild(f);
-    });
+  // Moments: click-to-load the YouTube player (delegated so it survives swaps)
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('.moment__mask');
+    if (!btn) return;
+    var moment = btn.closest('.moment');
+    var f = document.createElement('iframe');
+    f.src = moment.getAttribute('data-embed');
+    f.title = 'Moment';
+    f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    f.setAttribute('allowfullscreen', '');
+    moment.innerHTML = '';
+    moment.appendChild(f);
   });
 
   // Mini-nav tab switching
   (function () {
     var nav = document.querySelector('.home__nav');
     if (!nav) return;
-    var panels = document.querySelectorAll('.hp-panel');
     nav.addEventListener('click', function (e) {
       var link = e.target.closest('.home__navlink');
       if (!link) return;
@@ -536,21 +542,144 @@
       nav.querySelectorAll('.home__navlink').forEach(function (a) {
         a.classList.toggle('is-active', a === link);
       });
-      panels.forEach(function (p) {
+      document.querySelectorAll('.hp-panel').forEach(function (p) {
         p.hidden = p.getAttribute('data-panel') !== tab;
       });
     });
   })();
 
-  // All Films — "more" expander per band
-  document.querySelectorAll('[data-watch-more]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      btn.closest('.watchgroup')
-        .querySelectorAll('.allfilm--extra').forEach(function (el) {
-          el.classList.remove('hp-hidden');
-        });
-      btn.remove();
-    });
+  // All Films — "more" expander (delegated so it survives a live refresh)
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-watch-more]');
+    if (!btn) return;
+    btn.closest('.watchgroup')
+      .querySelectorAll('.allfilm--extra')
+      .forEach(function (el) { el.classList.remove('hp-hidden'); });
+    btn.remove();
   });
+
+  // Live-update after a log/unlog from the film modal: re-fetch and swap the
+  // metrics header (#live-top) and the All Films panel (#live-allfilms). The
+  // top-bar score animates via base.html's CBScore (cb:film-logged/unlogged).
+  (function () {
+    var pending = false;
+    function refresh() {
+      if (pending) return;
+      pending = true;
+      fetch(window.location.pathname, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          ['live-top', 'live-allfilms'].forEach(function (id) {
+            var fresh = doc.getElementById(id), live = document.getElementById(id);
+            if (fresh && live) live.innerHTML = fresh.innerHTML;
+          });
+          if (window.CBTip) window.CBTip.refresh();
+        })
+        .catch(function () {})
+        .then(function () { pending = false; });
+    }
+    document.addEventListener('cb:film-logged', refresh);
+    document.addEventListener('cb:film-unlogged', refresh);
+  })();
+</script>
+
+<script>
+// Share control (same behavior as the profile page): copy link / X / Instagram
+// / download card / native share. Lives outside the swap regions, so it binds once.
+(function(){
+  var box = document.querySelector('[data-share]');
+  if (!box) return;
+  var btn = box.querySelector('[data-share-toggle]');
+  var menu = box.querySelector('[data-share-menu]');
+  var url = box.getAttribute('data-share-url');
+  var msg = box.getAttribute('data-share-msg');
+  var nativeBtn = box.querySelector('[data-share-native]');
+  var copyBtn = box.querySelector('[data-share-copy]');
+  var dlBtn = box.querySelector('[data-share-download]');
+  var igBtn = box.querySelector('[data-share-instagram]');
+  var xBtn = box.querySelector('[data-share-x]');
+  var xFilms = box.getAttribute('data-x-films') || '';
+  var xCanon = box.getAttribute('data-x-canon') || '';
+  var xScore = box.getAttribute('data-x-score') || '';
+  var xMax = box.getAttribute('data-x-max') || '';
+  function shareBody(){
+    return "At CineBrats.com, I've seen " + xFilms + " of the " + xCanon +
+      " most important films. My Cinephilia Score is " + xScore + " out of " + xMax + ".";
+  }
+  function shareTextX(){ return "I'm a film dork.\n\n" + shareBody() + "\n\n" + url; }
+  function shareTextCopy(){ return "I'm a film dork. " + shareBody() + " " + url; }
+  var igCard = box.getAttribute('data-ig-card');
+  var igFileName = box.getAttribute('data-ig-file') || 'cinebrats-instagram.png';
+  var igCaption = box.getAttribute('data-ig-caption') || url;
+  if (navigator.share && nativeBtn) nativeBtn.hidden = false;
+  function toast(m){ if (window.CBToast) window.CBToast(m, '', '', 'add'); }
+  function open(v){
+    menu.hidden = !v;
+    btn.setAttribute('aria-expanded', v ? 'true' : 'false');
+    if (v) prefetchIg();
+  }
+  btn.addEventListener('click', function(e){ e.stopPropagation(); open(menu.hidden); });
+  menu.addEventListener('click', function(e){ e.stopPropagation(); });
+  document.addEventListener('click', function(){ open(false); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') open(false); });
+  function copyText(text, okMsg){
+    function ok(){ if (okMsg) toast(okMsg); }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(ok, fallback);
+    } else { fallback(); }
+    function fallback(){
+      var t = document.createElement('textarea');
+      t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); ok(); } catch (e) {}
+      t.remove();
+    }
+  }
+  copyBtn.addEventListener('click', function(){ copyText(shareTextCopy(), 'Copied to clipboard.'); open(false); });
+  if (nativeBtn) nativeBtn.addEventListener('click', function(){
+    if (navigator.share) navigator.share({ title: 'CineBrats', text: msg, url: url }).catch(function(){});
+    open(false);
+  });
+  if (dlBtn) dlBtn.addEventListener('click', function(){ open(false); });
+  if (xBtn) xBtn.addEventListener('click', function(){
+    var intent = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareTextX());
+    window.open(intent, '_blank', 'noopener');
+    open(false);
+  });
+  var igFile = null, igFilePromise = null;
+  function canShareFiles(file){
+    try { return !!(navigator.canShare && navigator.canShare({ files: [file] })); }
+    catch (e) { return false; }
+  }
+  function prefetchIg(){
+    if (igFilePromise || !igCard) return;
+    igFilePromise = fetch(igCard, { cache: 'no-store' })
+      .then(function(r){ return r.blob(); })
+      .then(function(b){ igFile = new File([b], igFileName, { type: 'image/png' }); return igFile; });
+  }
+  function igDownload(){
+    var a = document.createElement('a');
+    a.href = igCard; a.download = igFileName;
+    document.body.appendChild(a); a.click(); a.remove();
+    copyText(igCaption, null);
+    toast('Card saved. Post it from your phone — caption copied.');
+  }
+  function igShare(file){
+    if (canShareFiles(file)){
+      navigator.share({ files: [file], title: 'CineBrats' }).catch(function(err){
+        if (!err || err.name !== 'AbortError') igDownload();
+      });
+    } else {
+      igDownload();
+    }
+  }
+  if (igBtn) igBtn.addEventListener('click', function(){
+    open(false);
+    if (igFile) { igShare(igFile); return; }
+    prefetchIg();
+    igFilePromise.then(igShare).catch(igDownload);
+  });
+})();
 </script>
 {% endblock %}
