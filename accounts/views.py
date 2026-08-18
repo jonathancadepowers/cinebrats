@@ -1500,27 +1500,21 @@ def _home_watched_groups(profile, maps, shown=50):
     return groups
 
 
-def _home_diary(profile, maps):
-    """The Activity 'Watch Diary': every logged film, newest first, grouped by the
-    month it was logged. A poster wall — rating in the corner, and a points chip
-    only on films that are worth Cinephilia points (canon). Driven by UserFilm, so
-    non-canon logs appear too (they just carry no points)."""
-    months, cur_key, cur = [], None, None
+def _home_log(profile, maps):
+    """The Activity log: every film the user has logged, newest first, as flat rows
+    for an elegant table. Each row carries the shared film-modal payload plus the
+    logged datetime. Driven by UserFilm, so non-canon logs appear too."""
+    rows = []
     for uf in (
         UserFilm.objects.filter(user=profile)
         .exclude(film__orphaned_via_campaign=True)
         .select_related("film")
         .order_by("-created_at")
     ):
-        key = (uf.created_at.year, uf.created_at.month)
-        if key != cur_key:
-            cur_key = key
-            cur = {"label": uf.created_at.strftime("%B %Y"), "films": []}
-            months.append(cur)
-        cur["films"].append(_film_modal_payload(uf.film, uf.rating, maps))
-    for m in months:
-        m["count"] = len(m["films"])
-    return months
+        row = _film_modal_payload(uf.film, uf.rating, maps)
+        row["logged_dt"] = uf.created_at
+        rows.append(row)
+    return rows
 
 
 def home_page_mock(request):
@@ -1606,7 +1600,7 @@ def home_page_mock(request):
             "taste": _home_taste(profile),
             "moments": _home_moments(profile),
             "watched_groups": _home_watched_groups(profile, maps),
-            "diary": _home_diary(profile, maps),
+            "log": _home_log(profile, maps),
             "top_ten": _home_top_ten(profile),
         },
     )
