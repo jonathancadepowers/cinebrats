@@ -250,20 +250,22 @@
     text-transform:uppercase;color:var(--ink)}
   .diary__month:first-of-type{margin-top:1.3rem}
   .diary__count{font-weight:400;font-size:.56rem;letter-spacing:.1em;color:var(--ink-2)}
-  .diary__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:.7rem}
-  .dtile{position:relative;aspect-ratio:2/3;border-radius:6px;overflow:hidden;background:#dddcd8;
-    cursor:pointer;outline:none;box-shadow:0 1px 2px rgba(26,23,18,.1);transition:filter .12s,transform .12s}
-  .dtile:hover,.dtile:focus-visible{filter:brightness(.96);transform:translateY(-2px)}
-  .dtile img{width:100%;height:100%;object-fit:cover;display:block}
+  .diary__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:.55rem .5rem}
+  .dtile{display:flex;flex-direction:column;cursor:pointer;outline:none}
+  .dtile__poster{position:relative;aspect-ratio:2/3;border-radius:4px;overflow:hidden;background:#dddcd8;
+    box-shadow:0 1px 2px rgba(26,23,18,.1);transition:transform .12s}
+  .dtile:hover .dtile__poster,.dtile:focus-visible .dtile__poster{transform:translateY(-2px)}
+  .dtile__poster img{width:100%;height:100%;object-fit:cover;display:block;
+    filter:grayscale(1) contrast(1.02)}
   .dtile__fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-    text-align:center;padding:.4rem;font-family:var(--mono);font-size:.54rem;line-height:1.25;
+    text-align:center;padding:.3rem;font-family:var(--mono);font-size:.46rem;line-height:1.2;
     text-transform:uppercase;color:var(--ink-2)}
-  .dtile__rating{position:absolute;left:4px;bottom:4px;font-family:var(--mono);font-size:.56rem;
-    font-weight:700;color:#fff;background:rgba(0,0,0,.72);padding:.08rem .32rem;border-radius:3px;
+  .dtile__meta{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;
+    gap:0 .3rem;margin-top:.26rem;font-family:var(--mono);font-size:.5rem;line-height:1.25;
     font-variant-numeric:tabular-nums}
-  .dtile__pts{position:absolute;right:4px;top:4px;font-family:var(--mono);font-size:.5rem;
-    font-weight:700;letter-spacing:.02em;color:#fff;background:var(--accent);
-    padding:.08rem .32rem;border-radius:999px}
+  .dtile__rating{color:var(--ink);font-weight:700;white-space:nowrap}
+  .dtile__max{color:var(--faint);font-weight:400}
+  .dtile__pts{color:var(--accent);font-weight:700;white-space:nowrap}
 </style>
 {% include 'partials/_film_modal_css.html' %}
 {% endblock %}
@@ -473,9 +475,13 @@
         <div class="diary__grid">
           {% for f in mth.films %}
           <span class="dtile" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
-            {% if f.poster %}<img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy">{% else %}<span class="dtile__fallback">{{ f.title }}</span>{% endif %}
-            <span class="dtile__rating">{{ f.rating }}</span>
-            {% if f.value %}<span class="dtile__pts">+{{ f.points }}</span>{% endif %}
+            <span class="dtile__poster">
+              {% if f.poster %}<img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy">{% else %}<span class="dtile__fallback">{{ f.title }}</span>{% endif %}
+            </span>
+            <span class="dtile__meta">
+              <span class="dtile__rating">{{ f.rating }} <span class="dtile__max">/ 1.00</span></span>
+              {% if f.value %}<span class="dtile__pts">+{{ f.points }}</span>{% endif %}
+            </span>
           </span>
           {% endfor %}
         </div>
