@@ -244,19 +244,26 @@
     border:1px solid var(--faint);border-radius:5px;padding:.45rem .8rem;cursor:pointer;transition:.13s}
   .watch-more:hover{background:rgba(26,23,18,.06);border-color:var(--ink-2)}
 
-  /* --- Activity: an elegant reverse-chron log table --- */
-  .log{width:100%;border-collapse:collapse;margin-top:1.2rem}
+  /* --- Activity: reverse-chron log table — big color-coded rating on the left --- */
+  .log{width:100%;border-collapse:collapse;margin-top:.4rem}
   .log__row{border-bottom:1px solid var(--hair);cursor:pointer;outline:none;transition:background .12s}
+  .log__row:last-child{border-bottom:0}
   .log__row:hover,.log__row:focus-visible{background:rgba(26,23,18,.035)}
-  .log td{padding:.62rem .4rem;vertical-align:baseline}
-  .log__date{width:1%;white-space:nowrap;font-family:var(--mono);font-size:.62rem;
+  .log td{padding:.95rem .4rem;vertical-align:middle}
+  .log__rating{width:1%;white-space:nowrap;padding-right:1.3rem;font-family:var(--mono);
+    font-size:1.7rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .log__rating--high{color:var(--accent)}
+  .log__rating--low{color:rgba(26,23,18,.3)}
+  .log__film{width:100%}
+  .log__title{display:block;font-family:var(--sans);font-size:1.05rem;font-weight:700;
+    color:var(--ink);line-height:1.15}
+  .log__meta{display:block;margin-top:.18rem;font-family:var(--mono);font-size:.72rem;
+    letter-spacing:.02em;color:var(--ink-2)}
+  .log__date{width:1%;white-space:nowrap;text-align:right;font-family:var(--mono);font-size:.72rem;
     letter-spacing:.03em;color:var(--ink-2);font-variant-numeric:tabular-nums}
-  .log__title{font-family:var(--sans);font-size:.95rem;font-weight:600;color:var(--ink)}
-  .log__meta{font-family:var(--mono);font-size:.6rem;letter-spacing:.03em;color:var(--ink-2);margin-left:.5rem}
-  .log__rating{width:1%;white-space:nowrap;text-align:right;font-family:var(--mono);font-size:.74rem;
-    font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
   @media (max-width:640px){
-    .log__meta{display:block;margin-left:0;margin-top:.15rem}
+    .log td{padding:.75rem .3rem}
+    .log__rating{font-size:1.4rem;padding-right:.9rem}
   }
 </style>
 {% include 'partials/_film_modal_css.html' %}
@@ -463,9 +470,9 @@
           <tbody>
             {% for f in log %}
             <tr class="log__row" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
-              <td class="log__date"><time datetime="{{ f.logged_dt|date:'c' }}" data-localtime="date">{{ f.logged_dt|date:"M j, Y" }}</time></td>
+              <td class="log__rating log__rating--{{ f.rating_band }}">{{ f.rating }}</td>
               <td class="log__film"><span class="log__title">{{ f.title }}</span>{% if f.director or f.year %}<span class="log__meta">{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }}</span>{% endif %}</td>
-              <td class="log__rating">{{ f.rating }}</td>
+              <td class="log__date">{{ f.logged_dt|date:"M j" }}</td>
             </tr>
             {% endfor %}
           </tbody>

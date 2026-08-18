@@ -1441,9 +1441,16 @@ def _film_modal_payload(f, rating, maps):
         "title": f.title,
         "poster": f.poster_url,
         "rating": rating_str,
-        # rating without the leading zero (".73"); ``seg`` = filled segments (of 10)
+        # rating without the leading zero (".73"), and a band for color-coding the
+        # big rating in the log table: high (>=.75) accent, low (<.25) faint, else ink
         "rating_short": rating_str[1:] if rating_str.startswith("0.") else rating_str,
-        "seg": round(float(rating) * 10),
+        "rating_band": (
+            "high"
+            if float(rating) >= 0.75
+            else "low"
+            if float(rating) < 0.25
+            else "mid"
+        ),
         "desc": f.overview,
         "value": value,
         "points": fmt_points(value),
