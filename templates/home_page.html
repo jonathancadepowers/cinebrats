@@ -255,17 +255,15 @@
   .dtile__poster{position:relative;aspect-ratio:2/3;border-radius:4px;overflow:hidden;background:#dddcd8;
     box-shadow:0 1px 2px rgba(26,23,18,.1);transition:transform .12s}
   .dtile:hover .dtile__poster,.dtile:focus-visible .dtile__poster{transform:translateY(-2px)}
-  .dtile__poster img{width:100%;height:100%;object-fit:cover;display:block;
-    filter:grayscale(1) contrast(1.02)}
+  .dtile__poster img{width:100%;height:100%;object-fit:cover;display:block}
   .dtile__fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     text-align:center;padding:.3rem;font-family:var(--mono);font-size:.46rem;line-height:1.2;
     text-transform:uppercase;color:var(--ink-2)}
-  .dtile__meta{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;
-    gap:0 .3rem;margin-top:.26rem;font-family:var(--mono);font-size:.5rem;line-height:1.25;
-    font-variant-numeric:tabular-nums}
-  .dtile__rating{color:var(--ink);font-weight:700;white-space:nowrap}
-  .dtile__max{color:var(--faint);font-weight:400}
-  .dtile__pts{color:var(--accent);font-weight:700;white-space:nowrap}
+  .dtile__meta{margin-top:.26rem;font-family:var(--mono);font-size:7px;line-height:1.25;
+    font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dtile__rating{color:var(--ink);font-weight:700}
+  .dtile__sep{color:var(--ink-2)}
+  .dtile__pts{color:var(--accent);font-weight:700}
 </style>
 {% include 'partials/_film_modal_css.html' %}
 {% endblock %}
@@ -478,10 +476,7 @@
             <span class="dtile__poster">
               {% if f.poster %}<img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy">{% else %}<span class="dtile__fallback">{{ f.title }}</span>{% endif %}
             </span>
-            <span class="dtile__meta">
-              <span class="dtile__rating">{{ f.rating }} <span class="dtile__max">/ 1.00</span></span>
-              {% if f.value %}<span class="dtile__pts">+{{ f.points }}</span>{% endif %}
-            </span>
+            <span class="dtile__meta"><span class="dtile__rating">{{ f.rating }}</span>{% if f.value %} <span class="dtile__sep">·</span> <span class="dtile__pts">+{{ f.points }}</span>{% endif %}</span>
           </span>
           {% endfor %}
         </div>
