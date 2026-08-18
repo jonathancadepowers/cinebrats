@@ -26,18 +26,11 @@
             <div class="mb-3">
               <label class="form-label" for="{{ form.type.id_for_label }}">Answer type</label>
               {{ form.type }}
-              <div class="form-text">Film → the film's poster is shown. Director → a collage of that director's films' posters.</div>
               {% for e in form.type.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-            </div>
-            <div class="mb-3">
-              <label class="form-label" for="{{ form.position.id_for_label }}">Menu position</label>
-              {{ form.position }}
-              <div class="form-text">Lower numbers appear first in the pick menu.</div>
-              {% for e in form.position.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
             </div>
             <div class="form-check mb-4">
               {{ form.is_active }}
-              <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Active (offered in the pick menu)</label>
+              <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Active</label>
               {% for e in form.is_active.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
             </div>
             <button type="submit" class="btn btn-primary">{% if obj %}Save changes{% else %}Create question{% endif %}</button>

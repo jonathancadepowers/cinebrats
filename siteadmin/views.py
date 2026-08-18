@@ -364,19 +364,18 @@ def profile_question_delete(request, pk):
 class TasteQuestionForm(forms.ModelForm):
     class Meta:
         model = TasteQuestion
-        fields = ["question", "type", "is_active", "position"]
+        fields = ["question", "type", "is_active"]
         widgets = {
             "question": forms.TextInput(attrs={"class": "form-control"}),
             "type": forms.Select(attrs={"class": "form-select"}),
             "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
-            "position": forms.NumberInput(attrs={"class": "form-control"}),
         }
 
 
 @staff_required
 def taste_questions_list(request):
     questions = TasteQuestion.objects.annotate(nanswers=Count("answers")).order_by(
-        "position", "question"
+        "question"
     )
     return render(
         request, "siteadmin/taste_questions_list.html", {"questions": questions}

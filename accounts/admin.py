@@ -4,6 +4,7 @@ from django.contrib.auth.admin import UserAdmin
 from .models import (
     Goal,
     MagicLinkToken,
+    Moment,
     ProfileAnswer,
     ProfileQuestion,
     TasteAnswer,
@@ -107,10 +108,10 @@ class ProfileAnswerAdmin(admin.ModelAdmin):
 
 @admin.register(TasteQuestion)
 class TasteQuestionAdmin(admin.ModelAdmin):
-    list_display = ("question", "type", "is_active", "position")
+    list_display = ("question", "type", "is_active")
     list_filter = ("type", "is_active")
     search_fields = ("question",)
-    list_editable = ("is_active", "position")
+    list_editable = ("is_active",)
 
 
 @admin.register(TasteAnswer)
@@ -125,6 +126,13 @@ class TasteAnswerAdmin(admin.ModelAdmin):
     list_filter = ("question", "question__type")
     search_fields = ("user__email", "question__question")
     autocomplete_fields = ("user", "question")
+
+
+@admin.register(Moment)
+class MomentAdmin(admin.ModelAdmin):
+    list_display = ("user", "title", "youtube_id", "position")
+    search_fields = ("user__email", "title", "youtube_id")
+    autocomplete_fields = ("user",)
 
 
 @admin.register(MagicLinkToken)

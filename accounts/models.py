@@ -43,6 +43,9 @@ LETTERBOXD_USERNAME_RE = RegexValidator(
 IMDB_NAME_ID_RE = RegexValidator(
     r"^nm\d{1,12}$", "Enter an IMDb person id like nm0000093."
 )
+YOUTUBE_ID_RE = RegexValidator(
+    r"^[A-Za-z0-9_-]{11}$", "Enter an 11-character YouTube video id."
+)
 
 # Rating bounds — any 2-decimal value in [0, 1] is allowed (continuous slider).
 RATING_MIN = Decimal("0")
@@ -481,11 +484,11 @@ class TasteQuestion(models.Model):
                     (``TasteAnswer.answer_person_tmdb_id``) and hydrated live. A
                     collage of that director's films' posters is shown.
 
-    Curated editorial data (seed via migration / admin). ``position`` sets the
-    order questions appear in the pick menu (drag-sorted in admin, a sanctioned
-    stored display-order column like CampaignReason.position). ``is_active`` gates
-    whether a question is offered in the menu. Retiring is a hard delete — the FK
-    cascades away answers that pointed at it (never the user).
+    Curated editorial data (seed via migration / admin). ``is_active`` gates
+    whether a question is available for users to choose. The order questions
+    appear on a member's Home page is per-user, not global — set on each
+    ``TasteAnswer.position``. Retiring is a hard delete — the FK cascades away
+    answers that pointed at it (never the user).
     """
 
     class Type(models.TextChoices):
@@ -495,10 +498,9 @@ class TasteQuestion(models.Model):
     question = models.CharField(max_length=120)
     type = models.CharField(max_length=10, choices=Type.choices, default=Type.FILM)
     is_active = models.BooleanField(default=True)
-    position = models.PositiveIntegerField(default=0)
 
     class Meta:
-        ordering = ["position", "question"]
+        ordering = ["question"]
 
     def __str__(self):
         return self.question
@@ -555,6 +557,37 @@ class TasteAnswer(models.Model):
 
     def __str__(self):
         return f"{self.user} — {self.question}"
+
+
+class Moment(models.Model):
+    """A single "Moment" a user pins to their Home page — a favorite clip: a
+    YouTube video plus a title and description. Free-form, user-authored content
+    (unlike TasteQuestion, there is no admin-curated menu to pick from).
+
+    Only the YouTube id is stored; the embed/thumbnail URLs are built at display
+    time (same store-the-id-hydrate-live convention as favorites/taste answers).
+    ``position`` orders the moments on the page (a sanctioned stored display-order
+    column). Max 3 per user is enforced in application code, not the DB — a
+    per-user row-count cap can't be a column constraint (same reasoning as the
+    Goal / ProfileAnswer / TasteAnswer caps).
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="moments",
+    )
+    youtube_id = models.CharField(max_length=20, validators=[YOUTUBE_ID_RE])
+    title = models.CharField(max_length=120)
+    description = models.CharField(max_length=280, blank=True, default="")
+    position = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["position"]
+
+    def __str__(self):
+        return f"{self.user} — {self.title}"
 
 
 class MagicLinkToken(models.Model):
