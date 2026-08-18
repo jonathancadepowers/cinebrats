@@ -31,6 +31,8 @@ from accounts.models import (
     Goal,
     ProfileAnswer,
     ProfileQuestion,
+    TasteAnswer,
+    TasteQuestion,
     UserFilm,
 )
 from catalog.models import Collection, CollectionFilm, Film
@@ -1297,42 +1299,144 @@ def account_settings(request):
 
 
 # ---------------------------------------------------------------------------
-# /home-preview — DESIGN MOCKUP ONLY (fake data, no models). A front-end preview
-# of the proposed personal "Home" page. Delete this view + templates/home_page.html
-# + the /home-preview/ route when done.
+# /home-preview — the proposed personal "Home" page, rendered from REAL data for
+# the viewing user (or bigblackrobot when anonymous, for preview). A stand-alone,
+# unlinked page while the design is in progress. Tracks / Canon Progress tabs are
+# still placeholders. Reads only the id + hydrates live (favorites convention).
 # ---------------------------------------------------------------------------
-def _mock_watched_groups(shown=50):
-    """Mock 'All Films' data for /home-preview: real watched films (title +
-    poster + rating) bucketed into resonance bands, capped at ``shown`` per band
-    with the remainder returned as ``extra`` for the client-side More expander."""
-    import os
+def _director_collage(person_id, limit=9):
+    """Name + up to ``limit`` poster URLs of a TMDB person's directed films, for
+    a director-type Taste card's collage. Cached (one day) keyed by person id."""
+    key = f"home_dir_collage_{person_id}"
+    hit = cache.get(key)
+    if hit is not None:
+        return hit
+    from catalog import tmdb
 
-    path = os.path.join(os.path.dirname(__file__), "mock_home_watched.json")
-    with open(path, encoding="utf-8") as fh:
-        films = json.load(fh)
+    name, posters = "", []
+    try:
+        d = tmdb._get(f"/person/{person_id}", append_to_response="movie_credits")
+    except Exception:
+        d = None
+    if d:
+        name = d.get("name") or ""
+        crew = (d.get("movie_credits") or {}).get("crew") or []
+        directed = [
+            c for c in crew if c.get("job") == "Director" and c.get("poster_path")
+        ]
+        seen = set()
+        for c in sorted(directed, key=lambda x: x.get("popularity", 0), reverse=True):
+            t = c.get("title")
+            if t in seen:
+                continue
+            seen.add(t)
+            posters.append("https://image.tmdb.org/t/p/w342" + c["poster_path"])
+            if len(posters) >= limit:
+                break
+    result = {"name": name, "posters": posters}
+    cache.set(key, result, 60 * 60 * 24)
+    return result
+
+
+def _home_taste(profile):
+    """A user's chosen Taste answers, hydrated for the Home page's card grid:
+    film answers → poster + director/year meta; director answers → poster collage."""
+    out = []
+    answers = (
+        TasteAnswer.objects.filter(user=profile)
+        .select_related("question")
+        .order_by("position")
+    )
+    for a in answers:
+        q = a.question
+        if q.type == TasteQuestion.Type.DIRECTOR and a.answer_person_tmdb_id:
+            c = _director_collage(a.answer_person_tmdb_id)
+            if not c["posters"] and not c["name"]:
+                continue
+            out.append(
+                {
+                    "q": q.question,
+                    "kind": "person",
+                    "title": c["name"],
+                    "meta": c["name"],
+                    "collage": c["posters"],
+                }
+            )
+        elif a.answer_tmdb_id:
+            b = movie_basics(a.answer_tmdb_id)
+            if not b:
+                continue
+            meta = " · ".join(
+                x for x in [b.get("director"), str(b.get("year") or "")] if x
+            )
+            out.append(
+                {
+                    "q": q.question,
+                    "kind": "film",
+                    "title": b["title"],
+                    "meta": meta,
+                    "img": b.get("poster_url", ""),
+                }
+            )
+    return out
+
+
+def _home_moments(profile):
+    """A user's pinned Moments (youtube id + title + description), in order."""
+    return [
+        {"vid": m.youtube_id, "title": m.title, "description": m.description}
+        for m in profile.moments.all()
+    ]
+
+
+def _home_top_ten(profile):
+    """The user's My Top Ten, hydrated to {pos, title, director_last, year} rows.
+    Empty slots are skipped (the Home list just shows the filled picks)."""
+    rows, pos = [], 0
+    for tid in profile.fav_films or []:
+        if not tid:
+            continue
+        b = movie_basics(tid)
+        if not b:
+            continue
+        pos += 1
+        rows.append(
+            {
+                "pos": pos,
+                "title": b["title"],
+                "director_last": b.get("director_last", ""),
+                "year": b.get("year", ""),
+            }
+        )
+    return rows
+
+
+def _home_watched_groups(profile, shown=50):
+    """Every film the user has logged, bucketed into resonance bands (high→low),
+    each capped at ``shown`` with the remainder in ``extra`` for the More expander."""
     buckets = [[] for _ in _RATING_BANDS]
-    for f in films:
-        r = float(f["rating"])
+    for uf in (
+        UserFilm.objects.filter(user=profile)
+        .exclude(film__orphaned_via_campaign=True)
+        .select_related("film")
+        .order_by("-rating", "film__title")
+    ):
+        r = float(uf.rating)
         for bi, band in enumerate(_RATING_BANDS):
             if band[0] <= r < band[1]:
-                buckets[bi].append(f)
+                buckets[bi].append(
+                    {
+                        "title": uf.film.title,
+                        "poster": uf.film.poster_url,
+                        "rating": f"{uf.rating:.2f}",
+                    }
+                )
                 break
-
-    def tile(x):
-        return {
-            "title": x["title"],
-            "poster": x.get("poster", ""),
-            "rating": f"{float(x['rating']):.2f}",
-            "year": x.get("year", ""),
-            "director": x.get("director", ""),
-        }
-
     groups = []
     for bi, fl in enumerate(buckets):
         if not fl:
             continue
         _lo, _hi, phrase, rng, bg, text, bed, pattern = _RATING_BANDS[bi]
-        fl.sort(key=lambda x: (-float(x["rating"]), x["title"]))
         groups.append(
             {
                 "phrase": phrase,
@@ -1342,271 +1446,99 @@ def _mock_watched_groups(shown=50):
                 "bed": bed,
                 "pattern": pattern,
                 "total": len(fl),
-                "films": [tile(x) for x in fl[:shown]],
-                "extra": [tile(x) for x in fl[shown:]],
+                "films": fl[:shown],
+                "extra": fl[shown:],
                 "more": max(0, len(fl) - shown),
             }
         )
     return groups
 
 
-def _mock_timeline():
-    """Mock 'Activity' data for /home-preview — the score Timeline: scoring events
-    newest-first (film logs, collection completions, an editorial change), each
-    with a beg→new score. Plain-text subjects (no modal wiring on this page)."""
-    import os
-    from datetime import timedelta
-
-    from django.utils import timezone
-
-    from scoring.scoring import fmt_points
-
-    path = os.path.join(os.path.dirname(__file__), "mock_home_watched.json")
-    with open(path, encoding="utf-8") as fh:
-        titles = [f["title"] for f in json.load(fh)]
-
-    # (node, icon, verb, item_titles, delta, more_count, more_titles, info)
-    specs = [
-        ("log", "film", "Logged", [titles[2]], 3.61, 0, "", ""),
-        ("log", "film", "Logged", [titles[6]], 2.24, 0, "", ""),
-        (
-            "milestone",
-            "collection",
-            "Completed",
-            ["Spaghetti Western"],
-            8.00,
-            0,
-            "",
-            "",
-        ),
-        (
-            "log",
-            "film",
-            "Logged",
-            [titles[9], titles[13]],
-            5.42,
-            3,
-            f"{titles[9]}, {titles[13]}, {titles[17]}, {titles[21]}, {titles[24]}",
-            "",
-        ),
-        (
-            "editorial",
-            "edit",
-            "A film you've seen was added to a collection",
-            [titles[30]],
-            1.41,
-            0,
-            "",
-            "Editors added this film to a collection. Because you've already seen "
-            "it, your score rose by its membership value.",
-        ),
-        ("log", "film", "Logged", [titles[41]], 2.00, 0, "", ""),
-        ("milestone", "collection", "Completed", ["French New Wave"], 11.20, 0, "", ""),
-        ("log", "film", "Logged", [titles[52]], 1.73, 0, "", ""),
-        ("log", "film", "Logged", [titles[63], titles[70]], 4.10, 0, "", ""),
-        ("log", "film", "Logged", [titles[80]], 2.65, 0, "", ""),
-        (
-            "editorial",
-            "edit",
-            "A film you've seen left a collection",
-            [titles[90]],
-            -1.41,
-            0,
-            "",
-            "Editors removed this film from a collection, so its membership value "
-            "no longer counts toward your score.",
-        ),
-        ("log", "film", "Logged", [titles[101]], 3.16, 0, "", ""),
-    ]
-    today = timezone.now().date()
-    cur = 443.59
-    rows = []
-    for i, (node, icon, verb, items, delta, more_c, more_t, info) in enumerate(specs):
-        new_score, beg_score = cur, cur - delta
-        rows.append(
-            {
-                "node": node,
-                "icon": icon,
-                "verb": verb,
-                "items": [{"title": t} for t in items],
-                "more_count": more_c,
-                "more_titles": more_t,
-                "info": info,
-                "beg": fmt_points(beg_score),
-                "new": fmt_points(new_score),
-                "positive": delta >= 0,
-                "when": today - timedelta(days=i * 3 + i // 2),
-            }
-        )
-        cur = beg_score
-    return rows
-
-
 def home_page_mock(request):
-    import types
+    User = get_user_model()
+    if request.user.is_authenticated:
+        profile = request.user
+    else:
+        profile = User.objects.filter(profile_slug="bigblackrobot").first()
+    if profile is None:
+        raise Http404()
 
-    profile_user = types.SimpleNamespace(
-        first_name="Jonathan",
-        country=types.SimpleNamespace(name="United States"),
-        region="",
-        profile_private=False,
+    score, score_pct = user_score(profile)
+    stats = catalog_stats()
+    seen_ids = set(
+        UserFilm.objects.filter(user=profile)
+        .exclude(film__orphaned_via_campaign=True)
+        .values_list("film_id", flat=True)
     )
+    completed = 0
+    for col in Collection.objects.all():
+        member_ids = set(col.memberships.values_list("film_id", flat=True))
+        if member_ids and member_ids <= seen_ids:
+            completed += 1
+
+    about_socials = []
+    if profile.twitter_url:
+        about_socials.append(("twitter", profile.twitter_url))
+    if profile.letterboxd_url:
+        about_socials.append(("letterboxd", profile.letterboxd_url))
+    if profile.imdb_url:
+        about_socials.append(("imdb", profile.imdb_url))
+    if profile.website_url:
+        about_socials.append(("website", profile.website_url))
+    about_location = ", ".join(
+        b
+        for b in [
+            profile.region.strip(),
+            (profile.country.name if profile.country else ""),
+        ]
+        if b
+    )
+    timeline_rows, _ = user_timeline(profile, page=1)
+
     return render(
         request,
         "home_page.html",
         {
-            # Mirrors the live profile top exactly (see templates/profile.html).
-            "display_name": "Jonathan Powers",
-            "profile_header": "A Record of My Cinephilia",
-            "is_owner": True,
-            "profile_user": profile_user,
-            "handle": "jpowers",
-            "score": "443.59",
-            "pct": "26",
-            "max_score": "1,691.20",
-            "canon_films_pct": "29",
-            "films_count": "225",
-            "canon_film_count": "779",
-            "collections_completed": "12",
-            "collection_count": "85",
-            "rating_avg": "0.56",
-            "about_age": "40s",
-            "about_location": True,
-            "about_socials": [("letterboxd", "#"), ("website", "#")],
-            "about_bio": "Creator of cinebrats.com. Newbie Substack-er. "
-            "Passionate about film literacy. Texan. Works in tech.",
-            "home_nav": ["Taste", "All Films", "Activity", "Tracks", "Canon Progress"],
-            "watched_groups": _mock_watched_groups(),
-            "timeline_rows": _mock_timeline(),
-            "top_ten": [
-                {
-                    "pos": 1,
-                    "title": "The Insider",
-                    "director_last": "Mann",
-                    "year": 1999,
-                },
-                {"pos": 2, "title": "Kids", "director_last": "Clark", "year": 1995},
-                {
-                    "pos": 3,
-                    "title": "The Silence of the Lambs",
-                    "director_last": "Demme",
-                    "year": 1991,
-                },
-                {
-                    "pos": 4,
-                    "title": "Lost in Translation",
-                    "director_last": "Coppola",
-                    "year": 2003,
-                },
-                {"pos": 5, "title": "Crumb", "director_last": "Zwigoff", "year": 1995},
-                {
-                    "pos": 6,
-                    "title": "Sexy Beast",
-                    "director_last": "Glazer",
-                    "year": 2001,
-                },
-                {
-                    "pos": 7,
-                    "title": "The September Issue",
-                    "director_last": "Cutler",
-                    "year": 2009,
-                },
-                {
-                    "pos": 8,
-                    "title": "Magnolia",
-                    "director_last": "Anderson",
-                    "year": 1999,
-                },
-                {
-                    "pos": 9,
-                    "title": "There Will Be Blood",
-                    "director_last": "Anderson",
-                    "year": 2007,
-                },
-                {
-                    "pos": 10,
-                    "title": "A Single Man",
-                    "director_last": "Ford",
-                    "year": 2009,
-                },
+            "profile_user": profile,
+            "display_name": profile.get_full_name() or profile.profile_slug,
+            "profile_header": profile.profile_header or PROFILE_HEADER_DEFAULT,
+            "handle": profile.profile_slug,
+            "is_owner": (
+                request.user.is_authenticated and request.user.pk == profile.pk
+            ),
+            "score": fmt_points(score),
+            "max_score": fmt_points(stats["max_score"]),
+            "pct": score_pct,
+            "films_count": len(seen_ids),
+            "canon_film_count": stats["film_count"],
+            "canon_films_pct": (
+                round(100 * len(seen_ids) / stats["film_count"])
+                if stats["film_count"]
+                else None
+            ),
+            "collections_completed": completed,
+            "collection_count": stats["collection_count"],
+            "rating_avg": (
+                f"{UserFilm.objects.filter(user=profile).exclude(film__orphaned_via_campaign=True).aggregate(a=Avg('rating'))['a']:.2f}"
+                if seen_ids
+                else None
+            ),
+            "about_age": profile.age_decade,
+            "about_location": about_location,
+            "about_socials": about_socials,
+            "about_bio": profile.bio,
+            "home_nav": [
+                "Taste",
+                "All Films",
+                "Activity",
+                "Tracks",
+                "Canon Progress",
             ],
-            "moments": [
-                {
-                    "vid": "Mlk7n2jBHcE",
-                    "film": "Lost in Translation (2003)",
-                    "scene": "The whisper",
-                    "note": "Bob leans in for a goodbye meant for no one but her.",
-                },
-                {
-                    "vid": "XVbpmiLBCmY",
-                    "film": "Call Me by Your Name (2017)",
-                    "scene": "The fireplace",
-                    "note": "One long, unbroken take on a face holding everything unsaid.",
-                },
-                {
-                    "vid": "SaTDlWRRCTk",
-                    "film": "There Will Be Blood (2007)",
-                    "scene": "The derrick fire",
-                    "note": "The gusher ignites, and Plainview watches it burn and rise at once.",
-                },
-            ],
-            "taste": [
-                {
-                    "q": "The single best film I've ever seen",
-                    "kind": "film",
-                    "title": "The Insider",
-                    "meta": "Michael Mann · 1999",
-                    "img": "https://image.tmdb.org/t/p/w500/w695X0FvTlBCS7GSLHNILnrfqPm.jpg",
-                },
-                {
-                    "q": "My favorite director of all time",
-                    "kind": "person",
-                    "title": "Stanley Kubrick",
-                    "meta": "Stanley Kubrick",
-                    "collage": [
-                        "https://image.tmdb.org/t/p/w342" + p
-                        for p in (
-                            "/ve72VxNqjGM69Uky4WTo2bK6rfq.jpg",  # 2001
-                            "/knEIz1eNGl5MQDbrEAVWA7iRqF9.jpg",  # Eyes Wide Shut
-                            "/uAR0AWqhQL1hQa69UDEbb2rE5Wx.jpg",  # The Shining
-                            "/4sHeTAp65WrSSuc05nRBKddhBxO.jpg",  # A Clockwork Orange
-                            "/kMKyx1k8hWWscYFnPbnxxN4Eqo4.jpg",  # Full Metal Jacket
-                            "/znfLskGQnXYB2xcOGM9eInRHPAV.jpg",  # Barry Lyndon
-                            "/gHm96BRW4GoI339rF1vYoYTB6Qe.jpg",  # Dr. Strangelove
-                            "/hGg1UCQSHlXfv2HI9bDHT2OQBam.jpg",  # Paths of Glory
-                            "/r0Fgg1GyZgzokaiw2HFQv3oPaL2.jpg",  # Spartacus
-                        )
-                    ],
-                },
-                {
-                    "q": "The film I've seen more than any other",
-                    "kind": "film",
-                    "title": "Lost in Translation",
-                    "meta": "Sofia Coppola · 2003",
-                    "img": "https://image.tmdb.org/t/p/w500/3jCLmYDIIiSMPujbwygNpqdpM8N.jpg",
-                },
-                {
-                    "q": "The one film that explains who I am",
-                    "kind": "film",
-                    "title": "Crumb",
-                    "meta": "Terry Zwigoff · 1995",
-                    "img": "https://image.tmdb.org/t/p/w500/9ocTHdBCJdwJ65Tubg3lYlfMxEY.jpg",
-                },
-                {
-                    "q": "The film I saw way too young to handle",
-                    "kind": "film",
-                    "title": "Kids",
-                    "meta": "Larry Clark · 1995",
-                    "img": "https://image.tmdb.org/t/p/w500/8qV8hUVCUnFIQKewzlhaFWhdszK.jpg",
-                },
-                {
-                    "q": "The under-seen film I push on everyone",
-                    "kind": "film",
-                    "title": "Sexy Beast",
-                    "meta": "Jonathan Glazer · 2001",
-                    "img": "https://image.tmdb.org/t/p/w500/xTfCZTzhgHNAR1pf5D49WH4buI5.jpg",
-                },
-            ],
+            "taste": _home_taste(profile),
+            "moments": _home_moments(profile),
+            "watched_groups": _home_watched_groups(profile),
+            "timeline_rows": timeline_rows,
+            "top_ten": _home_top_ten(profile),
         },
     )
 

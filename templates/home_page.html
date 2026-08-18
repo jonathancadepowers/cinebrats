@@ -436,6 +436,7 @@
       </ol>
     </div>
 
+    {% if moments %}
     <div class="favbox">
       <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="M6.271 5.055a.5.5 0 0 1 .52.038l3.5 2.5a.5.5 0 0 1 0 .814l-3.5 2.5A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445"/></svg>Moments</p>
       <div class="moments">
@@ -448,14 +449,14 @@
             </button>
           </div>
           <div class="moment__info">
-            <div class="moment__film">{{ m.film }}</div>
-            <div class="moment__scene">{{ m.scene }}</div>
-            <div class="moment__note">{{ m.note }}</div>
+            <div class="moment__film">{{ m.title }}</div>
+            <div class="moment__note">{{ m.description }}</div>
           </div>
         </div>
         {% endfor %}
       </div>
     </div>
+    {% endif %}
   </section>
   </div>
 

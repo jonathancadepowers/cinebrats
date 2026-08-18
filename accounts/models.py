@@ -137,6 +137,8 @@ class User(AbstractUser):
     # The big header on the user's profile page. Empty → the default
     # "A Record of My Cinephilia" is shown. Length-capped to stay a headline.
     profile_header = models.CharField(max_length=60, blank=True, default="")
+    # Short freeform bio shown on the Home page's About Me card. Empty → hidden.
+    bio = models.CharField(max_length=280, blank=True, default="")
     # The genre-film icon shown as this user's avatar (top bar, feeds). Stores an
     # avatars.py slug; validated against that set in the settings view. Plain
     # CharField (not choices) so the set can grow without a migration. New users
