@@ -6,6 +6,8 @@ from .models import (
     MagicLinkToken,
     ProfileAnswer,
     ProfileQuestion,
+    TasteAnswer,
+    TasteQuestion,
     User,
     UserFilm,
 )
@@ -100,6 +102,28 @@ class ProfileAnswerAdmin(admin.ModelAdmin):
     list_display = ("user", "question", "answer_text", "answer_tmdb_id")
     list_filter = ("question", "question__type")
     search_fields = ("user__email", "question__question", "answer_text")
+    autocomplete_fields = ("user", "question")
+
+
+@admin.register(TasteQuestion)
+class TasteQuestionAdmin(admin.ModelAdmin):
+    list_display = ("question", "type", "is_active", "position")
+    list_filter = ("type", "is_active")
+    search_fields = ("question",)
+    list_editable = ("is_active", "position")
+
+
+@admin.register(TasteAnswer)
+class TasteAnswerAdmin(admin.ModelAdmin):
+    list_display = (
+        "user",
+        "question",
+        "position",
+        "answer_tmdb_id",
+        "answer_person_tmdb_id",
+    )
+    list_filter = ("question", "question__type")
+    search_fields = ("user__email", "question__question")
     autocomplete_fields = ("user", "question")
 
 

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% comment %}DESIGN MOCKUP — Du Bois-style proportion bars. Fake seeded data.{% endcomment %}
+{% block title %}Canon by Collection · CineBrats{% endblock %}
+
+{% block head %}
+<style>
+  .dv{max-width:960px;margin:0 auto;padding:2rem 1.2rem 5rem}
+  .dv__eyebrow{font-family:var(--mono);font-size:.62rem;letter-spacing:.22em;text-transform:uppercase;color:var(--accent)}
+  .dv__title{font-family:var(--serif);font-weight:600;font-size:2.1rem;line-height:1.05;color:var(--ink);margin:.35rem 0 .2rem}
+  .dv__lead{font-family:var(--sans);font-size:.95rem;color:var(--ink-2);max-width:52ch;line-height:1.5}
+  .dv__legend{display:flex;gap:1.2rem;flex-wrap:wrap;margin:1.4rem 0 1.8rem;font-family:var(--mono);font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+  .dv__key{display:inline-flex;align-items:center;gap:.4rem}
+  .dv__sw{width:12px;height:12px;border-radius:2px;display:inline-block}
+  .dv__sw--loved{background:var(--accent)}
+  .dv__sw--seen{background:#3f7d7b}
+  .dv__sw--unseen{background:#cdb891}
+  .dv__chart{border-top:1.5px solid var(--ink)}
+  .dv__row{display:grid;grid-template-columns:210px 1fr;align-items:center;gap:1rem;
+    padding:.55rem 0;border-bottom:1px solid var(--hair)}
+  .dv__name{font-family:var(--mono);font-size:.64rem;letter-spacing:.09em;text-transform:uppercase;color:var(--ink);line-height:1.25}
+  .dv__lens{display:block;font-size:.52rem;letter-spacing:.14em;color:var(--ink-2);margin-top:.15rem}
+  .dv__bar{display:flex;height:24px;border:1px solid rgba(26,23,18,.28);border-radius:2px;overflow:hidden;background:#f3efe3}
+  .dv__seg{height:100%;position:relative}
+  .dv__seg--loved{background:var(--accent)}
+  .dv__seg--seen{background:#3f7d7b}
+  .dv__seg--unseen{background:repeating-linear-gradient(45deg,#cdb891 0 5px,#d7c6a2 5px 10px)}
+  .dv__foot{margin-top:1.6rem;font-family:var(--mono);font-size:.58rem;letter-spacing:.06em;color:var(--ink-2)}
+  @media (max-width:640px){
+    .dv__title{font-size:1.55rem}
+    .dv__row{grid-template-columns:1fr;gap:.4rem}
+    .dv__name{letter-spacing:.06em}
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="dv">
+  <div class="dv__eyebrow">CineBrats · Data Portrait</div>
+  <h1 class="dv__title">Your Canon, Collection by Collection</h1>
+  <p class="dv__lead">Each bar is one collection at full width. The crimson is what you
+    loved, the teal what you've seen, the hatched tan what's still ahead of you.</p>
+
+  <div class="dv__legend">
+    <span class="dv__key"><span class="dv__sw dv__sw--loved"></span> Loved</span>
+    <span class="dv__key"><span class="dv__sw dv__sw--seen"></span> Seen</span>
+    <span class="dv__key"><span class="dv__sw dv__sw--unseen"></span> Unseen</span>
+  </div>
+
+  <div class="dv__chart">
+    {% for row in rows %}
+    <div class="dv__row">
+      <div class="dv__name">{{ row.name }}<span class="dv__lens">{{ row.lens }} · {{ row.seen }}/{{ row.total }}</span></div>
+      <div class="dv__bar" role="img" aria-label="{{ row.name }}: {{ row.loved_pct }}% loved, {{ row.seen_pct }}% seen, {{ row.unseen_pct }}% unseen">
+        {% if row.loved_pct %}<div class="dv__seg dv__seg--loved" style="width:{{ row.loved_pct }}%"></div>{% endif %}
+        {% if row.seen_pct %}<div class="dv__seg dv__seg--seen" style="width:{{ row.seen_pct }}%"></div>{% endif %}
+        {% if row.unseen_pct %}<div class="dv__seg dv__seg--unseen" style="width:{{ row.unseen_pct }}%"></div>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <p class="dv__foot">Fig. 1 — Canon completion across {{ rows|length }} collections. Mock data.</p>
+</section>
+{% endblock %}

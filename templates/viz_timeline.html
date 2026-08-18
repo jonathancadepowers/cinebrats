@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% comment %}DESIGN MOCKUP — annotated barcode timeline. Fake seeded data.{% endcomment %}
+{% block title %}A Century of Cinema · CineBrats{% endblock %}
+
+{% block head %}
+<style>
+  .tl{max-width:1000px;margin:0 auto;padding:2rem 1.2rem 5rem}
+  .tl__eyebrow{font-family:var(--mono);font-size:.62rem;letter-spacing:.22em;text-transform:uppercase;color:var(--accent)}
+  .tl__title{font-family:var(--serif);font-weight:600;font-size:2.1rem;line-height:1.05;color:var(--ink);margin:.35rem 0 .2rem}
+  .tl__lead{font-family:var(--sans);font-size:.95rem;color:var(--ink-2);max-width:56ch;line-height:1.5}
+  .tl__legend{display:flex;gap:1.2rem;flex-wrap:wrap;margin:1.3rem 0 1.6rem;font-family:var(--mono);font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+  .tl__key{display:inline-flex;align-items:center;gap:.4rem}
+  .tl__sw{width:12px;height:12px;border-radius:2px;display:inline-block}
+  .tl__cols{display:grid;grid-template-columns:1fr 1fr;gap:2.2rem}
+  .tl__col{border-top:1.5px solid var(--ink)}
+  .tl__row{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:.55rem;height:15px}
+  .tl__year{font-family:var(--mono);font-size:.54rem;color:var(--ink-2);text-align:right;font-variant-numeric:tabular-nums}
+  .tl__bar{display:flex;gap:1px;height:9px;align-items:stretch}
+  .tl__seg{flex:1 1 0;min-width:3px;border-radius:1px}
+  .tl__empty{width:14px;height:1px;background:var(--faint);align-self:center}
+  .tl__note{position:relative;grid-column:2;font-family:var(--sans);font-size:.66rem;line-height:1.25;
+    color:var(--ink);padding:1px 0 1px .5rem;border-left:2px solid var(--accent);margin:1px 0}
+  .tl__foot{margin-top:1.8rem;font-family:var(--mono);font-size:.58rem;letter-spacing:.06em;color:var(--ink-2)}
+  @media (max-width:640px){ .tl__title{font-size:1.55rem} .tl__cols{grid-template-columns:1fr;gap:0} }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="tl">
+  <div class="tl__eyebrow">CineBrats · Data Portrait</div>
+  <h1 class="tl__title">A Century of Cinema — Your Path Through It</h1>
+  <p class="tl__lead">One line per year, 1927 to today. Each mark is a canon film from
+    that year, colored by its Lens; solid if you've seen it, faint if you haven't. The
+    notes in the margin trace the movements as they break.</p>
+
+  <div class="tl__legend">
+    {% for name, color in lenses %}
+    <span class="tl__key"><span class="tl__sw" style="background:{{ color }}"></span> {{ name }}</span>
+    {% endfor %}
+  </div>
+
+  <div class="tl__cols">
+    <div class="tl__col">
+      {% for r in col_a %}
+      <div class="tl__row">
+        <span class="tl__year">{{ r.year }}</span>
+        <span class="tl__bar">
+          {% for s in r.segs %}<span class="tl__seg" style="background:{{ s.color }};opacity:{% if s.seen %}1{% else %}.32{% endif %}"></span>{% empty %}<span class="tl__empty"></span>{% endfor %}
+        </span>
+      </div>
+      {% if r.note %}<div class="tl__note">{{ r.year }} — {{ r.note }}</div>{% endif %}
+      {% endfor %}
+    </div>
+    <div class="tl__col">
+      {% for r in col_b %}
+      <div class="tl__row">
+        <span class="tl__year">{{ r.year }}</span>
+        <span class="tl__bar">
+          {% for s in r.segs %}<span class="tl__seg" style="background:{{ s.color }};opacity:{% if s.seen %}1{% else %}.32{% endif %}"></span>{% empty %}<span class="tl__empty"></span>{% endfor %}
+        </span>
+      </div>
+      {% if r.note %}<div class="tl__note">{{ r.year }} — {{ r.note }}</div>{% endif %}
+      {% endfor %}
+    </div>
+  </div>
+
+  <p class="tl__foot">Fig. 3 — The canon by year, and where your viewing lands. Mock data.</p>
+</section>
+{% endblock %}

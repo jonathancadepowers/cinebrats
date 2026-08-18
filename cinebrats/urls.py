@@ -31,6 +31,7 @@ from accounts.views import (
     favorites_clear,
     favorites_search,
     favorites_set,
+    home_page_mock,
     my_profile,
     onboarding_dismiss,
     person_imdb,
@@ -39,6 +40,9 @@ from accounts.views import (
     profile_card_instagram,
     profile_timeline,
     tracking_group_feed,
+    viz_dots,
+    viz_dubois,
+    viz_timeline,
 )
 from catalog.views import (
     CollectionDetailView,
@@ -203,6 +207,14 @@ urlpatterns = [
         profile_card_instagram,
         name="profile_card_instagram",
     ),
+    # DESIGN MOCKUP: the proposed personal "Home" page (fake data, no backend).
+    # Lives at /home-preview/ because /home/ is already MemberHomeView. Above the
+    # profile catch-all so the slug route doesn't swallow it.
+    path("home-preview/", home_page_mock, name="home_preview"),
+    # DESIGN MOCKUPS: three data-visualization studies (fake seeded data).
+    path("viz/collections/", viz_dubois, name="viz_dubois"),
+    path("viz/dots/", viz_dots, name="viz_dots"),
+    path("viz/timeline/", viz_timeline, name="viz_timeline"),
     # Public profile at /<slug>. MUST stay last: it's a root-level catch-all,
     # so every named route above wins first. Reserved slugs (accounts.models
     # .RESERVED_SLUGS) are never auto-assigned, so a user can't claim one.

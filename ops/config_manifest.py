@@ -100,7 +100,7 @@ def _llm_key_present(pk):
 def requirements():
     """The full manifest for this environment. Lazy model imports keep the module
     import-safe (it's imported by ops.checks at app-ready time)."""
-    from accounts.models import ProfileQuestion
+    from accounts.models import ProfileQuestion, TasteQuestion
     from ai.models import LLM, Prompt
     from campaigns.models import CampaignReason, CampaignType
     from ops.models import Faq, Setting
@@ -202,6 +202,17 @@ def requirements():
             SEEDED,
             (lambda: ProfileQuestion.objects.exists()),
             hint="Seeded by accounts/0024.",
+        )
+    )
+
+    # ── Taste Questions (seeded content) ────────────────────────────────────
+    reqs.append(
+        Requirement(
+            "Taste Questions",
+            "at least one question",
+            SEEDED,
+            (lambda: TasteQuestion.objects.exists()),
+            hint="Seeded by accounts/0039.",
         )
     )
 

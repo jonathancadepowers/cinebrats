@@ -49,6 +49,26 @@ urlpatterns = [
         views.profile_question_delete,
         name="profile_question_delete",
     ),
+    path(
+        "taste-questions/",
+        views.taste_questions_list,
+        name="taste_questions_list",
+    ),
+    path(
+        "taste-questions/new/",
+        views.taste_question_form,
+        name="taste_question_create",
+    ),
+    path(
+        "taste-questions/<int:pk>/",
+        views.taste_question_form,
+        name="taste_question_edit",
+    ),
+    path(
+        "taste-questions/<int:pk>/delete/",
+        views.taste_question_delete,
+        name="taste_question_delete",
+    ),
     path("lenses/", views.lenses_list, name="lenses_list"),
     path("lenses/new/", views.lens_form, name="lens_create"),
     path("lenses/<int:pk>/", views.lens_form, name="lens_edit"),

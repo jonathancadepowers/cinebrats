@@ -466,6 +466,97 @@ class ProfileAnswer(models.Model):
         return f"{self.user} — {self.question}"
 
 
+class TasteQuestion(models.Model):
+    """A pre-defined question a user may choose to answer on their "Home" page's
+    Taste component (e.g. "The single best film I've ever seen").
+
+    ``type`` drives which image renders for the answer, and what the answer points
+    at (mirrors the ProfileQuestion pattern):
+
+        film      — a TMDB film; only the movie id is stored
+                    (``TasteAnswer.answer_tmdb_id``) and hydrated live at display
+                    time (per the favorites convention — no metadata cached). The
+                    film's poster is shown. Any film qualifies, canon or not.
+        director  — a TMDB person; only the person id is stored
+                    (``TasteAnswer.answer_person_tmdb_id``) and hydrated live. A
+                    collage of that director's films' posters is shown.
+
+    Curated editorial data (seed via migration / admin). ``position`` sets the
+    order questions appear in the pick menu (drag-sorted in admin, a sanctioned
+    stored display-order column like CampaignReason.position). ``is_active`` gates
+    whether a question is offered in the menu. Retiring is a hard delete — the FK
+    cascades away answers that pointed at it (never the user).
+    """
+
+    class Type(models.TextChoices):
+        FILM = "film", "Film (poster)"
+        DIRECTOR = "director", "Director (poster collage)"
+
+    question = models.CharField(max_length=120)
+    type = models.CharField(max_length=10, choices=Type.choices, default=Type.FILM)
+    is_active = models.BooleanField(default=True)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "question"]
+
+    def __str__(self):
+        return self.question
+
+
+class TasteAnswer(models.Model):
+    """One Taste question a user has chosen to answer on their Home page, plus the
+    answer (the chosen questions ARE these rows — same "Option B" join as
+    ProfileAnswer).
+
+    Exactly one of ``answer_tmdb_id`` (a TMDB movie id, for FILM questions) /
+    ``answer_person_tmdb_id`` (a TMDB person id, for DIRECTOR questions) is set —
+    enforced by a check constraint. Only the id is stored; name/poster/collage are
+    hydrated live at display time (favorites convention — no metadata cached).
+    ``position`` is the slot (0..4) on the Home page. Max 5 answers per user is
+    enforced in application code, not the DB (a per-user row-count cap can't be a
+    column constraint — same reasoning as the Goal and ProfileAnswer caps).
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="taste_answers",
+    )
+    question = models.ForeignKey(
+        TasteQuestion,
+        on_delete=models.CASCADE,
+        related_name="answers",
+    )
+    position = models.PositiveSmallIntegerField(default=0)
+    # TMDB movie id (question.type == FILM). Null for director answers.
+    answer_tmdb_id = models.PositiveIntegerField(null=True, blank=True)
+    # TMDB person id (question.type == DIRECTOR). Null for film answers.
+    answer_person_tmdb_id = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["position"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "question"], name="unique_user_taste_question"
+            ),
+            models.CheckConstraint(
+                check=(
+                    models.Q(answer_tmdb_id__isnull=False)
+                    & models.Q(answer_person_tmdb_id__isnull=True)
+                )
+                | (
+                    models.Q(answer_tmdb_id__isnull=True)
+                    & models.Q(answer_person_tmdb_id__isnull=False)
+                ),
+                name="taste_answer_one_target",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} — {self.question}"
+
+
 class MagicLinkToken(models.Model):
     """A single-use, one-hour passwordless sign-in link.
 

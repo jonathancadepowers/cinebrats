@@ -80,6 +80,7 @@
         <a href="{% url 'siteadmin:hero_images_list' %}" class="{% block nav_hero %}{% endblock %}"><i class="bi bi-image"></i> Homepage Banners</a>
         <a href="{% url 'siteadmin:faqs_list' %}" class="{% block nav_guide %}{% endblock %}"><i class="bi bi-book"></i> Guide</a>
         <a href="{% url 'siteadmin:profile_questions_list' %}" class="{% block nav_profile_questions %}{% endblock %}"><i class="bi bi-question-square"></i> Profile Questions</a>
+        <a href="{% url 'siteadmin:taste_questions_list' %}" class="{% block nav_taste_questions %}{% endblock %}"><i class="bi bi-film"></i> Taste Questions</a>
         <a href="{% url 'siteadmin:scoring_weights' %}" class="{% block nav_scoring %}{% endblock %}"><i class="bi bi-calculator"></i> Scoring</a>
         <a href="{% url 'siteadmin:jobs_list' %}" class="{% block nav_jobs %}{% endblock %}"><i class="bi bi-play-circle"></i> Jobs</a>
         <a href="{% url 'siteadmin:infra_notifications' %}" class="{% block nav_infra %}{% endblock %}"><i class="bi bi-exclamation-triangle"></i> Notifications{% if infra_unreviewed %} <span class="badge text-bg-danger rounded-pill">{{ infra_unreviewed }}</span>{% endif %}</a>

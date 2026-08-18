@@ -72,6 +72,10 @@ class LoginRequiredMiddleware:
         "profile_card",
         "profile_card_instagram",
         "guide",
+        "home_preview",  # DESIGN MOCKUP preview (fake data) — public so it's easy to review
+        "viz_dubois",  # DESIGN MOCKUPS (fake data) — public so they're easy to review
+        "viz_dots",
+        "viz_timeline",
     }
     # path prefixes anonymous users may reach (auth flows + assets).
     PUBLIC_PREFIXES = ("/accounts/", "/static/", "/media/", "/.well-known/")

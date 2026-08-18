@@ -1,0 +1,1927 @@
+[
+ {
+  "title": "2001: A Space Odyssey",
+  "poster": "https://image.tmdb.org/t/p/w185/ve72VxNqjGM69Uky4WTo2bK6rfq.jpg",
+  "rating": 1.0,
+  "year": 1968,
+  "director": "Stanley Kubrick"
+ },
+ {
+  "title": "Crumb",
+  "poster": "https://image.tmdb.org/t/p/w185/9ocTHdBCJdwJ65Tubg3lYlfMxEY.jpg",
+  "rating": 1.0,
+  "year": 1995,
+  "director": "Terry Zwigoff"
+ },
+ {
+  "title": "Fight Club",
+  "poster": "https://image.tmdb.org/t/p/w185/jSziioSwPVrOy9Yow3XhWIBDjq1.jpg",
+  "rating": 1.0,
+  "year": 1999,
+  "director": "David Fincher"
+ },
+ {
+  "title": "Lost in Translation",
+  "poster": "https://image.tmdb.org/t/p/w185/3jCLmYDIIiSMPujbwygNpqdpM8N.jpg",
+  "rating": 1.0,
+  "year": 2003,
+  "director": "Sofia Coppola"
+ },
+ {
+  "title": "Manhattan",
+  "poster": "https://image.tmdb.org/t/p/w185/k4eT3EvfxW1L9Wmt04UqJqCvCR6.jpg",
+  "rating": 1.0,
+  "year": 1979,
+  "director": "Woody Allen"
+ },
+ {
+  "title": "The 400 Blows",
+  "poster": "https://image.tmdb.org/t/p/w185/12PuU23kkDLvTd0nb8hMlE3oShB.jpg",
+  "rating": 1.0,
+  "year": 1959,
+  "director": "François Truffaut"
+ },
+ {
+  "title": "The Insider",
+  "poster": "https://image.tmdb.org/t/p/w185/w695X0FvTlBCS7GSLHNILnrfqPm.jpg",
+  "rating": 1.0,
+  "year": 1999,
+  "director": "Michael Mann"
+ },
+ {
+  "title": "There Will Be Blood",
+  "poster": "https://image.tmdb.org/t/p/w185/fa0RDkAlCec0STeMNAhPaF89q6U.jpg",
+  "rating": 1.0,
+  "year": 2007,
+  "director": "Paul Thomas Anderson"
+ },
+ {
+  "title": "The Silence of the Lambs",
+  "poster": "https://image.tmdb.org/t/p/w185/uS9m8OBk1A8eM9I042bx8XXpqAq.jpg",
+  "rating": 1.0,
+  "year": 1991,
+  "director": "Jonathan Demme"
+ },
+ {
+  "title": "A Clockwork Orange",
+  "poster": "https://image.tmdb.org/t/p/w185/4sHeTAp65WrSSuc05nRBKddhBxO.jpg",
+  "rating": 0.95,
+  "year": 1971,
+  "director": "Stanley Kubrick"
+ },
+ {
+  "title": "Barry Lyndon",
+  "poster": "https://image.tmdb.org/t/p/w185/znfLskGQnXYB2xcOGM9eInRHPAV.jpg",
+  "rating": 0.95,
+  "year": 1975,
+  "director": "Stanley Kubrick"
+ },
+ {
+  "title": "Being John Malkovich",
+  "poster": "https://image.tmdb.org/t/p/w185/31FGQu3OnwdmS4COquENe0vMZc0.jpg",
+  "rating": 0.95,
+  "year": 1999,
+  "director": "Spike Jonze"
+ },
+ {
+  "title": "Boogie Nights",
+  "poster": "https://image.tmdb.org/t/p/w185/wnE24UPCPQsQnbBOu4zVE2qaDNm.jpg",
+  "rating": 0.95,
+  "year": 1997,
+  "director": "Paul Thomas Anderson"
+ },
+ {
+  "title": "Dazed and Confused",
+  "poster": "https://image.tmdb.org/t/p/w185/msG9awbLhVZwv1Eh9Ge7SofMexW.jpg",
+  "rating": 0.95,
+  "year": 1993,
+  "director": "Richard Linklater"
+ },
+ {
+  "title": "Inglourious Basterds",
+  "poster": "https://image.tmdb.org/t/p/w185/aupnPtagH9JVBuMrGEanf4iqXEQ.jpg",
+  "rating": 0.95,
+  "year": 2009,
+  "director": "Quentin Tarantino"
+ },
+ {
+  "title": "Jackie Brown",
+  "poster": "https://image.tmdb.org/t/p/w185/rOUx7qg4KmEh1juEDwqzbDSL1Nr.jpg",
+  "rating": 0.95,
+  "year": 1997,
+  "director": "Quentin Tarantino"
+ },
+ {
+  "title": "Magnolia",
+  "poster": "https://image.tmdb.org/t/p/w185/tpfC325Jk6S38VTe5dDWjWtoyxr.jpg",
+  "rating": 0.95,
+  "year": 1999,
+  "director": "Paul Thomas Anderson"
+ },
+ {
+  "title": "Spirited Away",
+  "poster": "https://image.tmdb.org/t/p/w185/39wmItIWsg5sZMyRUHLkWBcuVCM.jpg",
+  "rating": 0.95,
+  "year": 2001,
+  "director": "Hayao Miyazaki"
+ },
+ {
+  "title": "The Master",
+  "poster": "https://image.tmdb.org/t/p/w185/rUSjbyvYWN9H4az8xt0tDtU7I6v.jpg",
+  "rating": 0.95,
+  "year": 2012,
+  "director": "Paul Thomas Anderson"
+ },
+ {
+  "title": "American Beauty",
+  "poster": "https://image.tmdb.org/t/p/w185/wby9315QzVKdW9BonAefg8jGTTb.jpg",
+  "rating": 0.93,
+  "year": 1999,
+  "director": "Sam Mendes"
+ },
+ {
+  "title": "Eyes Wide Shut",
+  "poster": "https://image.tmdb.org/t/p/w185/knEIz1eNGl5MQDbrEAVWA7iRqF9.jpg",
+  "rating": 0.93,
+  "year": 1999,
+  "director": "Stanley Kubrick"
+ },
+ {
+  "title": "American Splendor",
+  "poster": "https://image.tmdb.org/t/p/w185/rPLMxuk82AiqDiwEUVJ6E7WpjYs.jpg",
+  "rating": 0.9,
+  "year": 2003,
+  "director": "Shari Springer Berman, Robert Pulcini"
+ },
+ {
+  "title": "Bob Dylan – Don't Look Back",
+  "poster": "https://image.tmdb.org/t/p/w185/2kd5XfH2MhFlChq7DkjxWBLoYPF.jpg",
+  "rating": 0.9,
+  "year": 1967,
+  "director": "D. A. Pennebaker"
+ },
+ {
+  "title": "Casino",
+  "poster": "https://image.tmdb.org/t/p/w185/gziIkUSnYuj9ChCi8qOu2ZunpSC.jpg",
+  "rating": 0.9,
+  "year": 1995,
+  "director": "Martin Scorsese"
+ },
+ {
+  "title": "Kill Bill: Vol. 1",
+  "poster": "https://image.tmdb.org/t/p/w185/v7TaX8kXMXs5yFFGR41guUDNcnB.jpg",
+  "rating": 0.9,
+  "year": 2003,
+  "director": "Quentin Tarantino"
+ },
+ {
+  "title": "Midsommar",
+  "poster": "https://image.tmdb.org/t/p/w185/7LEI8ulZzO5gy9Ww2NVCrKmHeDZ.jpg",
+  "rating": 0.9,
+  "year": 2019,
+  "director": "Ari Aster"
+ },
+ {
+  "title": "Phantom Thread",
+  "poster": "https://image.tmdb.org/t/p/w185/hgoWjp9Sh0MI97eAMZCnIoVfgvq.jpg",
+  "rating": 0.9,
+  "year": 2017,
+  "director": "Paul Thomas Anderson"
+ },
+ {
+  "title": "Point Break",
+  "poster": "https://image.tmdb.org/t/p/w185/tlbERIghrQ4oofqlbF7H0K0EYnx.jpg",
+  "rating": 0.9,
+  "year": 1991,
+  "director": "Kathryn Bigelow"
+ },
+ {
+  "title": "Se7en",
+  "poster": "https://image.tmdb.org/t/p/w185/191nKfP0ehp3uIvWqgPbFmI4lv9.jpg",
+  "rating": 0.9,
+  "year": 1995,
+  "director": "David Fincher"
+ },
+ {
+  "title": "The Shining",
+  "poster": "https://image.tmdb.org/t/p/w185/uAR0AWqhQL1hQa69UDEbb2rE5Wx.jpg",
+  "rating": 0.9,
+  "year": 1980,
+  "director": "Stanley Kubrick"
+ },
+ {
+  "title": "Zodiac",
+  "poster": "https://image.tmdb.org/t/p/w185/6YmeO4pB7XTh8P8F960O1uA14JO.jpg",
+  "rating": 0.9,
+  "year": 2007,
+  "director": "David Fincher"
+ },
+ {
+  "title": "A.I. Artificial Intelligence",
+  "poster": "https://image.tmdb.org/t/p/w185/8MZSGX5JORoO72EfuAEcejH5yHn.jpg",
+  "rating": 0.89,
+  "year": 2001,
+  "director": "Steven Spielberg"
+ },
+ {
+  "title": "City of God",
+  "poster": "https://image.tmdb.org/t/p/w185/k7eYdWvhYQyRQoU2TB2A2Xu2TfD.jpg",
+  "rating": 0.87,
+  "year": 2002,
+  "director": "Fernando Meirelles"
+ },
+ {
+  "title": "Hedwig and the Angry Inch",
+  "poster": "https://image.tmdb.org/t/p/w185/jafIFAW8sHQkzWPGoMDR4892dFI.jpg",
+  "rating": 0.87,
+  "year": 2001,
+  "director": "John Cameron Mitchell"
+ },
+ {
+  "title": "Once Upon a Time... in Hollywood",
+  "poster": "https://image.tmdb.org/t/p/w185/8j58iEBw9pOXFD2L0nt0ZXeHviB.jpg",
+  "rating": 0.87,
+  "year": 2019,
+  "director": "Quentin Tarantino"
+ },
+ {
+  "title": "The Royal Tenenbaums",
+  "poster": "https://image.tmdb.org/t/p/w185/nG7hZJn7wQTSDCQT39Gy3s3tbrp.jpg",
+  "rating": 0.87,
+  "year": 2001,
+  "director": "Wes Anderson"
+ },
+ {
+  "title": "Top Gun",
+  "poster": "https://image.tmdb.org/t/p/w185/xUuHj3CgmZQ9P2cMaqQs4J0d4Zc.jpg",
+  "rating": 0.85,
+  "year": 1986,
+  "director": "Tony Scott"
+ },
+ {
+  "title": "Whiplash",
+  "poster": "https://image.tmdb.org/t/p/w185/7fn624j5lj3xTme2SgiLCeuedmO.jpg",
+  "rating": 0.85,
+  "year": 2014,
+  "director": "Damien Chazelle"
+ },
+ {
+  "title": "Donnie Darko",
+  "poster": "https://image.tmdb.org/t/p/w185/j2AtZFsflxiluaNtajMTI0Avm8C.jpg",
+  "rating": 0.84,
+  "year": 2001,
+  "director": "Richard Kelly"
+ },
+ {
+  "title": "Amadeus",
+  "poster": "https://image.tmdb.org/t/p/w185/gQRfiyfGvr1az0quaYyMram3Aqt.jpg",
+  "rating": 0.8,
+  "year": 1984,
+  "director": "Miloš Forman"
+ },
+ {
+  "title": "Eternal Sunshine of the Spotless Mind",
+  "poster": "https://image.tmdb.org/t/p/w185/5MwkWH9tYHv3mV9OdYTMR5qreIz.jpg",
+  "rating": 0.8,
+  "year": 2004,
+  "director": "Michel Gondry"
+ },
+ {
+  "title": "The Witch",
+  "poster": "https://image.tmdb.org/t/p/w185/zap5hpFCWSvdWSuPGAQyjUv2wAC.jpg",
+  "rating": 0.8,
+  "year": 2016,
+  "director": "Robert Eggers"
+ },
+ {
+  "title": "Saint Maud",
+  "poster": "https://image.tmdb.org/t/p/w185/ArNYeeDFLVye7JpqLElYdbE6fOa.jpg",
+  "rating": 0.78,
+  "year": 2020,
+  "director": "Rose Glass"
+ },
+ {
+  "title": "Rear Window",
+  "poster": "https://image.tmdb.org/t/p/w185/ILVF0eJxHMddjxeQhswFtpMtqx.jpg",
+  "rating": 0.77,
+  "year": 1954,
+  "director": "Alfred Hitchcock"
+ },
+ {
+  "title": "Welcome to the Dollhouse",
+  "poster": "https://image.tmdb.org/t/p/w185/fsMMOVto87pvUQyozOF9CaT9aMR.jpg",
+  "rating": 0.76,
+  "year": 1996,
+  "director": "Todd Solondz"
+ },
+ {
+  "title": "Back to the Future",
+  "poster": "https://image.tmdb.org/t/p/w185/vN5B5WgYscRGcQpVhHl6p9DDTP0.jpg",
+  "rating": 0.75,
+  "year": 1985,
+  "director": "Robert Zemeckis"
+ },
+ {
+  "title": "Badlands",
+  "poster": "https://image.tmdb.org/t/p/w185/z81rBzHNgiNLean2JTGHgxjJ8nq.jpg",
+  "rating": 0.75,
+  "year": 1974,
+  "director": "Terrence Malick"
+ },
+ {
+  "title": "Braveheart",
+  "poster": "https://image.tmdb.org/t/p/w185/or1gBugydmjToAEq7OZY0owwFk.jpg",
+  "rating": 0.75,
+  "year": 1995,
+  "director": "Mel Gibson"
+ },
+ {
+  "title": "Days of Heaven",
+  "poster": "https://image.tmdb.org/t/p/w185/rwxTYjOZmX2rGhz7avLe1qsjNqe.jpg",
+  "rating": 0.75,
+  "year": 1978,
+  "director": "Terrence Malick"
+ },
+ {
+  "title": "GoodFellas",
+  "poster": "https://image.tmdb.org/t/p/w185/9OkCLM73MIU2CrKZbqiT8Ln1wY2.jpg",
+  "rating": 0.75,
+  "year": 1990,
+  "director": "Martin Scorsese"
+ },
+ {
+  "title": "Groundhog Day",
+  "poster": "https://image.tmdb.org/t/p/w185/gCgt1WARPZaXnq523ySQEUKinCs.jpg",
+  "rating": 0.75,
+  "year": 1993,
+  "director": "Harold Ramis"
+ },
+ {
+  "title": "It Follows",
+  "poster": "https://image.tmdb.org/t/p/w185/iwnQ1JH1wdWrGYkgWySptJ5284A.jpg",
+  "rating": 0.75,
+  "year": 2015,
+  "director": "David Robert Mitchell"
+ },
+ {
+  "title": "Melancholia",
+  "poster": "https://image.tmdb.org/t/p/w185/fMneszMiQuTKY8JUXrGGB5vwqJf.jpg",
+  "rating": 0.75,
+  "year": 2011,
+  "director": "Lars von Trier"
+ },
+ {
+  "title": "Mother",
+  "poster": "https://image.tmdb.org/t/p/w185/8oBnSkZE6GDVugAbLPO6uJd4GcS.jpg",
+  "rating": 0.75,
+  "year": 2009,
+  "director": "Bong Joon Ho"
+ },
+ {
+  "title": "Once Upon a Time in America",
+  "poster": "https://image.tmdb.org/t/p/w185/i0enkzsL5dPeneWnjl1fCWm6L7k.jpg",
+  "rating": 0.75,
+  "year": 1984,
+  "director": "Sergio Leone"
+ },
+ {
+  "title": "Pulp Fiction",
+  "poster": "https://image.tmdb.org/t/p/w185/vQWk5YBFWF4bZaofAbv0tShwBvQ.jpg",
+  "rating": 0.75,
+  "year": 1994,
+  "director": "Quentin Tarantino"
+ },
+ {
+  "title": "Rushmore",
+  "poster": "https://image.tmdb.org/t/p/w185/hSJ6swahAuZ8wM96lHDTwQPXUvZ.jpg",
+  "rating": 0.75,
+  "year": 1998,
+  "director": "Wes Anderson"
+ },
+ {
+  "title": "Singin' in the Rain",
+  "poster": "https://image.tmdb.org/t/p/w185/w03EiJVHP8Un77boQeE7hg9DVdU.jpg",
+  "rating": 0.75,
+  "year": 1952,
+  "director": "Stanley Donen, Gene Kelly"
+ },
+ {
+  "title": "The Asphalt Jungle",
+  "poster": "https://image.tmdb.org/t/p/w185/8xsUnT0P2fJWQv9jGDhs3i9Zx2l.jpg",
+  "rating": 0.75,
+  "year": 1950,
+  "director": "John Huston"
+ },
+ {
+  "title": "The Matrix",
+  "poster": "https://image.tmdb.org/t/p/w185/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg",
+  "rating": 0.75,
+  "year": 1999,
+  "director": "Lana Wachowski, Lilly Wachowski"
+ },
+ {
+  "title": "The Social Network",
+  "poster": "https://image.tmdb.org/t/p/w185/n0ybibhJtQ5icDqTp8eRytcIHJx.jpg",
+  "rating": 0.75,
+  "year": 2010,
+  "director": "David Fincher"
+ },
+ {
+  "title": "The Tree of Life",
+  "poster": "https://image.tmdb.org/t/p/w185/l8cwuB5WJSoj4uMAsnzuHBOMaSJ.jpg",
+  "rating": 0.75,
+  "year": 2011,
+  "director": "Terrence Malick"
+ },
+ {
+  "title": "Toy Story",
+  "poster": "https://image.tmdb.org/t/p/w185/uXDfjJbdP4ijW5hWSBrPrlKpxab.jpg",
+  "rating": 0.75,
+  "year": 1995,
+  "director": "John Lasseter"
+ },
+ {
+  "title": "Traffic",
+  "poster": "https://image.tmdb.org/t/p/w185/jbccmnqE4oAPI67bApgt2JiRPz8.jpg",
+  "rating": 0.75,
+  "year": 2000,
+  "director": "Steven Soderbergh"
+ },
+ {
+  "title": "Zero Dark Thirty",
+  "poster": "https://image.tmdb.org/t/p/w185/wNSdSSxowM3WIqmPJNg3RagYbwP.jpg",
+  "rating": 0.75,
+  "year": 2012,
+  "director": "Kathryn Bigelow"
+ },
+ {
+  "title": "A Separation",
+  "poster": "https://image.tmdb.org/t/p/w185/xQadpnoLokxzN3hRpCPbBGpxsiz.jpg",
+  "rating": 0.73,
+  "year": 2011,
+  "director": "Asghar Farhadi"
+ },
+ {
+  "title": "Mad Max: Fury Road",
+  "poster": "https://image.tmdb.org/t/p/w185/ulcAi4dKpAjHwYGS08vNyx9H6I9.jpg",
+  "rating": 0.72,
+  "year": 2015,
+  "director": "George Miller"
+ },
+ {
+  "title": "Annie Hall",
+  "poster": "https://image.tmdb.org/t/p/w185/dEtjPywhDbAXYjoFfhBC4U9unU7.jpg",
+  "rating": 0.7,
+  "year": 1977,
+  "director": "Woody Allen"
+ },
+ {
+  "title": "Argo",
+  "poster": "https://image.tmdb.org/t/p/w185/m5gPWFZFIp4UJFABgWyLkbXv8GX.jpg",
+  "rating": 0.7,
+  "year": 2012,
+  "director": "Ben Affleck"
+ },
+ {
+  "title": "Heat",
+  "poster": "https://image.tmdb.org/t/p/w185/umSVjVdbVwtx5ryCA2QXL44Durm.jpg",
+  "rating": 0.7,
+  "year": 1995,
+  "director": "Michael Mann"
+ },
+ {
+  "title": "Rebel Without a Cause",
+  "poster": "https://image.tmdb.org/t/p/w185/yHStsC8rRRfIjqRN38BQsLh6S7k.jpg",
+  "rating": 0.7,
+  "year": 1955,
+  "director": "Nicholas Ray"
+ },
+ {
+  "title": "Spotlight",
+  "poster": "https://image.tmdb.org/t/p/w185/8DPGG400FgaFWaqcv11n8mRd2NG.jpg",
+  "rating": 0.7,
+  "year": 2015,
+  "director": "Tom McCarthy"
+ },
+ {
+  "title": "The Godfather Part II",
+  "poster": "https://image.tmdb.org/t/p/w185/sSuQTCZwqKrNBNIsksO9IAUoWP9.jpg",
+  "rating": 0.7,
+  "year": 1974,
+  "director": "Francis Ford Coppola"
+ },
+ {
+  "title": "The Iron Giant",
+  "poster": "https://image.tmdb.org/t/p/w185/ct04FCFLPImNG5thcPLRnVsZlmS.jpg",
+  "rating": 0.7,
+  "year": 1999,
+  "director": "Brad Bird"
+ },
+ {
+  "title": "The Wizard of Oz",
+  "poster": "https://image.tmdb.org/t/p/w185/uCC3j4pV9eOZwzDUWp2ilbcTf1f.jpg",
+  "rating": 0.7,
+  "year": 1939,
+  "director": "Victor Fleming"
+ },
+ {
+  "title": "Halloween",
+  "poster": "https://image.tmdb.org/t/p/w185/wijlZ3HaYMvlDTPqJoTCWKFkCPU.jpg",
+  "rating": 0.69,
+  "year": 1978,
+  "director": "John Carpenter"
+ },
+ {
+  "title": "Aguirre, the Wrath of God",
+  "poster": "https://image.tmdb.org/t/p/w185/zU1FLiGJw3m3iFrakwA0SzFvIPV.jpg",
+  "rating": 0.66,
+  "year": 1972,
+  "director": "Werner Herzog"
+ },
+ {
+  "title": "Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb",
+  "poster": "https://image.tmdb.org/t/p/w185/6x7MzQ6BOMlRzam1StcmPO9v61g.jpg",
+  "rating": 0.65,
+  "year": 1964,
+  "director": "Stanley Kubrick"
+ },
+ {
+  "title": "Forrest Gump",
+  "poster": "https://image.tmdb.org/t/p/w185/Cw4hIUIAmSYfK9QfaUW5igp9La.jpg",
+  "rating": 0.65,
+  "year": 1994,
+  "director": "Robert Zemeckis"
+ },
+ {
+  "title": "Grizzly Man",
+  "poster": "https://image.tmdb.org/t/p/w185/zuZWpcuye25rpsiZ4XzsAvmLDHG.jpg",
+  "rating": 0.65,
+  "year": 2005,
+  "director": "Werner Herzog"
+ },
+ {
+  "title": "Last Year at Marienbad",
+  "poster": "https://image.tmdb.org/t/p/w185/syIJCqiSkGRJTlyaBtyI5jqPtE7.jpg",
+  "rating": 0.65,
+  "year": 1961,
+  "director": "Alain Resnais"
+ },
+ {
+  "title": "Lost in America",
+  "poster": "https://image.tmdb.org/t/p/w185/j7QiwUekGiYOmjKratNORIr35zg.jpg",
+  "rating": 0.65,
+  "year": 1985,
+  "director": "Albert Brooks"
+ },
+ {
+  "title": "Modern Romance",
+  "poster": "https://image.tmdb.org/t/p/w185/iDRBGabz2BqlqjidUOtTvYOaSli.jpg",
+  "rating": 0.65,
+  "year": 1981,
+  "director": "Albert Brooks"
+ },
+ {
+  "title": "Reservoir Dogs",
+  "poster": "https://image.tmdb.org/t/p/w185/xi8Iu6qyTfyZVDVy60raIOYJJmk.jpg",
+  "rating": 0.65,
+  "year": 1992,
+  "director": "Quentin Tarantino"
+ },
+ {
+  "title": "Roma",
+  "poster": "https://image.tmdb.org/t/p/w185/dtIIyQyALk57ko5bjac7hi01YQ.jpg",
+  "rating": 0.65,
+  "year": 2018,
+  "director": "Alfonso Cuarón"
+ },
+ {
+  "title": "Rosemary's Baby",
+  "poster": "https://image.tmdb.org/t/p/w185/uYgvlHceRFjAFbsNeMInYcLZLUb.jpg",
+  "rating": 0.65,
+  "year": 1968,
+  "director": "Roman Polanski"
+ },
+ {
+  "title": "Scream",
+  "poster": "https://image.tmdb.org/t/p/w185/lr9ZIrmuwVmZhpZuTCW8D9g0ZJe.jpg",
+  "rating": 0.65,
+  "year": 1996,
+  "director": "Wes Craven"
+ },
+ {
+  "title": "Snowpiercer",
+  "poster": "https://image.tmdb.org/t/p/w185/kw6YQudA0TMcNmGUGy5XIw7zbnV.jpg",
+  "rating": 0.65,
+  "year": 2013,
+  "director": "Bong Joon Ho"
+ },
+ {
+  "title": "The Power of the Dog",
+  "poster": "https://image.tmdb.org/t/p/w185/kEy48iCzGnp0ao1cZbNeWR6yIhC.jpg",
+  "rating": 0.65,
+  "year": 2021,
+  "director": "Jane Campion"
+ },
+ {
+  "title": "WALL·E",
+  "poster": "https://image.tmdb.org/t/p/w185/hbhFnRzzg6ZDmm8YAmxBnQpQIPh.jpg",
+  "rating": 0.65,
+  "year": 2008,
+  "director": "Andrew Stanton"
+ },
+ {
+  "title": "Defending Your Life",
+  "poster": "https://image.tmdb.org/t/p/w185/flXJ4AnKYq8DH1f1TmQ4QrqSwsB.jpg",
+  "rating": 0.64,
+  "year": 1991,
+  "director": "Albert Brooks"
+ },
+ {
+  "title": "Brokeback Mountain",
+  "poster": "https://image.tmdb.org/t/p/w185/aByfQOQBNa4CMFwIgq3QrqY2ZHh.jpg",
+  "rating": 0.63,
+  "year": 2005,
+  "director": "Ang Lee"
+ },
+ {
+  "title": "Midnight Cowboy",
+  "poster": "https://image.tmdb.org/t/p/w185/wNvxBptJChe3A2CSfPmZoXf7ooh.jpg",
+  "rating": 0.63,
+  "year": 1969,
+  "director": "John Schlesinger"
+ },
+ {
+  "title": "The King of Comedy",
+  "poster": "https://image.tmdb.org/t/p/w185/m24EbHxT9NGYEkOlu29YcLOgjgK.jpg",
+  "rating": 0.63,
+  "year": 1982,
+  "director": "Martin Scorsese"
+ },
+ {
+  "title": "Notorious",
+  "poster": "https://image.tmdb.org/t/p/w185/4RERYb1NIQrJHYY5e8nUlYM7t2z.jpg",
+  "rating": 0.62,
+  "year": 1946,
+  "director": "Alfred Hitchcock"
+ },
+ {
+  "title": "The Wrestler",
+  "poster": "https://image.tmdb.org/t/p/w185/6OTR8dSoNGjWohJNo3UhIGd3Tj.jpg",
+  "rating": 0.62,
+  "year": 2008,
+  "director": "Darren Aronofsky"
+ },
+ {
+  "title": "You Can Count on Me",
+  "poster": "https://image.tmdb.org/t/p/w185/7mGFmij1FZD5eUnNwvUjmpqrDl6.jpg",
+  "rating": 0.61,
+  "year": 2000,
+  "director": "Kenneth Lonergan"
+ },
+ {
+  "title": "Ali: Fear Eats the Soul",
+  "poster": "https://image.tmdb.org/t/p/w185/cRL8j5RhL4YUviwcfTiCVHfrBFM.jpg",
+  "rating": 0.6,
+  "year": 1974,
+  "director": "Rainer Werner Fassbinder"
+ },
+ {
+  "title": "Anatomy of a Fall",
+  "poster": "https://image.tmdb.org/t/p/w185/1ho0d4LNZw3Y0voeKmSvPSgJOJ2.jpg",
+  "rating": 0.6,
+  "year": 2023,
+  "director": "Justine Triet"
+ },
+ {
+  "title": "Beauty and the Beast",
+  "poster": "https://image.tmdb.org/t/p/w185/hUJ0UvQ5tgE2Z9WpfuduVSdiCiU.jpg",
+  "rating": 0.6,
+  "year": 1991,
+  "director": "Gary Trousdale, Kirk Wise"
+ },
+ {
+  "title": "Before Sunset",
+  "poster": "https://image.tmdb.org/t/p/w185/4sW5XH9ZfYXpvFzev00S1IGAEbg.jpg",
+  "rating": 0.6,
+  "year": 2004,
+  "director": "Richard Linklater"
+ },
+ {
+  "title": "Birdman or (The Unexpected Virtue of Ignorance)",
+  "poster": "https://image.tmdb.org/t/p/w185/rHUg2AuIuLSIYMYFgavVwqt1jtc.jpg",
+  "rating": 0.6,
+  "year": 2014,
+  "director": "Alejandro G. Iñárritu"
+ },
+ {
+  "title": "Citizen Kane",
+  "poster": "https://image.tmdb.org/t/p/w185/sav0jxhqiH0bPr2vZFU0Kjt2nZL.jpg",
+  "rating": 0.6,
+  "year": 1941,
+  "director": "Orson Welles"
+ },
+ {
+  "title": "Collateral",
+  "poster": "https://image.tmdb.org/t/p/w185/nV5316WUsVij8sVXLCF1g7TFitg.jpg",
+  "rating": 0.6,
+  "year": 2004,
+  "director": "Michael Mann"
+ },
+ {
+  "title": "Fargo",
+  "poster": "https://image.tmdb.org/t/p/w185/rt7cpEr1uP6RTZykBFhBTcRaKvG.jpg",
+  "rating": 0.6,
+  "year": 1996,
+  "director": "Joel Coen, Ethan Coen"
+ },
+ {
+  "title": "Fitzcarraldo",
+  "poster": "https://image.tmdb.org/t/p/w185/oBCnYEKcg1rMhr5JjDnrRpilvDd.jpg",
+  "rating": 0.6,
+  "year": 1982,
+  "director": "Werner Herzog"
+ },
+ {
+  "title": "Independence Day",
+  "poster": "https://image.tmdb.org/t/p/w185/p0BPQGSPoSa8Ml0DAf2mB2kCU0R.jpg",
+  "rating": 0.6,
+  "year": 1996,
+  "director": "Roland Emmerich"
+ },
+ {
+  "title": "Like Crazy",
+  "poster": "https://image.tmdb.org/t/p/w185/8eIhNKnRfayRwWChx0atZh4vGua.jpg",
+  "rating": 0.6,
+  "year": 2011,
+  "director": "Drake Doremus"
+ },
+ {
+  "title": "One Battle After Another",
+  "poster": "https://image.tmdb.org/t/p/w185/lbBWwxBht4JFP5PsuJ5onpMqugW.jpg",
+  "rating": 0.6,
+  "year": 2025,
+  "director": "Paul Thomas Anderson"
+ },
+ {
+  "title": "Portrait of a Lady on Fire",
+  "poster": "https://image.tmdb.org/t/p/w185/rUDuOKpkKBHxx41BScqKej72iT3.jpg",
+  "rating": 0.6,
+  "year": 2019,
+  "director": "Céline Sciamma"
+ },
+ {
+  "title": "sex, lies, and videotape",
+  "poster": "https://image.tmdb.org/t/p/w185/dE0u4uB5UPfVIdz258Ye2XEPuuh.jpg",
+  "rating": 0.6,
+  "year": 1989,
+  "director": "Steven Soderbergh"
+ },
+ {
+  "title": "Showgirls",
+  "poster": "https://image.tmdb.org/t/p/w185/o4HT3Ap5c99W4FYpdXUtTvxGgPc.jpg",
+  "rating": 0.6,
+  "year": 1995,
+  "director": "Paul Verhoeven"
+ },
+ {
+  "title": "The Godfather",
+  "poster": "https://image.tmdb.org/t/p/w185/3bhkrj58Vtu7enYsRolD1fZdja1.jpg",
+  "rating": 0.6,
+  "year": 1972,
+  "director": "Francis Ford Coppola"
+ },
+ {
+  "title": "The People vs. Larry Flynt",
+  "poster": "https://image.tmdb.org/t/p/w185/sAgHn7ys6TiVXBDTZ0UBEjinIUk.jpg",
+  "rating": 0.6,
+  "year": 1996,
+  "director": "Miloš Forman"
+ },
+ {
+  "title": "Titanic",
+  "poster": "https://image.tmdb.org/t/p/w185/9xjZS2rlVxm8SFx8kPC3aIGCOYQ.jpg",
+  "rating": 0.6,
+  "year": 1997,
+  "director": "James Cameron"
+ },
+ {
+  "title": "West Side Story",
+  "poster": "https://image.tmdb.org/t/p/w185/nzCMu6D5q60i2bVrIQ0DxlRSgCZ.jpg",
+  "rating": 0.6,
+  "year": 1961,
+  "director": "Jerome Robbins, Robert Wise"
+ },
+ {
+  "title": "Psycho",
+  "poster": "https://image.tmdb.org/t/p/w185/yz4QVqPx3h1hD1DfqqQkCq3rmxW.jpg",
+  "rating": 0.56,
+  "year": 1960,
+  "director": "Alfred Hitchcock"
+ },
+ {
+  "title": "The Last Emperor",
+  "poster": "https://image.tmdb.org/t/p/w185/7TILJhdeJAaEyDiwvJZMo9SQBoe.jpg",
+  "rating": 0.56,
+  "year": 1987,
+  "director": "Bernardo Bertolucci"
+ },
+ {
+  "title": "Breathless",
+  "poster": "https://image.tmdb.org/t/p/w185/9Wx0Wdn2EOqeCZU4SP6tlS3LOml.jpg",
+  "rating": 0.55,
+  "year": 1960,
+  "director": "Jean-Luc Godard"
+ },
+ {
+  "title": "Contagion",
+  "poster": "https://image.tmdb.org/t/p/w185/qL0IooP0bjXy0KXl9KEyPo22ll0.jpg",
+  "rating": 0.55,
+  "year": 2011,
+  "director": "Steven Soderbergh"
+ },
+ {
+  "title": "Crimes and Misdemeanors",
+  "poster": "https://image.tmdb.org/t/p/w185/6vC6MLYUICH57MmEVi1UaNaj2Qs.jpg",
+  "rating": 0.55,
+  "year": 1989,
+  "director": "Woody Allen"
+ },
+ {
+  "title": "Hoop Dreams",
+  "poster": "https://image.tmdb.org/t/p/w185/gLzHl2XBtVwycl8DxdOXRHPm8G3.jpg",
+  "rating": 0.55,
+  "year": 1994,
+  "director": "Steve James"
+ },
+ {
+  "title": "Inside Out",
+  "poster": "https://image.tmdb.org/t/p/w185/2H1TmgdfNtsKlU9jKdeNyYL5y8T.jpg",
+  "rating": 0.55,
+  "year": 2015,
+  "director": "Pete Docter"
+ },
+ {
+  "title": "Jules and Jim",
+  "poster": "https://image.tmdb.org/t/p/w185/kuFjZlcZhQFDtIjuI3GQJjsQG03.jpg",
+  "rating": 0.55,
+  "year": 1962,
+  "director": "François Truffaut"
+ },
+ {
+  "title": "Meek's Cutoff",
+  "poster": "https://image.tmdb.org/t/p/w185/oc28NmVqLx0x8epu3Ih3LvX4zE9.jpg",
+  "rating": 0.55,
+  "year": 2011,
+  "director": "Kelly Reichardt"
+ },
+ {
+  "title": "Memories of Murder",
+  "poster": "https://image.tmdb.org/t/p/w185/jcgUjx1QcupGzjntTVlnQ15lHqy.jpg",
+  "rating": 0.55,
+  "year": 2003,
+  "director": "Bong Joon Ho"
+ },
+ {
+  "title": "Raiders of the Lost Ark",
+  "poster": "https://image.tmdb.org/t/p/w185/ceG9VzoRAVGwivFU403Wc3AHRys.jpg",
+  "rating": 0.55,
+  "year": 1981,
+  "director": "Steven Spielberg"
+ },
+ {
+  "title": "The Big Lebowski",
+  "poster": "https://image.tmdb.org/t/p/w185/3bv6WAp6BSxxYvB5ozKFUYuRA8C.jpg",
+  "rating": 0.55,
+  "year": 1998,
+  "director": "Joel Coen, Ethan Coen"
+ },
+ {
+  "title": "The Conversation",
+  "poster": "https://image.tmdb.org/t/p/w185/dHqVBwcv1SGymOpUueRoKzcmdes.jpg",
+  "rating": 0.55,
+  "year": 1974,
+  "director": "Francis Ford Coppola"
+ },
+ {
+  "title": "The Departed",
+  "poster": "https://image.tmdb.org/t/p/w185/nT97ifVT2J1yMQmeq20Qblg61T.jpg",
+  "rating": 0.55,
+  "year": 2006,
+  "director": "Martin Scorsese"
+ },
+ {
+  "title": "Bloody Sunday",
+  "poster": "https://image.tmdb.org/t/p/w185/oqdQMDJucR7R0ol0LFvzmqcDyEb.jpg",
+  "rating": 0.54,
+  "year": 2002,
+  "director": "Paul Greengrass"
+ },
+ {
+  "title": "Koyaanisqatsi",
+  "poster": "https://image.tmdb.org/t/p/w185/6zCNciRcob8lwuydVXgq0esla8L.jpg",
+  "rating": 0.54,
+  "year": 1983,
+  "director": "Godfrey Reggio"
+ },
+ {
+  "title": "Fahrenheit 9/11",
+  "poster": "https://image.tmdb.org/t/p/w185/cZ7M343iuiMDc36fSeSm699XQFv.jpg",
+  "rating": 0.53,
+  "year": 2004,
+  "director": "Michael Moore"
+ },
+ {
+  "title": "An American in Paris",
+  "poster": "https://image.tmdb.org/t/p/w185/lyDXkvG53ldz6Cf7dbjJl7TaoP5.jpg",
+  "rating": 0.52,
+  "year": 1951,
+  "director": "Vincente Minnelli"
+ },
+ {
+  "title": "12 Angry Men",
+  "poster": "https://image.tmdb.org/t/p/w185/ppd84D2i9W8jXmsyInGyihiSyqz.jpg",
+  "rating": 0.5,
+  "year": 1957,
+  "director": "Sidney Lumet"
+ },
+ {
+  "title": "12 Years a Slave",
+  "poster": "https://image.tmdb.org/t/p/w185/xdANQijuNrJaw1HA61rDccME4Tm.jpg",
+  "rating": 0.5,
+  "year": 2013,
+  "director": "Steve McQueen"
+ },
+ {
+  "title": "Alien",
+  "poster": "https://image.tmdb.org/t/p/w185/vfrQk5IPloGg1v9Rzbh2Eg3VGyM.jpg",
+  "rating": 0.5,
+  "year": 1979,
+  "director": "Ridley Scott"
+ },
+ {
+  "title": "All About Eve",
+  "poster": "https://image.tmdb.org/t/p/w185/blBzZaatPWVuWpXEnPscMA4Xp6m.jpg",
+  "rating": 0.5,
+  "year": 1950,
+  "director": "Joseph L. Mankiewicz"
+ },
+ {
+  "title": "Apocalypse Now",
+  "poster": "https://image.tmdb.org/t/p/w185/gQB8Y5RCMkv2zwzFHbUJX3kAhvA.jpg",
+  "rating": 0.5,
+  "year": 1979,
+  "director": "Francis Ford Coppola"
+ },
+ {
+  "title": "Bambi",
+  "poster": "https://image.tmdb.org/t/p/w185/wV9e2y4myJ4KMFsyFfWYcUOawyK.jpg",
+  "rating": 0.5,
+  "year": 1942,
+  "director": "David Hand"
+ },
+ {
+  "title": "Barton Fink",
+  "poster": "https://image.tmdb.org/t/p/w185/oDkp5iClJ9WKJGtKHz8BydodHC3.jpg",
+  "rating": 0.5,
+  "year": 1991,
+  "director": "Joel Coen, Ethan Coen"
+ },
+ {
+  "title": "Batman",
+  "poster": "https://image.tmdb.org/t/p/w185/cij4dd21v2Rk2YtUQbV5kW69WB2.jpg",
+  "rating": 0.5,
+  "year": 1989,
+  "director": "Tim Burton"
+ },
+ {
+  "title": "Before Sunrise",
+  "poster": "https://image.tmdb.org/t/p/w185/kf1Jb1c2JAOqjuzA3H4oDM263uB.jpg",
+  "rating": 0.5,
+  "year": 1995,
+  "director": "Richard Linklater"
+ },
+ {
+  "title": "Bicycle Thieves",
+  "poster": "https://image.tmdb.org/t/p/w185/iPdVqIpmR3bRvOQJPrn4pr2KR3q.jpg",
+  "rating": 0.5,
+  "year": 1948,
+  "director": "Vittorio De Sica"
+ },
+ {
+  "title": "Blue Velvet",
+  "poster": "https://image.tmdb.org/t/p/w185/6v1zYh2FKOYVddY5pCQhd4PO9uX.jpg",
+  "rating": 0.5,
+  "year": 1986,
+  "director": "David Lynch"
+ },
+ {
+  "title": "Boyhood",
+  "poster": "https://image.tmdb.org/t/p/w185/2BvtvDUyxiMJ4dmKfiQf4qdOHQN.jpg",
+  "rating": 0.5,
+  "year": 2014,
+  "director": "Richard Linklater"
+ },
+ {
+  "title": "Carol",
+  "poster": "https://image.tmdb.org/t/p/w185/cJeled7EyPdur6TnCA5GYg0UVna.jpg",
+  "rating": 0.5,
+  "year": 2015,
+  "director": "Todd Haynes"
+ },
+ {
+  "title": "Cinderella",
+  "poster": "https://image.tmdb.org/t/p/w185/4nssBcQUBadCTBjrAkX46mVEKts.jpg",
+  "rating": 0.5,
+  "year": 1950,
+  "director": "Hamilton Luske, Clyde Geronimi, Wilfred Jackson"
+ },
+ {
+  "title": "Day for Night",
+  "poster": "https://image.tmdb.org/t/p/w185/e5xDrSx6zDEUlMe2dWKGhv88PDZ.jpg",
+  "rating": 0.5,
+  "year": 1973,
+  "director": "François Truffaut"
+ },
+ {
+  "title": "Dogtooth",
+  "poster": "https://image.tmdb.org/t/p/w185/cBrhzHcOxXclTItkPzsJUCTSFyl.jpg",
+  "rating": 0.5,
+  "year": 2009,
+  "director": "Yorgos Lanthimos"
+ },
+ {
+  "title": "Dumbo",
+  "poster": "https://image.tmdb.org/t/p/w185/4x9FmvdJ464Fg7A9XcbYSmxfVw3.jpg",
+  "rating": 0.5,
+  "year": 1941,
+  "director": "Ben Sharpsteen, Norman Ferguson, Bill Roberts, Jack Kinney, Wilfred Jackson, Samuel Armstrong"
+ },
+ {
+  "title": "Elephant",
+  "poster": "https://image.tmdb.org/t/p/w185/1a4VU9z2hxEvugHMK7VsobB9xTX.jpg",
+  "rating": 0.5,
+  "year": 2003,
+  "director": "Gus Van Sant"
+ },
+ {
+  "title": "E.T. the Extra-Terrestrial",
+  "poster": "https://image.tmdb.org/t/p/w185/an0nD6uq6byfxXCfk6lQBzdL2J1.jpg",
+  "rating": 0.5,
+  "year": 1982,
+  "director": "Steven Spielberg"
+ },
+ {
+  "title": "Get Out",
+  "poster": "https://image.tmdb.org/t/p/w185/tFXcEccSQMf3lfhfXKSU9iRBpa3.jpg",
+  "rating": 0.5,
+  "year": 2017,
+  "director": "Jordan Peele"
+ },
+ {
+  "title": "Gravity",
+  "poster": "https://image.tmdb.org/t/p/w185/kZ2nZw8D681aphje8NJi8EfbL1U.jpg",
+  "rating": 0.5,
+  "year": 2013,
+  "director": "Alfonso Cuarón"
+ },
+ {
+  "title": "Grey Gardens",
+  "poster": "https://image.tmdb.org/t/p/w185/qFPj6Eh3ijA4ISRujHu4GKKeAWT.jpg",
+  "rating": 0.5,
+  "year": 1976,
+  "director": "Ellen Giffard, Muffie Meyer, David Maysles, Albert Maysles"
+ },
+ {
+  "title": "Hannah and Her Sisters",
+  "poster": "https://image.tmdb.org/t/p/w185/gARgIRb2QFRFVrsziwWE389u1pK.jpg",
+  "rating": 0.5,
+  "year": 1986,
+  "director": "Woody Allen"
+ },
+ {
+  "title": "Hereditary",
+  "poster": "https://image.tmdb.org/t/p/w185/4GFPuL14eXi66V96xBWY73Y9PfR.jpg",
+  "rating": 0.5,
+  "year": 2018,
+  "director": "Ari Aster"
+ },
+ {
+  "title": "Humpday",
+  "poster": "https://image.tmdb.org/t/p/w185/y0Fkgopbb3OfslHYkAEiaDONmGl.jpg",
+  "rating": 0.5,
+  "year": 2009,
+  "director": "Lynn Shelton"
+ },
+ {
+  "title": "Inception",
+  "poster": "https://image.tmdb.org/t/p/w185/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg",
+  "rating": 0.5,
+  "year": 2010,
+  "director": "Christopher Nolan"
+ },
+ {
+  "title": "Jurassic Park",
+  "poster": "https://image.tmdb.org/t/p/w185/b1xCNnyrPebIc7EWNZIa6jhb1Ww.jpg",
+  "rating": 0.5,
+  "year": 1993,
+  "director": "Steven Spielberg"
+ },
+ {
+  "title": "Memento",
+  "poster": "https://image.tmdb.org/t/p/w185/nzlv62aC0octS5AklAiWpXLX9Z0.jpg",
+  "rating": 0.5,
+  "year": 2000,
+  "director": "Christopher Nolan"
+ },
+ {
+  "title": "Moonrise Kingdom",
+  "poster": "https://image.tmdb.org/t/p/w185/y4SXcbNl6CEF2t36icuzuBioj7K.jpg",
+  "rating": 0.5,
+  "year": 2012,
+  "director": "Wes Anderson"
+ },
+ {
+  "title": "No Country for Old Men",
+  "poster": "https://image.tmdb.org/t/p/w185/6d5XOczc226jECq0LIX0siKtgHR.jpg",
+  "rating": 0.5,
+  "year": 2007,
+  "director": "Joel Coen, Ethan Coen"
+ },
+ {
+  "title": "Pinocchio",
+  "poster": "https://image.tmdb.org/t/p/w185/bnZJrLRnoQHpzEJdka1KYfsAF3N.jpg",
+  "rating": 0.5,
+  "year": 1940,
+  "director": "Hamilton Luske, Ben Sharpsteen, T. Hee, Wilfred Jackson, Norman Ferguson, Jack Kinney, Bill Roberts"
+ },
+ {
+  "title": "Ratatouille",
+  "poster": "https://image.tmdb.org/t/p/w185/t3vaWRPSf6WjDSamIkKDs1iQWna.jpg",
+  "rating": 0.5,
+  "year": 2007,
+  "director": "Brad Bird"
+ },
+ {
+  "title": "Rocky",
+  "poster": "https://image.tmdb.org/t/p/w185/xSI0dbKLDETwhiVUy6hGE8KXUln.jpg",
+  "rating": 0.5,
+  "year": 1976,
+  "director": "John G. Avildsen"
+ },
+ {
+  "title": "Schindler's List",
+  "poster": "https://image.tmdb.org/t/p/w185/sF1U4EUQS8YHUYjNl3pMGNIQyr0.jpg",
+  "rating": 0.5,
+  "year": 1993,
+  "director": "Steven Spielberg"
+ },
+ {
+  "title": "Silver Linings Playbook",
+  "poster": "https://image.tmdb.org/t/p/w185/fhHB1uvfFKKFbj6bTKE8xdtsjKi.jpg",
+  "rating": 0.5,
+  "year": 2012,
+  "director": "David O. Russell"
+ },
+ {
+  "title": "Snow White and the Seven Dwarfs",
+  "poster": "https://image.tmdb.org/t/p/w185/3VAHfuNb6Z7UiW12iYKANSPBl8m.jpg",
+  "rating": 0.5,
+  "year": 1938,
+  "director": "David Hand, Ben Sharpsteen, William Cottrell, Larry Morey, Perce Pearce, Wilfred Jackson"
+ },
+ {
+  "title": "Stolen Kisses",
+  "poster": "https://image.tmdb.org/t/p/w185/5qHh1Vp2TOOX5IaTVt4wyT8OTnR.jpg",
+  "rating": 0.5,
+  "year": 1968,
+  "director": "François Truffaut"
+ },
+ {
+  "title": "The Apartment",
+  "poster": "https://image.tmdb.org/t/p/w185/hhSRt1KKfRT0yEhEtRW3qp31JFU.jpg",
+  "rating": 0.5,
+  "year": 1960,
+  "director": "Billy Wilder"
+ },
+ {
+  "title": "The Dark Knight",
+  "poster": "https://image.tmdb.org/t/p/w185/qJ2tW6WMUDux911r6m7haRef0WH.jpg",
+  "rating": 0.5,
+  "year": 2008,
+  "director": "Christopher Nolan"
+ },
+ {
+  "title": "The Good, the Bad and the Ugly",
+  "poster": "https://image.tmdb.org/t/p/w185/bX2xnavhMYjWDoZp1VM6VnU1xwe.jpg",
+  "rating": 0.5,
+  "year": 1966,
+  "director": "Sergio Leone"
+ },
+ {
+  "title": "The Hurt Locker",
+  "poster": "https://image.tmdb.org/t/p/w185/io2dfBJhasvGbgkCX9cCGVOiA99.jpg",
+  "rating": 0.5,
+  "year": 2008,
+  "director": "Kathryn Bigelow"
+ },
+ {
+  "title": "The Incredibles",
+  "poster": "https://image.tmdb.org/t/p/w185/2LqaLgk4Z226KkgPJuiOQ58wvrm.jpg",
+  "rating": 0.5,
+  "year": 2004,
+  "director": "Brad Bird"
+ },
+ {
+  "title": "The King's Speech",
+  "poster": "https://image.tmdb.org/t/p/w185/pVNKXVQFukBaCz6ML7GH3kiPlQP.jpg",
+  "rating": 0.5,
+  "year": 2010,
+  "director": "Tom Hooper"
+ },
+ {
+  "title": "The Puffy Chair",
+  "poster": "https://image.tmdb.org/t/p/w185/fybmkedrXx02p7i6TZMl9sC5NvM.jpg",
+  "rating": 0.5,
+  "year": 2006,
+  "director": "Jay Duplass"
+ },
+ {
+  "title": "Dunkirk",
+  "poster": "https://image.tmdb.org/t/p/w185/b4Oe15CGLL61Ped0RAS9JpqdmCt.jpg",
+  "rating": 0.49,
+  "year": 2017,
+  "director": "Christopher Nolan"
+ },
+ {
+  "title": "One Flew Over the Cuckoo's Nest",
+  "poster": "https://image.tmdb.org/t/p/w185/kjWsMh72V6d8KRLV4EOoSJLT1H7.jpg",
+  "rating": 0.49,
+  "year": 1975,
+  "director": "Miloš Forman"
+ },
+ {
+  "title": "Primer",
+  "poster": "https://image.tmdb.org/t/p/w185/xEoq2WmDzpzxhkHEsmOYOg6BPg6.jpg",
+  "rating": 0.49,
+  "year": 2004,
+  "director": "Shane Carruth"
+ },
+ {
+  "title": "For a Few Dollars More",
+  "poster": "https://image.tmdb.org/t/p/w185/ooqASvA7qxlTVKL3KwOzBwy57Dh.jpg",
+  "rating": 0.48,
+  "year": 1965,
+  "director": "Sergio Leone"
+ },
+ {
+  "title": "Kramer vs. Kramer",
+  "poster": "https://image.tmdb.org/t/p/w185/3CUP5V5SWfHSK4qvkZF7lMNyugY.jpg",
+  "rating": 0.48,
+  "year": 1979,
+  "director": "Robert Benton"
+ },
+ {
+  "title": "Triangle of Sadness",
+  "poster": "https://image.tmdb.org/t/p/w185/k9eLozCgCed5FGTSdHu0bBElAV8.jpg",
+  "rating": 0.48,
+  "year": 2022,
+  "director": "Ruben Östlund"
+ },
+ {
+  "title": "A Fistful of Dollars",
+  "poster": "https://image.tmdb.org/t/p/w185/lBwOEpwVeUAmrmglcstnaGcJq3Y.jpg",
+  "rating": 0.47,
+  "year": 1964,
+  "director": "Sergio Leone"
+ },
+ {
+  "title": "Breaking the Waves",
+  "poster": "https://image.tmdb.org/t/p/w185/dQWMcdHXUOSHtr7ypOCa5T79JMS.jpg",
+  "rating": 0.47,
+  "year": 1996,
+  "director": "Lars von Trier"
+ },
+ {
+  "title": "Dogville",
+  "poster": "https://image.tmdb.org/t/p/w185/lraVawavIXh5geMlVjpzCw9TGwR.jpg",
+  "rating": 0.47,
+  "year": 2003,
+  "director": "Lars von Trier"
+ },
+ {
+  "title": "Gandhi",
+  "poster": "https://image.tmdb.org/t/p/w185/rOXftt7SluxskrFrvU7qFJa5zeN.jpg",
+  "rating": 0.47,
+  "year": 1982,
+  "director": "Richard Attenborough"
+ },
+ {
+  "title": "The Big Sleep",
+  "poster": "https://image.tmdb.org/t/p/w185/lraHo9D8c0YWfxsKqT5P5sVqMKN.jpg",
+  "rating": 0.46,
+  "year": 1946,
+  "director": "Howard Hawks"
+ },
+ {
+  "title": "The Sting",
+  "poster": "https://image.tmdb.org/t/p/w185/ckmYng37zey8INYf6d10cVgIG93.jpg",
+  "rating": 0.46,
+  "year": 1973,
+  "director": "George Roy Hill"
+ },
+ {
+  "title": "Under the Shadow",
+  "poster": "https://image.tmdb.org/t/p/w185/bsHpzc7mVbJfZBaD0EISJkm3f3H.jpg",
+  "rating": 0.46,
+  "year": 2016,
+  "director": "Babak Anvari"
+ },
+ {
+  "title": "Unforgiven",
+  "poster": "https://image.tmdb.org/t/p/w185/54roTwbX9fltg85zjsmrooXAs12.jpg",
+  "rating": 0.46,
+  "year": 1992,
+  "director": "Clint Eastwood"
+ },
+ {
+  "title": "25th Hour",
+  "poster": "https://image.tmdb.org/t/p/w185/uW7tTRElr2tRhmAVESzvHy4ByXg.jpg",
+  "rating": 0.45,
+  "year": 2002,
+  "director": "Spike Lee"
+ },
+ {
+  "title": "All the President's Men",
+  "poster": "https://image.tmdb.org/t/p/w185/pCe6lfLxt1B58zPD4lgQrlnDS2j.jpg",
+  "rating": 0.45,
+  "year": 1976,
+  "director": "Alan J. Pakula"
+ },
+ {
+  "title": "BlacKkKlansman",
+  "poster": "https://image.tmdb.org/t/p/w185/8jxqAvSDoneSKRczaK8v9X5gqBp.jpg",
+  "rating": 0.45,
+  "year": 2018,
+  "director": "Spike Lee"
+ },
+ {
+  "title": "Blade Runner",
+  "poster": "https://image.tmdb.org/t/p/w185/63N9uy8nd9j7Eog2axPQ8lbr3Wj.jpg",
+  "rating": 0.45,
+  "year": 1982,
+  "director": "Ridley Scott"
+ },
+ {
+  "title": "Bonnie and Clyde",
+  "poster": "https://image.tmdb.org/t/p/w185/sCSQFK9kMsprT4jgWqgw82dT6WI.jpg",
+  "rating": 0.45,
+  "year": 1967,
+  "director": "Arthur Penn"
+ },
+ {
+  "title": "Children of Men",
+  "poster": "https://image.tmdb.org/t/p/w185/k9IAS4TehZFcKi4HVByxZNPfqex.jpg",
+  "rating": 0.45,
+  "year": 2006,
+  "director": "Alfonso Cuarón"
+ },
+ {
+  "title": "Contempt",
+  "poster": "https://image.tmdb.org/t/p/w185/kNElbRcp4Qz6wmJ9kH5vdY004Hq.jpg",
+  "rating": 0.45,
+  "year": 1963,
+  "director": "Jean-Luc Godard"
+ },
+ {
+  "title": "Crash",
+  "poster": "https://image.tmdb.org/t/p/w185/86BdPC6RDX88NC880pLidKn2LCj.jpg",
+  "rating": 0.45,
+  "year": 2005,
+  "director": "Paul Haggis"
+ },
+ {
+  "title": "Do the Right Thing",
+  "poster": "https://image.tmdb.org/t/p/w185/63rmSDPahrH7C1gEFYzRuIBAN9W.jpg",
+  "rating": 0.45,
+  "year": 1989,
+  "director": "Spike Lee"
+ },
+ {
+  "title": "Double Indemnity",
+  "poster": "https://image.tmdb.org/t/p/w185/rVNYZZgfhwqVMMWlBmxOfWqnwCj.jpg",
+  "rating": 0.45,
+  "year": 1944,
+  "director": "Billy Wilder"
+ },
+ {
+  "title": "Inside Llewyn Davis",
+  "poster": "https://image.tmdb.org/t/p/w185/nNxK3pC3DMpPpWKMvo2p3liREVT.jpg",
+  "rating": 0.45,
+  "year": 2013,
+  "director": "Joel Coen, Ethan Coen"
+ },
+ {
+  "title": "Mean Streets",
+  "poster": "https://image.tmdb.org/t/p/w185/9msfwOeGc9uL1iRRTBdEf15XonC.jpg",
+  "rating": 0.45,
+  "year": 1973,
+  "director": "Martin Scorsese"
+ },
+ {
+  "title": "Something Wild",
+  "poster": "https://image.tmdb.org/t/p/w185/344lhBozqFWKxBb4fp6azYQMLEy.jpg",
+  "rating": 0.45,
+  "year": 1986,
+  "director": "Jonathan Demme"
+ },
+ {
+  "title": "Spider-Man",
+  "poster": "https://image.tmdb.org/t/p/w185/nXdAh5vUwERL4WGVMaee8RoDEAS.jpg",
+  "rating": 0.45,
+  "year": 2002,
+  "director": "Sam Raimi"
+ },
+ {
+  "title": "The Act of Killing",
+  "poster": "https://image.tmdb.org/t/p/w185/sp5B7Tz5ttsgOLnIlCP5uEhtesI.jpg",
+  "rating": 0.45,
+  "year": 2012,
+  "director": "Joshua Oppenheimer"
+ },
+ {
+  "title": "The Best Years of Our Lives",
+  "poster": "https://image.tmdb.org/t/p/w185/gd5EoAU4MM57sW3vlWxJ0NMM8cV.jpg",
+  "rating": 0.45,
+  "year": 1946,
+  "director": "William Wyler"
+ },
+ {
+  "title": "The Graduate",
+  "poster": "https://image.tmdb.org/t/p/w185/8XaDpF0COV1MLsDirJMnxmYc1Wp.jpg",
+  "rating": 0.45,
+  "year": 1967,
+  "director": "Mike Nichols"
+ },
+ {
+  "title": "The Lighthouse",
+  "poster": "https://image.tmdb.org/t/p/w185/yAKNmpcUweGH6WMCEWenwU9PsbE.jpg",
+  "rating": 0.45,
+  "year": 2019,
+  "director": "Robert Eggers"
+ },
+ {
+  "title": "The Nightmare Before Christmas",
+  "poster": "https://image.tmdb.org/t/p/w185/oQffRNjK8e19rF7xVYEN8ew0j7b.jpg",
+  "rating": 0.45,
+  "year": 1993,
+  "director": "Henry Selick"
+ },
+ {
+  "title": "The Piano",
+  "poster": "https://image.tmdb.org/t/p/w185/rx8RKXn8OtuS6lqloYsjyrGOUp4.jpg",
+  "rating": 0.45,
+  "year": 1993,
+  "director": "Jane Campion"
+ },
+ {
+  "title": "Shakespeare in Love",
+  "poster": "https://image.tmdb.org/t/p/w185/zdW7jdzPi4J9KZR3TyY2jn3Xh5e.jpg",
+  "rating": 0.44,
+  "year": 1998,
+  "director": "John Madden"
+ },
+ {
+  "title": "In This World",
+  "poster": "https://image.tmdb.org/t/p/w185/denzE2tZc3TZ95vQNK3rKo0iDHn.jpg",
+  "rating": 0.43,
+  "year": 2003,
+  "director": "Michael Winterbottom"
+ },
+ {
+  "title": "Beasts of the Southern Wild",
+  "poster": "https://image.tmdb.org/t/p/w185/nQJmWekGYlXhezGUb21xFfEfwhH.jpg",
+  "rating": 0.42,
+  "year": 2012,
+  "director": "Benh Zeitlin"
+ },
+ {
+  "title": "Blow-Up",
+  "poster": "https://image.tmdb.org/t/p/w185/jVDVpydUw8Z50naUDAG4NbRCrSa.jpg",
+  "rating": 0.4,
+  "year": 1966,
+  "director": "Michelangelo Antonioni"
+ },
+ {
+  "title": "Fantastic Mr. Fox",
+  "poster": "https://image.tmdb.org/t/p/w185/euZyZb6iGreujYKrGyZHRddhUYh.jpg",
+  "rating": 0.4,
+  "year": 2009,
+  "director": "Wes Anderson"
+ },
+ {
+  "title": "Ghost Dog: The Way of the Samurai",
+  "poster": "https://image.tmdb.org/t/p/w185/gjcl07r9zgQ9tVo9alyHmysPFfX.jpg",
+  "rating": 0.4,
+  "year": 1999,
+  "director": "Jim Jarmusch"
+ },
+ {
+  "title": "Moonlight",
+  "poster": "https://image.tmdb.org/t/p/w185/qLnfEmPrDjJfPyyddLJPkXmshkp.jpg",
+  "rating": 0.4,
+  "year": 2016,
+  "director": "Barry Jenkins"
+ },
+ {
+  "title": "Nosferatu",
+  "poster": "https://image.tmdb.org/t/p/w185/zv7J85D8CC9qYagAEhPM63CIG6j.jpg",
+  "rating": 0.4,
+  "year": 1922,
+  "director": "F. W. Murnau"
+ },
+ {
+  "title": "Out of Sight",
+  "poster": "https://image.tmdb.org/t/p/w185/v49q7AMR3pB4M762woWB1NYMCLF.jpg",
+  "rating": 0.4,
+  "year": 1998,
+  "director": "Steven Soderbergh"
+ },
+ {
+  "title": "Real Life",
+  "poster": "https://image.tmdb.org/t/p/w185/ihN6hpMI8IUGgUvivU5HUT2M16c.jpg",
+  "rating": 0.4,
+  "year": 1979,
+  "director": "Albert Brooks"
+ },
+ {
+  "title": "The Thin Blue Line",
+  "poster": "https://image.tmdb.org/t/p/w185/4w4BJk3l8y9gYwPPLRs6uPHOmGL.jpg",
+  "rating": 0.4,
+  "year": 1988,
+  "director": "Errol Morris"
+ },
+ {
+  "title": "Close Encounters of the Third Kind",
+  "poster": "https://image.tmdb.org/t/p/w185/yaPx3cK9zGFX3SbcKwxWM1QIbUh.jpg",
+  "rating": 0.39,
+  "year": 1977,
+  "director": "Steven Spielberg"
+ },
+ {
+  "title": "F for Fake",
+  "poster": "https://image.tmdb.org/t/p/w185/fVeIDxS73CrosoeVOaefQuCUGZg.jpg",
+  "rating": 0.38,
+  "year": 1973,
+  "director": "Orson Welles, François Reichenbach"
+ },
+ {
+  "title": "Atlantic City",
+  "poster": "https://image.tmdb.org/t/p/w185/t7COhy9HkznR0gcdhTNwtHmBN31.jpg",
+  "rating": 0.37,
+  "year": 1980,
+  "director": "Louis Malle"
+ },
+ {
+  "title": "Roger & Me",
+  "poster": "https://image.tmdb.org/t/p/w185/ePVEnKOMtrIfHZ6wQBfWihTvwqD.jpg",
+  "rating": 0.36,
+  "year": 1989,
+  "director": "Michael Moore"
+ },
+ {
+  "title": "The Cabinet of Dr. Caligari",
+  "poster": "https://image.tmdb.org/t/p/w185/myK9DeIsXWGKgUTZyGXg2IfFk0W.jpg",
+  "rating": 0.36,
+  "year": 1920,
+  "director": "Robert Wiene"
+ },
+ {
+  "title": "American Hustle",
+  "poster": "https://image.tmdb.org/t/p/w185/z6O1KDhfWDTm5ZBr6Ovr0eg8LqO.jpg",
+  "rating": 0.35,
+  "year": 2013,
+  "director": "David O. Russell"
+ },
+ {
+  "title": "A Nightmare on Elm Street",
+  "poster": "https://image.tmdb.org/t/p/w185/b9rMHAAKISRmIonaQd9Cccx0S4X.jpg",
+  "rating": 0.35,
+  "year": 1984,
+  "director": "Wes Craven"
+ },
+ {
+  "title": "Fantasia",
+  "poster": "https://image.tmdb.org/t/p/w185/5m9njnidjR0syG2gpVPVgcEMB2X.jpg",
+  "rating": 0.35,
+  "year": 1940,
+  "director": "Wilfred Jackson, Bill Roberts, Paul Satterfield, Samuel Armstrong, Jim Handley, T. Hee, Hamilton Luske, Ben Sharpsteen, James Algar, Norman Ferguson, David Hand, Ford Beebe Jr."
+ },
+ {
+  "title": "Gladiator",
+  "poster": "https://image.tmdb.org/t/p/w185/wN2xWp1eIwCKOD0BHTcErTBv1Uq.jpg",
+  "rating": 0.35,
+  "year": 2000,
+  "director": "Ridley Scott"
+ },
+ {
+  "title": "Gone Girl",
+  "poster": "https://image.tmdb.org/t/p/w185/ts996lKsxvjkO2yiYG0ht4qAicO.jpg",
+  "rating": 0.35,
+  "year": 2014,
+  "director": "David Fincher"
+ },
+ {
+  "title": "Jaws",
+  "poster": "https://image.tmdb.org/t/p/w185/lxM6kqilAdpdhqUl2biYp5frUxE.jpg",
+  "rating": 0.35,
+  "year": 1975,
+  "director": "Steven Spielberg"
+ },
+ {
+  "title": "The Fighter",
+  "poster": "https://image.tmdb.org/t/p/w185/xfsFerGhO1h6rLk8vwLgMyQ8WVJ.jpg",
+  "rating": 0.34,
+  "year": 2010,
+  "director": "David O. Russell"
+ },
+ {
+  "title": "This Is Spinal Tap",
+  "poster": "https://image.tmdb.org/t/p/w185/b3lllDltoBws5uKZzBYVSjpjjJx.jpg",
+  "rating": 0.34,
+  "year": 1984,
+  "director": "Rob Reiner"
+ },
+ {
+  "title": "Casablanca",
+  "poster": "https://image.tmdb.org/t/p/w185/lGCEKlJo2CnWydQj7aamY7s1S7Q.jpg",
+  "rating": 0.3,
+  "year": 1943,
+  "director": "Michael Curtiz"
+ },
+ {
+  "title": "Chicago",
+  "poster": "https://image.tmdb.org/t/p/w185/3ED8cWCXY9zkx77Sd0N5qMbsdDP.jpg",
+  "rating": 0.3,
+  "year": 2002,
+  "director": "Rob Marshall"
+ },
+ {
+  "title": "In the Mood for Love",
+  "poster": "https://image.tmdb.org/t/p/w185/iYypPT4bhqXfq1b6EnmxvRt6b2Y.jpg",
+  "rating": 0.3,
+  "year": 2000,
+  "director": "Wong Kar-Wai"
+ },
+ {
+  "title": "Million Dollar Baby",
+  "poster": "https://image.tmdb.org/t/p/w185/jcfEqKdWF1zeyvECPqp3mkWLct2.jpg",
+  "rating": 0.3,
+  "year": 2004,
+  "director": "Clint Eastwood"
+ },
+ {
+  "title": "Taxi Driver",
+  "poster": "https://image.tmdb.org/t/p/w185/ekstpH614fwDX8DUln1a2Opz0N8.jpg",
+  "rating": 0.3,
+  "year": 1976,
+  "director": "Martin Scorsese"
+ },
+ {
+  "title": "North by Northwest",
+  "poster": "https://image.tmdb.org/t/p/w185/kNOFPQrel9YFCVzI0DF8FnCEpCw.jpg",
+  "rating": 0.29,
+  "year": 1959,
+  "director": "Alfred Hitchcock"
+ },
+ {
+  "title": "8½",
+  "poster": "https://image.tmdb.org/t/p/w185/23VIf7zNxAgaXwIlvzd3IvOd9sY.jpg",
+  "rating": 0.25,
+  "year": 1963,
+  "director": "Federico Fellini"
+ },
+ {
+  "title": "Chinatown",
+  "poster": "https://image.tmdb.org/t/p/w185/kZRSP3FmOcq0xnBulqpUQngJUXY.jpg",
+  "rating": 0.25,
+  "year": 1974,
+  "director": "Roman Polanski"
+ },
+ {
+  "title": "Manhunter",
+  "poster": "https://image.tmdb.org/t/p/w185/6rb24x39vV8n5301IelC8rCPJTH.jpg",
+  "rating": 0.25,
+  "year": 1986,
+  "director": "Michael Mann"
+ },
+ {
+  "title": "The Bridge on the River Kwai",
+  "poster": "https://image.tmdb.org/t/p/w185/7paXMt2e3Tr5dLmEZOGgFEn2Vo7.jpg",
+  "rating": 0.25,
+  "year": 1957,
+  "director": "David Lean"
+ },
+ {
+  "title": "The Killing",
+  "poster": "https://image.tmdb.org/t/p/w185/A6VzUPcADZGYdGHlVdWvpMNDF5d.jpg",
+  "rating": 0.25,
+  "year": 1956,
+  "director": "Stanley Kubrick"
+ },
+ {
+  "title": "The Lord of the Rings: The Fellowship of the Ring",
+  "poster": "https://image.tmdb.org/t/p/w185/6oom5QYQ2yQTMJIbnvbkBL9cHo6.jpg",
+  "rating": 0.25,
+  "year": 2001,
+  "director": "Peter Jackson"
+ },
+ {
+  "title": "The Shape of Water",
+  "poster": "https://image.tmdb.org/t/p/w185/9zfwPffUXpBrEP26yp0q1ckXDcj.jpg",
+  "rating": 0.25,
+  "year": 2017,
+  "director": "Guillermo del Toro"
+ },
+ {
+  "title": "Vertigo",
+  "poster": "https://image.tmdb.org/t/p/w185/15uOEfqBNTVtDUT7hGBVCka0rZz.jpg",
+  "rating": 0.25,
+  "year": 1958,
+  "director": "Alfred Hitchcock"
+ },
+ {
+  "title": "Harold and Maude",
+  "poster": "https://image.tmdb.org/t/p/w185/t7qEuGwDjcYu8ajaKZ68DeDnOxw.jpg",
+  "rating": 0.21,
+  "year": 1971,
+  "director": "Hal Ashby"
+ },
+ {
+  "title": "Heathers",
+  "poster": "https://image.tmdb.org/t/p/w185/dGbVfM4WlM7uvIbyRehfPZUIgp2.jpg",
+  "rating": 0.21,
+  "year": 1989,
+  "director": "Michael Lehmann"
+ },
+ {
+  "title": "Parasite",
+  "poster": "https://image.tmdb.org/t/p/w185/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg",
+  "rating": 0.2,
+  "year": 2019,
+  "director": "Bong Joon Ho"
+ },
+ {
+  "title": "The Lion King",
+  "poster": "https://image.tmdb.org/t/p/w185/sKCr78MXSLixwmZ8DyJLrpMsd15.jpg",
+  "rating": 0.2,
+  "year": 1994,
+  "director": "Roger Allers, Rob Minkoff"
+ },
+ {
+  "title": "Clerks",
+  "poster": "https://image.tmdb.org/t/p/w185/9IiSgiq4h4siTIS9H3o4nZ3h5L9.jpg",
+  "rating": 0.18,
+  "year": 1994,
+  "director": "Kevin Smith"
+ },
+ {
+  "title": "In Good Company",
+  "poster": "https://image.tmdb.org/t/p/w185/5H3fbU4NlHPbLf3MUFZwPdmD3nS.jpg",
+  "rating": 0.18,
+  "year": 2004,
+  "director": "Paul Weitz"
+ },
+ {
+  "title": "Ocean's Eleven",
+  "poster": "https://image.tmdb.org/t/p/w185/hQQCdZrsHtZyR6NbKH2YyCqd2fR.jpg",
+  "rating": 0.15,
+  "year": 2001,
+  "director": "Steven Soderbergh"
+ },
+ {
+  "title": "Princess Mononoke",
+  "poster": "https://image.tmdb.org/t/p/w185/cMYCDADoLKLbB83g4WnJegaZimC.jpg",
+  "rating": 0.15,
+  "year": 1997,
+  "director": "Hayao Miyazaki"
+ },
+ {
+  "title": "Star Wars",
+  "poster": "https://image.tmdb.org/t/p/w185/6FfCtAuVAW8XJjZ7eWeLibRLWTw.jpg",
+  "rating": 0.15,
+  "year": 1977,
+  "director": "George Lucas"
+ },
+ {
+  "title": "A Beautiful Mind",
+  "poster": "https://image.tmdb.org/t/p/w185/rEIg5yJdNOt9fmX4P8gU9LeNoTQ.jpg",
+  "rating": 0.11,
+  "year": 2001,
+  "director": "Ron Howard"
+ },
+ {
+  "title": "The English Patient",
+  "poster": "https://image.tmdb.org/t/p/w185/8eHHqMg8qEYtVw8LQLygsHXSR2q.jpg",
+  "rating": 0.11,
+  "year": 1996,
+  "director": "Anthony Minghella"
+ },
+ {
+  "title": "His Girl Friday",
+  "poster": "https://image.tmdb.org/t/p/w185/lu86Y9zTPH3neCiUzLzHCEFHf7f.jpg",
+  "rating": 0.1,
+  "year": 1940,
+  "director": "Howard Hawks"
+ },
+ {
+  "title": "L'Avventura",
+  "poster": "https://image.tmdb.org/t/p/w185/7kUXAS8K7Ihw1T1mhARjnLuMVk3.jpg",
+  "rating": 0.1,
+  "year": 1960,
+  "director": "Michelangelo Antonioni"
+ },
+ {
+  "title": "Mulholland Drive",
+  "poster": "https://image.tmdb.org/t/p/w185/x7A59t6ySylr1L7aubOQEA480vM.jpg",
+  "rating": 0.1,
+  "year": 2001,
+  "director": "David Lynch"
+ },
+ {
+  "title": "The Host",
+  "poster": "https://image.tmdb.org/t/p/w185/m3OE5bpcGHMWYlPkYvgIrncuuGN.jpg",
+  "rating": 0.1,
+  "year": 2006,
+  "director": "Bong Joon Ho"
+ },
+ {
+  "title": "Under the Skin",
+  "poster": "https://image.tmdb.org/t/p/w185/55wmcXJIDYITr7JDijJTdvwSaAv.jpg",
+  "rating": 0.1,
+  "year": 2014,
+  "director": "Jonathan Glazer"
+ },
+ {
+  "title": "A History of Violence",
+  "poster": "https://image.tmdb.org/t/p/w185/3qnO72NHmUgs9JZXAmu4aId9QDl.jpg",
+  "rating": 0.09,
+  "year": 2005,
+  "director": "David Cronenberg"
+ },
+ {
+  "title": "The Lord of the Rings: The Return of the King",
+  "poster": "https://image.tmdb.org/t/p/w185/rCzpDGLbOoPwLjy3OAm5NUPOTrC.jpg",
+  "rating": 0.06,
+  "year": 2003,
+  "director": "Peter Jackson"
+ },
+ {
+  "title": "McCabe & Mrs. Miller",
+  "poster": "https://image.tmdb.org/t/p/w185/oR839yRsFAiQHwJ78hdKZYjEBg8.jpg",
+  "rating": 0.05,
+  "year": 1971,
+  "director": "Robert Altman"
+ },
+ {
+  "title": "Pan's Labyrinth",
+  "poster": "https://image.tmdb.org/t/p/w185/z7xXihu5wHuSMWymq5VAulPVuvg.jpg",
+  "rating": 0.05,
+  "year": 2006,
+  "director": "Guillermo del Toro"
+ },
+ {
+  "title": "Battleship Potemkin",
+  "poster": "https://image.tmdb.org/t/p/w185/hZmsRLsCnE9Zshf1YJONUpCOhds.jpg",
+  "rating": 0.04,
+  "year": 1925,
+  "director": "Sergei Eisenstein"
+ },
+ {
+  "title": "The Artist",
+  "poster": "https://image.tmdb.org/t/p/w185/xYMYV8lMIeQMymuNPBvq3hOnqXw.jpg",
+  "rating": 0.04,
+  "year": 2011,
+  "director": "Michel Hazanavicius"
+ },
+ {
+  "title": "Avatar",
+  "poster": "https://image.tmdb.org/t/p/w185/gKY6q7SjCkAU6FqvqWybDYgUKIF.jpg",
+  "rating": 0.0,
+  "year": 2009,
+  "director": "James Cameron"
+ },
+ {
+  "title": "Oppenheimer",
+  "poster": "https://image.tmdb.org/t/p/w185/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
+  "rating": 0.0,
+  "year": 2023,
+  "director": "Christopher Nolan"
+ },
+ {
+  "title": "The Babadook",
+  "poster": "https://image.tmdb.org/t/p/w185/qt3fqapeo94TfvMyld8P7gkpXLz.jpg",
+  "rating": 0.0,
+  "year": 2014,
+  "director": "Jennifer Kent"
+ }
+]

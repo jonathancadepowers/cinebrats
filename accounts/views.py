@@ -1294,3 +1294,467 @@ def account_settings(request):
             "webhooks": list(user.webhooks.all()),
         },
     )
+
+
+# ---------------------------------------------------------------------------
+# /home-preview — DESIGN MOCKUP ONLY (fake data, no models). A front-end preview
+# of the proposed personal "Home" page. Delete this view + templates/home_page.html
+# + the /home-preview/ route when done.
+# ---------------------------------------------------------------------------
+def _mock_watched_groups(shown=50):
+    """Mock 'All Films' data for /home-preview: real watched films (title +
+    poster + rating) bucketed into resonance bands, capped at ``shown`` per band
+    with the remainder returned as ``extra`` for the client-side More expander."""
+    import os
+
+    path = os.path.join(os.path.dirname(__file__), "mock_home_watched.json")
+    with open(path, encoding="utf-8") as fh:
+        films = json.load(fh)
+    buckets = [[] for _ in _RATING_BANDS]
+    for f in films:
+        r = float(f["rating"])
+        for bi, band in enumerate(_RATING_BANDS):
+            if band[0] <= r < band[1]:
+                buckets[bi].append(f)
+                break
+
+    def tile(x):
+        return {
+            "title": x["title"],
+            "poster": x.get("poster", ""),
+            "rating": f"{float(x['rating']):.2f}",
+            "year": x.get("year", ""),
+            "director": x.get("director", ""),
+        }
+
+    groups = []
+    for bi, fl in enumerate(buckets):
+        if not fl:
+            continue
+        _lo, _hi, phrase, rng, bg, text, bed, pattern = _RATING_BANDS[bi]
+        fl.sort(key=lambda x: (-float(x["rating"]), x["title"]))
+        groups.append(
+            {
+                "phrase": phrase,
+                "range": rng,
+                "bg": bg,
+                "text": text,
+                "bed": bed,
+                "pattern": pattern,
+                "total": len(fl),
+                "films": [tile(x) for x in fl[:shown]],
+                "extra": [tile(x) for x in fl[shown:]],
+                "more": max(0, len(fl) - shown),
+            }
+        )
+    return groups
+
+
+def _mock_timeline():
+    """Mock 'Activity' data for /home-preview — the score Timeline: scoring events
+    newest-first (film logs, collection completions, an editorial change), each
+    with a beg→new score. Plain-text subjects (no modal wiring on this page)."""
+    import os
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from scoring.scoring import fmt_points
+
+    path = os.path.join(os.path.dirname(__file__), "mock_home_watched.json")
+    with open(path, encoding="utf-8") as fh:
+        titles = [f["title"] for f in json.load(fh)]
+
+    # (node, icon, verb, item_titles, delta, more_count, more_titles, info)
+    specs = [
+        ("log", "film", "Logged", [titles[2]], 3.61, 0, "", ""),
+        ("log", "film", "Logged", [titles[6]], 2.24, 0, "", ""),
+        (
+            "milestone",
+            "collection",
+            "Completed",
+            ["Spaghetti Western"],
+            8.00,
+            0,
+            "",
+            "",
+        ),
+        (
+            "log",
+            "film",
+            "Logged",
+            [titles[9], titles[13]],
+            5.42,
+            3,
+            f"{titles[9]}, {titles[13]}, {titles[17]}, {titles[21]}, {titles[24]}",
+            "",
+        ),
+        (
+            "editorial",
+            "edit",
+            "A film you've seen was added to a collection",
+            [titles[30]],
+            1.41,
+            0,
+            "",
+            "Editors added this film to a collection. Because you've already seen "
+            "it, your score rose by its membership value.",
+        ),
+        ("log", "film", "Logged", [titles[41]], 2.00, 0, "", ""),
+        ("milestone", "collection", "Completed", ["French New Wave"], 11.20, 0, "", ""),
+        ("log", "film", "Logged", [titles[52]], 1.73, 0, "", ""),
+        ("log", "film", "Logged", [titles[63], titles[70]], 4.10, 0, "", ""),
+        ("log", "film", "Logged", [titles[80]], 2.65, 0, "", ""),
+        (
+            "editorial",
+            "edit",
+            "A film you've seen left a collection",
+            [titles[90]],
+            -1.41,
+            0,
+            "",
+            "Editors removed this film from a collection, so its membership value "
+            "no longer counts toward your score.",
+        ),
+        ("log", "film", "Logged", [titles[101]], 3.16, 0, "", ""),
+    ]
+    today = timezone.now().date()
+    cur = 443.59
+    rows = []
+    for i, (node, icon, verb, items, delta, more_c, more_t, info) in enumerate(specs):
+        new_score, beg_score = cur, cur - delta
+        rows.append(
+            {
+                "node": node,
+                "icon": icon,
+                "verb": verb,
+                "items": [{"title": t} for t in items],
+                "more_count": more_c,
+                "more_titles": more_t,
+                "info": info,
+                "beg": fmt_points(beg_score),
+                "new": fmt_points(new_score),
+                "positive": delta >= 0,
+                "when": today - timedelta(days=i * 3 + i // 2),
+            }
+        )
+        cur = beg_score
+    return rows
+
+
+def home_page_mock(request):
+    import types
+
+    profile_user = types.SimpleNamespace(
+        first_name="Jonathan",
+        country=types.SimpleNamespace(name="United States"),
+        region="",
+        profile_private=False,
+    )
+    return render(
+        request,
+        "home_page.html",
+        {
+            # Mirrors the live profile top exactly (see templates/profile.html).
+            "display_name": "Jonathan Powers",
+            "profile_header": "A Record of My Cinephilia",
+            "is_owner": True,
+            "profile_user": profile_user,
+            "handle": "jpowers",
+            "score": "443.59",
+            "pct": "26",
+            "max_score": "1,691.20",
+            "canon_films_pct": "29",
+            "films_count": "225",
+            "canon_film_count": "779",
+            "collections_completed": "12",
+            "collection_count": "85",
+            "rating_avg": "0.56",
+            "about_age": "40s",
+            "about_location": True,
+            "about_socials": [("letterboxd", "#"), ("website", "#")],
+            "about_bio": "Creator of cinebrats.com. Newbie Substack-er. "
+            "Passionate about film literacy. Texan. Works in tech.",
+            "home_nav": ["Taste", "All Films", "Activity", "Tracks", "Canon Progress"],
+            "watched_groups": _mock_watched_groups(),
+            "timeline_rows": _mock_timeline(),
+            "top_ten": [
+                {
+                    "pos": 1,
+                    "title": "The Insider",
+                    "director_last": "Mann",
+                    "year": 1999,
+                },
+                {"pos": 2, "title": "Kids", "director_last": "Clark", "year": 1995},
+                {
+                    "pos": 3,
+                    "title": "The Silence of the Lambs",
+                    "director_last": "Demme",
+                    "year": 1991,
+                },
+                {
+                    "pos": 4,
+                    "title": "Lost in Translation",
+                    "director_last": "Coppola",
+                    "year": 2003,
+                },
+                {"pos": 5, "title": "Crumb", "director_last": "Zwigoff", "year": 1995},
+                {
+                    "pos": 6,
+                    "title": "Sexy Beast",
+                    "director_last": "Glazer",
+                    "year": 2001,
+                },
+                {
+                    "pos": 7,
+                    "title": "The September Issue",
+                    "director_last": "Cutler",
+                    "year": 2009,
+                },
+                {
+                    "pos": 8,
+                    "title": "Magnolia",
+                    "director_last": "Anderson",
+                    "year": 1999,
+                },
+                {
+                    "pos": 9,
+                    "title": "There Will Be Blood",
+                    "director_last": "Anderson",
+                    "year": 2007,
+                },
+                {
+                    "pos": 10,
+                    "title": "A Single Man",
+                    "director_last": "Ford",
+                    "year": 2009,
+                },
+            ],
+            "moments": [
+                {
+                    "vid": "Mlk7n2jBHcE",
+                    "film": "Lost in Translation (2003)",
+                    "scene": "The whisper",
+                    "note": "Bob leans in for a goodbye meant for no one but her.",
+                },
+                {
+                    "vid": "XVbpmiLBCmY",
+                    "film": "Call Me by Your Name (2017)",
+                    "scene": "The fireplace",
+                    "note": "One long, unbroken take on a face holding everything unsaid.",
+                },
+                {
+                    "vid": "SaTDlWRRCTk",
+                    "film": "There Will Be Blood (2007)",
+                    "scene": "The derrick fire",
+                    "note": "The gusher ignites, and Plainview watches it burn and rise at once.",
+                },
+            ],
+            "taste": [
+                {
+                    "q": "The single best film I've ever seen",
+                    "kind": "film",
+                    "title": "The Insider",
+                    "meta": "Michael Mann · 1999",
+                    "img": "https://image.tmdb.org/t/p/w500/w695X0FvTlBCS7GSLHNILnrfqPm.jpg",
+                },
+                {
+                    "q": "My favorite director of all time",
+                    "kind": "person",
+                    "title": "Stanley Kubrick",
+                    "meta": "Stanley Kubrick",
+                    "collage": [
+                        "https://image.tmdb.org/t/p/w342" + p
+                        for p in (
+                            "/ve72VxNqjGM69Uky4WTo2bK6rfq.jpg",  # 2001
+                            "/knEIz1eNGl5MQDbrEAVWA7iRqF9.jpg",  # Eyes Wide Shut
+                            "/uAR0AWqhQL1hQa69UDEbb2rE5Wx.jpg",  # The Shining
+                            "/4sHeTAp65WrSSuc05nRBKddhBxO.jpg",  # A Clockwork Orange
+                            "/kMKyx1k8hWWscYFnPbnxxN4Eqo4.jpg",  # Full Metal Jacket
+                            "/znfLskGQnXYB2xcOGM9eInRHPAV.jpg",  # Barry Lyndon
+                            "/gHm96BRW4GoI339rF1vYoYTB6Qe.jpg",  # Dr. Strangelove
+                            "/hGg1UCQSHlXfv2HI9bDHT2OQBam.jpg",  # Paths of Glory
+                            "/r0Fgg1GyZgzokaiw2HFQv3oPaL2.jpg",  # Spartacus
+                        )
+                    ],
+                },
+                {
+                    "q": "The film I've seen more than any other",
+                    "kind": "film",
+                    "title": "Lost in Translation",
+                    "meta": "Sofia Coppola · 2003",
+                    "img": "https://image.tmdb.org/t/p/w500/3jCLmYDIIiSMPujbwygNpqdpM8N.jpg",
+                },
+                {
+                    "q": "The one film that explains who I am",
+                    "kind": "film",
+                    "title": "Crumb",
+                    "meta": "Terry Zwigoff · 1995",
+                    "img": "https://image.tmdb.org/t/p/w500/9ocTHdBCJdwJ65Tubg3lYlfMxEY.jpg",
+                },
+                {
+                    "q": "The film I saw way too young to handle",
+                    "kind": "film",
+                    "title": "Kids",
+                    "meta": "Larry Clark · 1995",
+                    "img": "https://image.tmdb.org/t/p/w500/8qV8hUVCUnFIQKewzlhaFWhdszK.jpg",
+                },
+                {
+                    "q": "The under-seen film I push on everyone",
+                    "kind": "film",
+                    "title": "Sexy Beast",
+                    "meta": "Jonathan Glazer · 2001",
+                    "img": "https://image.tmdb.org/t/p/w500/xTfCZTzhgHNAR1pf5D49WH4buI5.jpg",
+                },
+            ],
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# /viz/* — DESIGN MOCKUPS ONLY (fake, seeded data). Three data-visualization
+# studies of a member's canon activity, each inspired by a classic infographic
+# idiom. Delete these views + templates/viz_*.html + the /viz/ routes when done.
+# ---------------------------------------------------------------------------
+def _viz_rng():
+    import random
+
+    return random.Random(1975)  # fixed seed → identical mock every load
+
+
+_VIZ_LENS_COLORS = {
+    "Movements": "#3f7d7b",  # teal
+    "Auteurs": "#2f4b6e",  # navy
+    "Lists": "#c79a3e",  # gold
+}
+
+_VIZ_COLLECTIONS = [
+    ("French New Wave", "Movements", 22),
+    ("Mumblecore", "Movements", 14),
+    ("New Hollywood", "Movements", 20),
+    ("Italian Neorealism", "Movements", 12),
+    ("German Expressionism", "Movements", 11),
+    ("The Films of Kubrick", "Auteurs", 13),
+    ("The Films of Varda", "Auteurs", 15),
+    ("The Films of Kurosawa", "Auteurs", 18),
+    ("The Films of Wong Kar-wai", "Auteurs", 10),
+    ("Greatest Films of All Time", "Lists", 50),
+    ("21st Century, So Far", "Lists", 40),
+    ("Essential Film Noir", "Lists", 24),
+    ("Criterion Essentials", "Lists", 30),
+    ("Cannes Palme d'Or", "Lists", 26),
+]
+
+
+def viz_dubois(request):
+    """Stacked-proportion bars, one per collection (Loved / Seen / Unseen),
+    in the W.E.B. Du Bois data-portrait idiom."""
+    r = _viz_rng()
+    rows = []
+    for name, lens, total in _VIZ_COLLECTIONS:
+        seen = r.randint(int(total * 0.2), total)
+        loved = int(seen * r.uniform(0.15, 0.5))
+        seen_only = seen - loved
+        unseen = total - seen
+
+        def pct(x, t=total):
+            return round(100 * x / t, 2)
+
+        rows.append(
+            {
+                "name": name,
+                "lens": lens,
+                "total": total,
+                "seen": seen,
+                "loved_pct": pct(loved),
+                "seen_pct": pct(seen_only),
+                "unseen_pct": pct(unseen),
+            }
+        )
+    return render(request, "viz_dubois.html", {"rows": rows})
+
+
+def viz_dots(request):
+    """Dot-matrix field: every dot is a canon film, arranged by decade (column).
+    Shade = how thoroughly seen; the member's most-explored decade glows red."""
+    r = _viz_rng()
+    decades = [
+        "1930s",
+        "1940s",
+        "1950s",
+        "1960s",
+        "1970s",
+        "1980s",
+        "1990s",
+        "2000s",
+        "2010s",
+        "2020s",
+    ]
+    highlight = 7  # 2000s — the member's signature decade
+    cols, rowsn, cell, rad, pad = len(decades), 26, 20, 5.5, 8
+
+    def _dot(c, row):
+        return {
+            "cx": round(pad + rad + c * cell, 1),
+            "cy": round(pad + rad + row * cell, 1),
+            "r": rad,
+            "hot": c == highlight,
+            "op": round(
+                r.uniform(0.4, 1.0) if c == highlight else r.uniform(0.1, 0.85), 2
+            ),
+        }
+
+    dots = [_dot(c, row) for c in range(cols) for row in range(rowsn)]
+    w = pad * 2 + (cols - 1) * cell + 2 * rad
+    h = pad * 2 + (rowsn - 1) * cell + 2 * rad
+    col_x = [round(pad + rad + c * cell, 1) for c in range(cols)]
+    return render(
+        request,
+        "viz_dots.html",
+        {
+            "dots": dots,
+            "w": round(w, 1),
+            "h": round(h, 1),
+            "decades": list(zip(decades, col_x)),
+            "hot_decade": decades[highlight],
+        },
+    )
+
+
+def viz_timeline(request):
+    """A century of cinema as an annotated barcode: one bar per year, its
+    segments the canon films of that year (colored by Lens, faded if unseen),
+    with margin notes bracketing the movements — after Eliot's Waste Land map."""
+    r = _viz_rng()
+    notes = {
+        1927: "Sound arrives — The Jazz Singer",
+        1941: "Citizen Kane rewrites the grammar",
+        1948: "Italian Neorealism at its peak",
+        1959: "The French New Wave breaks",
+        1967: "New Hollywood begins",
+        1975: "The blockbuster is born — Jaws",
+        1994: "The indie boom — Pulp Fiction",
+        2007: "A banner year for American film",
+        2019: "Parasite crosses over",
+    }
+    rows = []
+    for y in range(1927, 2025):
+        n = r.choices([0, 1, 2, 3, 4], weights=[2, 4, 5, 3, 1])[0]
+        segs = [
+            {
+                "color": _VIZ_LENS_COLORS[r.choice(list(_VIZ_LENS_COLORS))],
+                "seen": r.random() < 0.5,
+            }
+            for _ in range(n)
+        ]
+        rows.append({"year": y, "segs": segs, "note": notes.get(y)})
+    half = (len(rows) + 1) // 2
+    return render(
+        request,
+        "viz_timeline.html",
+        {
+            "col_a": rows[:half],
+            "col_b": rows[half:],
+            "lenses": _VIZ_LENS_COLORS.items(),
+        },
+    )
