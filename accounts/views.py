@@ -1435,11 +1435,15 @@ def _film_modal_payload(f, rating, maps):
     Activity diary shows a points chip only when it's > 0."""
     film_value, cent_map, film_collections = maps
     value = film_value.get(f.id, 0.0)
+    rating_str = f"{rating:.2f}"
     return {
         "film_id": f.id,
         "title": f.title,
         "poster": f.poster_url,
-        "rating": f"{rating:.2f}",
+        "rating": rating_str,
+        # rating without the leading zero (".73"), and the % for the dial ring
+        "rating_short": rating_str[1:] if rating_str.startswith("0.") else rating_str,
+        "ring": round(float(rating) * 100),
         "desc": f.overview,
         "value": value,
         "points": fmt_points(value),

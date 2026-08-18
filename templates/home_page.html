@@ -251,17 +251,21 @@
   .diary__month:first-of-type{margin-top:1.3rem}
   .diary__count{font-weight:400;font-size:.56rem;letter-spacing:.1em;color:var(--ink-2)}
   .diary__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:calc(.55rem + 4px) .5rem}
-  .dtile{display:block;cursor:pointer;outline:none}
+  .dtile{position:relative;display:block;cursor:pointer;outline:none;transition:transform .12s}
+  .dtile:hover,.dtile:focus-visible{transform:translateY(-2px)}
   .dtile__poster{position:relative;aspect-ratio:2/3;border-radius:4px;overflow:hidden;background:#dddcd8;
-    box-shadow:0 1px 2px rgba(26,23,18,.1);transition:transform .12s}
-  .dtile:hover .dtile__poster,.dtile:focus-visible .dtile__poster{transform:translateY(-2px)}
+    box-shadow:0 1px 2px rgba(26,23,18,.1)}
   .dtile__poster img{width:100%;height:100%;object-fit:cover;display:block}
   .dtile__fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     text-align:center;padding:.3rem;font-family:var(--mono);font-size:.46rem;line-height:1.2;
     text-transform:uppercase;color:var(--ink-2)}
-  .dtile__chip{position:absolute;left:0;right:0;bottom:0;text-align:center;
-    font-family:var(--mono);font-size:7px;font-weight:700;letter-spacing:.02em;
-    color:#fff;background:rgba(0,0,0,.72);padding:.14rem 0;font-variant-numeric:tabular-nums}
+  /* rating dial — white circle bottom-right, accent ring shows the fraction */
+  .dtile__badge{position:absolute;right:2px;bottom:-4px;width:22px;height:22px;border-radius:50%;
+    display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.3);
+    background:conic-gradient(var(--accent) calc(var(--r) * 1%), rgba(26,23,18,.16) 0)}
+  .dtile__badge::before{content:"";position:absolute;inset:2.5px;border-radius:50%;background:#fff}
+  .dtile__badgeval{position:relative;font-family:var(--mono);font-size:6.5px;font-weight:700;
+    color:var(--ink);font-variant-numeric:tabular-nums}
 </style>
 {% include 'partials/_film_modal_css.html' %}
 {% endblock %}
@@ -469,8 +473,8 @@
           <span class="dtile" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
             <span class="dtile__poster">
               {% if f.poster %}<img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy">{% else %}<span class="dtile__fallback">{{ f.title }}</span>{% endif %}
-              <span class="dtile__chip">{{ f.rating }}</span>
             </span>
+            <span class="dtile__badge" style="--r:{{ f.ring }}"><span class="dtile__badgeval">{{ f.rating_short }}</span></span>
           </span>
           {% endfor %}
         </div>
