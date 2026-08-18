@@ -1441,9 +1441,9 @@ def _film_modal_payload(f, rating, maps):
         "title": f.title,
         "poster": f.poster_url,
         "rating": rating_str,
-        # rating without the leading zero (".73"), and the % for the dial ring
+        # rating without the leading zero (".73"); ``seg`` = filled segments (of 10)
         "rating_short": rating_str[1:] if rating_str.startswith("0.") else rating_str,
-        "ring": round(float(rating) * 100),
+        "seg": round(float(rating) * 10),
         "desc": f.overview,
         "value": value,
         "points": fmt_points(value),
