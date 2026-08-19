@@ -1513,6 +1513,7 @@ def _home_log(profile, maps):
     as a table. Each row carries the shared film-modal payload + the logged date.
     Driven by UserFilm, so non-canon logs appear too."""
     rows = []
+    now = timezone.now()
     for uf in (
         UserFilm.objects.filter(user=profile)
         .exclude(film__orphaned_via_campaign=True)
@@ -1522,6 +1523,13 @@ def _home_log(profile, maps):
         row = _film_modal_payload(uf.film, uf.rating, maps)
         row["logged_dt"] = uf.created_at
         row["month"] = uf.created_at.strftime("%b %Y")  # for the table's month headers
+        days = (now - uf.created_at).days
+        if days <= 0:
+            row["days_ago"] = "Today"
+        elif days == 1:
+            row["days_ago"] = "1 day ago"
+        else:
+            row["days_ago"] = f"{days} days ago"
         rows.append(row)
     return rows
 
