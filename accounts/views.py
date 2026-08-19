@@ -1534,6 +1534,34 @@ def _home_log(profile, maps):
     return rows
 
 
+def _home_decades(profile):
+    """All Films → 'By Decade' bar viz: a COUNT of every film the user has seen
+    (canon and non-canon alike), bucketed by release decade from the 1910s to the
+    current decade. Unlike the profile's canon heatmap this has no denominator —
+    it's a raw tally, so the bars are scaled to the busiest decade."""
+    end = (timezone.now().year // 10) * 10
+    decades = list(range(1910, end + 10, 10))
+    counts = dict.fromkeys(decades, 0)
+    for year in (
+        UserFilm.objects.filter(user=profile)
+        .exclude(film__orphaned_via_campaign=True)
+        .exclude(film__release_date__isnull=True)
+        .values_list("film__release_date__year", flat=True)
+    ):
+        d = max(1910, (year // 10) * 10)  # clamp the rare pre-1910 film into the 1910s
+        if d in counts:
+            counts[d] += 1
+    peak = max(counts.values()) or 1
+    return [
+        {
+            "label": f"{d}s",
+            "count": counts[d],
+            "pct": round(100 * counts[d] / peak),
+        }
+        for d in decades
+    ]
+
+
 def _home_completions(profile, seen_ids, maps):
     """The Activity 'Collections Completed' view: every Collection the user has
     fully seen, newest completion first. Completion date = when they logged the
@@ -1705,6 +1733,7 @@ def home_page_mock(request):
             ],
             "taste": _home_taste(profile),
             "moments": _home_moments(profile),
+            "decades": _home_decades(profile),
             "watched_groups": _home_watched_groups(profile, maps),
             "log": _home_log(profile, maps),
             "completions": _home_completions(profile, seen_ids, maps),
