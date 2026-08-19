@@ -1649,6 +1649,12 @@ def home_page_mock(request):
         if b
     )
     maps = _canon_maps()
+    canon_seen_count = len(seen_ids & set(maps[0]))
+    films_this_year = (
+        UserFilm.objects.filter(user=profile, created_at__year=timezone.now().year)
+        .exclude(film__orphaned_via_campaign=True)
+        .count()
+    )
 
     return render(
         request,
@@ -1673,6 +1679,8 @@ def home_page_mock(request):
             ),
             "collections_completed": completed,
             "collection_count": stats["collection_count"],
+            "canon_seen_count": canon_seen_count,
+            "films_this_year": films_this_year,
             "rating_avg": (
                 f"{UserFilm.objects.filter(user=profile).exclude(film__orphaned_via_campaign=True).aggregate(a=Avg('rating'))['a']:.2f}"
                 if seen_ids
