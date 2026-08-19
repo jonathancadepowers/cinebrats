@@ -247,18 +247,18 @@
   /* All Films → By Decade: a raw-count column chart (no denominator) */
   .decbars{display:flex;align-items:flex-end;gap:.5rem;margin:.3rem 0 2.1rem}
   .decbar{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
-  .decbar__count{font-family:var(--mono);font-size:.68rem;font-weight:600;color:var(--ink);
-    margin-bottom:.35rem;font-variant-numeric:tabular-nums}
-  .decbar__count--zero{color:rgba(26,23,18,.28);font-weight:400}
-  .decbar__track{width:100%;height:120px;display:flex;align-items:flex-end;
+  .decbar__track{position:relative;width:100%;height:60px;display:flex;align-items:flex-end;
     background:rgba(26,23,18,.045);border-radius:3px}
   .decbar__fill{width:100%;background:var(--ink);border-radius:3px 3px 0 0;transition:height .3s ease}
+  .decbar__count{position:absolute;left:0;right:0;bottom:4px;text-align:center;pointer-events:none;
+    font-family:var(--mono);font-size:.66rem;font-weight:600;font-variant-numeric:tabular-nums;
+    color:#fff;mix-blend-mode:difference}
   .decbar__label{margin-top:.45rem;font-family:var(--mono);font-size:.58rem;letter-spacing:.02em;
     color:var(--ink-2);white-space:nowrap}
   @media (max-width:640px){
     .decbars{overflow-x:auto;gap:.4rem;padding-bottom:.3rem}
     .decbar{flex:0 0 40px}
-    .decbar__track{height:90px}
+    .decbar__track{height:45px}
   }
 
   /* --- Activity: top 3 rows as uniform "blocks", the rest as a table --- */
@@ -547,8 +547,7 @@
         <div class="decbars">
           {% for d in decades %}
           <div class="decbar" data-tip="{{ d.count }} film{{ d.count|pluralize }} from the {{ d.label }}">
-            <div class="decbar__count{% if not d.count %} decbar__count--zero{% endif %}">{{ d.count }}</div>
-            <div class="decbar__track"><div class="decbar__fill" style="height:{{ d.pct }}%"></div></div>
+            <div class="decbar__track"><div class="decbar__fill" style="height:{{ d.pct }}%"></div><div class="decbar__count">{{ d.count }}</div></div>
             <div class="decbar__label">{{ d.label }}</div>
           </div>
           {% endfor %}
