@@ -1521,6 +1521,7 @@ def _home_log(profile, maps):
     ):
         row = _film_modal_payload(uf.film, uf.rating, maps)
         row["logged_dt"] = uf.created_at
+        row["month"] = uf.created_at.strftime("%b %Y")  # for the table's month headers
         rows.append(row)
     return rows
 
