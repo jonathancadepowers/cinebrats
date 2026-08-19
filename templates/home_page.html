@@ -262,6 +262,7 @@
   .blk__rating--low{color:rgba(26,23,18,.3)}
   .blk__when{margin-top:.32rem;font-family:var(--mono);font-size:.56rem;font-weight:500;
     letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);white-space:nowrap}
+  .blk__rule{margin-top:.55rem;width:40px;height:1px;background:var(--faint)}
   .blk__film{flex:1;display:flex;flex-direction:column;min-width:0;padding-top:.72rem}
   .blk__title{font-family:var(--sans);font-size:.95rem;font-weight:700;color:var(--ink);line-height:1.15;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -504,7 +505,7 @@
         <div class="blkgrid">
           {% for f in log|slice:":9" %}
           <span class="blk" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
-            <span class="blk__ratewrap"><span class="blk__rating blk__rating--{{ f.rating_band }}">{{ f.rating }}</span><span class="blk__when">{{ f.days_ago }}</span></span>
+            <span class="blk__ratewrap"><span class="blk__rating blk__rating--{{ f.rating_band }}">{{ f.rating }}</span><span class="blk__when">{{ f.days_ago }}</span><span class="blk__rule" aria-hidden="true"></span></span>
             <span class="blk__film"><span class="blk__title">{{ f.title }}</span>{% if f.director or f.year %}<span class="blk__meta">{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }}</span>{% endif %}<span class="blk__points">+{{ f.points }} Points</span></span>
             {% if f.poster %}<span class="blk__poster"><img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy"></span>{% endif %}
           </span>
