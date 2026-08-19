@@ -1649,6 +1649,10 @@ def home_page_mock(request):
         if b
     )
     maps = _canon_maps()
+    # Whole-number score + max for the compact top-metric (decimals dropped so the
+    # "N of M" pair fits without overflow); commas kept. Elsewhere use fmt_points.
+    score_int = f"{round(score):,}"
+    max_score_int = f"{round(stats['max_score']):,}"
     canon_seen_count = len(seen_ids & set(maps[0]))
     films_this_year = (
         UserFilm.objects.filter(user=profile, created_at__year=timezone.now().year)
@@ -1669,6 +1673,8 @@ def home_page_mock(request):
             ),
             "score": fmt_points(score),
             "max_score": fmt_points(stats["max_score"]),
+            "score_int": score_int,
+            "max_score_int": max_score_int,
             "pct": score_pct,
             "films_count": len(seen_ids),
             "canon_film_count": stats["film_count"],
