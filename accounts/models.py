@@ -346,6 +346,11 @@ class UserFilm(models.Model):
     # among its films. Added after launch, so pre-existing rows backfill to the
     # migration time (historical dates are approximate; accurate going forward).
     created_at = models.DateTimeField(default=timezone.now, editable=False)
+    # "I've seen this, but not recently" — the user is logging a film from long
+    # before they kept records, so ``created_at`` is the moment they told us, not
+    # when they watched it. Such films are kept out of the chronological Activity
+    # diary and grouped separately instead.
+    backdated = models.BooleanField(default=False)
 
     class Meta:
         constraints = [

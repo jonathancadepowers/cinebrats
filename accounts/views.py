@@ -1508,11 +1508,15 @@ def _home_watched_groups(profile, maps, shown=50):
 
 
 def _home_log(profile, maps):
-    """The Activity log: every film the user has logged, newest first, as a flat
-    list. The template shows the first rows as uniform 'blocks' and the remainder
-    as a table. Each row carries the shared film-modal payload + the logged date.
-    Driven by UserFilm, so non-canon logs appear too."""
-    rows = []
+    """The Activity log, split into (dated, backdated).
+
+    ``dated`` is every film logged when the user actually watched it, newest
+    first — the template shows the first rows as uniform 'blocks' and the rest as
+    a month-grouped table. ``backdated`` films (seen long ago, logged later) carry
+    no meaningful watch date, so they're kept out of the chronology and rendered
+    in their own trailing section. Driven by UserFilm, so non-canon logs appear
+    too. Each row carries the shared film-modal payload + the logged date."""
+    dated, backdated = [], []
     now = timezone.now()
     for uf in (
         UserFilm.objects.filter(user=profile)
@@ -1522,6 +1526,9 @@ def _home_log(profile, maps):
     ):
         row = _film_modal_payload(uf.film, uf.rating, maps)
         row["logged_dt"] = uf.created_at
+        if uf.backdated:
+            backdated.append(row)
+            continue
         row["month"] = uf.created_at.strftime("%b %Y")  # for the table's month headers
         days = (now - uf.created_at).days
         if days <= 0:
@@ -1530,8 +1537,10 @@ def _home_log(profile, maps):
             row["days_ago"] = "1 day ago"
         else:
             row["days_ago"] = f"{days} days ago"
-        rows.append(row)
-    return rows
+        dated.append(row)
+    # Undated films read best alphabetically — there's no chronology to preserve.
+    backdated.sort(key=lambda r: r["title"].lower())
+    return dated, backdated
 
 
 def _home_decades(profile):
@@ -1552,14 +1561,21 @@ def _home_decades(profile):
         if d in counts:
             counts[d] += 1
     peak = max(counts.values()) or 1
-    return [
-        {
-            "label": f"{d}s",
-            "count": counts[d],
-            "pct": round(100 * counts[d] / peak),
-        }
-        for d in decades
-    ]
+    rows = []
+    for d in decades:
+        pct = round(100 * counts[d] / peak)
+        rows.append(
+            {
+                "label": f"{d}s",
+                "count": counts[d],
+                "pct": pct,
+                # The count is drawn at the bottom of the bar; it only sits fully on
+                # the dark fill once the bar covers roughly the bottom third of the
+                # track. Below that it must be dark ink on the light track instead.
+                "on_fill": pct >= 30,
+            }
+        )
+    return rows
 
 
 def _home_completions(profile, seen_ids, maps):
@@ -1673,6 +1689,7 @@ def home_page_mock(request):
         if b
     )
     maps = _canon_maps()
+    log_dated, log_backdated = _home_log(profile, maps)
     # Whole-number score + max for the compact top-metric (decimals dropped so the
     # "N of M" pair fits without overflow); commas kept. Elsewhere use fmt_points.
     score_int = f"{round(score):,}"
@@ -1731,7 +1748,8 @@ def home_page_mock(request):
             "moments": _home_moments(profile),
             "decades": _home_decades(profile),
             "watched_groups": _home_watched_groups(profile, maps),
-            "log": _home_log(profile, maps),
+            "log": log_dated,
+            "log_backdated": log_backdated,
             "completions": _home_completions(profile, seen_ids, maps),
             "top_ten": _home_top_ten(profile),
         },

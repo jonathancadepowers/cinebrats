@@ -214,9 +214,10 @@
   .hp-stub{font-family:var(--sans);font-size:.9rem;color:var(--ink-2);margin:1.2rem 0 0}
 
   /* --- All Films watched — resonance bands (copied from profile.html) --- */
-  .watchgroup{margin-top:1.7rem}
-  .watchgroup:first-of-type{margin-top:1.3rem}
-  .watchgroup__label{margin-bottom:.7rem;font-family:var(--mono);font-size:.64rem;
+  /* each band is its own block, separated by generous whitespace alone */
+  .watchgroup{margin-top:4.2rem}
+  .watchgroup:first-of-type{margin-top:2.4rem}
+  .watchgroup__label{margin-bottom:.95rem;font-family:var(--mono);font-size:.64rem;
     font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--ink)}
   .watchgroup__range{font-weight:400;font-size:.56rem;letter-spacing:.1em;color:var(--ink-2)}
   .allfilms{display:flex;flex-wrap:wrap;gap:1px;border:1px solid #3d3d3d;
@@ -240,20 +241,23 @@
   .allfilm__p{height:11px;width:auto;flex:0 0 auto;border-radius:1px;
     box-shadow:0 0 0 .5px rgba(0,0,0,.28)}
   .watch-more{display:block;width:100%;box-sizing:border-box;text-align:center;
-    margin-top:.6rem;font-family:var(--mono);font-size:.6rem;font-weight:600;
-    letter-spacing:.1em;text-transform:uppercase;color:var(--ink);background:none;
-    border:1px solid var(--faint);border-radius:5px;padding:.55rem .8rem;cursor:pointer;transition:.13s}
-  .watch-more:hover{background:rgba(26,23,18,.06);border-color:var(--ink-2)}
+    margin-top:0;font-family:var(--mono);font-size:.55rem;font-weight:500;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);background:none;
+    border:0;padding:.5rem .8rem;cursor:pointer;transition:color .13s}
+  .watch-more:hover,.watch-more:focus-visible{color:var(--ink)}
 
   /* All Films → By Decade: a raw-count column chart (no denominator) */
-  .decbars{display:flex;align-items:flex-end;gap:.5rem;margin:.3rem 0 2.1rem}
+  .decbars{display:flex;align-items:flex-end;gap:.5rem;margin:.3rem 0 .4rem}
   .decbar{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
   .decbar__track{position:relative;width:100%;height:60px;display:flex;align-items:flex-end;
     background:rgba(26,23,18,.045);border-radius:3px}
   .decbar__fill{width:100%;background:var(--ink);border-radius:3px 3px 0 0;transition:height .3s ease}
   .decbar__count{position:absolute;left:0;right:0;bottom:4px;text-align:center;pointer-events:none;
-    font-family:var(--mono);font-size:.66rem;font-weight:600;font-variant-numeric:tabular-nums;
-    color:#fff;text-shadow:0 0 2px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.85),0 1px 1px rgba(0,0,0,.7)}
+    font-family:var(--mono);font-size:.66rem;font-weight:600;font-variant-numeric:tabular-nums}
+  /* colour picked per bar: light on the dark fill; dark ink on the light track,
+     lifted clear of the short fill below it so the two never overlap */
+  .decbar__count--on{color:var(--panel)}
+  .decbar__count--off{color:var(--ink);bottom:22px}
   .decbar__label{margin-top:.45rem;font-family:var(--mono);font-size:.58rem;letter-spacing:.02em;
     color:var(--ink-2);white-space:nowrap}
   @media (max-width:640px){
@@ -266,6 +270,8 @@
   /* section header, same style as the All Films resonance-band labels */
   .hp-secthead{font-family:var(--mono);font-size:.64rem;font-weight:600;text-transform:uppercase;
     letter-spacing:.14em;color:var(--ink);margin:0 0 .7rem}
+  /* the trailing "seen long ago, no real date" group */
+  .hp-secthead--backdated{margin-top:2.6rem}
   .blkgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-top:.4rem}
   .blk{display:flex;align-items:flex-start;gap:.7rem;height:88px;box-sizing:border-box;overflow:hidden;
     cursor:pointer;outline:none;border:1px solid var(--hair);border-radius:8px;padding:0 0 0 .85rem;
@@ -548,7 +554,7 @@
         <div class="decbars">
           {% for d in decades %}
           <div class="decbar" data-tip="{{ d.count }} film{{ d.count|pluralize }} from the {{ d.label }}">
-            <div class="decbar__track"><div class="decbar__fill" style="height:{{ d.pct }}%"></div><div class="decbar__count">{{ d.count }}</div></div>
+            <div class="decbar__track"><div class="decbar__fill" style="height:{{ d.pct }}%"></div><div class="decbar__count{% if d.on_fill %} decbar__count--on{% else %} decbar__count--off{% endif %}">{{ d.count }}</div></div>
             <div class="decbar__label">{{ d.label }}</div>
           </div>
           {% endfor %}
@@ -578,6 +584,7 @@
         </div>
 
         <div class="act-view" data-view="films">
+        {% if log or log_backdated %}
         {% if log %}
         <div class="hp-secthead">Most Recent</div>
         <div class="blkgrid">
@@ -608,6 +615,21 @@
         </table>
         {% endif %}
         {% endwith %}
+        {% endif %}
+        {% if log_backdated %}
+        <div class="hp-secthead hp-secthead--backdated">A Long Time Ago, Before Records Were Kept</div>
+        <table class="log">
+          <tbody>
+            {% for f in log_backdated %}
+            <tr class="log__row" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
+              <td class="log__poster">{% if f.poster %}<img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy">{% endif %}</td>
+              <td class="log__film"><span class="log__title">{{ f.title }}</span><span class="log__meta">{% if f.director or f.year %}{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }} · {% endif %}+{{ f.points }} Points</span></td>
+              <td class="log__rate"><span class="log__rating log__rating--{{ f.rating_band }}">{{ f.rating }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% endif %}
         {% else %}
         <p class="hp-stub">No films logged yet.</p>
         {% endif %}
@@ -692,7 +714,7 @@
     btn.closest('.watchgroup')
       .querySelectorAll('.allfilm--extra')
       .forEach(function (el) { el.classList.toggle('hp-hidden', !expanded); });
-    btn.textContent = expanded ? 'Collapse section' : btn.getAttribute('data-show-label');
+    btn.textContent = expanded ? 'Collapse' : btn.getAttribute('data-show-label');
   });
 
   // Activity view toggle (Films Watched | Collections Completed) — delegated so

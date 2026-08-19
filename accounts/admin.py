@@ -77,8 +77,9 @@ class CustomUserAdmin(UserAdmin):
 
 @admin.register(UserFilm)
 class UserFilmAdmin(admin.ModelAdmin):
-    list_display = ("user", "film", "rating")
-    list_filter = ("rating",)
+    list_display = ("user", "film", "rating", "backdated")
+    list_filter = ("rating", "backdated")
+    list_editable = ("backdated",)
     search_fields = ("user__email", "film__title")
     autocomplete_fields = ("user", "film")
 
