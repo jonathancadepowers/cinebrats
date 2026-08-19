@@ -311,6 +311,12 @@
   .log--coll .c-meta{width:300px}
   .log--coll .c-rate{width:70px}
   .log__row--coll{cursor:pointer}
+  /* top-align so the tall poster rows don't push their text to the vertical
+     centre — otherwise the first row reads as a big gap under the month header */
+  .log--coll td{vertical-align:top}
+  .log--coll .log__row td{padding-top:.9rem}
+  .log--coll .log__month td{padding-top:1.1rem}
+  .log--coll .log__month + .log__row td{padding-top:.25rem}
   .log__cmeta{white-space:nowrap;padding-right:1.1rem}
   .log__cmeta .log__title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .log__cmeta .log__meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
