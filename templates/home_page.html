@@ -244,27 +244,24 @@
     border:1px solid var(--faint);border-radius:5px;padding:.45rem .8rem;cursor:pointer;transition:.13s}
   .watch-more:hover{background:rgba(26,23,18,.06);border-color:var(--ink-2)}
 
-  /* --- Activity: reverse-chron log table — big color-coded rating on the left --- */
-  .log{width:100%;border-collapse:collapse;margin-top:.4rem}
-  .log__row{border-bottom:1px solid var(--hair);cursor:pointer;outline:none;transition:background .12s}
-  .log__row:last-child{border-bottom:0}
-  .log__row:hover,.log__row:focus-visible{background:rgba(26,23,18,.035)}
-  .log td{padding:.95rem .4rem;vertical-align:middle}
-  .log__rating{width:1%;white-space:nowrap;padding-right:1.3rem;font-family:var(--mono);
-    font-size:1.7rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
-  .log__rating--high{color:var(--accent)}
-  .log__rating--low{color:rgba(26,23,18,.3)}
-  .log__film{width:100%}
-  .log__title{display:block;font-family:var(--sans);font-size:1.05rem;font-weight:700;
-    color:var(--ink);line-height:1.15}
-  .log__meta{display:block;margin-top:.18rem;font-family:var(--mono);font-size:.72rem;
-    letter-spacing:.02em;color:var(--ink-2)}
-  .log__date{width:1%;white-space:nowrap;text-align:right;font-family:var(--mono);font-size:.72rem;
-    letter-spacing:.03em;color:var(--ink-2);font-variant-numeric:tabular-nums}
-  @media (max-width:640px){
-    .log td{padding:.75rem .3rem}
-    .log__rating{font-size:1.4rem;padding-right:.9rem}
-  }
+  /* --- Activity: film "blocks", grouped by month, newest first (left) --- */
+  .blkmonth{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-2);margin:1.5rem 0 .7rem}
+  .blkmonth:first-of-type{margin-top:.4rem}
+  .blkrow{display:flex;flex-wrap:wrap;gap:.6rem}
+  .blk{display:inline-flex;align-items:center;gap:.7rem;cursor:pointer;outline:none;
+    border:1px solid var(--hair);border-radius:8px;padding:.55rem .85rem .55rem .7rem;
+    transition:border-color .12s,transform .12s}
+  .blk:nth-child(odd){background:rgba(26,23,18,.022)}
+  .blk:nth-child(even){background:rgba(26,23,18,.05)}
+  .blk:hover,.blk:focus-visible{border-color:var(--faint);transform:translateY(-1px)}
+  .blk__rating{font-family:var(--mono);font-size:1.5rem;font-weight:700;letter-spacing:-.02em;
+    color:var(--ink);font-variant-numeric:tabular-nums}
+  .blk__rating--high{color:var(--accent)}
+  .blk__rating--low{color:rgba(26,23,18,.3)}
+  .blk__film{display:flex;flex-direction:column;min-width:0}
+  .blk__title{font-family:var(--sans);font-size:.95rem;font-weight:700;color:var(--ink);line-height:1.15}
+  .blk__meta{margin-top:.12rem;font-family:var(--mono);font-size:.66rem;letter-spacing:.02em;color:var(--ink-2)}
 </style>
 {% include 'partials/_film_modal_css.html' %}
 {% endblock %}
@@ -465,21 +462,19 @@
   <div class="hp-panel" data-panel="activity" hidden>
     <section class="favs" id="live-activity">
       <div class="favbox">
-        {% if log %}
-        <table class="log">
-          <tbody>
-            {% for f in log %}
-            <tr class="log__row" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
-              <td class="log__rating log__rating--{{ f.rating_band }}">{{ f.rating }}</td>
-              <td class="log__film"><span class="log__title">{{ f.title }}</span>{% if f.director or f.year %}<span class="log__meta">{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }}</span>{% endif %}</td>
-              <td class="log__date">{{ f.logged_dt|date:"M j" }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        {% else %}
+        {% for mth in log %}
+        <div class="blkmonth">{{ mth.label }}</div>
+        <div class="blkrow">
+          {% for f in mth.films %}
+          <span class="blk" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
+            <span class="blk__rating blk__rating--{{ f.rating_band }}">{{ f.rating }}</span>
+            <span class="blk__film"><span class="blk__title">{{ f.title }}</span>{% if f.director or f.year %}<span class="blk__meta">{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }}</span>{% endif %}</span>
+          </span>
+          {% endfor %}
+        </div>
+        {% empty %}
         <p class="hp-stub">No films logged yet.</p>
-        {% endif %}
+        {% endfor %}
       </div>
     </section>
   </div>

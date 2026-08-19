@@ -1508,20 +1508,24 @@ def _home_watched_groups(profile, maps, shown=50):
 
 
 def _home_log(profile, maps):
-    """The Activity log: every film the user has logged, newest first, as flat rows
-    for an elegant table. Each row carries the shared film-modal payload plus the
-    logged datetime. Driven by UserFilm, so non-canon logs appear too."""
-    rows = []
+    """The Activity log: films the user has logged, newest first, as 'blocks'
+    grouped by the month they were logged (newest month first; newest film first
+    within a month, so the leftmost block is the most recent). Each block carries
+    the shared film-modal payload. Driven by UserFilm, so non-canon logs appear."""
+    months, cur_key, cur = [], None, None
     for uf in (
         UserFilm.objects.filter(user=profile)
         .exclude(film__orphaned_via_campaign=True)
         .select_related("film")
         .order_by("-created_at")
     ):
-        row = _film_modal_payload(uf.film, uf.rating, maps)
-        row["logged_dt"] = uf.created_at
-        rows.append(row)
-    return rows
+        key = (uf.created_at.year, uf.created_at.month)
+        if key != cur_key:
+            cur_key = key
+            cur = {"label": uf.created_at.strftime("%b %Y"), "films": []}
+            months.append(cur)
+        cur["films"].append(_film_modal_payload(uf.film, uf.rating, maps))
+    return months
 
 
 def home_page_mock(request):
