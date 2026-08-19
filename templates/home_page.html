@@ -272,33 +272,36 @@
     letter-spacing:.03em;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .blk__poster{flex:0 0 auto;align-self:stretch;aspect-ratio:2/3;overflow:hidden}
   .blk__poster img{width:100%;height:100%;object-fit:cover;display:block}
-  /* the remainder: reverse-chron table, grouped by month (big rating left, film, poster right) */
+  /* the remainder: reverse-chron table, grouped by month (poster left, film, rating right) */
   .log{width:100%;border-collapse:collapse;margin-top:1.1rem}
-  .log__month td{padding:1.5rem .4rem .5rem;font-family:var(--mono);font-size:.64rem;font-weight:600;
+  .log__month td{padding:1.5rem .4rem .1rem;font-family:var(--mono);font-size:.64rem;font-weight:600;
     text-transform:uppercase;letter-spacing:.14em;color:var(--ink);border-bottom:0}
   .log__row{border-bottom:1px solid var(--hair);cursor:pointer;outline:none;transition:background .12s}
   .log__row:last-child{border-bottom:0}
   .log__row:hover,.log__row:focus-visible{background:rgba(26,23,18,.035)}
-  .log td{padding:.95rem .4rem;vertical-align:middle}
-  .log__rating{width:1%;white-space:nowrap;padding-right:1.3rem;font-family:var(--mono);
-    font-size:1.7rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
-  .log__rating--high{color:var(--accent)}
-  .log__rating--low{color:rgba(26,23,18,.3)}
-  .log__film{width:100%}
+  .log td{padding:.85rem .4rem;vertical-align:middle}
+  .log__poster{width:1%;padding-right:4px}
+  .log__poster img{width:38px;aspect-ratio:2/3;object-fit:cover;border-radius:3px;display:block;
+    box-shadow:0 0 0 .5px rgba(0,0,0,.22)}
+  .log__film{width:100%;padding-left:0}
   .log__title{display:block;font-family:var(--sans);font-size:1.05rem;font-weight:700;
     color:var(--ink);line-height:1.15}
   .log__meta{display:block;margin-top:.18rem;font-family:var(--mono);font-size:.72rem;
     letter-spacing:.02em;color:var(--ink-2)}
-  .log__poster{width:1%;text-align:right}
-  .log__poster img{width:38px;aspect-ratio:2/3;object-fit:cover;border-radius:3px;display:block;
-    margin-left:auto;box-shadow:0 0 0 .5px rgba(0,0,0,.22)}
+  .log__rate{width:1%;white-space:nowrap;text-align:right}
+  .log__rating{display:block;font-family:var(--mono);font-size:1.7rem;font-weight:700;line-height:1;
+    letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .log__rating--high{color:var(--accent)}
+  .log__rating--low{color:rgba(26,23,18,.3)}
+  .log__when{display:block;margin-top:.3rem;font-family:var(--mono);font-size:.58rem;font-weight:500;
+    letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
   @media (max-width:700px){
     .blkgrid{grid-template-columns:repeat(2,1fr)}
   }
   @media (max-width:460px){
     .blkgrid{grid-template-columns:1fr}
     .log td{padding:.75rem .3rem}
-    .log__rating{font-size:1.4rem;padding-right:.9rem}
+    .log__rating{font-size:1.4rem}
   }
 </style>
 {% include 'partials/_film_modal_css.html' %}
@@ -520,9 +523,9 @@
             <tr class="log__month"><td colspan="3">{{ grp.grouper }}</td></tr>
             {% for f in grp.list %}
             <tr class="log__row" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
-              <td class="log__rating log__rating--{{ f.rating_band }}">{{ f.rating }}</td>
-              <td class="log__film"><span class="log__title">{{ f.title }}</span>{% if f.director or f.year %}<span class="log__meta">{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }}</span>{% endif %}</td>
               <td class="log__poster">{% if f.poster %}<img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy">{% endif %}</td>
+              <td class="log__film"><span class="log__title">{{ f.title }}</span><span class="log__meta">{% if f.director or f.year %}{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }} · {% endif %}+{{ f.points }} Points</span></td>
+              <td class="log__rate"><span class="log__rating log__rating--{{ f.rating_band }}">{{ f.rating }}</span><span class="log__when">{{ f.logged_dt|date:"M j" }}</span></td>
             </tr>
             {% endfor %}
             {% endfor %}
