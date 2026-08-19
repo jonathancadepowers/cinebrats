@@ -390,11 +390,11 @@
         {# Row 1 — total films · films this year · average rating #}
         <div class="metric">
           <div class="metric__num"><span class="metric__v" data-tip="Every film I've logged." tabindex="0">{{ films_count }}</span></div>
-          <div class="metric__label">Total Films</div>
+          <div class="metric__label">Total Films Seen</div>
         </div>
         <div class="metric">
           <div class="metric__num"><span class="metric__v" data-tip="Films I've logged so far this year." tabindex="0">{{ films_this_year }}</span></div>
-          <div class="metric__label">Films this Year</div>
+          <div class="metric__label">Seen this Year</div>
         </div>
         <div class="metric">
           <div class="metric__num">{% if rating_avg %}<span class="metric__v" data-tip="My average resonance rating across the films I've logged." tabindex="0">{{ rating_avg }}</span><span class="metric__of">of 1.00</span>{% else %}<span class="metric__v" data-tip="My average resonance rating across the films I've logged." tabindex="0">—</span>{% endif %}</div>
@@ -403,7 +403,7 @@
         {# Row 2 — total canon films · collections completed · cinephilia score #}
         <div class="metric">
           <div class="metric__num"><span class="metric__v" data-tip="Canon films I've seen, out of the whole canon." tabindex="0">{{ canon_seen_count }}</span><span class="metric__of">of {{ canon_film_count }}</span></div>
-          <div class="metric__label">Total Canon Films</div>
+          <div class="metric__label">Canon Films Seen</div>
         </div>
         <div class="metric">
           <div class="metric__num"><span class="metric__v" data-tip="Collections where I've seen every film." tabindex="0">{{ collections_completed }}</span><span class="metric__of">of {{ collection_count }}</span></div>
