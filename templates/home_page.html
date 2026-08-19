@@ -305,23 +305,31 @@
   .act-toggle__btn + .act-toggle__btn{border-left:1px solid var(--faint)}
   .act-toggle__btn.is-on{background:var(--ink);color:var(--panel)}
   .act-toggle__btn:not(.is-on):hover{color:var(--ink)}
-  /* collection block/row: same shell, mini poster mosaic instead of one poster */
-  .blk--coll{text-decoration:none;color:inherit}
-  .blk__mosaic{flex:0 0 auto;align-self:stretch;aspect-ratio:2/3;overflow:hidden;display:grid;
-    grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:1px;background:var(--hair)}
-  .blk__mosaic img{width:100%;height:100%;object-fit:cover;display:block}
+  /* Collections Completed table: identity left · wide poster filmstrip · size+date right */
+  .log--coll{table-layout:fixed}
   .log__row--coll{cursor:pointer}
-  .log__mosaic{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:1px;width:40px;
-    aspect-ratio:1;border-radius:3px;overflow:hidden;background:var(--hair);
-    box-shadow:0 0 0 .5px rgba(0,0,0,.22)}
-  .log__mosaic img{width:100%;height:100%;object-fit:cover;display:block}
+  .log--coll .log__cmeta{width:240px;white-space:nowrap;padding-right:1.1rem}
+  .log__cmeta .log__title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .log__cmeta .log__meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .log--coll .log__rate{width:64px}
+  .log__strip{overflow:hidden}
+  .cstrip{display:flex;gap:2px;overflow:hidden;
+    -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);
+    mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .cstrip img{height:52px;width:auto;flex:0 0 auto;border-radius:2px;display:block;
+    box-shadow:0 0 0 .5px rgba(0,0,0,.2)}
   @media (max-width:700px){
     .blkgrid{grid-template-columns:repeat(2,1fr)}
+    .log--coll .log__cmeta{width:150px}
+    .cstrip img{height:44px}
   }
   @media (max-width:460px){
     .blkgrid{grid-template-columns:1fr}
     .log td{padding:.75rem .3rem}
     .log__rating{font-size:1.4rem}
+    .log--coll .log__cmeta{width:120px}
+    .log--coll .log__rate{width:52px}
+    .cstrip img{height:38px}
   }
 </style>
 {% include 'partials/_film_modal_css.html' %}
@@ -568,35 +576,21 @@
 
         <div class="act-view" data-view="collections" hidden>
         {% if completions %}
-        <div class="hp-secthead">Most Recent</div>
-        <div class="blkgrid">
-          {% for c in completions|slice:":9" %}
-          <a class="blk blk--coll" href="/canon#{{ c.slug }}">
-            <span class="blk__ratewrap"><span class="blk__rating">{{ c.size }}</span><span class="blk__when">Films</span><span class="blk__rule" aria-hidden="true"></span></span>
-            <span class="blk__film"><span class="blk__title">{{ c.title }}</span><span class="blk__meta">{{ c.lens }} · {{ c.done_dt|date:"M j" }}</span><span class="blk__points">+{{ c.points }} Points</span></span>
-            {% if c.posters %}<span class="blk__mosaic" aria-hidden="true">{% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}</span>{% endif %}
-          </a>
-          {% endfor %}
-        </div>
-        {% with crest=completions|slice:"9:" %}
-        {% if crest %}
-        <table class="log">
+        <table class="log log--coll">
           <tbody>
-            {% regroup crest by month as cmonth_groups %}
+            {% regroup completions by month as cmonth_groups %}
             {% for grp in cmonth_groups %}
             <tr class="log__month"><td colspan="3">{{ grp.grouper }}</td></tr>
             {% for c in grp.list %}
             <tr class="log__row log__row--coll" data-href="/canon#{{ c.slug }}" role="link" tabindex="0">
-              <td class="log__poster">{% if c.posters %}<span class="log__mosaic" aria-hidden="true">{% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}</span>{% endif %}</td>
-              <td class="log__film"><span class="log__title">{{ c.title }}</span><span class="log__meta">{{ c.lens }} · +{{ c.points }} Points</span></td>
+              <td class="log__cmeta"><span class="log__title">{{ c.title }}</span><span class="log__meta">{{ c.lens }} · {{ c.size }} films · +{{ c.points }} Points</span></td>
+              <td class="log__strip">{% if c.posters %}<span class="cstrip" aria-hidden="true">{% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}</span>{% endif %}</td>
               <td class="log__rate"><span class="log__rating">{{ c.size }}</span><span class="log__when">{{ c.done_dt|date:"M j" }}</span></td>
             </tr>
             {% endfor %}
             {% endfor %}
           </tbody>
         </table>
-        {% endif %}
-        {% endwith %}
         {% else %}
         <p class="hp-stub">No collections completed yet.</p>
         {% endif %}

@@ -1579,7 +1579,9 @@ def _home_completions(profile, seen_ids):
         if not logs:
             continue
         done_dt = logs[0].created_at
-        posters = [uf.film.poster_url for uf in logs if uf.film.poster_url][:4]
+        # As many member posters as we can show in the wide filmstrip (CSS clips
+        # to fit); capped so a huge List (e.g. the spine) can't balloon a row.
+        posters = [uf.film.poster_url for uf in logs if uf.film.poster_url][:60]
         bonus = _completion_weight(
             w, idx["coll_lens"].get(cid, ""), idx["coll_spine"].get(cid, False)
         ) * sqrt(len(member_ids))
