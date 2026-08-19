@@ -204,7 +204,6 @@
       <nav class="topnav">
         {% block topnav %}
           {# Logger is the public front door now — shown to everyone. #}
-          <a href="/home-preview/" data-umami-event="nav-home"{% if request.path == '/home-preview/' %} class="nav-active"{% endif %}>Home</a>
           <a href="/logger/" data-umami-event="nav-logger"{% if request.path == '/logger/' or request.path == '/' %} class="nav-active"{% endif %}>Logger</a>
           <a href="/canon/" id="nav-canon" data-umami-event="nav-canon"{% if request.path == '/canon/' %} class="nav-active"{% endif %}>Canon</a>
           <a href="/guide/" data-umami-event="nav-guide"{% if request.path == '/guide/' %} class="nav-active"{% endif %}>Guide</a>
