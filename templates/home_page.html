@@ -274,8 +274,9 @@
   .blk__poster img{width:100%;height:100%;object-fit:cover;display:block}
   /* the remainder: reverse-chron table, grouped by month (poster left, film, rating right) */
   .log{width:100%;border-collapse:collapse;margin-top:1.1rem}
-  .log__month td{padding:1.5rem .4rem .1rem;font-family:var(--mono);font-size:.64rem;font-weight:600;
+  .log__month td{padding:1.5rem .4rem 0;font-family:var(--mono);font-size:.64rem;font-weight:600;
     text-transform:uppercase;letter-spacing:.14em;color:var(--ink);border-bottom:0}
+  .log__month + .log__row td{padding-top:.25rem}
   .log__row{border-bottom:1px solid var(--hair);cursor:pointer;outline:none;transition:background .12s}
   .log__row:last-child{border-bottom:0}
   .log__row:hover,.log__row:focus-visible{background:rgba(26,23,18,.035)}
@@ -305,31 +306,34 @@
   .act-toggle__btn + .act-toggle__btn{border-left:1px solid var(--faint)}
   .act-toggle__btn.is-on{background:var(--ink);color:var(--panel)}
   .act-toggle__btn:not(.is-on):hover{color:var(--ink)}
-  /* Collections Completed table: identity left · wide poster filmstrip · size+date right */
+  /* Collections Completed table: identity left · wide poster filmstrip · avg+date right */
   .log--coll{table-layout:fixed}
+  .log--coll .c-meta{width:300px}
+  .log--coll .c-rate{width:70px}
   .log__row--coll{cursor:pointer}
-  .log--coll .log__cmeta{width:240px;white-space:nowrap;padding-right:1.1rem}
+  .log__cmeta{white-space:nowrap;padding-right:1.1rem}
   .log__cmeta .log__title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .log__cmeta .log__meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .log--coll .log__rate{width:64px}
   .log__strip{overflow:hidden}
   .cstrip{display:flex;gap:2px;overflow:hidden;
-    -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);
-    mask-image:linear-gradient(90deg,#000 88%,transparent)}
-  .cstrip img{height:52px;width:auto;flex:0 0 auto;border-radius:2px;display:block;
-    box-shadow:0 0 0 .5px rgba(0,0,0,.2)}
+    -webkit-mask-image:linear-gradient(90deg,#000 94%,transparent);
+    mask-image:linear-gradient(90deg,#000 94%,transparent)}
+  .cstrip__p{flex:0 0 auto;cursor:pointer;display:block}
+  .cstrip__p img{height:52px;width:auto;border-radius:2px;display:block;
+    box-shadow:0 0 0 .5px rgba(0,0,0,.2);transition:transform .1s}
+  .cstrip__p:hover img,.cstrip__p:focus-visible img{transform:translateY(-2px)}
   @media (max-width:700px){
     .blkgrid{grid-template-columns:repeat(2,1fr)}
-    .log--coll .log__cmeta{width:150px}
-    .cstrip img{height:44px}
+    .log--coll .c-meta{width:160px}
+    .cstrip__p img{height:44px}
   }
   @media (max-width:460px){
     .blkgrid{grid-template-columns:1fr}
     .log td{padding:.75rem .3rem}
     .log__rating{font-size:1.4rem}
-    .log--coll .log__cmeta{width:120px}
-    .log--coll .log__rate{width:52px}
-    .cstrip img{height:38px}
+    .log--coll .c-meta{width:120px}
+    .log--coll .c-rate{width:54px}
+    .cstrip__p img{height:38px}
   }
 </style>
 {% include 'partials/_film_modal_css.html' %}
@@ -577,6 +581,7 @@
         <div class="act-view" data-view="collections" hidden>
         {% if completions %}
         <table class="log log--coll">
+          <colgroup><col class="c-meta"><col class="c-strip"><col class="c-rate"></colgroup>
           <tbody>
             {% regroup completions by month as cmonth_groups %}
             {% for grp in cmonth_groups %}
@@ -584,8 +589,8 @@
             {% for c in grp.list %}
             <tr class="log__row log__row--coll" data-href="/canon#{{ c.slug }}" role="link" tabindex="0">
               <td class="log__cmeta"><span class="log__title">{{ c.title }}</span><span class="log__meta">{{ c.lens }} · {{ c.size }} films · +{{ c.points }} Points</span></td>
-              <td class="log__strip">{% if c.posters %}<span class="cstrip" aria-hidden="true">{% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}</span>{% endif %}</td>
-              <td class="log__rate"><span class="log__rating">{{ c.size }}</span><span class="log__when">{{ c.done_dt|date:"M j" }}</span></td>
+              <td class="log__strip"><span class="cstrip">{% for p in c.strip %}<span class="cstrip__p" data-film role="button" tabindex="0" data-tip="{{ p.title }} — rated {{ p.rating }}" data-film-id="{{ p.film_id }}" data-seen="1" data-rating="{{ p.rating }}" data-title="{{ p.title }}" data-alt="{{ p.alt }}" data-dir="{{ p.director }}" data-country="{{ p.country }}" data-year="{{ p.year }}" data-cent="{{ p.centrality }}" data-desc="{{ p.desc }}" data-points="{{ p.points }}" data-poster="{{ p.poster }}" data-tmdb="{{ p.tmdb_url }}" data-reviews="{{ p.reviews_url }}" data-trailer="{{ p.trailer_url }}" data-analysis="{{ p.analysis_url }}" data-watch="{{ p.watch_url }}" data-collections="{{ p.collections_json }}"><img src="{{ p.poster }}" alt="{{ p.title }}" loading="lazy"></span>{% endfor %}</span></td>
+              <td class="log__rate"><span class="log__rating log__rating--{{ c.avg_band }}">{{ c.avg }}</span><span class="log__when">{{ c.done_dt|date:"M j" }}</span></td>
             </tr>
             {% endfor %}
             {% endfor %}
@@ -671,8 +676,10 @@
     });
   });
 
-  // Completed-collection table row → its collection on /canon (blocks are <a>s).
+  // Completed-collection table row → its collection on /canon, EXCEPT when a
+  // poster inside it was clicked (that opens the shared film modal instead).
   document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('[data-film]')) return;
     var row = e.target.closest && e.target.closest('.log__row--coll');
     if (row && row.getAttribute('data-href')) window.location.href = row.getAttribute('data-href');
   });

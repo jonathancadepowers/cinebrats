@@ -1534,15 +1534,14 @@ def _home_log(profile, maps):
     return rows
 
 
-def _home_completions(profile, seen_ids):
+def _home_completions(profile, seen_ids, maps):
     """The Activity 'Collections Completed' view: every Collection the user has
     fully seen, newest completion first. Completion date = when they logged the
-    last (most recent) of its member films. Each row carries the completion bonus
-    points, the collection's lens/size, a small member-poster mosaic, and a link
-    to the collection on /canon. Mirrors _home_log's block-then-table shape."""
-    from math import sqrt
-
-    from scoring.scoring import _completion_weight, get_canon_index
+    last (most recent) of its member films. Each row carries the collection's
+    total worth (film values + completion bonus), the user's average rating across
+    its films, a wide member-poster filmstrip (each poster a film-modal trigger),
+    and a link to the collection on /canon."""
+    from scoring.scoring import collection_worth, get_canon_index
 
     idx = get_canon_index()
     completed_cids = [
@@ -1562,7 +1561,6 @@ def _home_completions(profile, seen_ids):
         c.id: c
         for c in Collection.objects.filter(id__in=completed_cids).select_related("lens")
     }
-    w = idx["weights"]
     now = timezone.now()
     rows = []
     for cid in completed_cids:
@@ -1579,12 +1577,12 @@ def _home_completions(profile, seen_ids):
         if not logs:
             continue
         done_dt = logs[0].created_at
-        # As many member posters as we can show in the wide filmstrip (CSS clips
-        # to fit); capped so a huge List (e.g. the spine) can't balloon a row.
-        posters = [uf.film.poster_url for uf in logs if uf.film.poster_url][:60]
-        bonus = _completion_weight(
-            w, idx["coll_lens"].get(cid, ""), idx["coll_spine"].get(cid, False)
-        ) * sqrt(len(member_ids))
+        # Each poster is a full film-modal trigger; capped so a huge List (e.g.
+        # the spine) can't balloon a row — the strip clips to fit anyway.
+        strip = [_film_modal_payload(uf.film, uf.rating, maps) for uf in logs[:30]]
+        ratings = [float(uf.rating) for uf in logs]
+        avg = sum(ratings) / len(ratings)
+        worth = collection_worth(idx, cid)
         days = (now - done_dt).days
         if days <= 0:
             days_ago = "Today"
@@ -1598,8 +1596,10 @@ def _home_completions(profile, seen_ids):
                 "slug": c.slug,
                 "lens": c.lens.name if c.lens else "",
                 "size": len(member_ids),
-                "points": fmt_points(bonus),
-                "posters": posters,
+                "points": fmt_points(worth),
+                "avg": f"{avg:.2f}",
+                "avg_band": ("high" if avg >= 0.75 else "low" if avg < 0.25 else "mid"),
+                "strip": strip,
                 "done_dt": done_dt,
                 "days_ago": days_ago,
                 "month": done_dt.strftime("%b %Y"),
@@ -1693,7 +1693,7 @@ def home_page_mock(request):
             "moments": _home_moments(profile),
             "watched_groups": _home_watched_groups(profile, maps),
             "log": _home_log(profile, maps),
-            "completions": _home_completions(profile, seen_ids),
+            "completions": _home_completions(profile, seen_ids, maps),
             "top_ten": _home_top_ten(profile),
         },
     )
