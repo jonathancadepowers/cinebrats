@@ -1534,6 +1534,79 @@ def _home_log(profile, maps):
     return rows
 
 
+def _home_completions(profile, seen_ids):
+    """The Activity 'Collections Completed' view: every Collection the user has
+    fully seen, newest completion first. Completion date = when they logged the
+    last (most recent) of its member films. Each row carries the completion bonus
+    points, the collection's lens/size, a small member-poster mosaic, and a link
+    to the collection on /canon. Mirrors _home_log's block-then-table shape."""
+    from math import sqrt
+
+    from scoring.scoring import _completion_weight, get_canon_index
+
+    idx = get_canon_index()
+    completed_cids = [
+        cid
+        for cid, size in idx["coll_size"].items()
+        if size and idx["coll_films"][cid] <= seen_ids
+    ]
+    if not completed_cids:
+        return []
+
+    # One pass over the user's logs → {film_id: UserFilm} (for date + poster).
+    user_logs = {
+        uf.film_id: uf
+        for uf in UserFilm.objects.filter(user=profile).select_related("film")
+    }
+    metas = {
+        c.id: c
+        for c in Collection.objects.filter(id__in=completed_cids).select_related("lens")
+    }
+    w = idx["weights"]
+    now = timezone.now()
+    rows = []
+    for cid in completed_cids:
+        c = metas.get(cid)
+        if c is None:
+            continue
+        member_ids = idx["coll_films"][cid]
+        # Member films newest-logged first (all are seen → all in user_logs).
+        logs = sorted(
+            (user_logs[fid] for fid in member_ids if fid in user_logs),
+            key=lambda uf: uf.created_at,
+            reverse=True,
+        )
+        if not logs:
+            continue
+        done_dt = logs[0].created_at
+        posters = [uf.film.poster_url for uf in logs if uf.film.poster_url][:4]
+        bonus = _completion_weight(
+            w, idx["coll_lens"].get(cid, ""), idx["coll_spine"].get(cid, False)
+        ) * sqrt(len(member_ids))
+        days = (now - done_dt).days
+        if days <= 0:
+            days_ago = "Today"
+        elif days == 1:
+            days_ago = "1 day ago"
+        else:
+            days_ago = f"{days} days ago"
+        rows.append(
+            {
+                "title": c.name,
+                "slug": c.slug,
+                "lens": c.lens.name if c.lens else "",
+                "size": len(member_ids),
+                "points": fmt_points(bonus),
+                "posters": posters,
+                "done_dt": done_dt,
+                "days_ago": days_ago,
+                "month": done_dt.strftime("%b %Y"),
+            }
+        )
+    rows.sort(key=lambda r: r["done_dt"], reverse=True)
+    return rows
+
+
 def home_page_mock(request):
     User = get_user_model()
     if request.user.is_authenticated:
@@ -1618,6 +1691,7 @@ def home_page_mock(request):
             "moments": _home_moments(profile),
             "watched_groups": _home_watched_groups(profile, maps),
             "log": _home_log(profile, maps),
+            "completions": _home_completions(profile, seen_ids),
             "top_ten": _home_top_ten(profile),
         },
     )
