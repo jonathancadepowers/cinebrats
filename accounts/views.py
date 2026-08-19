@@ -1638,13 +1638,9 @@ def _home_completions(profile, seen_ids, maps):
 
 
 def home_page_mock(request):
-    User = get_user_model()
-    if request.user.is_authenticated:
-        profile = request.user
-    else:
-        profile = User.objects.filter(profile_slug="bigblackrobot").first()
-    if profile is None:
-        raise Http404()
+    # Login-required (enforced by the default-deny middleware — not in
+    # PUBLIC_URL_NAMES), so the page always renders the signed-in user's own data.
+    profile = request.user
 
     score, score_pct = user_score(profile)
     stats = catalog_stats()
