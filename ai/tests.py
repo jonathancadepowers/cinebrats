@@ -236,3 +236,102 @@ class TestActiveBuildsGate:
             kind=Orchestration.Kind.CONNECTIVITY_TEST,
         )
         assert CLEAR in _run()  # non-build kinds are irrelevant to the gate
+
+
+@pytest.mark.django_db
+class TestFilmResolution:
+    """Regression cover for the mis-resolution class of bug: TMDB's first search
+    hit is not a reliable match for short/generic titles. Real cases that shipped
+    the wrong film into the canon: "Salesman" → "Star Spangled Salesman",
+    "The Class" → "Front of the Class", "Dreams" → "Field of Dreams"."""
+
+    def _hit(self, tmdb_id, title, date, popularity=10.0, original=None):
+        return {
+            "id": tmdb_id,
+            "title": title,
+            "original_title": original or title,
+            "release_date": date,
+            "popularity": popularity,
+        }
+
+    def test_exact_title_beats_a_more_popular_superstring(self):
+        # The bug: the wrong film outranked the right one on TMDB relevance.
+        wrong = self._hit(847603, "Star Spangled Salesman", "1968-02-09", 40.0)
+        right = self._hit(27375, "Salesman", "1969-04-17", 5.0)
+        assert pipeline._score_hit(right, "Salesman", 1969) > pipeline._score_hit(
+            wrong, "Salesman", 1969
+        )
+
+    def test_exact_title_beats_a_leading_word_variant(self):
+        wrong = self._hit(63193, "Front of the Class", "2008-12-07", 30.0)
+        right = self._hit(24188, "The Class", "2008-09-24", 12.0)
+        assert pipeline._score_hit(right, "The Class", 2008) > pipeline._score_hit(
+            wrong, "The Class", 2008
+        )
+
+    def test_far_off_year_loses_to_the_asked_for_year(self):
+        # "The Sorrow and the Pity" (1969) vs a 2024 documentary about it.
+        wrong = self._hit(
+            1262519,
+            "The Sorrow and the Pity: The Film That Shocked France",
+            "2024-03-20",
+            20.0,
+        )
+        right = self._hit(9999, "The Sorrow and the Pity", "1971-03-16", 3.0)
+        score_args = ("The Sorrow and the Pity", 1971)
+        assert pipeline._score_hit(right, *score_args) > pipeline._score_hit(
+            wrong, *score_args
+        )
+
+    def test_accents_and_articles_do_not_break_the_match(self):
+        hit = self._hit(1, "Amelie", "2001-04-25")
+        assert pipeline._norm_title("Amélie") == pipeline._norm_title("Amelie")
+        assert pipeline._score_hit(hit, "Amélie", 2001) > 0
+
+    def test_pinned_tmdb_id_bypasses_search_entirely(self):
+        film = FilmFactory()
+        with (
+            mock.patch("catalog.tmdb.search_movie") as search,
+            mock.patch("catalog.tmdb.sync_film", return_value=(film, True)) as sync,
+        ):
+            got, created = pipeline._resolve_film(
+                {"title": "Salesman", "year": 1969, "tmdb_id": 27375}
+            )
+        assert (got, created) == (film, True)
+        sync.assert_called_once_with(27375)
+        search.assert_not_called()  # the whole point of a pin
+
+    def test_resolution_picks_the_best_hit_not_the_first(self):
+        wrong = self._hit(847603, "Star Spangled Salesman", "1968-02-09", 40.0)
+        right = self._hit(27375, "Salesman", "1969-04-17", 5.0)
+        film = FilmFactory()
+        with (
+            mock.patch("catalog.tmdb.search_movie", return_value=[wrong, right]),
+            mock.patch("catalog.tmdb.sync_film", return_value=(film, True)) as sync,
+        ):
+            pipeline._resolve_film({"title": "Salesman", "year": 1969})
+        sync.assert_called_once_with(27375)
+
+    def test_parse_keeps_an_optional_tmdb_id(self):
+        raw = (
+            '{"name":"L","short_description":"s","description":"<p>d</p>",'
+            '"films":[{"title":"Salesman","year":1969,"tmdb_id":27375,'
+            '"justification":"j"},{"title":"Other","year":1970,"justification":"j"}]}'
+        )
+        _name, parsed = pipeline.parse_manual_list_json(raw)
+        assert parsed["films"][0]["tmdb_id"] == 27375
+        assert parsed["films"][1]["tmdb_id"] is None  # absent is fine
+
+    def test_mismatched_match_is_flagged_suspect(self):
+        film = FilmFactory(title="Star Spangled Salesman")
+        assert pipeline._is_suspect_match({"title": "Salesman"}, film) is True
+
+    def test_good_match_and_pinned_match_are_not_suspect(self):
+        film = FilmFactory(title="Salesman")
+        assert pipeline._is_suspect_match({"title": "Salesman"}, film) is False
+        # A pin is exact by definition, so it is never flagged.
+        odd = FilmFactory(title="Something Else")
+        assert (
+            pipeline._is_suspect_match({"title": "Salesman", "tmdb_id": 27375}, odd)
+            is False
+        )

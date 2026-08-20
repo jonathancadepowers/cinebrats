@@ -33,6 +33,7 @@ class TrackerEvent(models.Model):
         CAMPAIGN_VOTED = "campaign_voted", "Campaign vote"
         CAMPAIGN_VOTE_RESULT = "campaign_vote_result", "Voted-campaign result"
         EDITORIAL_VOTE = "editorial_vote", "Editorial vote"
+        TRACK_CREATED = "track_created", "Track started"
         # Phase 2 will add: user_followed, collection_followed, collection_update…
 
     user = models.ForeignKey(

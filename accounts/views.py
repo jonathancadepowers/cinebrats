@@ -1578,6 +1578,75 @@ def _home_decades(profile):
     return rows
 
 
+def _home_badges(profile, seen_ids):
+    """The Badges tab, as ``(summary, sections)``.
+
+    ``summary`` is the single shareable plate that sums up the member's whole
+    record (generated on demand — it's per-member, not per-collection).
+    ``sections`` is one entry per Lens (Movements / Auteurs / Lists), ALWAYS
+    present even when empty, listing the stored badge for every Collection in
+    that Lens the user has completed."""
+    from catalog import badge as badge_art
+    from scoring.scoring import get_canon_index
+
+    # The badge names its holder — real first/last name, never the handle.
+    member_name = profile.get_full_name().strip() or profile.profile_slug
+    idx = get_canon_index()
+    sections = [
+        {"key": s, "label": lbl, "badges": []}
+        for s, lbl in (
+            ("movements", "Movements"),
+            ("auteurs", "Auteurs"),
+            ("lists", "Lists"),
+        )
+    ]
+    by_key = {s["key"]: s for s in sections}
+    completed = [
+        cid
+        for cid, size in idx["coll_size"].items()
+        if size and idx["coll_films"][cid] <= seen_ids
+    ]
+    for c in (
+        Collection.objects.filter(id__in=completed)
+        .select_related("lens")
+        .order_by("name")
+    ):
+        sec = by_key.get(c.lens.slug if c.lens else "")
+        if sec is None:
+            continue
+        size = idx["coll_size"].get(c.id, 0)
+        sec["badges"].append(
+            {
+                "name": c.name,
+                "slug": c.slug,
+                "size": size,
+                "svg": badge_art.render(c, member_name),
+            }
+        )
+    done_names = [b["name"] for s in sections for b in s["badges"]]
+    lens_groups = [
+        (s["key"], s["label"], sorted((b["name"] for b in s["badges"]), key=str.lower))
+        for s in sections
+    ]
+    score, _pct = user_score(profile)
+    stats = catalog_stats()
+    summary = {
+        "name": member_name,
+        "count": len(done_names),
+        "slug": f"cinebrats-{profile.profile_slug}-record",
+        "svg": badge_art.generate_summary_badge(
+            member_name,
+            profile.profile_slug,
+            lens_groups,
+            len(seen_ids),
+            films_total=f"{stats['film_count']:,}",
+            score=fmt_points(score),
+            score_max=fmt_points(stats["max_score"]),
+        ),
+    }
+    return summary, sections
+
+
 def _home_completions(profile, seen_ids, maps):
     """The Activity 'Collections Completed' view: every Collection the user has
     fully seen, newest completion first. Completion date = when they logged the
@@ -1690,6 +1759,7 @@ def home_page_mock(request):
     )
     maps = _canon_maps()
     log_dated, log_backdated = _home_log(profile, maps)
+    badge_summary, badge_sections = _home_badges(profile, seen_ids)
     # Whole-number score + max for the compact top-metric (decimals dropped so the
     # "N of M" pair fits without overflow); commas kept. Elsewhere use fmt_points.
     score_int = f"{round(score):,}"
@@ -1743,7 +1813,10 @@ def home_page_mock(request):
                 "Activity",
                 "Tracks",
                 "Canon Progress",
+                "Badges",
             ],
+            "badge_summary": badge_summary,
+            "badge_sections": badge_sections,
             "taste": _home_taste(profile),
             "moments": _home_moments(profile),
             "decades": _home_decades(profile),

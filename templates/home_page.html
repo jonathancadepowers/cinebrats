@@ -270,8 +270,6 @@
   /* section header, same style as the All Films resonance-band labels */
   .hp-secthead{font-family:var(--mono);font-size:.64rem;font-weight:600;text-transform:uppercase;
     letter-spacing:.14em;color:var(--ink);margin:0 0 .7rem}
-  /* the trailing "seen long ago, no real date" group */
-  .hp-secthead--backdated{margin-top:2.6rem}
   .blkgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-top:.4rem}
   .blk{display:flex;align-items:flex-start;gap:.7rem;height:88px;box-sizing:border-box;overflow:hidden;
     cursor:pointer;outline:none;border:1px solid var(--hair);border-radius:8px;padding:0 0 0 .85rem;
@@ -298,9 +296,20 @@
   .blk__poster img{width:100%;height:100%;object-fit:cover;display:block}
   /* the remainder: reverse-chron table, grouped by month (poster left, film, rating right) */
   .log{width:100%;border-collapse:collapse;margin-top:1.1rem}
-  .log__month td{padding:1.5rem .4rem 0;font-family:var(--mono);font-size:.64rem;font-weight:600;
-    text-transform:uppercase;letter-spacing:.14em;color:var(--ink);border-bottom:0}
+  .log__row.hp-hidden,.log__morerow.hp-hidden{display:none}
+  .log__month td{padding:1.5rem .4rem 0;border-bottom:0}
   .log__month + .log__row td{padding-top:.25rem}
+  /* month / section header doubles as the collapse toggle */
+  .log__monthbtn{display:flex;align-items:center;gap:.45rem;width:100%;background:none;border:0;
+    padding:0;cursor:pointer;text-align:left;font-family:var(--mono);font-size:.64rem;font-weight:600;
+    text-transform:uppercase;letter-spacing:.14em;color:var(--ink);transition:opacity .13s}
+  .log__monthbtn:hover{opacity:.62}
+  .log__monthbtn::after{content:"";width:5px;height:5px;border-right:1.5px solid currentColor;
+    border-bottom:1.5px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);
+    transition:transform .15s;flex:0 0 auto}
+  .log__month.is-collapsed .log__monthbtn::after{transform:rotate(-45deg) translate(-1px,1px)}
+  .log__mcount{font-weight:400;letter-spacing:.06em;color:var(--ink-2)}
+  .log__month--backdated td{padding-top:2.6rem}
   .log__row{border-bottom:1px solid var(--hair);cursor:pointer;outline:none;transition:background .12s}
   .log__row:last-child{border-bottom:0}
   .log__row:hover,.log__row:focus-visible{background:rgba(26,23,18,.035)}
@@ -320,6 +329,54 @@
   .log__rating--low{color:rgba(26,23,18,.3)}
   .log__when{display:block;margin-top:.3rem;font-family:var(--mono);font-size:.58rem;font-weight:500;
     letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+  /* --- Badges tab: one section per Lens, each a grid of shareable seals --- */
+  .badgesec{margin-bottom:3rem}
+  .badgesec:last-child{margin-bottom:.5rem}
+  /* the summary plate leads the tab but sits at the same size as the rest */
+  .badgecard--hero{max-width:168px;margin-top:.9rem}
+  .badgesec__n{font-weight:400;letter-spacing:.06em;color:var(--ink-2)}
+  .badgesec__empty{margin:.2rem 0 0}
+  .badgegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));
+    gap:1.2rem;margin-top:.9rem}
+  .badgecard{margin:0;display:flex;flex-direction:column;gap:.5rem}
+  .badgecard__art{border-radius:3px;overflow:hidden;line-height:0;cursor:pointer;outline:none;
+    box-shadow:0 1px 4px rgba(26,23,18,.14);transition:transform .14s,box-shadow .14s}
+  .badgecard__art:focus-visible{box-shadow:0 0 0 2px var(--ink)}
+  .badgecard__art svg{width:100%;height:auto;display:block}
+  .badgecard:hover .badgecard__art{transform:translateY(-2px);box-shadow:0 6px 18px rgba(26,23,18,.13)}
+  .badgecard__foot{display:flex;flex-direction:column;gap:.3rem}
+  .badgecard__name{font-family:var(--sans);font-size:.82rem;font-weight:700;color:var(--ink);
+    line-height:1.2}
+  .badgecard__acts{display:flex;gap:.75rem}
+  .badgeact{background:none;border:0;padding:0;cursor:pointer;font-family:var(--mono);
+    font-size:.55rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--ink-2);transition:color .13s}
+  .badgeact:hover,.badgeact:focus-visible{color:var(--ink)}
+  @media (max-width:640px){
+    .badgegrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:1rem}
+  }
+  /* badge preview modal */
+  .bmodal{position:fixed;inset:0;z-index:320;display:flex;align-items:center;
+    justify-content:center;padding:2rem 1rem}
+  .bmodal[hidden]{display:none}
+  .bmodal__scrim{position:absolute;inset:0;background:rgba(20,18,14,.72);
+    backdrop-filter:blur(3px);animation:bmfade .16s ease}
+  .bmodal__box{position:relative;display:flex;flex-direction:column;gap:.85rem;
+    max-height:100%;animation:bmrise .18s cubic-bezier(.2,.8,.3,1)}
+  .bmodal__art{line-height:0;border-radius:4px;overflow:hidden;
+    box-shadow:0 22px 60px rgba(0,0,0,.45)}
+  .bmodal__art svg{display:block;max-height:76vh;width:auto;max-width:100%}
+  .bmodal__foot{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+  .bmodal__name{font-family:var(--sans);font-size:.9rem;font-weight:700;color:#f4f3f1}
+  .bmodal__acts{display:flex;gap:1rem}
+  .bmodal__acts .badgeact{color:rgba(244,243,241,.72)}
+  .bmodal__acts .badgeact:hover{color:#fff}
+  .bmodal__x{position:absolute;top:-2.3rem;right:-.2rem;background:none;border:0;
+    color:rgba(244,243,241,.8);font-size:1.9rem;line-height:1;cursor:pointer;padding:0}
+  .bmodal__x:hover{color:#fff}
+  @keyframes bmfade{from{opacity:0}to{opacity:1}}
+  @keyframes bmrise{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+
   /* Activity view toggle (Films Watched | Collections Completed) */
   .act-toolbar{display:flex;justify-content:flex-end;margin:-.2rem 0 .9rem}
   .act-toggle{display:inline-flex;border:1px solid var(--faint);border-radius:7px;overflow:hidden;
@@ -602,14 +659,17 @@
           <tbody>
             {% regroup rest by month as month_groups %}
             {% for grp in month_groups %}
-            <tr class="log__month"><td colspan="3">{{ grp.grouper }}</td></tr>
+            <tr class="log__month{% if not forloop.first %} is-collapsed{% endif %}" data-log-sec="m{{ forloop.counter }}"><td colspan="3"><button type="button" class="log__monthbtn">{{ grp.grouper }}<span class="log__mcount" data-mcount{% if forloop.first %} hidden{% endif %}>({{ grp.list|length }})</span></button></td></tr>
             {% for f in grp.list %}
-            <tr class="log__row" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
+            <tr class="log__row{% if not forloop.parentloop.first or forloop.counter > 50 %} hp-hidden{% endif %}" data-log-group="m{{ forloop.parentloop.counter }}" data-idx="{{ forloop.counter }}" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
               <td class="log__poster">{% if f.poster %}<img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy">{% endif %}</td>
               <td class="log__film"><span class="log__title">{{ f.title }}</span><span class="log__meta">{% if f.director or f.year %}{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }} · {% endif %}+{{ f.points }} Points</span></td>
               <td class="log__rate"><span class="log__rating log__rating--{{ f.rating_band }}">{{ f.rating }}</span><span class="log__when">{{ f.logged_dt|date:"M j" }}</span></td>
             </tr>
             {% endfor %}
+            {% if grp.list|length > 50 %}
+            <tr class="log__morerow{% if not forloop.first %} hp-hidden{% endif %}" data-log-morerow="m{{ forloop.counter }}"><td colspan="3"><button type="button" class="watch-more" data-log-more="m{{ forloop.counter }}" data-show-label="Show all {{ grp.list|length }} films">Show all {{ grp.list|length }} films</button></td></tr>
+            {% endif %}
             {% endfor %}
           </tbody>
         </table>
@@ -617,16 +677,19 @@
         {% endwith %}
         {% endif %}
         {% if log_backdated %}
-        <div class="hp-secthead hp-secthead--backdated">A Long Time Ago, Before Records Were Kept</div>
-        <table class="log">
+        <table class="log log--backdated">
           <tbody>
+            <tr class="log__month log__month--backdated is-collapsed" data-log-sec="bd"><td colspan="3"><button type="button" class="log__monthbtn">A Long Time Ago, Before Records Were Kept<span class="log__mcount" data-mcount>({{ log_backdated|length }})</span></button></td></tr>
             {% for f in log_backdated %}
-            <tr class="log__row" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
+            <tr class="log__row hp-hidden" data-log-group="bd" data-idx="{{ forloop.counter }}" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
               <td class="log__poster">{% if f.poster %}<img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy">{% endif %}</td>
               <td class="log__film"><span class="log__title">{{ f.title }}</span><span class="log__meta">{% if f.director or f.year %}{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }} · {% endif %}+{{ f.points }} Points</span></td>
               <td class="log__rate"><span class="log__rating log__rating--{{ f.rating_band }}">{{ f.rating }}</span></td>
             </tr>
             {% endfor %}
+            {% if log_backdated|length > 50 %}
+            <tr class="log__morerow hp-hidden" data-log-morerow="bd"><td colspan="3"><button type="button" class="watch-more" data-log-more="bd" data-show-label="Show all {{ log_backdated|length }} films">Show all {{ log_backdated|length }} films</button></td></tr>
+            {% endif %}
           </tbody>
         </table>
         {% endif %}
@@ -642,14 +705,17 @@
           <tbody>
             {% regroup completions by month as cmonth_groups %}
             {% for grp in cmonth_groups %}
-            <tr class="log__month"><td colspan="3">{{ grp.grouper }}</td></tr>
+            <tr class="log__month{% if not forloop.first %} is-collapsed{% endif %}" data-log-sec="c{{ forloop.counter }}"><td colspan="3"><button type="button" class="log__monthbtn">{{ grp.grouper }}<span class="log__mcount" data-mcount{% if forloop.first %} hidden{% endif %}>({{ grp.list|length }})</span></button></td></tr>
             {% for c in grp.list %}
-            <tr class="log__row log__row--coll" data-href="/canon#{{ c.slug }}" role="link" tabindex="0">
+            <tr class="log__row log__row--coll{% if not forloop.parentloop.first or forloop.counter > 50 %} hp-hidden{% endif %}" data-log-group="c{{ forloop.parentloop.counter }}" data-idx="{{ forloop.counter }}" data-href="/canon#{{ c.slug }}" role="link" tabindex="0">
               <td class="log__cmeta"><span class="log__title">{{ c.title }}</span><span class="log__meta">{{ c.lens }} · {{ c.size }} films · +{{ c.points }} Points</span></td>
               <td class="log__strip"><span class="cstrip">{% for p in c.strip %}<span class="cstrip__p" data-film role="button" tabindex="0" data-tip="{{ p.title }} — rated {{ p.rating }}" data-film-id="{{ p.film_id }}" data-seen="1" data-rating="{{ p.rating }}" data-title="{{ p.title }}" data-alt="{{ p.alt }}" data-dir="{{ p.director }}" data-country="{{ p.country }}" data-year="{{ p.year }}" data-cent="{{ p.centrality }}" data-desc="{{ p.desc }}" data-points="{{ p.points }}" data-poster="{{ p.poster }}" data-tmdb="{{ p.tmdb_url }}" data-reviews="{{ p.reviews_url }}" data-trailer="{{ p.trailer_url }}" data-analysis="{{ p.analysis_url }}" data-watch="{{ p.watch_url }}" data-collections="{{ p.collections_json }}"><img src="{{ p.poster }}" alt="{{ p.title }}" loading="lazy"></span>{% endfor %}</span></td>
               <td class="log__rate"><span class="log__rating log__rating--{{ c.avg_band }}">{{ c.avg }}</span><span class="log__when">{{ c.done_dt|date:"M j" }}</span></td>
             </tr>
             {% endfor %}
+            {% if grp.list|length > 50 %}
+            <tr class="log__morerow{% if not forloop.first %} hp-hidden{% endif %}" data-log-morerow="c{{ forloop.counter }}"><td colspan="3"><button type="button" class="watch-more" data-log-more="c{{ forloop.counter }}" data-show-label="Show all {{ grp.list|length }} collections">Show all {{ grp.list|length }} collections</button></td></tr>
+            {% endif %}
             {% endfor %}
           </tbody>
         </table>
@@ -660,6 +726,66 @@
       </div>
     </section>
   </div>
+  <div class="hp-panel" data-panel="badges" hidden>
+    <section class="favs">
+      <div class="favbox">
+        {% if badge_summary %}
+        <div class="badgesec badgesec--hero">
+          <div class="hp-secthead">My Record</div>
+          <figure class="badgecard badgecard--hero">
+            <div class="badgecard__art" data-badge-art role="button" tabindex="0" aria-label="Preview my record badge">{{ badge_summary.svg|safe }}</div>
+            <figcaption class="badgecard__foot">
+              <span class="badgecard__name">Certified expert in {{ badge_summary.count }} collection{{ badge_summary.count|pluralize }}</span>
+              <span class="badgecard__acts">
+                <button type="button" class="badgeact" data-badge-download data-name="{{ badge_summary.slug }}">Download</button>
+                <button type="button" class="badgeact" data-badge-share data-name="{{ badge_summary.slug }}" data-title="the CineBrats canon">Share</button>
+              </span>
+            </figcaption>
+          </figure>
+        </div>
+        {% endif %}
+        {% for sec in badge_sections %}
+        <div class="badgesec">
+          <div class="hp-secthead">{{ sec.label }}{% if sec.badges %} <span class="badgesec__n">({{ sec.badges|length }})</span>{% endif %}</div>
+          {% if sec.badges %}
+          <div class="badgegrid">
+            {% for b in sec.badges %}
+            <figure class="badgecard">
+              <div class="badgecard__art" data-badge-art role="button" tabindex="0" aria-label="Preview the {{ b.name }} badge">{{ b.svg|safe }}</div>
+              <figcaption class="badgecard__foot">
+                <span class="badgecard__name">{{ b.name }}</span>
+                <span class="badgecard__acts">
+                  <button type="button" class="badgeact" data-badge-download data-name="cinebrats-{{ b.slug }}-badge">Download</button>
+                  <button type="button" class="badgeact" data-badge-share data-name="cinebrats-{{ b.slug }}-badge" data-title="{{ b.name }}">Share</button>
+                </span>
+              </figcaption>
+            </figure>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="hp-stub badgesec__empty">No {{ sec.label|lower }} completed yet — finish every film in one to earn its badge.</p>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+  {# Large preview for a badge — filled in from the clicked card. #}
+  <div class="bmodal" data-badge-modal hidden>
+    <div class="bmodal__scrim" data-badge-close></div>
+    <div class="bmodal__box" role="dialog" aria-modal="true" aria-label="Badge preview">
+      <button type="button" class="bmodal__x" data-badge-close aria-label="Close">&times;</button>
+      <div class="bmodal__art" data-badge-modal-art></div>
+      <div class="bmodal__foot">
+        <span class="bmodal__name" data-badge-modal-name></span>
+        <span class="bmodal__acts">
+          <button type="button" class="badgeact" data-badge-download data-name="" data-modal-act>Download</button>
+          <button type="button" class="badgeact" data-badge-share data-name="" data-title="" data-modal-act>Share</button>
+        </span>
+      </div>
+    </div>
+  </div>
+
   <div class="hp-panel" data-panel="tracks" hidden><section class="favs"><div class="favbox"><p class="favbox__head">Tracks</p><p class="hp-stub">Coming soon.</p></div></section></div>
   <div class="hp-panel" data-panel="canon-progress" hidden><section class="favs"><div class="favbox"><p class="favbox__head">Canon Progress</p><p class="hp-stub">Coming soon.</p></div></section></div>
 </section>
@@ -716,6 +842,154 @@
       .forEach(function (el) { el.classList.toggle('hp-hidden', !expanded); });
     btn.textContent = expanded ? 'Collapse' : btn.getAttribute('data-show-label');
   });
+
+  // Badges — download or share a badge as a PNG. The badge is an inline SVG, so
+  // it's rasterised in-browser via a canvas (no server round-trip, no library).
+  (function () {
+    var SCALE = 2;  // export at 2x the artboard so it stays crisp when posted
+    function toBlob(card) {
+      return new Promise(function (resolve, reject) {
+        var svg = card && card.querySelector('svg');
+        if (!svg) return reject();
+        var vb = (svg.getAttribute('viewBox') || '0 0 620 880').split(/\s+/);
+        var w = parseFloat(vb[2]) * SCALE, h = parseFloat(vb[3]) * SCALE;
+        var src = new XMLSerializer().serializeToString(svg);
+        var url = URL.createObjectURL(new Blob([src], { type: 'image/svg+xml;charset=utf-8' }));
+        var img = new Image();
+        img.onload = function () {
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          cv.getContext('2d').drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          cv.toBlob(function (b) { b ? resolve(b) : reject(); }, 'image/png');
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); reject(); };
+        img.src = url;
+      });
+    }
+    function save(blob, name) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name + '.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    }
+    // A badge's art lives either on its card or, for the preview modal's own
+    // buttons, in the modal — resolve whichever container the click came from.
+    function containerFor(btn) {
+      return btn.closest('.bmodal__box') || btn.closest('.badgecard');
+    }
+    document.addEventListener('click', function (e) {
+      var dl = e.target.closest && e.target.closest('[data-badge-download]');
+      if (dl) {
+        toBlob(containerFor(dl))
+          .then(function (b) { save(b, dl.getAttribute('data-name')); })
+          .catch(function () { if (window.CBToast) CBToast('Could not build the image.', 'error'); });
+        return;
+      }
+      var sh = e.target.closest && e.target.closest('[data-badge-share]');
+      if (!sh) return;
+      var name = sh.getAttribute('data-name');
+      var title = sh.getAttribute('data-title');
+      toBlob(containerFor(sh)).then(function (blob) {
+        var file = new File([blob], name + '.png', { type: 'image/png' });
+        // Native share sheet (phones) hands the image straight to any app;
+        // desktop browsers without it fall back to a download.
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({
+            files: [file],
+            text: 'I’m a certified expert in ' + title + ' on CineBrats.',
+          }).catch(function () {});
+        } else {
+          save(blob, name);
+          if (window.CBToast) CBToast('Badge downloaded — ready to post.', 'ok');
+        }
+      }).catch(function () {
+        if (window.CBToast) CBToast('Could not build the image.', 'error');
+      });
+    });
+
+    // Click a badge → large preview. The modal reuses the card's own SVG and
+    // re-points its Download/Share buttons at the clicked badge.
+    var modal = document.querySelector('[data-badge-modal]');
+    function close() {
+      if (!modal) return;
+      modal.hidden = true;
+      document.body.style.overflow = '';
+    }
+    function open(card) {
+      if (!modal) return;
+      var svg = card.querySelector('[data-badge-art] svg');
+      var dl = card.querySelector('[data-badge-download]');
+      var sh = card.querySelector('[data-badge-share]');
+      modal.querySelector('[data-badge-modal-art]').innerHTML = svg ? svg.outerHTML : '';
+      modal.querySelector('[data-badge-modal-name]').textContent =
+        card.querySelector('.badgecard__name').textContent;
+      modal.querySelectorAll('[data-modal-act]').forEach(function (b) {
+        b.setAttribute('data-name', dl ? dl.getAttribute('data-name') : 'cinebrats-badge');
+        if (sh) b.setAttribute('data-title', sh.getAttribute('data-title') || '');
+      });
+      modal.hidden = false;
+      document.body.style.overflow = 'hidden';
+    }
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-badge-close]')) return close();
+      var art = e.target.closest && e.target.closest('[data-badge-art]');
+      if (art) open(art.closest('.badgecard'));
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && modal && !modal.hidden) return close();
+      var art = e.target.closest && e.target.closest('[data-badge-art]');
+      if (art && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        open(art.closest('.badgecard'));
+      }
+    });
+  })();
+
+  // Activity tables — each month (and the backdated group) is a collapsible
+  // section, and within an open section only the first 50 rows show until the
+  // "show all" row is used. Both states are re-derived here in one place.
+  (function () {
+    var CAP = 50;
+    function applySection(head) {
+      var g = head.getAttribute('data-log-sec');
+      var table = head.closest('table');
+      var collapsed = head.classList.contains('is-collapsed');
+      var showAll = head.getAttribute('data-showall') === '1';
+      table.querySelectorAll('[data-log-group="' + g + '"]').forEach(function (tr) {
+        var over = parseInt(tr.getAttribute('data-idx'), 10) > CAP;
+        tr.classList.toggle('hp-hidden', collapsed || (over && !showAll));
+      });
+      var moreRow = table.querySelector('[data-log-morerow="' + g + '"]');
+      if (moreRow) {
+        moreRow.classList.toggle('hp-hidden', collapsed);
+        var btn = moreRow.querySelector('[data-log-more]');
+        if (btn) btn.textContent = showAll ? 'Collapse' : btn.getAttribute('data-show-label');
+      }
+      var count = head.querySelector('[data-mcount]');
+      if (count) count.hidden = !collapsed;  // the "(N)" only shows when closed
+    }
+    // Toggle a whole section from its header.
+    document.addEventListener('click', function (e) {
+      var head = e.target.closest && e.target.closest('[data-log-sec]');
+      if (!head) return;
+      head.classList.toggle('is-collapsed');
+      applySection(head);
+    });
+    // Reveal / re-hide the rows past the 50 cap inside an open section.
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('[data-log-more]');
+      if (!btn) return;
+      e.stopPropagation();
+      var table = btn.closest('table');
+      var head = table.querySelector('[data-log-sec="' + btn.getAttribute('data-log-more') + '"]');
+      head.setAttribute('data-showall', head.getAttribute('data-showall') === '1' ? '0' : '1');
+      applySection(head);
+    });
+  })();
 
   // Activity view toggle (Films Watched | Collections Completed) — delegated so
   // it survives the live-refresh innerHTML swap of #live-activity.

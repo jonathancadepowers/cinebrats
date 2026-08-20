@@ -133,6 +133,7 @@ INSTALLED_APPS = [
     "ops",
     "scoring",
     "tracking",
+    "tracks",
     "webhooks",
 ]
 

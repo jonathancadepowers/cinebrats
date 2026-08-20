@@ -16,6 +16,7 @@ drop-in swap at ``start_collection_build_async``.
 import json
 import re
 import threading
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import timedelta
 
@@ -362,6 +363,7 @@ def _resolve_and_create(orch, lens, name, synth):
     )
 
     resolved, unresolved = [], []
+    asked_for = {}  # film pk -> the wanted-film dict, for the mismatch report
     for i, fw in enumerate(wanted, 1):
         year = fw.get("year")
         label = fw["title"] + (f" ({year})" if year else "")
@@ -377,6 +379,7 @@ def _resolve_and_create(orch, lens, name, synth):
             film, created = None, False
         if film:
             resolved.append((film, created, fw.get("justification")))
+            asked_for[film.pk] = fw
         else:
             unresolved.append(fw)
     tail = f", {len(unresolved)} couldn't be matched" if unresolved else ""
@@ -438,6 +441,11 @@ def _resolve_and_create(orch, lens, name, synth):
                 "year": f.release_date.year if f.release_date else None,
                 "tmdb_id": f.tmdb_id,
                 "created": created,
+                # What we ASKED for, plus a flag when the match doesn't look like
+                # it — so a wrong pick is visible in the build summary instead of
+                # quietly entering the canon.
+                "asked": _asked_label(asked_for.get(f.pk)),
+                "suspect": _is_suspect_match(asked_for.get(f.pk), f),
             }
             for f, created, _just in resolved
         ],
@@ -498,6 +506,11 @@ def _parse_synthesis(raw):
                 {
                     "title": str(d["title"]).strip(),
                     "year": _int_or_none(d.get("year")),
+                    # Optional exact TMDB movie id. When present it PINS the
+                    # match, bypassing title search entirely — the escape hatch
+                    # for ambiguous titles ("Salesman", "Dreams", "The Class")
+                    # where search's best guess can't be trusted.
+                    "tmdb_id": _id_or_none(d.get("tmdb_id")),
                     "justification": str(d["justification"]).strip()
                     if d.get("justification")
                     else None,
@@ -560,16 +573,121 @@ def parse_manual_list_json(raw):
     return name, synth
 
 
+def _asked_label(fw):
+    """ "Title (year)" as requested, for the build summary."""
+    if not fw:
+        return ""
+    year = fw.get("year")
+    return fw["title"] + (f" ({year})" if year else "")
+
+
+def _is_suspect_match(fw, film):
+    """True when the ingested film doesn't convincingly match what was asked for.
+
+    Not an error — just a "look at this one" flag for the build summary, so a
+    wrong pick (the "Salesman" → "Star Spangled Salesman" class of bug) is caught
+    by a human at review time rather than months later. A pinned ``tmdb_id`` is
+    exact by definition and never suspect.
+    """
+    if not fw or fw.get("tmdb_id"):
+        return False
+    want, got = _norm_title(fw["title"]), _norm_title(film.title)
+    if want != got:
+        return True
+    year = fw.get("year")
+    return bool(
+        year and film.release_date and abs(film.release_date.year - int(year)) > 1
+    )
+
+
+def _norm_title(s):
+    """Casefolded, accent- and punctuation-free title, for comparing candidates."""
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode()
+    s = s.lower().replace("&", "and")
+    # Drop a leading article so "The Class" and "Class" compare equal.
+    s = re.sub(r"[^a-z0-9 ]+", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return re.sub(r"^(the|a|an|le|la|les|el|il|un|une) ", "", s)
+
+
+def _score_hit(hit, title, year):
+    """Rank a TMDB search hit against what we asked for. Higher is better.
+
+    TMDB's own relevance order is NOT reliable for short/generic titles — it will
+    happily return "Star Spangled Salesman" ahead of "Salesman", or a 2024
+    documentary *about* a film ahead of the film. So we score explicitly on the
+    things that actually matter: an exact title match, closeness of release year,
+    and popularity only as a tiebreak.
+    """
+    want = _norm_title(title)
+    cand = _norm_title(hit.get("title"))
+    orig = _norm_title(hit.get("original_title"))
+    score = 0.0
+    if want in (cand, orig):
+        score += 100  # exact title match dominates everything else
+    elif cand.startswith(want) or orig.startswith(want):
+        score += 25
+    elif want in cand or want in orig:
+        score += 10
+    else:
+        # A hit whose title merely CONTAINS our words (the "…: The Film That
+        # Shocked France" case) is actively suspect — penalise the extra words.
+        score -= 5
+    # Extra words beyond what we asked for are a bad sign for a generic title.
+    extra = max(0, len(cand.split()) - len(want.split()))
+    score -= 2.0 * extra
+
+    hit_year = (hit.get("release_date") or "")[:4]
+    if year and hit_year.isdigit():
+        delta = abs(int(hit_year) - int(year))
+        if delta == 0:
+            score += 40
+        elif delta <= 1:
+            score += 25
+        elif delta <= 3:
+            score += 8
+        else:
+            score -= 3.0 * min(delta, 20)  # a 50-years-off match is almost never right
+    score += min(hit.get("popularity") or 0, 50) / 50.0  # tiebreak only
+    return score
+
+
 def _resolve_film(fw):
-    """Search TMDB for a wanted film and ingest it. Returns (Film, created) or
-    (None, False) if unmatched/uningestable."""
-    hits = tmdb.search_movie(fw["title"], fw.get("year"))
-    if not hits and fw.get("year"):
-        hits = tmdb.search_movie(fw["title"])  # relax the year filter
+    """Resolve a wanted film to a TMDB movie and ingest it.
+
+    Returns ``(Film, created)`` or ``(None, False)`` if unmatched/uningestable.
+
+    Resolution order:
+      1. An explicit ``tmdb_id`` on the wanted film — an exact pin, no guessing.
+         This is the escape hatch for ambiguous titles (see the manual-list upload
+         contract), and it is ALWAYS trusted over search.
+      2. Otherwise search TMDB and pick the BEST-SCORING hit (``_score_hit``),
+         not simply the first one — first-hit matching is what previously ingested
+         "Star Spangled Salesman" for "Salesman".
+    """
+    pinned = fw.get("tmdb_id")
+    if pinned:
+        try:
+            return tmdb.sync_film(int(pinned))
+        except (TypeError, ValueError):
+            return None, False
+
+    title, year = fw["title"], fw.get("year")
+    hits = tmdb.search_movie(title, year)
+    if year:
+        # Also consider unfiltered results: TMDB's year filter matches the primary
+        # release date, which can be a year off for festival titles.
+        hits = list(hits) + list(tmdb.search_movie(title))
     if not hits:
         return None, False
+    seen, unique = set(), []
+    for h in hits:
+        if h.get("id") not in seen:
+            seen.add(h.get("id"))
+            unique.append(h)
+    best = max(unique, key=lambda h: _score_hit(h, title, year))
     return tmdb.sync_film(
-        hits[0]["id"]
+        best["id"]
     )  # raises TMDBError if no release date → caught upstream
 
 
@@ -645,10 +763,22 @@ def _parse_json_object(text):
 
 
 def _int_or_none(v):
+    """A YEAR from loose LLM output — hence the 4-char clamp ("1960-01-01" → 1960).
+    Do NOT use for other numbers; see ``_id_or_none``."""
     try:
         return int(str(v)[:4])
     except (TypeError, ValueError):
         return None
+
+
+def _id_or_none(v):
+    """A whole positive integer id (e.g. a TMDB movie id), unclamped — the year
+    parser above would silently truncate 27375 to 2737."""
+    try:
+        n = int(str(v).strip())
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 else None
 
 
 # The description is LLM-authored HTML rendered on public pages (via the

@@ -83,6 +83,12 @@ class Collection(models.Model):
     # here — never regenerated on read.
     icon_svg = models.TextField(blank=True, default="")
 
+    # The shareable "expert" badge a member earns by completing this collection
+    # (a complete standalone SVG). Minted once at creation from the collection's
+    # own facts (see ``save`` and ``catalog.badge``) and stored here, so an editor
+    # can hand-tune a badge in /admin without it being overwritten on read.
+    badge_svg = models.TextField(blank=True, default="")
+
     # The single all-time "greatest films" spine List. At most one collection may
     # have this set (enforced below); scoring gives spine membership a premium.
     is_spine = models.BooleanField(default=False)
@@ -109,7 +115,16 @@ class Collection(models.Model):
             from .mosaic import generate
 
             self.icon_svg = generate(self.slug)
+        creating = self._state.adding
         super().save(*args, **kwargs)
+        # The expert badge prints the collection's film list, so it can only be
+        # minted once the row exists (films are attached after create). Later
+        # membership changes re-mint it via scoring.mutations — the single
+        # editorial write path — so the art never goes stale.
+        if creating and not self.badge_svg:
+            from .badge import mint
+
+            mint(self)
 
     class Meta:
         constraints = [

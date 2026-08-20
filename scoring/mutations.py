@@ -20,6 +20,7 @@ cache in lockstep with it. If they ever diverge, the live compute wins and
 ``recompute_scores`` / ``reconcile_ledger`` repair the derived tables.
 """
 
+import logging
 from decimal import Decimal
 from math import sqrt
 
@@ -43,6 +44,8 @@ from .scoring import (
     get_canon_index,
     user_totals,
 )
+
+logger = logging.getLogger(__name__)
 
 _Q = Decimal("0.0001")
 
@@ -251,6 +254,18 @@ def user_totals_score(user_id, idx, seen):
     return user_totals(user, idx, seen)["score"]
 
 
+def _remint_badge(collection):
+    """Refresh the collection's shareable expert badge after a membership change
+    (the art prints the film list). Best-effort: badge art must never be able to
+    break an editorial write."""
+    try:
+        from catalog.badge import mint
+
+        mint(collection)
+    except Exception:
+        logger.exception("Badge re-mint failed for collection %s", collection.pk)
+
+
 @transaction.atomic
 def add_membership(collection, film, actor=None):
     """Add ``film`` to ``collection`` (editorial). Raises the film's value for
@@ -277,6 +292,7 @@ def add_membership(collection, film, actor=None):
         detail={"film": film.title, "collection": collection.name},
     )
     _fan_out(event, idx, candidates)
+    _remint_badge(collection)
     return event
 
 
@@ -305,6 +321,7 @@ def remove_membership(collection, film, actor=None):
         detail={"film": film.title, "collection": collection.name},
     )
     _fan_out(event, idx, candidates)
+    _remint_badge(collection)
     return event
 
 
@@ -341,14 +358,20 @@ def delete_collection(collection, actor=None):
 
 
 def unflagged_orphan_film_ids():
-    """Films in zero collections that are NOT flagged ``orphaned_via_campaign`` —
+    """Films that belong to NOTHING and aren't flagged ``orphaned_via_campaign`` —
     an integrity alert, not a normal state. We never delete films (ratings must
     survive), so a campaign-driven orphan is flagged and excluded, while an orphan
     from any *other* path (e.g. a collection delete) stays unflagged so it surfaces
-    here for an admin to resolve (re-add to a collection). Read-only; returns a list
-    of ``(id, title)``. See docs/campaigns-plan.md §8."""
+    here for an admin to resolve (re-add to a collection).
+
+    "Belongs to nothing" means **in no collection AND in no member's Track**: a
+    Track may hold any film at all, canon or not, so a film that's only in someone's
+    Track is legitimately present and must not raise the alert (which would
+    otherwise fire on every deploy once Tracks are in use).
+
+    Read-only; returns a list of ``(id, title)``. See docs/campaigns-plan.md §8."""
     return list(
-        Film.objects.filter(orphaned_via_campaign=False)
+        Film.objects.filter(orphaned_via_campaign=False, track_memberships__isnull=True)
         .annotate(_n=Count("memberships"))
         .filter(_n=0)
         .order_by("title")

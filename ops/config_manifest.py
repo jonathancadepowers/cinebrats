@@ -54,6 +54,8 @@ REQUIRED_SETTINGS = (
     "ai_uses_per_day",
     "ai_goal_rec_seen_cap",
     "admin_email",
+    "tracks_max_per_user",
+    "track_max_films",
 )
 
 # Settings the app reads but that degrade gracefully to a code-level fallback, so

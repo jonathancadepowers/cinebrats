@@ -13,4 +13,4 @@ time-machine==3.2.0
 # property-based invariants (Phase 2). Mutation testing is driven by the
 # self-contained scripts/mutation_battery.py — no extra runtime dependency.
 hypothesis==6.158.1
-django-test-migrations==1.4.0
+django-test-migrations==1.6.0

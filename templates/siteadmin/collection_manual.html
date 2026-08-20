@@ -26,6 +26,15 @@
             <li><strong>Synthesis</strong> — paste both curation outputs into Prompt&nbsp;2 (where it says <code>{% templatetag openvariable %}ATTEMPT_A{% templatetag closevariable %}</code> / <code>{% templatetag openvariable %}ATTEMPT_B{% templatetag closevariable %}</code>) and run it once. It reconciles them into a downloadable <code>.json</code>.</li>
             <li><strong>Upload</strong> — drop that <code>.json</code> below. The app resolves each film against TMDB and builds the collection.</li>
           </ol>
+          <div class="alert alert-light border small mt-3 mb-0">
+            <div class="fw-semibold mb-1">Pinning an ambiguous title</div>
+            Each film may carry an optional <code>"tmdb_id"</code>. When present it is used
+            <em>exactly</em>, skipping title search — the reliable fix for generic titles
+            (<em>Salesman</em>, <em>Dreams</em>, <em>The Class</em>) where search can pick the wrong film.
+            <pre class="mb-1 mt-2"><code>{"title": "Salesman", "year": 1969, "tmdb_id": 27375, "justification": "…"}</code></pre>
+            Without it the app picks the best-scoring search hit and flags anything that
+            doesn't clearly match as <span class="badge text-bg-warning">Check</span> on the build summary.
+          </div>
         </div>
       </div>
 

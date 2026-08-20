@@ -70,6 +70,7 @@ def test_groups_partition_events_by_source(db):
         "Your Campaigns",
         "Campaigns You've Voted On",
         "Your Editorial Votes",
+        "Your Tracks",
     ]
 
     u = UserFactory()
