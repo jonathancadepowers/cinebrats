@@ -34,6 +34,7 @@ _CANON_INDEX_TTL = 60 * 60 * 12  # 12h
 
 _WEIGHT_FIELDS = (
     "base_z",
+    "auteur_weight",
     "movement_weight",
     "list_weight",
     "spine_premium",
@@ -89,7 +90,8 @@ def catalog_index():
         "collection__lens__slug",
         "collection__is_spine",
     )
-    mov, lst, spine, centrality = (
+    aut, mov, lst, spine, centrality = (
+        defaultdict(int),
         defaultdict(int),
         defaultdict(int),
         defaultdict(bool),
@@ -107,22 +109,35 @@ def catalog_index():
         coll_lens[cid] = slug
         coll_spine[cid] = is_spine
         coll_films[cid].add(fid)
-        if slug == "movements":
+        if slug == "auteurs":
+            aut[fid] += 1
+        elif slug == "movements":
             mov[fid] += 1
         elif slug == "lists":
             lst[fid] += 1
             if is_spine:
                 spine[fid] = True
 
-    # Exclude campaign-orphaned films from the canon: they have no memberships,
+    # Exclude campaign-orphaned films from scoring: they have no memberships,
     # are kept only to preserve ratings/PK, and must contribute 0 to every score
     # and count. Dropping them here cascades through ``value``, ``max_score``,
     # ``user_totals`` (film_points, seen_count, film_count) automatically.
+    #
+    # NOTE this is deliberately broader than "the canon": an *unflagged* orphan
+    # (zero memberships, e.g. left behind by an admin ``delete_collection`` or a
+    # membership removed without the campaign flag) still belongs in here so it
+    # keeps contributing ``base_z`` until someone notices via the orphan-integrity
+    # alert and resolves it — see the "no orphans" rule in CLAUDE.md. Anything
+    # that actually needs "is this film in the canon" (e.g. the profile's
+    # "Canon Films Seen" stat) must use ``canon_film_ids`` below instead, which
+    # is scoped strictly to real Collection membership.
     film_ids = set(
         Film.objects.filter(orphaned_via_campaign=False).values_list("id", flat=True)
     )
+    canon_film_ids = set(centrality) & film_ids
     value = {
         fid: w.base_z
+        + w.auteur_weight * sqrt(aut[fid])
         + w.movement_weight * sqrt(mov[fid])
         + w.list_weight * sqrt(lst[fid])
         + (w.spine_premium if spine[fid] else 0.0)
@@ -137,6 +152,7 @@ def catalog_index():
         "value": value,
         "centrality": centrality,
         "film_ids": film_ids,
+        "canon_film_ids": canon_film_ids,
         "coll_size": coll_size,
         "coll_lens": coll_lens,
         "coll_spine": coll_spine,
@@ -170,8 +186,12 @@ def user_totals(user, idx=None, seen=None):
 
     total = film_points + completion_points
     max_score = idx["max_score"]
-    film_count = len(film_ids)
-    seen_count = len(seen & film_ids)
+    # "film_count"/"seen_count" describe canon coverage (what % of the canon
+    # have you seen) — scoped to real Collection membership, not the broader
+    # scoring-only ``film_ids`` (which also carries unflagged orphans).
+    canon_film_ids = idx["canon_film_ids"]
+    film_count = len(canon_film_ids)
+    seen_count = len(seen & canon_film_ids)
     return {
         "score": total,
         "film_points": film_points,
@@ -350,7 +370,7 @@ def catalog_stats():
     idx = get_canon_index()
     return {
         "max_score": idx["max_score"],
-        "film_count": len(idx["film_ids"]),
+        "film_count": len(idx["canon_film_ids"]),
         "collection_count": Collection.objects.count(),
     }
 
@@ -379,9 +399,13 @@ def example_values():
 
     return {
         # per-film values (synthetic shapes matching the named example films)
-        "ordinary": fmt(w.base_z),
+        "ordinary": fmt(w.base_z + w.auteur_weight),
         "movement_spine": fmt(
-            w.base_z + w.movement_weight + w.list_weight + w.spine_premium
+            w.base_z
+            + w.auteur_weight
+            + w.movement_weight
+            + w.list_weight
+            + w.spine_premium
         ),
         "two_lists_spine": fmt(w.base_z + w.list_weight * sqrt(2) + w.spine_premium),
         # completion bonuses at real collection sizes

@@ -24,14 +24,6 @@ class TestProfileMetrics:
         UserFilmFactory(user=owner, film=seen)
         return owner
 
-    def test_canon_films_pct_metric_shown(self, client):
-        owner = self._profile_with_half_the_canon()
-        body = client.get(f"/{owner.profile_slug}/").content.decode()
-        assert "% of Canon Films Seen" in body
-        assert "50%" in body  # 1 of 2 canon films
-        # the retained "% of Max Score" metric is still there
-        assert "% of Max Score Achieved" in body
-
     def test_standing_tier_metric_removed(self, client):
         owner = self._profile_with_half_the_canon()
         body = client.get(f"/{owner.profile_slug}/").content.decode()

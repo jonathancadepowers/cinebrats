@@ -7,18 +7,40 @@ from itertools import groupby
 from urllib.parse import quote_plus
 
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.db.models import Avg, Count
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.templatetags.static import static
+from django.urls import reverse
 from django.utils.decorators import method_decorator
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
 from django.views.decorators.csrf import ensure_csrf_cookie
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import TemplateView
 
-from accounts.models import RATING_MAX, RATING_MIN, Goal, UserFilm
+from accounts import avatars
+from accounts.models import (
+    LETTERBOXD_USERNAME_RE,
+    MIN_BIRTH_YEAR,
+    RATING_MAX,
+    RATING_MIN,
+    TWITTER_HANDLE_RE,
+    Goal,
+    TasteAnswer,
+    TasteQuestion,
+    UserFilm,
+)
+from accounts.views import (
+    MIN_AGE,
+    TASTE_ROW,
+    TOP_TEN,
+    _normalize_letterboxd,
+    _normalize_twitter,
+)
 from scoring.scoring import (
     catalog_index,
     collection_worth,
@@ -101,14 +123,32 @@ def pitch_modal_context():
     }
 
 
+def _safe_welcome_next(request, default):
+    """A same-host relative path from ?next=, or ``default`` — never an open
+    redirect. Mirrors ``accounts.magiclink._safe_next``'s rule."""
+    candidate = request.GET.get("next", "")
+    if (
+        candidate
+        and candidate.startswith("/")
+        and not candidate.startswith("//")
+        and url_has_allowed_host_and_scheme(
+            candidate,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        )
+    ):
+        return candidate
+    return default
+
+
 class HomeView(TemplateView):
-    """Public marketing landing. Signed-in members are sent to /home."""
+    """Public marketing landing. Signed-in members are sent to their own page."""
 
     template_name = "home.html"
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated:
-            return redirect("canon")
+            return redirect("my_profile")
         return super().dispatch(request, *args, **kwargs)
 
     def _hero_candidates(self):
@@ -156,6 +196,11 @@ class HomeView(TemplateView):
             )
         ctx["reel_films"] = reel
         ctx.update(pitch_modal_context())
+        # A returning member who was headed somewhere specific (e.g. the
+        # Recommend tool's "rate 10 films" CTA) before ReturningMemberMiddleware
+        # bounced them here carries that destination as ?next= — sign back in
+        # from this page and land there instead of the generic profile default.
+        ctx["next_url"] = _safe_welcome_next(self.request, "/canon/")
         return ctx
 
 
@@ -333,11 +378,18 @@ def _rating_tier(value):
     return _RATING_TIERS[-1][1], _RATING_TIERS[-1][2]
 
 
-def collection_films_context(collection, user):
+def collection_films_context(collection, user, *, show_viewer_data=None):
     """The metrics-bar + per-film-row context for a collection page. Shared by
     ``CollectionDetailView`` and the ``collection_films`` live-refresh endpoint,
     so the film section can be re-rendered on its own after a campaign enacts
-    (adding/removing a film) without a page reload."""
+    (adding/removing a film) without a page reload.
+
+    ``show_viewer_data`` decides whether the viewer's own columns render (their
+    rating, the seen ticks, "My % Complete"). It defaults to "whenever someone
+    is signed in", which is what the Canon drill-in wants. The public collection
+    page passes ``False``: it is about the collection and nobody else, so it
+    reads identically whether or not you happen to be logged in.
+    """
     from scoring.scoring import get_canon_index
 
     # Films in the collection, with community reach (# who've seen it) and the
@@ -369,11 +421,12 @@ def collection_films_context(collection, user):
     else:
         span = "—"  # em dash placeholder
 
-    lens_name = collection.lens.name
     # Per-film rows: the shared modal payload (so the title opens the standard
     # modal) plus community reach/rating and the viewer's own seen/rating.
+    if show_viewer_data is None:
+        show_viewer_data = user.is_authenticated
     my = {}
-    if user.is_authenticated:
+    if show_viewer_data and user.is_authenticated:
         my = {
             uf.film_id: uf.rating
             for uf in UserFilm.objects.filter(user=user, film__in=[f.id for f in films])
@@ -419,25 +472,36 @@ def collection_films_context(collection, user):
     # films — first paragraph by default, the rest behind a toggle. desc_has_more
     # (>1 paragraph) decides whether the toggle button renders.
     desc_body = _description_body(collection.description)
+    desc_has_more = len([p for p in desc_body.split("\n\n") if p.strip()]) > 1
+    is_list = collection.lens.slug == "lists"
     return {
         "collection": collection,
+        "show_viewer_data": show_viewer_data,
         "desc_body": desc_body,
-        "desc_has_more": len([p for p in desc_body.split("\n\n") if p.strip()]) > 1,
+        "desc_has_more": desc_has_more,
+        # A List's Sources box always sits behind the same "Show more" fold as
+        # the rest of the description — so the toggle must render even when
+        # the description text alone is short enough not to need one.
+        "desc_toggle_needed": desc_has_more or bool(is_list and collection.sources),
         "meta": {
             "films_count": len(films),
             "span": span,
             "directors": len(directors),
             "countries": len(countries),
             "sources": len(collection.sources or []),
+            # The viewer's own progress through this collection. ``my`` holds a
+            # row per film they've logged, so its overlap with the membership is
+            # the seen count. Empty for an anonymous viewer.
+            "seen_count": len(my),
+            "pct_complete": round(100 * len(my) / len(films)) if films else 0,
         },
         "analysis_url": (
             "https://www.youtube.com/results?search_query="
             + quote_plus(f"{collection.name} cinema analysis")
         ),
-        # The last metric differs by Lens: Movements/Auteurs get an ANALYSIS link
-        # ("Perspectives on this Movement/Auteur"); Lists get a SOURCES count.
-        "lens_singular": lens_name[:-1] if lens_name.endswith("s") else lens_name,
-        "is_list": collection.lens.slug == "lists",
+        # The last metric differs by Lens: Movements/Auteurs get an ANALYSIS
+        # link ("Learn More"); Lists get a SOURCES count.
+        "is_list": is_list,
         "film_rows": rows,
         # On an Auteur collection every film shares the one director, so showing
         # it per-row is redundant — omit it (the row subline becomes just the year).
@@ -460,31 +524,210 @@ def collection_films(request, collection_slug):
     return JsonResponse({"html": html})
 
 
-@method_decorator(ensure_csrf_cookie, name="dispatch")
-class CollectionDetailView(TemplateView):
-    """A single Collection's page at /c/<collection_slug>/ (the slug is globally
-    unique, so it resolves to exactly one collection). Shows the collection's
-    metadata plus a row per member film (each title opens the shared film modal).
-    ``ensure_csrf_cookie`` so the modal's log/rate POST works when opened here."""
+@require_GET
+def collection_fragment(request, collection_slug):
+    """The body of one Collection's drill-in panel, as a fragment.
 
-    template_name = "collection_detail.html"
+    Two callers, two modes. The member's own Canon Progress drill-in
+    (/canon/browse/) takes the default: their seen ticks, their ratings, their
+    progress. The public canon at /canon/ passes ``?public=1``, which drops
+    every trace of the viewer and omits the hero — the drill-in already shows
+    the collection's name in its own compact header, and repeating a second
+    big title inside the panel reads as two pages stacked.
 
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        collection = get_object_or_404(
-            Collection.objects.select_related("lens"),
-            slug=self.kwargs["collection_slug"],
+    This IS the collection page now — there is no separate standalone
+    /c/<slug>/ template. Both callers build context through the same
+    ``collection_films_context`` helper, so the two drill-ins never drift.
+    """
+    collection = get_object_or_404(
+        Collection.objects.select_related("lens"), slug=collection_slug
+    )
+    public = request.GET.get("public") == "1"
+    ctx = {"collection": collection, "omit_hero": public}
+    ctx.update(
+        collection_films_context(
+            collection,
+            request.user,
+            show_viewer_data=False if public else None,
         )
-        ctx["collection"] = collection
-        # Metrics bar + per-film rows (shared with the live-refresh endpoint).
-        ctx.update(collection_films_context(collection, self.request.user))
+    )
+    from campaigns.views import campaign_panel_context
 
-        # Community campaigns panel (active campaigns + create affordance). Local
-        # import: campaigns.views imports catalog.models, so keep it out of module load.
-        from campaigns.views import campaign_panel_context
+    ctx.update(campaign_panel_context(collection, request.user))
+    html = render_to_string(
+        "partials/_collection_detail_body.html", ctx, request=request
+    )
+    return JsonResponse(
+        {
+            "ok": True,
+            "html": html,
+            "name": collection.name,
+            "slug": collection.slug,
+            "lens": collection.lens.singular,
+        }
+    )
 
-        ctx.update(campaign_panel_context(collection, self.request.user))
-        return ctx
+
+def goals_context(
+    user, seen_ids, idx, film_payload, goal_col_ids, goal_film_ids, rich_recs=False
+):
+    """The My Goals box's context.
+
+    Extracted from ``DiscoverView`` so /canon and the Canon Progress tab render
+    the same component from one source. Callers supply what they already have —
+    the seen-film ids, the canon index, a per-film payload builder, and the ids
+    behind the user's current goals — so nothing is recomputed twice.
+
+    ``rich_recs`` controls what ``goal_recs`` carries for the client re-render.
+    /canon sits above the collection grid, so the box's JS can read each film's
+    seen state and modal payload straight off the ``.coll__tile`` elements and
+    only needs the film ids. A page that embeds the box WITHOUT that grid has no
+    tiles to read, so it passes ``rich_recs=True`` to get the seen ids, the
+    percentage and the recommended film's payload shipped directly.
+    """
+    goal_columns = []
+    goals_desc = ""
+    goals_full = False
+    goal_recs = {}
+    held = []
+    if user.is_authenticated:
+        # Per Collection: the recommendation is the OLDEST film the user has
+        # NOT yet seen. ``goal_recs`` ships each Collection's films ordered by
+        # date (as ids) so the client can re-pick the oldest-unseen live —
+        # right after a film is logged — without a page reload.
+        recs = {}
+        for col in Collection.objects.select_related("lens").all():
+            mems = list(col.memberships.select_related("film"))
+            ordered = sorted(mems, key=lambda m: m.film.release_date or date.max)
+            total = len(mems)
+            seen_ct = sum(1 for m in mems if m.film_id in seen_ids)
+            unseen = [m for m in ordered if m.film_id not in seen_ids]
+            rec_m = unseen[0] if unseen else None
+            # What completing this Collection is worth: the value of all its
+            # films plus the completion bonus (see scoring.collection_worth).
+            earned = collection_worth(idx, col.pk)
+            recs[col.pk] = {
+                "name": col.name,
+                "slug": col.slug,
+                # Lens + size + a poster run, for the goals table's columns. The
+                # strip is ordered seen-first so progress reads left to right.
+                "lens": col.lens.singular if col.lens else "",
+                "size": total,
+                "posters": [
+                    {
+                        "film_id": m.film_id,
+                        "poster": m.film.poster_url,
+                        "title": m.film.title,
+                        "seen": m.film_id in seen_ids,
+                    }
+                    for m in sorted(ordered, key=lambda m: m.film_id not in seen_ids)
+                    if m.film.poster_url
+                ][:24],
+                "pct": round(100 * seen_ct / total) if total else 0,
+                "film": film_payload(rec_m.film, rec_m) if rec_m else None,
+                "films": [str(m.film_id) for m in ordered],
+                "earned": fmt_points(earned),
+            }
+        goal_recs = {
+            str(pk): {
+                "name": r["name"],
+                "slug": r["slug"],
+                "films": r["films"],
+                "lens": r["lens"],
+                "size": r["size"],
+                "posters": r["posters"][:12],
+            }
+            for pk, r in recs.items()
+        }
+        if rich_recs:
+            for pk, r in recs.items():
+                goal_recs[str(pk)].update(
+                    pct=r["pct"],
+                    earned=r["earned"],
+                    film=r["film"],
+                    seen=[fid for fid in r["films"] if int(fid) in seen_ids],
+                )
+        # Fixed slots: each goal holds its 1..MAX_GOALS slot until released,
+        # so a removed goal leaves an empty slot and the others don't shift.
+        slot_map = dict(
+            Goal.objects.filter(user=user).values_list("slot", "collection_id")
+        )
+        for i in range(1, MAX_GOALS + 1):
+            cid = slot_map.get(i)
+            if cid is not None:
+                rec = recs[cid]
+                column = {
+                    "filled": True,
+                    "num": i,
+                    "id": cid,
+                    "coll_name": rec["name"],
+                    "coll_slug": rec["slug"],
+                    "coll_pct": rec["pct"],
+                    "coll_lens": rec["lens"],
+                    "coll_size": rec["size"],
+                    "coll_posters": rec["posters"],
+                    "earned": rec["earned"],
+                    "has_film": bool(rec["film"]),
+                }
+                if rec["film"]:
+                    column.update(rec["film"])
+                goal_columns.append(column)
+            else:
+                goal_columns.append({"filled": False, "num": i})
+        # For the client: slot i-1 holds a collection id, or null if empty.
+        held = [slot_map.get(i) for i in range(1, MAX_GOALS + 1)]
+        set_n = len(goal_col_ids)
+        rem_n = MAX_GOALS - set_n
+        goals_full = set_n >= MAX_GOALS
+
+        # Spelled-out counts wrapped in an accent chip so they pop. Values
+        # come from the fixed _num_word list, so marking this safe is fine.
+        def _num_chip(n):
+            return f'<span class="goals__num">{_num_word(n)}</span>'
+
+        if set_n == 0:
+            goals_desc = mark_safe(
+                "I have not yet set any goals. A goal declares my "
+                "intention to complete a Collection."
+            )
+        else:
+            # Films watched across the set goals (union; honorable mentions
+            # excluded, per goal_film_ids above).
+            goal_total = len(goal_film_ids)
+            goal_seen = len(goal_film_ids & seen_ids)
+            scope = "within my goal" if set_n == 1 else "across my goals"
+            progress = f" I've watched <strong>{goal_seen}</strong> of <strong>{goal_total}</strong> films {scope}."
+            if set_n >= MAX_GOALS:
+                goals_desc = mark_safe(f"I've set {_num_chip(set_n)} goals." + progress)
+            else:
+                goals_desc = mark_safe(
+                    f"I've set {_num_chip(set_n)} goal{'' if set_n == 1 else 's'}. "
+                    f"I can set {_num_chip(rem_n)} more." + progress
+                )
+    else:
+        # Guest mode: ship recs for EVERY Collection (any can become a goal) so
+        # the My Goals box renders client-side off CBGuest's local goals. The
+        # columns/slots/desc are built in the browser (goal_columns stays []).
+        for col in Collection.objects.all():
+            ordered = sorted(
+                col.memberships.select_related("film"),
+                key=lambda m: m.film.release_date or date.max,
+            )
+            goal_recs[str(col.pk)] = {
+                "name": col.name,
+                "slug": col.slug,
+                "films": [str(m.film_id) for m in ordered],
+            }
+        held = [None] * MAX_GOALS
+
+    return {
+        "goal_columns": goal_columns,
+        "goals_desc": goals_desc,
+        "goals_full": goals_full,
+        "goal_recs": goal_recs,
+        "goal_slots": held,
+        "goal_max": MAX_GOALS,
+    }
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -500,6 +743,10 @@ class DiscoverView(TemplateView):
         ctx = super().get_context_data(**kwargs)
 
         # Hero title: one at random from the editable pool (Settings), per load.
+        # Member-only UI on this page: the statbox, My Goals, the per-Lens
+        # meters and the seen/not-seen chips. A logged-out visitor can browse
+        # the canon here, but none of that means anything without an account.
+        ctx["show_member_ui"] = self.request.user.is_authenticated
         ctx["disco_title"] = Setting.choice(
             "canon_hero_titles", "Film is Obsession with Light"
         )
@@ -518,6 +765,10 @@ class DiscoverView(TemplateView):
         seen_ids = set()
         seen_ratings = {}
         goal_col_ids = set()
+        # Bound up-front: it used to be assigned only inside "if goal_col_ids",
+        # which was safe while the goals block read it in the same branch, but
+        # goals_context now takes it as an argument.
+        goal_film_ids = set()
         rating_count, rating_avg = 0, None
         if user.is_authenticated:
             user_films = UserFilm.objects.filter(user=user)
@@ -600,110 +851,14 @@ class DiscoverView(TemplateView):
                 ),
             }
 
-        goal_columns = []
-        goals_desc = ""
-        goals_full = False
-        goal_recs = {}
-        held = []
-        if user.is_authenticated:
-            # Per Collection: the recommendation is the OLDEST film the user has
-            # NOT yet seen. ``goal_recs`` ships each Collection's films ordered by
-            # date (as ids) so the client can re-pick the oldest-unseen live —
-            # right after a film is logged — without a page reload.
-            recs = {}
-            for col in Collection.objects.all():
-                mems = list(col.memberships.select_related("film"))
-                ordered = sorted(mems, key=lambda m: m.film.release_date or date.max)
-                total = len(mems)
-                seen_ct = sum(1 for m in mems if m.film_id in seen_ids)
-                unseen = [m for m in ordered if m.film_id not in seen_ids]
-                rec_m = unseen[0] if unseen else None
-                # What completing this Collection is worth: the value of all its
-                # films plus the completion bonus (see scoring.collection_worth).
-                earned = collection_worth(idx, col.pk)
-                recs[col.pk] = {
-                    "name": col.name,
-                    "slug": col.slug,
-                    "pct": round(100 * seen_ct / total) if total else 0,
-                    "film": _film_payload(rec_m.film, rec_m) if rec_m else None,
-                    "films": [str(m.film_id) for m in ordered],
-                    "earned": fmt_points(earned),
-                }
-            goal_recs = {
-                str(pk): {"name": r["name"], "slug": r["slug"], "films": r["films"]}
-                for pk, r in recs.items()
-            }
-            # Fixed slots: each goal holds its 1..MAX_GOALS slot until released,
-            # so a removed goal leaves an empty slot and the others don't shift.
-            slot_map = dict(
-                Goal.objects.filter(user=user).values_list("slot", "collection_id")
-            )
-            for i in range(1, MAX_GOALS + 1):
-                cid = slot_map.get(i)
-                if cid is not None:
-                    rec = recs[cid]
-                    column = {
-                        "filled": True,
-                        "num": i,
-                        "id": cid,
-                        "coll_name": rec["name"],
-                        "coll_slug": rec["slug"],
-                        "coll_pct": rec["pct"],
-                        "earned": rec["earned"],
-                        "has_film": bool(rec["film"]),
-                    }
-                    if rec["film"]:
-                        column.update(rec["film"])
-                    goal_columns.append(column)
-                else:
-                    goal_columns.append({"filled": False, "num": i})
-            # For the client: slot i-1 holds a collection id, or null if empty.
-            held = [slot_map.get(i) for i in range(1, MAX_GOALS + 1)]
-            set_n = len(goal_col_ids)
-            rem_n = MAX_GOALS - set_n
-            goals_full = set_n >= MAX_GOALS
-
-            # Spelled-out counts wrapped in an accent chip so they pop. Values
-            # come from the fixed _num_word list, so marking this safe is fine.
-            def _num_chip(n):
-                return f'<span class="goals__num">{_num_word(n)}</span>'
-
-            if set_n == 0:
-                goals_desc = mark_safe(
-                    "I have not yet set any goals. A goal declares my "
-                    "intention to complete a Collection."
-                )
-            else:
-                # Films watched across the set goals (union; honorable mentions
-                # excluded, per goal_film_ids above).
-                goal_total = len(goal_film_ids)
-                goal_seen = len(goal_film_ids & seen_ids)
-                scope = "within my goal" if set_n == 1 else "across my goals"
-                progress = f" I've watched <strong>{goal_seen}</strong> of <strong>{goal_total}</strong> films {scope}."
-                if set_n >= MAX_GOALS:
-                    goals_desc = mark_safe(
-                        f"I've set {_num_chip(set_n)} goals." + progress
-                    )
-                else:
-                    goals_desc = mark_safe(
-                        f"I've set {_num_chip(set_n)} goal{'' if set_n == 1 else 's'}. "
-                        f"I can set {_num_chip(rem_n)} more." + progress
-                    )
-        else:
-            # Guest mode: ship recs for EVERY Collection (any can become a goal) so
-            # the My Goals box renders client-side off CBGuest's local goals. The
-            # columns/slots/desc are built in the browser (goal_columns stays []).
-            for col in Collection.objects.all():
-                ordered = sorted(
-                    col.memberships.select_related("film"),
-                    key=lambda m: m.film.release_date or date.max,
-                )
-                goal_recs[str(col.pk)] = {
-                    "name": col.name,
-                    "slug": col.slug,
-                    "films": [str(m.film_id) for m in ordered],
-                }
-            held = [None] * MAX_GOALS
+        ctx_goals = goals_context(
+            user, seen_ids, idx, _film_payload, goal_col_ids, goal_film_ids
+        )
+        goal_columns = ctx_goals["goal_columns"]
+        goals_desc = ctx_goals["goals_desc"]
+        goals_full = ctx_goals["goals_full"]
+        goal_recs = ctx_goals["goal_recs"]
+        held = ctx_goals["goal_slots"]
 
         # Every browsable Lens (in _LENS_ORDER), with its Collections prefetched.
         lenses = sorted(
@@ -1099,6 +1254,288 @@ class DiscoverView(TemplateView):
 MAX_GOALS = 3
 
 
+# A card's colour is its Lens, not a random pick, so colour is legible
+# information (List/Movement/Auteur) rather than decoration. Auteur and
+# Movement are the same warm grays as the Lens header chips elsewhere on the
+# site (_LENS_HEADER_GRAYS); List deliberately ISN'T that family's third shade
+# — two warm grays at different lightness read as the same colour at a glance,
+# so List gets a cool slate instead, a genuine hue change rather than another
+# step on the same warm ramp. Ink is computed by _readable_text, never stored,
+# so a new colour can't quietly become unreadable. Every pairing clears WCAG AA
+# for large text (3:1); the card name is sized accordingly, since a card holds
+# nothing else.
+CANON_CARD_COLORS = {
+    "lists": "#7f8089",  # cool slate — distinct hue from the warm auteur/movement pair
+    "movements": _LENS_HEADER_GRAYS["movements"],
+    "auteurs": _LENS_HEADER_GRAYS["auteurs"],
+}
+
+
+def _interleave_by_lens(cards):
+    """Shuffle the collections but spread the Lenses evenly through the result.
+
+    A plain shuffle clumps: roughly two in three collections are Auteurs, so the
+    first screenful comes out all Auteurs often enough to look sorted. Instead
+    each Lens is shuffled on its own and then dealt across the whole sequence at
+    its own stride, so a Movement or a List keeps turning up rather than sitting
+    in a block. Order still changes on every load.
+    """
+    groups = defaultdict(list)
+    for card in cards:
+        groups[card["lens"]].append(card)
+    spread = []
+    for group in groups.values():
+        random.shuffle(group)
+        # position each item at its fraction through its own group, so a small
+        # group is spaced widely and a large one fills the gaps between
+        for i, card in enumerate(group):
+            spread.append(((i + 0.5) / len(group), random.random(), card))
+    spread.sort(key=lambda t: (t[0], t[1]))
+    return [card for _, _, card in spread]
+
+
+class CanonView(TemplateView):
+    """/canon/ — the public introduction to the canon.
+
+    Deliberately the simplest page on the site: the explanation, then one card
+    per collection, shuffled. No viewer data of any kind — no goals, no seen
+    counts, no score — so it reads the same to a stranger and to a member. The
+    member's instrument for the same catalog is the browse tool at
+    /canon/browse/, which is a different page for a different job.
+
+    The shuffle is per request and mixes the Lenses together, so the canon reads
+    as one body of films rather than three filing cabinets, and no collection
+    keeps a permanent place at the top.
+    """
+
+    template_name = "canon.html"
+
+    def get_context_data(self, **kwargs):
+        from scoring.scoring import get_canon_index
+
+        ctx = super().get_context_data(**kwargs)
+
+        # Size and date range per collection, in one query. Campaign-orphaned
+        # films are excluded, so these agree with the figures everywhere else.
+        years = defaultdict(list)
+        for cid, year in CollectionFilm.objects.filter(
+            film__orphaned_via_campaign=False
+        ).values_list("collection_id", "film__release_date__year"):
+            if year:
+                years[cid].append(year)
+        idx = get_canon_index()
+        sizes = idx["coll_size"]
+
+        cards = []
+        for c in Collection.objects.select_related("lens"):
+            yrs = years.get(c.id, [])
+            lo, hi = (min(yrs), max(yrs)) if yrs else (None, None)
+            # The name is always broken after its first word — "Alfred" /
+            # "Hitchcock" — rather than left to the browser's own wrapping, so
+            # every card commits to the same two-line shape regardless of how
+            # long the name is. A one-word name (e.g. "Mumblecore") just has no
+            # second line; the card's fixed height still reserves the space.
+            first, _, rest = c.name.partition(" ")
+            cards.append(
+                {
+                    "name": c.name,
+                    "name_first": first,
+                    "name_rest": rest,
+                    "slug": c.slug,
+                    "lens": c.lens.slug,
+                    "lens_name": c.lens.singular,
+                    "films": sizes.get(c.id, 0),
+                    # en dash, and a single year when a collection spans one
+                    "span": (
+                        "" if lo is None else str(lo) if lo == hi else f"{lo}–{hi}"
+                    ),
+                    # Raw years for the Filter tool's Decade option — client-side
+                    # only, never rendered as text (the "span" string above is
+                    # what's shown).
+                    "year_lo": lo or "",
+                    "year_hi": hi or "",
+                }
+            )
+        cards = _interleave_by_lens(cards)
+        for card in cards:
+            bg = CANON_CARD_COLORS.get(card["lens"], "#736e64")
+            card["bg"] = bg
+            card["ink"] = _readable_text(bg)
+        ctx["cards"] = cards
+        ctx["collection_count"] = len(cards)
+        ctx["film_count"] = len(idx["film_ids"])
+        ctx["max_points"] = fmt_points(idx["max_score"])
+
+        # The Collections figure is a breakdown, not a bare count: how the 87
+        # collections split across the three Lenses, as a proportional bar +
+        # legend. Same colours as the cards, so a viewer connects the two.
+        by_lens = defaultdict(int)
+        lens_names = {}
+        for card in cards:
+            by_lens[card["lens"]] += 1
+            lens_names[card["lens"]] = card["lens_name"] + "s"  # singular -> plural
+        total = len(cards) or 1
+        # A proportional colour bar, same palette as the cards below — but the
+        # breakdown itself carries no visible label or number, so it has to
+        # name itself only on hover/focus (see the template's data-tip).
+        ctx["lens_breakdown"] = [
+            {
+                "name": lens_names[slug],
+                "count": by_lens[slug],
+                "pct": round(100 * by_lens[slug] / total, 2),
+                "color": CANON_CARD_COLORS[slug],
+            }
+            for slug in ("movements", "auteurs", "lists")
+            if by_lens.get(slug)
+        ]
+        all_years = [y for yrs in years.values() for y in yrs]
+        ctx["canon_span"] = f"{min(all_years)}–{max(all_years)}" if all_years else ""
+        ctx["criteria_faqs"] = _criteria_faqs()
+        ctx.update(_canon_seo(ctx, self.request))
+        return ctx
+
+
+def _criteria_faqs():
+    """The Criteria modal's content — pulled live from the two /guide FAQ
+    entries that explain what CineBrats is and how Collections are built, so
+    the modal never drifts from the Guide's own wording. Fixed order,
+    independent of each entry's own ``order`` field on /guide."""
+    from ops.models import Faq
+
+    order = {
+        "What is CineBrats? Who's it for?": 0,
+        "How are Collections constructed?": 1,
+    }
+    faqs = list(Faq.objects.filter(question__in=order.keys(), hidden=False))
+    faqs.sort(key=lambda f: order[f.question])
+    return faqs
+
+
+@require_GET
+def canon_search(request):
+    """The Search tool's film half — the public /canon/ page ships no film
+    data up front (that's the whole point of it staying ~100KB), so a film
+    query has to hit the server. Collection names are already in the rendered
+    card grid and are searched client-side instead.
+
+    Public: an anonymous visitor must be able to search the canon same as a
+    member. Scoped to canon films only (a real membership, not orphaned) —
+    same rule ``_canon_maps`` uses for the shared film modal.
+    """
+    q = (request.GET.get("q") or "").strip()
+    if len(q) < 2:
+        return JsonResponse({"ok": True, "films": []})
+    films = (
+        Film.objects.filter(orphaned_via_campaign=False, memberships__isnull=False)
+        .filter(title__icontains=q)
+        .distinct()
+        .order_by("title")[:12]
+    )
+    return JsonResponse(
+        {
+            "ok": True,
+            "films": [
+                {
+                    "id": f.id,
+                    "title": f.title,
+                    "year": f.release_date.year if f.release_date else "",
+                }
+                for f in films
+            ],
+        }
+    )
+
+
+@require_GET
+def canon_random_films(request):
+    """A small random sample of canon films for the Random tool's film spin.
+
+    Intentionally NOT the full ~1,090-title canon — the public page ships no
+    film data up front (same rationale as ``canon_search``), so this returns
+    just enough titles to cycle the spin reel through and land on one. The
+    landing pick is still genuinely random (``random.sample`` over every
+    canon film id, same scoping as ``canon_search``), it's just drawn from a
+    small server-picked batch rather than a client-side pool of everything.
+    """
+    film_ids = list(
+        Film.objects.filter(orphaned_via_campaign=False, memberships__isnull=False)
+        .distinct()
+        .values_list("id", flat=True)
+    )
+    sample_ids = random.sample(film_ids, min(24, len(film_ids)))
+    films = Film.objects.filter(id__in=sample_ids).values("id", "title")
+    return JsonResponse({"ok": True, "films": list(films)})
+
+
+@require_GET
+def collection_poster_sample(request, collection_slug):
+    """A small random sample of one collection's poster URLs — decorative
+    filler for a /canon/ card whose name is short enough to leave the bottom
+    of the card empty (see the fill-in-idle-space script in canon.html).
+    Public, carries no viewer data.
+    """
+    collection = get_object_or_404(Collection, slug=collection_slug)
+    n = min(int(request.GET.get("n") or 8), 12)
+    film_ids = list(
+        Film.objects.filter(
+            memberships__collection=collection, orphaned_via_campaign=False
+        )
+        .exclude(poster_path="")
+        .values_list("id", flat=True)
+    )
+    sample_ids = random.sample(film_ids, min(n, len(film_ids)))
+    posters = [f.poster_url for f in Film.objects.filter(id__in=sample_ids)]
+    return JsonResponse({"ok": True, "posters": posters})
+
+
+def _canon_seo(ctx, request):
+    """Title/description/canonical plus an ItemList of every collection, so the
+    canon's index is legible to a crawler as a list of things with URLs.
+
+    There is no standalone page per collection to link to — the drill-in on
+    this same page IS the collection page, addressed by a URL hash
+    (#/c/<slug>) rather than a server route. A crawler won't index those
+    individually (a hash fragment is never sent to the server), but naming
+    each collection with its address here is still the honest, best-effort
+    description of what this page contains.
+    """
+    url = request.build_absolute_uri(reverse("canon"))
+    collections = ctx.get("cards", [])
+    summary = (
+        f"The CineBrats canon: {ctx.get('film_count', 0)} essential films across "
+        f"{len(collections)} curated collections, organised by movement, auteur "
+        "and list."
+    )
+    ld = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": "The CineBrats Canon",
+        "description": summary,
+        "url": url,
+        "mainEntity": {
+            "@type": "ItemList",
+            "name": "Collections in the CineBrats canon",
+            "numberOfItems": len(collections),
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": i,
+                    "name": c["name"],
+                    "url": f"{url}#/c/{c['slug']}",
+                }
+                for i, c in enumerate(collections, start=1)
+            ],
+        },
+    }
+    return {
+        "canonical_url": url,
+        "meta_description": summary,
+        "page_title": "The Film Canon — Movements, Auteurs and Lists · CineBrats",
+        "share_title": "The CineBrats Canon",
+        "jsonld": json.dumps(ld, ensure_ascii=False),
+    }
+
+
 @login_required
 @require_POST
 def toggle_goal(request, collection_id):
@@ -1192,7 +1629,17 @@ def unlog_film(request, film_id):
     return JsonResponse(resp)
 
 
-def apply_guest_import(user, *, films, goals, paired, answers):
+def apply_guest_import(
+    user,
+    *,
+    films,
+    goals,
+    paired,
+    answers,
+    taste_answers=None,
+    fav_films=None,
+    profile=None,
+):
     """Idempotently import a guest's locally-saved ratings + goals (and, for a
     taste-pairing sign-up, their three taste answers) into ``user``'s account.
 
@@ -1204,10 +1651,18 @@ def apply_guest_import(user, *, films, goals, paired, answers):
     magic-link server import plus the same-browser client flush) with no harm.
     Onboarding state is deliberately NOT touched: a fresh account already starts
     at 2 (the welcome toast) and an import must never regress a returning user
-    off state 3. Returns ``(imported_films, imported_goals)``."""
+    off state 3. Returns ``(imported_films, imported_goals)``.
+
+    ``taste_answers``/``fav_films``/``profile`` are the three extra pieces the
+    ``/onboarding`` wizard carries through a guest's browser alongside films/
+    goals/answers (see ``accounts.onboarding``) — each optional, each additive
+    (never overwrites data the account already has)."""
     films = films if isinstance(films, dict) else {}
     goals = goals if isinstance(goals, list) else []
     answers = answers if isinstance(answers, dict) else {}
+    taste_answers = taste_answers if isinstance(taste_answers, dict) else {}
+    fav_films = fav_films if isinstance(fav_films, list) else []
+    profile = profile if isinstance(profile, dict) else {}
 
     from scoring.mutations import log_film as _log_film
 
@@ -1280,6 +1735,121 @@ def apply_guest_import(user, *, films, goals, paired, answers):
             ]
         )
 
+    # The 12-question Taste grid (/onboarding step 1) — additive only: an
+    # account that already has answers keeps them untouched. Same whole-rows-
+    # of-6 rule as the /settings save path (accounts.views._save_taste_answers).
+    if taste_answers and not TasteAnswer.objects.filter(user=user).exists():
+        valid_types = {
+            q.id: q.type
+            for q in TasteQuestion.objects.filter(
+                is_active=True,
+                id__in=[i for i in (_int(k) for k in taste_answers) if i is not None],
+            )
+        }
+        keep = []
+        for qid_raw, tmdb_raw in taste_answers.items():
+            qid, tmdb_id = _int(qid_raw), _int(tmdb_raw)
+            if qid is None or tmdb_id is None or tmdb_id <= 0 or qid not in valid_types:
+                continue
+            keep.append((qid, tmdb_id, valid_types[qid] == TasteQuestion.Type.DIRECTOR))
+        usable = keep[: (len(keep) // TASTE_ROW) * TASTE_ROW]
+        if usable:
+            TasteAnswer.objects.bulk_create(
+                TasteAnswer(
+                    user=user,
+                    question_id=qid,
+                    position=i,
+                    answer_person_tmdb_id=tmdb_id if is_person else None,
+                    answer_tmdb_id=None if is_person else tmdb_id,
+                )
+                for i, (qid, tmdb_id, is_person) in enumerate(usable)
+            )
+
+    # My Top Ten (/onboarding step 2) — additive only, all-or-nothing (same rule
+    # as accounts.views._save_top_ten): a partial list is dropped, not stored.
+    if fav_films and not (user.fav_films or []):
+        picked = [i for i in (_int(f) for f in fav_films) if i is not None and i > 0]
+        if len(picked) == TOP_TEN and len(set(picked)) == TOP_TEN:
+            user.fav_films = picked
+            user.save(update_fields=["fav_films"])
+
+    # Profile basics (/onboarding step 3) — everything only written if still
+    # blank (never clobber something the account already has); avatar always
+    # applies since a fresh account's avatar is a random placeholder, not a
+    # real choice. Validation mirrors accounts.views._save_about /
+    # account_settings exactly (same normalizers + regex validators) so a
+    # value that would be rejected on /settings is silently skipped here too,
+    # rather than stored invalid.
+    if profile:
+        from django_countries import countries
+
+        update_fields = []
+        first_name = str(profile.get("first_name") or "").strip()[:150]
+        if first_name and not user.first_name:
+            user.first_name = first_name
+            update_fields.append("first_name")
+        last_name = str(profile.get("last_name") or "").strip()[:150]
+        if last_name and not user.last_name:
+            user.last_name = last_name
+            update_fields.append("last_name")
+        bio = str(profile.get("bio") or "").strip()[
+            : user._meta.get_field("bio").max_length
+        ]
+        if bio and not user.bio:
+            user.bio = bio
+            update_fields.append("bio")
+        avatar = str(profile.get("avatar") or "")
+        if avatar and avatars.is_valid(avatar):
+            user.avatar = avatar
+            update_fields.append("avatar")
+        by = _int(profile.get("birth_year"))
+        if by is not None and user.birth_year is None:
+            from django.utils import timezone as _tz2
+
+            max_year = _tz2.now().year - MIN_AGE
+            if MIN_BIRTH_YEAR <= by <= max_year:
+                user.birth_year = by
+                update_fields.append("birth_year")
+        code = str(profile.get("country") or "").strip().upper()
+        if code and not user.country and code in {c.code for c in countries}:
+            user.country = code
+            update_fields.append("country")
+        region = str(profile.get("region") or "").strip()[:100]
+        if region and not user.region:
+            user.region = region
+            update_fields.append("region")
+        twitter = _normalize_twitter(profile.get("twitter"))
+        if twitter and not user.twitter_handle:
+            try:
+                TWITTER_HANDLE_RE(twitter)
+            except ValidationError:
+                pass
+            else:
+                user.twitter_handle = twitter
+                update_fields.append("twitter_handle")
+        letterboxd = _normalize_letterboxd(profile.get("letterboxd"))
+        if letterboxd and not user.letterboxd_username:
+            try:
+                LETTERBOXD_USERNAME_RE(letterboxd)
+            except ValidationError:
+                pass
+            else:
+                user.letterboxd_username = letterboxd
+                update_fields.append("letterboxd_username")
+        web = str(profile.get("website") or "").strip()
+        if web and "://" not in web:
+            web = "https://" + web
+        if web and not user.website_url:
+            try:
+                URLValidator()(web)
+            except ValidationError:
+                pass
+            else:
+                user.website_url = web
+                update_fields.append("website_url")
+        if update_fields:
+            user.save(update_fields=update_fields)
+
     return imported_films, imported_goals
 
 
@@ -1289,7 +1859,11 @@ def guest_import(request):
     """Flush a guest's browser-saved (guest-mode) ratings + goals into their
     account on first sign-in. Idempotent + safe (see ``apply_guest_import``).
     Body is JSON: ``{"films": {film_id: rating}, "goals": [collection_id, ...],
-    "paired": bool, "answers": {...}}``."""
+    "paired": bool, "answers": {...}, "taste_answers": {question_id: tmdb_id},
+    "fav_films": [tmdb_id, ...], "profile": {"first_name", "last_name", "bio",
+    "avatar", "birth_year", "country", "region", "twitter", "letterboxd",
+    "website"}}`` — the last three are the ``/onboarding`` wizard's extra
+    carry-through."""
     import json
 
     try:
@@ -1300,10 +1874,22 @@ def guest_import(request):
     goals = data.get("goals") if isinstance(data.get("goals"), list) else []
     paired = bool(data.get("paired"))
     answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
+    taste_answers = (
+        data.get("taste_answers") if isinstance(data.get("taste_answers"), dict) else {}
+    )
+    fav_films = data.get("fav_films") if isinstance(data.get("fav_films"), list) else []
+    profile = data.get("profile") if isinstance(data.get("profile"), dict) else {}
     user = request.user
 
     imported_films, imported_goals = apply_guest_import(
-        user, films=films, goals=goals, paired=paired, answers=answers
+        user,
+        films=films,
+        goals=goals,
+        paired=paired,
+        answers=answers,
+        taste_answers=taste_answers,
+        fav_films=fav_films,
+        profile=profile,
     )
 
     # The page was server-rendered BEFORE this flush ran, so its top-bar score
@@ -1366,7 +1952,7 @@ def _modal_payload(f, idx, coll_map, rating="", seen=False, coll_ids=None):
         "collections": names,
         "collections_json": json.dumps(names, ensure_ascii=False),
         "collection_ids": (coll_ids or {}).get(f.id, []),
-        "rating": str(rating) if rating != "" else "",
+        "rating": str(rating) if rating not in (None, "") else "",
         "seen": seen,
     }
 
@@ -1415,11 +2001,11 @@ class LoggerView(TemplateView):
     FIRST_DEFAULT_COLLECTION = "Greatest Films of the 21st Century"
 
     def get(self, request, *args, **kwargs):
-        # The homepage ("/") is the guest front door. A logged-in visitor hitting the
-        # root lands on /canon instead — only anonymous visitors get the Logger there.
-        # (Explicit /logger/ still serves the Logger to everyone.)
+        # The homepage ("/") is the guest front door. A signed-in member hitting
+        # the root lands on their own page — only anonymous visitors get the
+        # Logger there. (Explicit /logger/ still serves the Logger to everyone.)
         if request.user.is_authenticated and request.path == "/":
-            return redirect("canon")
+            return redirect("my_profile")
         return super().get(request, *args, **kwargs)
 
     def _first_default_collection(self):

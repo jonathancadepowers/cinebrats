@@ -11,6 +11,6 @@ def test_search_modal_renders_with_collections(member, member_client):
     lens = LensFactory(slug="lists", name="Lists")
     col = CollectionFactory(lens=lens, name="Greatest Films")
     CollectionFilmFactory(collection=col, film__poster_path="/p.jpg")
-    body = member_client.get(reverse("canon")).content.decode()
+    body = member_client.get(reverse("canon_browse")).content.decode()
     assert 'id="search-modal"' in body  # the search modal is present
     assert "Search by movement, auteur, list, or film title" in body  # the placeholder

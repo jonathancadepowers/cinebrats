@@ -137,8 +137,13 @@ class User(AbstractUser):
     # The big header on the user's profile page. Empty → the default
     # "A Record of My Cinephilia" is shown. Length-capped to stay a headline.
     profile_header = models.CharField(max_length=60, blank=True, default="")
-    # Short freeform bio shown on the Home page's About Me card. Empty → hidden.
-    bio = models.CharField(max_length=280, blank=True, default="")
+    # Short freeform bio shown in the About Me card's right column. Empty →
+    # hidden. The card is a fixed-height box that clips rather than scrolls, so
+    # this is capped to what fits; the card also line-clamps as a hard backstop
+    # (the column narrows on small screens, so no character count alone can
+    # guarantee the fit). Editable on /settings.
+    BIO_MAX = 160
+    bio = models.CharField(max_length=BIO_MAX, blank=True, default="")
     # The genre-film icon shown as this user's avatar (top bar, feeds). Stores an
     # avatars.py slug; validated against that set in the settings view. Plain
     # CharField (not choices) so the set can grow without a migration. New users
@@ -321,9 +326,17 @@ class UserFilm(models.Model):
 
     The UI is a continuous slider from 0 to 1; the user can land on any value to
     two decimals (e.g. 0.11). The DB stores it as ``numeric(3, 2)`` and the
-    ``rating_0_1`` check constraint enforces the 0–1 range. Rating is required.
+    ``rating_0_1`` check constraint enforces the 0–1 range (Postgres CHECK
+    constraints pass on NULL, so this holds even though rating is nullable).
     It's decoupled from the CineBrats score (pure personal expression); "seen"
     is the load-bearing fact that drives scoring/badges elsewhere.
+
+    ``rating`` is normally required — every UI path that lets a member log a
+    film themselves collects one. The one exception is a Letterboxd import: a
+    film watched but never rated there is still logged (so it counts as seen),
+    just with no rating, exactly as if the member had never rated it here.
+    Every rating-consuming read site must treat ``None`` as "not yet rated",
+    the same way it already treats an unseen film.
     """
 
     user = models.ForeignKey(
@@ -339,6 +352,8 @@ class UserFilm(models.Model):
     rating = models.DecimalField(
         max_digits=3,
         decimal_places=2,
+        null=True,
+        blank=True,
         validators=[MinValueValidator(0), MaxValueValidator(1)],
     )
     # When the film was first logged (UTC, per project time rules). Set on
@@ -412,76 +427,12 @@ class Goal(models.Model):
         return f"{self.user} → {self.collection}"
 
 
-class ProfileQuestion(models.Model):
-    """A pre-defined question a user may choose to answer on their "About Me"
-    card (e.g. "Greatest Director", "Most Overrated Film").
-
-    ``type`` drives how the answer is captured and stored on ``ProfileAnswer``:
-
-        text  — a free-text answer (``ProfileAnswer.answer_text``).
-        film  — a TMDB film, picked from an autocomplete; only the TMDB id is
-                stored (``ProfileAnswer.answer_tmdb_id``) and hydrated live at
-                display time, per the favorites convention. No metadata cached.
-
-    Questions are curated editorial data (seed via migration / admin). Retiring
-    a question is a hard delete — its FK cascades away the answers that pointed
-    at it (never the user).
-    """
-
-    class Type(models.TextChoices):
-        TEXT = "text", "Free text"
-        FILM = "film", "Film (TMDB)"
-
-    question = models.CharField(max_length=120)
-    type = models.CharField(max_length=10, choices=Type.choices, default=Type.TEXT)
-
-    def __str__(self):
-        return self.question
-
-
-class ProfileAnswer(models.Model):
-    """One question a user has chosen to answer on their profile, plus the
-    answer (Option B join model — the chosen questions ARE these rows).
-
-    Exactly one of ``answer_text`` / ``answer_tmdb_id`` is meaningful, per the
-    question's ``type``. Max 2 answers per user is enforced in application code
-    (the settings view), not the DB — a per-user row-count cap can't be a column
-    constraint, the same reasoning as the Goal cap.
-    """
-
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="profile_answers",
-    )
-    question = models.ForeignKey(
-        ProfileQuestion,
-        on_delete=models.CASCADE,
-        related_name="answers",
-    )
-    # Free-text answer (question.type == TEXT). Blank for film answers.
-    answer_text = models.CharField(max_length=120, blank=True, default="")
-    # TMDB movie id (question.type == FILM). Null for text answers. Hydrated
-    # live at display time; never stored as film metadata here.
-    answer_tmdb_id = models.PositiveIntegerField(null=True, blank=True)
-
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["user", "question"], name="unique_user_profile_question"
-            ),
-        ]
-
-    def __str__(self):
-        return f"{self.user} — {self.question}"
-
-
 class TasteQuestion(models.Model):
     """A pre-defined question a user may choose to answer on their "Home" page's
     Taste component (e.g. "The single best film I've ever seen").
 
     ``type`` drives which image renders for the answer, and what the answer points
-    at (mirrors the ProfileQuestion pattern):
+    at:
 
         film      — a TMDB film; only the movie id is stored
                     (``TasteAnswer.answer_tmdb_id``) and hydrated live at display
@@ -515,8 +466,7 @@ class TasteQuestion(models.Model):
 
 class TasteAnswer(models.Model):
     """One Taste question a user has chosen to answer on their Home page, plus the
-    answer (the chosen questions ARE these rows — same "Option B" join as
-    ProfileAnswer).
+    answer (an "Option B" join — the chosen questions ARE these rows).
 
     Exactly one of ``answer_tmdb_id`` (a TMDB movie id, for FILM questions) /
     ``answer_person_tmdb_id`` (a TMDB person id, for DIRECTOR questions) is set —
@@ -524,7 +474,7 @@ class TasteAnswer(models.Model):
     hydrated live at display time (favorites convention — no metadata cached).
     ``position`` is the slot (0..4) on the Home page. Max 5 answers per user is
     enforced in application code, not the DB (a per-user row-count cap can't be a
-    column constraint — same reasoning as the Goal and ProfileAnswer caps).
+    column constraint — same reasoning as the Goal cap).
     """
 
     user = models.ForeignKey(
@@ -574,9 +524,10 @@ class Moment(models.Model):
     Only the YouTube id is stored; the embed/thumbnail URLs are built at display
     time (same store-the-id-hydrate-live convention as favorites/taste answers).
     ``position`` orders the moments on the page (a sanctioned stored display-order
-    column). Max 3 per user is enforced in application code, not the DB — a
-    per-user row-count cap can't be a column constraint (same reasoning as the
-    Goal / ProfileAnswer / TasteAnswer caps).
+    column). Max ``accounts.views.MAX_MOMENTS`` per user is enforced in application
+    code, not the DB — a per-user row-count cap can't be a column constraint (same
+    reasoning as the Goal / TasteAnswer caps). Unlike My Top Ten, Moments are
+    optional and any count up to the cap is valid.
     """
 
     user = models.ForeignKey(
@@ -681,3 +632,79 @@ class MagicLinkToken(models.Model):
             obj.used_at = timezone.now()
             obj.save(update_fields=["used_at"])
             return obj
+
+
+class LetterboxdImport(models.Model):
+    """One run of a member's Letterboxd data-export import — progress-tracked
+    so ``/settings`` can poll a rich status modal. Runs on a background thread
+    (see ``accounts.letterboxd``), the same in-process pattern the AI pipeline
+    and auteur tooling use; there is no reaper yet, so a dyno restart mid-run
+    kills it (same documented limitation as the auteur tooling).
+
+    A film Letterboxd already has a CineBrats log for is left untouched — the
+    CineBrats rating wins (a real skip). A film watched but never rated on
+    Letterboxd IS still imported (counted as seen, scored if it's in the
+    canon) — just with no rating, rather than a guessed one. Both cases are
+    recorded in ``skipped_rows`` (each tagged with a ``reason``) so the member
+    can download a CSV afterward — the first to see what was left alone, the
+    second as a follow-up list of films worth rating themselves.
+
+    Every list the member CREATED on Letterboxd (found under ``lists/*.csv``
+    in the export — never their liked/saved lists) is also turned into a
+    matching CineBrats ``tracks.Track``, one per list, films in the same
+    order (``is_ranked=True``). Matched by title against the member's
+    existing Tracks first, so a re-import reuses rather than duplicates one.
+    Best-effort against the ``tracks`` app's per-user/per-track caps — hitting
+    one simply stops creating further Tracks/films rather than failing the
+    whole import (see ``accounts.letterboxd.run_import``).
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        RUNNING = "running", "Running"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="letterboxd_imports",
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PENDING
+    )
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    # Live progress for the polling modal.
+    step = models.CharField(max_length=120, blank=True, default="")
+    total = models.PositiveIntegerField(default=0)
+    processed = models.PositiveIntegerField(default=0)
+    imported = models.PositiveIntegerField(default=0)
+    skipped = models.PositiveIntegerField(default=0)  # already logged in CineBrats
+    no_rating = models.PositiveIntegerField(
+        default=0
+    )  # imported anyway, just with no rating (watched, never rated on Letterboxd)
+    unresolved = models.PositiveIntegerField(default=0)  # no TMDB match found
+
+    # Progress for the second phase: turning Letterboxd lists into Tracks.
+    lists_total = models.PositiveIntegerField(default=0)  # lists found in the export
+    lists_processed = models.PositiveIntegerField(default=0)
+    lists_imported = models.PositiveIntegerField(
+        default=0
+    )  # Tracks created or matched from those lists
+
+    error = models.TextField(blank=True, default="")
+
+    # Every film worth a follow-up look — left out (already logged), or
+    # imported with no rating — recorded here (each row tagged with a
+    # "reason"). The CSV report is built from this on demand, never stored as
+    # a file.
+    skipped_rows = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.user} Letterboxd import ({self.status})"

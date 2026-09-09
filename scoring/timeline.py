@@ -219,11 +219,19 @@ def user_timeline(user, page=1, per_page=PER_PAGE):
     day collapses to one row instead of dozens.
     """
     page = max(1, int(page or 1))
-    items = list(
-        user.score_timeline.select_related(
+    # This is the SCORING timeline, so only score-moving items belong in it. A
+    # film in no collection is worth nothing, so logging it writes a zero-delta
+    # ledger item — a real record of the action, but not a scoring event. The
+    # filter is per ITEM rather than per row: a day that mixes a canon log with
+    # a non-canon one must list only the canon title, with the correct delta.
+    # (The full log, canon or not, is what the Activity tab shows.)
+    items = [
+        it
+        for it in user.score_timeline.select_related(
             "event", "event__film", "event__collection"
         ).order_by("-created_at", "-id")
-    )
+        if it.points_delta != 0
+    ]
     # bucket by (day, KIND) so each row is one action (one verb); newest-first
     # iteration keeps day-groups contiguous and orders them by their latest event.
     order, buckets = [], {}

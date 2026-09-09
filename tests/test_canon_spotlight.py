@@ -18,6 +18,8 @@ def test_goal_collection_reference_is_a_link(member, member_client):
     col = CollectionFactory(lens=lens, name="Greatest Films", slug="greatest-films")
     CollectionFilmFactory(collection=col, film__poster_path="/p.jpg")
     GoalFactory(user=member, collection=col)
-    body = member_client.get(reverse("canon")).content.decode()
+    body = member_client.get(reverse("canon_browse")).content.decode()
     # The collection name in My Goals is a link that scrolls to + expands its box.
-    assert 'class="goalfilm__coll" href="#greatest-films"' in body
+    # (The box is a table now; the link class moved with it.)
+    assert 'class="gtab__link" href="#greatest-films"' in body
+    assert "Greatest Films" in body

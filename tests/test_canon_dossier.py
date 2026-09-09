@@ -26,24 +26,25 @@ class TestCanonDossier:
     def test_dossier_chip_renders(self, member_client):
         lens = LensFactory(slug="movements", name="Movements")
         col = _collection(lens)
-        body = member_client.get(reverse("canon")).content.decode()
+        body = member_client.get(reverse("canon_browse")).content.decode()
         # the Dossier chip carries the collection's id as its modal trigger
         assert f'class="coll__stat coll__crit" data-criteria="{col.id}"' in body
         assert ">Dossier</button>" in body
 
-    def test_title_opens_dossier_not_c_page(self, member_client):
+    def test_title_opens_dossier_not_a_link(self, member_client):
         lens = LensFactory(slug="movements", name="Movements")
         col = _collection(lens)
-        body = member_client.get(reverse("canon")).content.decode()
+        body = member_client.get(reverse("canon_browse")).content.decode()
         # the title is a modal trigger carrying data-criteria...
         assert f'class="coll__namelink" data-criteria="{col.id}"' in body
-        # ...and is NOT a link to the collection's /c/ page
-        assert reverse("collection_detail", args=[col.slug]) not in body
+        # ...and is a <button>, not a link — there's no standalone page it
+        # could point to (the public /canon/ drill-in covers that job now)
+        assert f'href="/c/{col.slug}/"' not in body
 
     def test_modal_shell_and_store_render(self, member_client):
         lens = LensFactory(slug="movements", name="Movements")
         col = _collection(lens)
-        body = member_client.get(reverse("canon")).content.decode()
+        body = member_client.get(reverse("canon_browse")).content.decode()
         assert 'id="criteria-modal"' in body  # the modal shell
         assert 'id="crit-store"' in body  # the hidden per-collection content
         assert f'id="crit-{col.id}"' in body  # this collection's dossier content

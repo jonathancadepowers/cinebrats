@@ -24,7 +24,7 @@ REQUEST_TIMEOUT = 15
 # Cache namespace for by-id movie hydration (favorites). Bump the version
 # suffix whenever the shape of the cached dict changes so stale entries (from an
 # older shape) are ignored rather than served. v2 adds director fields.
-_MOVIE_CACHE_PREFIX = "tmdb:movie:v2:"
+_MOVIE_CACHE_PREFIX = "tmdb:movie:v3:"  # v3 adds "overview"
 
 
 class TMDBError(Exception):
@@ -113,6 +113,7 @@ def _trim_movie(data):
     return {
         "tmdb_id": tmdb_id,
         "title": data.get("title") or data.get("original_title") or "",
+        "overview": data.get("overview") or "",
         "year": year,
         "director": director,
         "director_last": director.split()[-1] if director else "",

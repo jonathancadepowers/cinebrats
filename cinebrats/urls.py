@@ -22,16 +22,29 @@ from django.urls import include, path
 from django.views.generic import RedirectView, TemplateView
 
 from accounts.magiclink import magic_link_request, magic_link_verify
+from accounts.onboarding import (
+    onboarding,
+    onboarding_movie_search,
+    onboarding_pair,
+    onboarding_person_search,
+    onboarding_pick_meta,
+)
 from accounts.views import (
     MemberHomeView,
-    ProfileView,
     account_settings,
+    activity_log_group,
+    activity_watched_group,
     beta_notice_dismiss,
     community,
     favorites_clear,
     favorites_search,
     favorites_set,
-    home_page_mock,
+    film_modal_data,
+    film_modal_data_by_tmdb,
+    letterboxd_import_report,
+    letterboxd_import_start,
+    letterboxd_import_status,
+    member_page,
     my_profile,
     onboarding_dismiss,
     person_imdb,
@@ -45,14 +58,18 @@ from accounts.views import (
     viz_timeline,
 )
 from catalog.views import (
-    CollectionDetailView,
+    CanonView,
     DecoDemoView,
     DiscoverView,
     HomeView,
     LabView,
     LoggerView,
     NavDemoView,
+    canon_random_films,
+    canon_search,
     collection_films,
+    collection_fragment,
+    collection_poster_sample,
     guest_import,
     log_film,
     logger_collection_card,
@@ -64,6 +81,7 @@ from catalog.views import (
 )
 from editorial.views import cast_vote as editorial_cast_vote
 from editorial.views import revoke_vote as editorial_revoke_vote
+from ops.seo import robots_txt, sitemap_xml
 from ops.views import FaqListView, apple_domain_association
 from webhooks.views import (
     webhook_add,
@@ -82,6 +100,24 @@ urlpatterns = [
     # landing is preserved (not deleted) at /welcome/, used for "learn more".
     path("", LoggerView.as_view(), name="home"),
     path("welcome/", HomeView.as_view(), name="welcome"),
+    # The five-step sign-up wizard (Taste, Top Ten, Profile, Letterboxd, Canon
+    # goals) — public, entirely guest-mode until the account-creation moment.
+    path("onboarding/", onboarding, name="onboarding"),
+    path(
+        "onboarding/search/movies/",
+        onboarding_movie_search,
+        name="onboarding_movie_search",
+    ),
+    path(
+        "onboarding/search/people/",
+        onboarding_person_search,
+        name="onboarding_person_search",
+    ),
+    path("onboarding/pair/", onboarding_pair, name="onboarding_pair"),
+    path("onboarding/pick-meta/", onboarding_pick_meta, name="onboarding_pick_meta"),
+    # Discovery: crawlers find the collection pages through the sitemap (see ops/seo.py).
+    path("robots.txt", robots_txt, name="robots"),
+    path("sitemap.xml", sitemap_xml, name="sitemap"),
     # Sign in with Apple domain verification (served from an env var).
     path(
         ".well-known/apple-developer-domain-association.txt",
@@ -89,16 +125,29 @@ urlpatterns = [
         name="apple_domain_association",
     ),
     path("home/", MemberHomeView.as_view(), name="member_home"),
-    path("canon/", DiscoverView.as_view(), name="canon"),
-    path(
-        "c/<slug:collection_slug>/",
-        CollectionDetailView.as_view(),
-        name="collection_detail",
-    ),
+    # The public, no-account introduction to the canon. Owns /canon/ because
+    # it is the page meant to be found, linked and indexed.
+    path("canon/", CanonView.as_view(), name="canon"),
+    # The member browse/goals tool that used to own /canon/.
+    path("canon/browse/", DiscoverView.as_view(), name="canon_browse"),
+    # No standalone page at "c/<slug>/" — the /canon/ drill-in (addressed by
+    # #/c/<slug>) is the collection page now. These remain: the drill-in's
+    # own fragment fetch, the campaign-refresh JSON endpoint, and the card
+    # grid's poster-filler sample.
     path(
         "c/<slug:collection_slug>/films/",
         collection_films,
         name="collection_films",
+    ),
+    path(
+        "c/<slug:collection_slug>/fragment/",
+        collection_fragment,
+        name="collection_fragment",
+    ),
+    path(
+        "c/<slug:collection_slug>/posters/",
+        collection_poster_sample,
+        name="collection_poster_sample",
     ),
     path("logger/", LoggerView.as_view(), name="logger"),
     path("logger/films/", logger_films, name="logger_films"),
@@ -125,9 +174,12 @@ urlpatterns = [
     # Post-sign-in flush of a guest's browser-saved ratings/goals.
     path("guest/import/", guest_import, name="guest_import"),
     path("canon/recommend-goal/", recommend_goal, name="recommend_goal"),
+    path("canon/search/", canon_search, name="canon_search"),
+    path("canon/random-films/", canon_random_films, name="canon_random_films"),
     path("guide/", FaqListView.as_view(), name="guide"),
     path("community/", community, name="community"),
     path("campaigns/", include("campaigns.urls")),
+    path("tracks/", include("tracks.urls")),
     path("community/vote/", editorial_cast_vote, name="editorial_vote"),
     path("community/vote/revoke/", editorial_revoke_vote, name="editorial_revoke"),
     path("lab/", LabView.as_view(), name="lab"),
@@ -171,6 +223,21 @@ urlpatterns = [
     ),
     path("timeline/<slug:slug>/", profile_timeline, name="profile_timeline"),
     path("settings/", account_settings, name="account_settings"),
+    path(
+        "settings/letterboxd/import/",
+        letterboxd_import_start,
+        name="letterboxd_import_start",
+    ),
+    path(
+        "settings/letterboxd/import/<int:pk>/status/",
+        letterboxd_import_status,
+        name="letterboxd_import_status",
+    ),
+    path(
+        "settings/letterboxd/import/<int:pk>/report.csv",
+        letterboxd_import_report,
+        name="letterboxd_import_report",
+    ),
     path("settings/webhooks/add/", webhook_add, name="webhook_add"),
     path("settings/webhooks/<int:pk>/delete/", webhook_delete, name="webhook_delete"),
     path("settings/webhooks/<int:pk>/toggle/", webhook_toggle, name="webhook_toggle"),
@@ -203,14 +270,36 @@ urlpatterns = [
     # for clarity.
     path("<slug:slug>/card.png", profile_card, name="profile_card"),
     path(
+        "<slug:slug>/activity-log-group/",
+        activity_log_group,
+        name="activity_log_group",
+    ),
+    path(
+        "<slug:slug>/activity-watched-group/",
+        activity_watched_group,
+        name="activity_watched_group",
+    ),
+    path(
         "<slug:slug>/card-instagram.png",
         profile_card_instagram,
         name="profile_card_instagram",
     ),
-    # DESIGN MOCKUP: the proposed personal "Home" page (fake data, no backend).
-    # Lives at /home-preview/ because /home/ is already MemberHomeView. Above the
-    # profile catch-all so the slug route doesn't swallow it.
-    path("home-preview/", home_page_mock, name="home_preview"),
+    # The member page moved to /<slug>/ (see below). Old bookmarks land on the
+    # signed-in member's own page rather than 404ing.
+    path(
+        "home-preview/",
+        RedirectView.as_view(pattern_name="my_profile", permanent=True),
+        name="home_preview",
+    ),
+    # Per-film payload for the shared modal — an id in, the full data-* set out,
+    # so pages can carry ids only and hydrate on first click.
+    path("film/<int:film_id>/data/", film_modal_data, name="film_modal_data"),
+    # Same payload by TMDB id — Taste answers and My Top Ten store only that.
+    path(
+        "film/tmdb/<int:tmdb_id>/data/",
+        film_modal_data_by_tmdb,
+        name="film_modal_data_by_tmdb",
+    ),
     # DESIGN MOCKUPS: three data-visualization studies (fake seeded data).
     path("viz/collections/", viz_dubois, name="viz_dubois"),
     path("viz/dots/", viz_dots, name="viz_dots"),
@@ -218,7 +307,7 @@ urlpatterns = [
     # Public profile at /<slug>. MUST stay last: it's a root-level catch-all,
     # so every named route above wins first. Reserved slugs (accounts.models
     # .RESERVED_SLUGS) are never auto-assigned, so a user can't claim one.
-    path("<slug:slug>/", ProfileView.as_view(), name="profile"),
+    path("<slug:slug>/", member_page, name="profile"),
 ]
 
 # Serve user-uploaded media in development. In production media should live on

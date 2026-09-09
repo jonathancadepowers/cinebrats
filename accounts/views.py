@@ -1,7 +1,8 @@
 import json
 import re
 from collections import Counter, defaultdict
-from itertools import groupby
+from datetime import date
+from decimal import Decimal
 
 from allauth.socialaccount.models import SocialAccount
 from django.contrib import messages
@@ -11,11 +12,12 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
-from django.db.models import Avg, Count, Max
+from django.db.models import Avg, Count, F
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.utils import timezone
-from django.utils.decorators import method_decorator
+from django.utils.safestring import mark_safe
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import TemplateView
@@ -29,8 +31,8 @@ from accounts.models import (
     MIN_BIRTH_YEAR,
     TWITTER_HANDLE_RE,
     Goal,
-    ProfileAnswer,
-    ProfileQuestion,
+    LetterboxdImport,
+    Moment,
     TasteAnswer,
     TasteQuestion,
     UserFilm,
@@ -47,6 +49,7 @@ from scoring.scoring import (
     catalog_index,
     catalog_stats,
     fmt_points,
+    get_canon_index,
     simulator_data,
     user_score,
 )
@@ -79,6 +82,93 @@ def beta_notice_dismiss(request):
     request.user.beta_notice_dismissed = True
     request.user.save(update_fields=["beta_notice_dismissed"])
     return JsonResponse({"ok": True})
+
+
+# --- Data Import: Letterboxd -------------------------------------------------
+# See accounts.letterboxd for the parsing/matching/write-path logic. Runs on a
+# daemon thread; these views only start it and let /settings poll it.
+
+MAX_LETTERBOXD_UPLOAD_BYTES = 25 * 1024 * 1024  # a diary this size is enormous already
+
+
+@login_required
+@require_POST
+def letterboxd_import_start(request):
+    """Kick off a Letterboxd import from an uploaded export zip. One run at a
+    time per member — starting a new one while another is still going isn't
+    allowed, so progress is never split across two rows."""
+    from accounts.letterboxd import (
+        LetterboxdImportError,
+        normalize_rating_map,
+        parse_export,
+        start_import,
+    )
+
+    if LetterboxdImport.objects.filter(
+        user=request.user, status=LetterboxdImport.Status.RUNNING
+    ).exists():
+        return JsonResponse(
+            {"ok": False, "error": "An import is already running."}, status=409
+        )
+
+    upload = request.FILES.get("file")
+    if not upload:
+        return JsonResponse({"ok": False, "error": "No file was uploaded."}, status=400)
+    if upload.size > MAX_LETTERBOXD_UPLOAD_BYTES:
+        return JsonResponse(
+            {"ok": False, "error": "That file is too large."}, status=400
+        )
+
+    zip_bytes = upload.read()
+    try:
+        parse_export(zip_bytes)  # fail fast, synchronously, before starting a thread
+    except LetterboxdImportError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+
+    rating_map = normalize_rating_map(request.POST.get("rating_map"))
+    row = start_import(request.user, zip_bytes, rating_map)
+    return JsonResponse({"ok": True, "import_id": row.pk})
+
+
+@login_required
+@require_GET
+def letterboxd_import_status(request, pk):
+    """Polled by the progress modal."""
+    row = get_object_or_404(LetterboxdImport, pk=pk, user=request.user)
+    return JsonResponse(
+        {
+            "ok": True,
+            "status": row.status,
+            "step": row.step,
+            "total": row.total,
+            "processed": row.processed,
+            "imported": row.imported,
+            "skipped": row.skipped,
+            "no_rating": row.no_rating,
+            "unresolved": row.unresolved,
+            "lists_total": row.lists_total,
+            "lists_processed": row.lists_processed,
+            "lists_imported": row.lists_imported,
+            "error": row.error,
+            "started_at": row.started_at.isoformat() if row.started_at else None,
+            "has_report": bool(row.skipped_rows),
+        }
+    )
+
+
+@login_required
+@require_GET
+def letterboxd_import_report(request, pk):
+    """CSV of every film left out of the import — already logged in CineBrats,
+    or watched but never rated on Letterboxd."""
+    from accounts.letterboxd import report_csv
+
+    row = get_object_or_404(LetterboxdImport, pk=pk, user=request.user)
+    resp = HttpResponse(report_csv(row), content_type="text/csv")
+    resp["Content-Disposition"] = (
+        'attachment; filename="letterboxd-import-conflicts.csv"'
+    )
+    return resp
 
 
 # --- My Top Ten (profile favorites) ----------------------------------------
@@ -328,321 +418,6 @@ def _enrich_timeline_films(rows):
             if f:
                 it["film"] = _modal_payload(f, idx, coll_map)
     return rows
-
-
-@method_decorator(ensure_csrf_cookie, name="dispatch")
-class ProfileView(TemplateView):
-    """A cinephile's public profile at /<profile_slug>. Viewable by anyone —
-    it's a shareable page. 404s on an unknown slug. ``ensure_csrf_cookie`` so
-    the shared film modal's log/rate POST works when opened from here."""
-
-    template_name = "profile.html"
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        User = get_user_model()
-        profile = get_object_or_404(User, profile_slug=self.kwargs["slug"])
-        # A private profile is visible only to its owner; everyone else 404s.
-        if profile.profile_private and self.request.user.pk != profile.pk:
-            raise Http404()
-        score, score_pct = user_score(profile)  # score_pct: % of catalog max
-        stats = catalog_stats()
-        max_score = stats["max_score"]
-        # Campaign-orphaned films are out of the canon — excluded from every
-        # count/surface on the profile (heatmap, watched grid, completion checks).
-        seen_ids = set(
-            UserFilm.objects.filter(user=profile)
-            .exclude(film__orphaned_via_campaign=True)
-            .values_list("film_id", flat=True)
-        )
-        # Decade-coverage heatmap: across film history (earliest canon decade →
-        # today), the share of each decade's canon films this user has seen. Two
-        # cheap reads, computed on demand like the rest of the profile. Lives in
-        # #live-rest, so it re-renders after a log/unlog for free.
-        film_years = dict(
-            Film.objects.filter(orphaned_via_campaign=False).values_list(
-                "id", "release_date__year"
-            )
-        )
-        total_by_decade = Counter((y // 10) * 10 for y in film_years.values())
-        seen_by_decade = Counter(
-            (film_years[fid] // 10) * 10 for fid in seen_ids if fid in film_years
-        )
-        decade_coverage = []
-        if total_by_decade:
-            end = (timezone.now().year // 10) * 10
-            for dec in range(min(total_by_decade), end + 1, 10):
-                total = total_by_decade.get(dec, 0)
-                seen = seen_by_decade.get(dec, 0)
-                decade_coverage.append(
-                    {
-                        "label": f"{dec}s",
-                        "yy": f"{dec % 100:02d}",  # two-digit tick under each cell
-                        "total": total,
-                        "seen": seen,
-                        # None = this decade has no canon films (a gap, styled empty)
-                        "pct": round(100 * seen / total) if total else None,
-                    }
-                )
-        # Each film's centrality = its count of real (non-honorable) memberships.
-        cent_map = dict(
-            Film.objects.filter(orphaned_via_campaign=False)
-            .annotate(k=Count("memberships"))
-            .values_list("id", "k")
-        )
-        # Per-film Cinephilia value (for the "points" shown in the film modal).
-        film_value = catalog_index()["value"]
-        completed = 0
-        completed_collections = []
-        for col in Collection.objects.select_related("lens").order_by("name"):
-            members = list(col.memberships.select_related("film"))
-            member_ids = {m.film_id for m in members}
-            if not member_ids or not (member_ids <= seen_ids):
-                continue
-            completed += 1
-            # Points from seeing the whole Collection = Σ √centrality over members.
-            points = sum(cent_map.get(fid, 1) ** 0.5 for fid in member_ids)
-            n = len(members)
-            # Max 5 posters; if the Collection has fewer than 5 films, show 4.
-            limit = 5 if n >= 5 else 4
-            posters = [m.film.poster_url for m in members if m.film.poster_url][:limit]
-            completed_at = UserFilm.objects.filter(
-                user=profile, film_id__in=member_ids
-            ).aggregate(d=Max("created_at"))["d"]
-            lens_name = col.lens.name
-            years = [m.film.release_date.year for m in members if m.film.release_date]
-            if years and min(years) != max(years):
-                span = f"{min(years)}–{max(years)}"
-            elif years:
-                span = str(years[0])
-            else:
-                span = "—"
-            completed_collections.append(
-                {
-                    "name": col.name,
-                    "slug": col.slug,
-                    "lens": lens_name[:-1] if lens_name.endswith("s") else lens_name,
-                    "lens_slug": col.lens.slug,
-                    "lens_group": lens_name,
-                    "date": completed_at,
-                    "film_count": n,
-                    "years": span,
-                    "points": fmt_points(points),
-                    "posters": posters,
-                }
-            )
-
-        # Group completed collections by Lens for display, in the canonical lens
-        # order (Lists → Movements → Auteurs), each group alphabetical within.
-        _lens_order = {"lists": 0, "movements": 1, "auteurs": 2}
-        completed_collections.sort(
-            key=lambda c: (_lens_order.get(c["lens_slug"], 9), c["name"].lower())
-        )
-        completed_by_lens = []
-        for _slug, items in groupby(
-            completed_collections, key=lambda c: c["lens_slug"]
-        ):
-            items = list(items)
-            completed_by_lens.append(
-                {"lens": items[0]["lens_group"], "collections": items}
-            )
-
-        # One column per goal SLOT (1..3 = MAX_GOALS), mirroring /canon's My Goals:
-        # a filled tile where the user holds a goal, an empty "pick one" placeholder
-        # where they don't. Suppressed entirely if the user has turned Goals off.
-        goal_columns = []
-        if profile.goals_enabled:
-            goals_by_slot = {
-                g.slot: g
-                for g in Goal.objects.filter(user=profile).select_related("collection")
-            }
-            for slot in range(1, 4):  # 3 goal slots (catalog.views.MAX_GOALS)
-                g = goals_by_slot.get(slot)
-                if not g:
-                    goal_columns.append({"num": slot, "empty": True})
-                    continue
-                col = g.collection
-                member_ids = set(col.memberships.values_list("film_id", flat=True))
-                pct = (
-                    round(100 * len(member_ids & seen_ids) / len(member_ids))
-                    if member_ids
-                    else 0
-                )
-                goal_columns.append(
-                    {
-                        "num": slot,
-                        "empty": False,
-                        "name": col.name,
-                        "slug": col.slug,
-                        "icon_svg": col.icon_svg,
-                        "pct": pct,
-                        "film_count": len(member_ids),
-                    }
-                )
-
-        # Every watched film, bucketed into resonance bands (high → low). Only
-        # non-empty bands are shown.
-        # film_id -> collection names it belongs to (for the modal's "Collections:")
-        film_collections = {}
-        for cf in CollectionFilm.objects.select_related("collection"):
-            film_collections.setdefault(cf.film_id, []).append(cf.collection.name)
-
-        buckets = [[] for _ in _RATING_BANDS]
-        for uf in (
-            UserFilm.objects.filter(user=profile)
-            .exclude(film__orphaned_via_campaign=True)
-            .select_related("film")
-            .order_by("-rating", "film__title")
-        ):
-            r = float(uf.rating)
-            for bi, band in enumerate(_RATING_BANDS):
-                if band[0] <= r < band[1]:
-                    f = uf.film
-                    buckets[bi].append(
-                        {
-                            "film_id": f.id,
-                            "title": f.title,
-                            "poster": f.poster_url,
-                            "rating": f"{uf.rating:.2f}",
-                            # Not a collection context → the modal shows the overview.
-                            "desc": f.overview,
-                            "points": fmt_points(film_value.get(f.id, 0.0)),
-                            # full payload so the shared film modal can populate
-                            "alt": f.alternate_title or "",
-                            "director": f.director or "",
-                            "country": f.country or "",
-                            "year": f.release_date.year if f.release_date else "",
-                            "centrality": cent_map.get(f.id, 1),
-                            "tmdb_url": f.tmdb_url,
-                            "reviews_url": f.reviews_url,
-                            "trailer_url": f.trailer_search_url,
-                            "analysis_url": f.analysis_search_url,
-                            "watch_url": f.watch_url,
-                            "collections_json": json.dumps(
-                                film_collections.get(f.id, []), ensure_ascii=False
-                            ),
-                        }
-                    )
-                    break
-        watched_groups = []
-        for bi, films in enumerate(buckets):
-            if not films:
-                continue
-            _lo, _hi, phrase, rng, bg, text, bed, pattern = _RATING_BANDS[bi]
-            watched_groups.append(
-                {
-                    "phrase": phrase,
-                    "range": rng,
-                    "bg": bg,
-                    "text": text,
-                    "bed": bed,
-                    "pattern": pattern,
-                    "films": films,
-                }
-            )
-
-        # --- About Me card (real data; empty pieces are hidden in the template)
-        about_socials = []
-        if profile.twitter_url:
-            about_socials.append(("twitter", profile.twitter_url))
-        if profile.letterboxd_url:
-            about_socials.append(("letterboxd", profile.letterboxd_url))
-        if profile.imdb_url:
-            about_socials.append(("imdb", profile.imdb_url))
-        if profile.website_url:
-            about_socials.append(("website", profile.website_url))
-        about_location = ", ".join(
-            b
-            for b in [
-                profile.region.strip(),
-                (profile.country.name if profile.country else ""),
-            ]
-            if b
-        )
-        about_questions = []
-        for a in (
-            ProfileAnswer.objects.filter(user=profile)
-            .select_related("question")
-            .order_by("id")[:2]
-        ):
-            url = ""
-            if a.question.type == ProfileQuestion.Type.FILM and a.answer_tmdb_id:
-                b = movie_basics(a.answer_tmdb_id)
-                value = b["title"] if b else ""
-                url = b["tmdb_url"] if b else ""  # links the film to its TMDB page
-            else:
-                value = a.answer_text
-            if value:
-                about_questions.append(
-                    {"label": a.question.question, "value": value, "url": url}
-                )
-
-        timeline_rows, timeline_has_more = user_timeline(profile, page=1)
-        _enrich_timeline_films(timeline_rows)
-
-        ctx.update(
-            {
-                "profile_user": profile,
-                "display_name": profile.get_full_name() or profile.profile_slug,
-                "about_age": profile.age_decade,
-                "about_location": about_location,
-                "about_socials": about_socials,
-                "about_questions": about_questions,
-                "timeline_rows": timeline_rows,
-                "timeline_has_more": timeline_has_more,
-                "handle": profile.profile_slug,
-                "profile_header": profile.profile_header or PROFILE_HEADER_DEFAULT,
-                "score": fmt_points(score),
-                "max_score": fmt_points(max_score),
-                "pct": score_pct,  # score as % of the catalog maximum
-                "films_count": len(seen_ids),
-                "canon_film_count": stats["film_count"],  # total films in the canon
-                "canon_films_pct": (  # films seen as % of the whole canon
-                    round(100 * len(seen_ids) / stats["film_count"])
-                    if stats["film_count"]
-                    else None
-                ),
-                "collections_completed": completed,
-                "collection_count": stats["collection_count"],  # total collections
-                "decade_coverage": decade_coverage,
-                "goal_columns": goal_columns,
-                "completed_collections": completed_collections,
-                "completed_by_lens": completed_by_lens,
-                # for the shared film modal's "my avg rating" marker
-                "rating_count": len(seen_ids),
-                "rating_avg": (
-                    f"{UserFilm.objects.filter(user=profile).exclude(film__orphaned_via_campaign=True).aggregate(a=Avg('rating'))['a']:.2f}"
-                    if seen_ids
-                    else None
-                ),
-                # Every film the user has seen, as a rating-tinted mosaic tile.
-                "watched_groups": watched_groups,
-                # My Top Ten: a fixed TOP_TEN rows, each a hydrated film or an empty
-                # slot. The owner can click any row to fill/replace it (see below).
-                "fav_slots": self._fav_slots_display(profile),
-                # only the profile's owner may edit their Top Ten
-                "is_owner": (
-                    self.request.user.is_authenticated
-                    and self.request.user.pk == profile.pk
-                ),
-            }
-        )
-        return ctx
-
-    @staticmethod
-    def _fav_slots_display(profile):
-        """TOP_TEN positional rows for the profile: each is a hydrated film dict
-        (with ``pos``/``filled``) or an empty ``{pos, filled: False}``."""
-        raw = profile.fav_films or []
-        rows = []
-        for i in range(TOP_TEN):
-            tid = raw[i] if i < len(raw) else None
-            basics = movie_basics(tid) if tid else None
-            if basics:
-                rows.append({"pos": i + 1, "filled": True, **basics})
-            else:
-                rows.append({"pos": i + 1, "filled": False})
-        return rows
 
 
 @login_required(login_url="/")
@@ -1068,50 +843,9 @@ def _save_about(request, user, silent=False):
     return True
 
 
-def _save_questions(request, user, silent=False):
-    """Replace the user's chosen profile questions (≤2) from two slot inputs.
-    Skips empty/incomplete slots and silently drops a duplicate question.
-    ``silent`` suppresses the success flash (for the unified page save)."""
-    slots, chosen = [], set()
-    for i in (1, 2):
-        qid = (request.POST.get(f"q{i}_question") or "").strip()
-        if not qid:
-            continue
-        try:
-            q = ProfileQuestion.objects.get(pk=int(qid))
-        except (ValueError, ProfileQuestion.DoesNotExist):
-            continue
-        if q.id in chosen:
-            continue
-        if q.type == ProfileQuestion.Type.FILM:
-            try:
-                tmdb = int(request.POST.get(f"q{i}_tmdb_id") or "")
-            except ValueError:
-                continue
-            if not movie_basics(tmdb):
-                continue
-            slots.append((q, "", tmdb))
-        else:
-            text = (request.POST.get(f"q{i}_text") or "").strip()[:120]
-            if not text:
-                continue
-            slots.append((q, text, None))
-        chosen.add(q.id)
-    # Wholesale replace so slot order == row insertion order (see ProfileAnswer).
-    ProfileAnswer.objects.filter(user=user).delete()
-    for q, text, tmdb in slots:
-        ProfileAnswer.objects.create(
-            user=user, question=q, answer_text=text, answer_tmdb_id=tmdb
-        )
-    if not silent:
-        messages.success(request, "Profile questions updated.")
-
-
-@login_required(login_url="/")
 def tracking_group_feed(request, key):
     """The "Load more" endpoint for one tracking sub-box: the next page (10) of
     that group's activity, rendered, to append client-side."""
-    from django.template.loader import render_to_string
 
     from tracking.registry import group_page
 
@@ -1140,6 +874,11 @@ def account_settings(request):
             user.profile_header = request.POST.get("profile_header", "").strip()[
                 : field.max_length
             ]
+            # About Me blurb. Truncated server-side as well as by the input's
+            # maxlength, so a crafted POST can't overflow the card.
+            user.bio = request.POST.get("bio", "").strip()[
+                : user._meta.get_field("bio").max_length
+            ]
             # Avatar: only accept a known slug; ignore anything else (keep current).
             chosen_avatar = request.POST.get("avatar", "")
             if avatars.is_valid(chosen_avatar):
@@ -1151,13 +890,19 @@ def account_settings(request):
                     "first_name",
                     "last_name",
                     "profile_header",
+                    "bio",
                     "avatar",
                     "profile_private",
                 ]
             )
             about_ok = _save_about(request, user, silent=True)
-            _save_questions(request, user, silent=True)
-            if about_ok:
+            # Everything the page's single Save button submits is written here —
+            # the sections have no save buttons of their own.
+            taste_ok = _save_taste_answers(request, user, silent=True)
+            _save_taste_prefs(request, user, silent=True)
+            top_ok = _save_top_ten(request, user, silent=True)
+            moments_ok = _save_moments(request, user, silent=True)
+            if about_ok and taste_ok and top_ok and moments_ok:
                 messages.success(request, "Settings saved.")
         elif which == "goals":
             user.goals_enabled = request.POST.get("goals_enabled") == "on"
@@ -1187,24 +932,6 @@ def account_settings(request):
                 request,
                 "Webhooks enabled." if user.webhooks_enabled else "Webhooks disabled.",
             )
-        elif which == "taste":
-            from catalog.taste import COLLECTION_TYPES, FOREIGN_CHOICES, decade_labels
-
-            foreign = request.POST.get("taste_foreign", "").strip()
-            user.taste_foreign = foreign if foreign in FOREIGN_CHOICES else ""
-            decade = request.POST.get("taste_oldest_decade", "").strip()
-            labels, _ = decade_labels()
-            user.taste_oldest_decade = decade if decade in labels else ""
-            types = request.POST.getlist("taste_collection_types")
-            user.taste_collection_types = [t for t in types if t in COLLECTION_TYPES]
-            user.save(
-                update_fields=[
-                    "taste_foreign",
-                    "taste_oldest_decade",
-                    "taste_collection_types",
-                ]
-            )
-            messages.success(request, "Taste preferences updated.")
         return redirect("account_settings")
 
     connected = {sa.provider: sa for sa in SocialAccount.objects.filter(user=user)}
@@ -1227,35 +954,24 @@ def account_settings(request):
             }
         )
 
-    # About Me: current chosen questions (≤2), prefilled into the two slots.
-    answer_slots = []
-    for a in (
-        ProfileAnswer.objects.filter(user=user)
-        .select_related("question")
-        .order_by("id")[:2]
-    ):
-        film_title = ""
-        if a.question.type == ProfileQuestion.Type.FILM and a.answer_tmdb_id:
-            b = movie_basics(a.answer_tmdb_id)
-            film_title = b["title"] if b else ""
-        answer_slots.append(
-            {
-                "question_id": a.question_id,
-                "type": a.question.type,
-                "text": a.answer_text,
-                "tmdb_id": a.answer_tmdb_id or "",
-                "film_title": film_title,
-            }
-        )
-    while len(answer_slots) < 2:
-        answer_slots.append(
-            {"question_id": "", "type": "", "text": "", "tmdb_id": "", "film_title": ""}
-        )
-
     from catalog.taste import COLLECTION_TYPES, FOREIGN_CHOICES, decade_labels
     from tracking.registry import groups_for
 
     decade_opts, _ = decade_labels()
+    taste_rows = _taste_rows(user)
+    # My Top Ten: the ten ranked slots, hydrated for the editor.
+    top_ten_slots = []
+    for i, tid in enumerate(_fav_slots(user), start=1):
+        b = movie_basics(tid) if tid else None
+        top_ten_slots.append(
+            {
+                "rank": i,
+                "tmdb_id": tid or "",
+                "label": f"{b['title']} ({b['year']})"
+                if b and b.get("year")
+                else (b["title"] if b else ""),
+            }
+        )
 
     return render(
         request,
@@ -1263,6 +979,14 @@ def account_settings(request):
         {
             "profile_header_default": PROFILE_HEADER_DEFAULT,
             "profile_header_max": user._meta.get_field("profile_header").max_length,
+            "bio_max": user._meta.get_field("bio").max_length,
+            # The Taste menu: all 12, each with the member's current answer.
+            "taste_rows": taste_rows,
+            "taste_row_size": TASTE_ROW,
+            "top_ten_slots": top_ten_slots,
+            "top_ten_size": TOP_TEN,
+            "moments": list(user.moments.all()),
+            "moments_max": MAX_MOMENTS,
             "social_rows": social_rows,
             "single_login": sum(1 for r in social_rows if r["connected"]) <= 1,
             # About Me
@@ -1270,8 +994,6 @@ def account_settings(request):
             "current_country": user.country.code if user.country else "",
             "birth_year_min": MIN_BIRTH_YEAR,
             "birth_year_max": timezone.now().year - MIN_AGE,
-            "profile_questions": list(ProfileQuestion.objects.all()),
-            "answer_slots": answer_slots,
             # Avatar picker: [(slug, label), ...] in display order + the current.
             "avatar_options": [
                 {"slug": s, "label": lbl} for s, lbl, _svg in avatars.AVATARS
@@ -1338,9 +1060,267 @@ def _director_collage(person_id, limit=9):
     return result
 
 
+# The Taste menu is answered in complete rows of six (see TASTE_ROW). A member
+# answers either the first six or all twelve — never a partial second row, which
+# would render as a ragged half-row on the Home page.
+TASTE_ROW = 6
+TASTE_MAX = 12
+
+
+# A member pins up to this many Moments; unlike the Top Ten it is not
+# all-or-nothing, so any count from 0 to MAX_MOMENTS is valid.
+MAX_MOMENTS = 9
+
+_YT_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+
+def _youtube_id(raw):
+    """The 11-character video id from whatever a member pasted — a full watch
+    URL, a youtu.be short link, an embed URL, or the bare id. None if it isn't
+    a recognisable id, so a typo is reported rather than stored."""
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    if _YT_ID.match(raw):
+        return raw
+    m = re.search(r"(?:v=|/embed/|/shorts/|youtu\.be/)([A-Za-z0-9_-]{11})", raw)
+    return m.group(1) if m else None
+
+
+def _section_submitted(request, sentinel):
+    """Did this POST actually carry the named /settings section?
+
+    Each of the Taste / Top Ten / Moments sections rewrites its rows wholesale
+    on save, deriving "nothing" from "no fields". That makes an absent section
+    indistinguishable from a deliberately emptied one — so a POST to the profile
+    form that simply didn't include the section would silently delete a member's
+    saved answers. Every section therefore submits a hidden sentinel; without it
+    the save is a no-op, and clearing a section still works because its (blank)
+    fields and the sentinel are both present.
+    """
+    return bool(request.POST.get(sentinel))
+
+
+def _save_top_ten(request, user, silent=False):
+    """Persist My Top Ten from ten ``fav_<rank>`` fields.
+
+    All-or-nothing: ten films or none. A partial list is REFUSED — nothing is
+    written and the caller is told — because a half-filled Top Ten isn't a top
+    ten. Duplicates are refused for the same reason the per-slot editor refuses
+    them: the same film can't hold two ranks. Returns True when saved.
+    """
+    if not _section_submitted(request, "top_ten_submitted"):
+        return True
+    picked = []
+    for rank in range(1, TOP_TEN + 1):
+        raw = (request.POST.get(f"fav_{rank}") or "").strip()
+        if not raw:
+            continue
+        try:
+            picked.append(int(raw))
+        except ValueError:
+            continue
+    if picked and len(picked) < TOP_TEN:
+        messages.error(
+            request,
+            f"My Top Ten is all or nothing — pick {TOP_TEN} films or none. "
+            f"You picked {len(picked)}. Nothing was changed.",
+        )
+        return False
+    if len(set(picked)) != len(picked):
+        messages.error(
+            request, "A film can only hold one Top Ten rank. Nothing was changed."
+        )
+        return False
+    _fav_save(user, picked[:TOP_TEN])
+    if not silent:
+        messages.success(request, "My Top Ten updated.")
+    return True
+
+
+def _save_moments(request, user, silent=False):
+    """Persist the member's Moments from three parallel field lists.
+
+    Optional and variable-length: 0..MAX_MOMENTS. A row needs both a usable
+    YouTube id and a title to count; a wholly blank row is ignored so an unused
+    slot isn't an error. A bad video link is refused rather than dropped
+    silently. Returns True when saved.
+    """
+    if not _section_submitted(request, "moments_submitted"):
+        return True
+    vids = request.POST.getlist("moment_youtube")
+    titles = request.POST.getlist("moment_title")
+    descs = request.POST.getlist("moment_desc")
+    rows = []
+    for raw_vid, title, desc in zip(vids, titles, descs):
+        raw_vid, title = (raw_vid or "").strip(), (title or "").strip()
+        if not raw_vid and not title:
+            continue  # an untouched slot
+        vid = _youtube_id(raw_vid)
+        if not vid:
+            messages.error(
+                request,
+                f"“{title or raw_vid}” isn't a YouTube link we recognise. "
+                "Nothing was changed.",
+            )
+            return False
+        if not title:
+            messages.error(request, "Every Moment needs a title. Nothing was changed.")
+            return False
+        rows.append((vid, title[:120], (desc or "").strip()[:280]))
+    if len(rows) > MAX_MOMENTS:
+        messages.error(
+            request,
+            f"You can pin at most {MAX_MOMENTS} Moments. Nothing was changed.",
+        )
+        return False
+    user.moments.all().delete()
+    Moment.objects.bulk_create(
+        [
+            Moment(
+                user=user,
+                youtube_id=vid,
+                title=title,
+                description=desc,
+                position=i,
+            )
+            for i, (vid, title, desc) in enumerate(rows)
+        ]
+    )
+    if not silent:
+        messages.success(request, "Moments updated.")
+    return True
+
+
+def _save_taste_prefs(request, user, silent=False):
+    """Persist the /logger onboarding trio (foreign · oldest decade · collection
+    types). Each value is validated against its allowed set, so an unknown option
+    simply clears the field rather than being stored."""
+    from catalog.taste import COLLECTION_TYPES, FOREIGN_CHOICES, decade_labels
+
+    foreign = request.POST.get("taste_foreign", "").strip()
+    user.taste_foreign = foreign if foreign in FOREIGN_CHOICES else ""
+    decade = request.POST.get("taste_oldest_decade", "").strip()
+    labels, _ = decade_labels()
+    user.taste_oldest_decade = decade if decade in labels else ""
+    types = request.POST.getlist("taste_collection_types")
+    user.taste_collection_types = [t for t in types if t in COLLECTION_TYPES]
+    user.save(
+        update_fields=[
+            "taste_foreign",
+            "taste_oldest_decade",
+            "taste_collection_types",
+        ]
+    )
+    if not silent:
+        messages.success(request, "Taste preferences updated.")
+
+
+def _taste_rows(user):
+    """The full Taste menu (12), each with the member's current answer.
+
+    Ordered by id so the two seeded sets stay grouped: the first six (the
+    verdict questions) then the second six. Answers are hydrated from TMDB for
+    display only — as everywhere else, just the id is stored.
+    """
+    answered = {
+        a.question_id: a
+        for a in TasteAnswer.objects.filter(user=user).select_related("question")
+    }
+    rows = []
+    for q in TasteQuestion.objects.filter(is_active=True).order_by("id")[:TASTE_MAX]:
+        a = answered.get(q.id)
+        label, tmdb_id, poster_url = "", "", ""
+        if a:
+            if q.type == TasteQuestion.Type.DIRECTOR and a.answer_person_tmdb_id:
+                tmdb_id = a.answer_person_tmdb_id
+                collage = _director_collage(tmdb_id)
+                label = collage["name"]
+                poster_url = collage["posters"][0] if collage["posters"] else ""
+            elif a.answer_tmdb_id:
+                tmdb_id = a.answer_tmdb_id
+                b = movie_basics(tmdb_id)
+                label = b["title"] if b else ""
+                poster_url = b.get("poster_url", "") if b else ""
+        rows.append(
+            {
+                "id": q.id,
+                "question": q.question,
+                "type": q.type,
+                "label": label,
+                "tmdb_id": tmdb_id,
+                "poster_url": poster_url,
+                "answered": bool(tmdb_id),
+            }
+        )
+    return rows
+
+
+def _save_taste_answers(request, user, silent=False):
+    """Persist the Taste menu from one ``tq_<question id>`` field per question.
+
+    A blank field clears that answer. ``position`` is reassigned from the menu
+    order on every save, so the Home page grid fills left to right with no gaps
+    however the member filled the form in.
+
+    The Taste grid is ``TASTE_ROW`` across, so only whole rows are accepted: 0,
+    6 or 12 answers. A part-filled row is REFUSED outright — nothing is written
+    and the caller is told, rather than silently storing something the profile
+    would then decline to show. Returns True when the answers were saved.
+    """
+    if not _section_submitted(request, "taste_submitted"):
+        return True
+    rows = _taste_rows(user)
+    keep, position = [], 0
+    for row in rows:
+        raw = (request.POST.get(f"tq_{row['id']}") or "").strip()
+        if not raw:
+            continue
+        try:
+            tmdb_id = int(raw)
+        except ValueError:
+            continue
+        if tmdb_id <= 0:
+            continue
+        is_person = row["type"] == TasteQuestion.Type.DIRECTOR
+        keep.append((row["id"], tmdb_id, is_person, position))
+        position += 1
+    if len(keep) % TASTE_ROW:
+        messages.error(
+            request,
+            f"Taste answers come in rows of {TASTE_ROW} — answer "
+            f"{TASTE_ROW} or {TASTE_MAX} of them, not {len(keep)}. "
+            "Nothing was changed.",
+        )
+        return False
+    # Wholesale replace: simpler than diffing, and position is derived anyway.
+    TasteAnswer.objects.filter(user=user).delete()
+    TasteAnswer.objects.bulk_create(
+        [
+            TasteAnswer(
+                user=user,
+                question_id=qid,
+                position=pos,
+                answer_person_tmdb_id=tmdb_id if is_person else None,
+                answer_tmdb_id=None if is_person else tmdb_id,
+            )
+            for qid, tmdb_id, is_person, pos in keep
+        ]
+    )
+    if not silent:
+        messages.success(request, "Taste answers updated.")
+    return True
+
+
 def _home_taste(profile):
     """A user's chosen Taste answers, hydrated for the Home page's card grid:
-    film answers → poster + director/year meta; director answers → poster collage."""
+    film answers → poster + director/year meta; director answers → poster collage.
+
+    Trimmed to whole rows of ``TASTE_ROW``: the grid is six across, so a member
+    with a part-filled second row would show a ragged half-row. Answering is
+    all-or-nothing per row (see the /settings Taste card), so in practice this
+    yields one row or two.
+    """
     out = []
     answers = (
         TasteAnswer.objects.filter(user=profile)
@@ -1378,9 +1358,10 @@ def _home_taste(profile):
                     "meta": meta,
                     "img": b.get("poster_url", ""),
                     "link": b.get("tmdb_url", ""),
+                    "tmdb_id": a.answer_tmdb_id,
                 }
             )
-    return out
+    return out[: (len(out) // TASTE_ROW) * TASTE_ROW]
 
 
 def _home_moments(profile):
@@ -1409,6 +1390,7 @@ def _home_top_ten(profile):
                 "director_last": b.get("director_last", ""),
                 "year": b.get("year", ""),
                 "tmdb": b.get("tmdb_url", ""),
+                "tmdb_id": tid,
             }
         )
     return rows
@@ -1423,19 +1405,29 @@ def _canon_maps():
         .annotate(k=Count("memberships"))
         .values_list("id", "k")
     )
+    # {name, slug} per collection, matching catalog's builder — the shared modal
+    # needs the slug to render each collection as a link.
     film_collections = {}
-    for cf in CollectionFilm.objects.select_related("collection"):
-        film_collections.setdefault(cf.film_id, []).append(cf.collection.name)
+    for cf in CollectionFilm.objects.select_related("collection").order_by(
+        "collection__name"
+    ):
+        film_collections.setdefault(cf.film_id, []).append(
+            {"name": cf.collection.name, "slug": cf.collection.slug}
+        )
     return film_value, cent_map, film_collections
 
 
 def _film_modal_payload(f, rating, maps):
     """Full data-* payload for the shared film modal, for one Film + its rating.
-    ``value`` is the film's canon Cinephilia value (0.0 if not in the canon) — the
-    Activity diary shows a points chip only when it's > 0."""
+    ``rating`` may be ``None`` (a Letterboxd import with no source rating) — it's
+    treated exactly like an unseen film's blank rating everywhere this payload
+    is consumed (an empty ``data-rating`` is the site's existing convention;
+    the film modal's slider already falls back to 0.5 when it can't parse one).
+    ``value`` is the film's canon Cinephilia value (0.0 if not in the canon) —
+    the Activity diary shows a points chip only when it's > 0."""
     film_value, cent_map, film_collections = maps
     value = film_value.get(f.id, 0.0)
-    rating_str = f"{rating:.2f}"
+    rating_str = f"{rating:.2f}" if rating is not None else ""
     return {
         "film_id": f.id,
         "title": f.title,
@@ -1445,7 +1437,9 @@ def _film_modal_payload(f, rating, maps):
         # big rating in the log table: high (>=.75) accent, low (<.25) faint, else ink
         "rating_short": rating_str[1:] if rating_str.startswith("0.") else rating_str,
         "rating_band": (
-            "high"
+            "unrated"
+            if rating is None
+            else "high"
             if float(rating) >= 0.75
             else "low"
             if float(rating) < 0.25
@@ -1472,75 +1466,278 @@ def _film_modal_payload(f, rating, maps):
 
 def _home_watched_groups(profile, maps, shown=50):
     """Every film the user has logged, bucketed into resonance bands (high→low),
-    each capped at ``shown`` with the remainder in ``extra`` for the More expander."""
-    buckets = [[] for _ in _RATING_BANDS]
-    for uf in (
+    each capped at ``shown`` — the rest is loaded lazily by
+    ``activity_watched_group`` when a member actually clicks "Show all" on
+    that band (see ``_home_log``'s docstring for the same reasoning: a member
+    can have thousands of logged films, so building a full film-modal payload
+    for every single one on every page load doesn't scale). A film with no
+    rating (a Letterboxd import that had none) falls into its own trailing
+    "Not Yet Rated" group rather than a resonance band — there's nothing to
+    band it by yet.
+
+    Each group's ``key`` is what ``activity_watched_group`` expects back: the
+    band's index into ``_RATING_BANDS`` as a string, or ``"unrated"``.
+    """
+    # Cheap pass: film id + rating only, no Film join/payload — just enough to
+    # bucket every row and know each band's true size and ordering.
+    rows = list(
         UserFilm.objects.filter(user=profile)
         .exclude(film__orphaned_via_campaign=True)
-        .select_related("film")
-        .order_by("-rating", "film__title")
-    ):
-        r = float(uf.rating)
+        .order_by(F("rating").desc(nulls_last=True), "film__title")
+        .values_list("film_id", "rating")
+    )
+    bucket_ids = [[] for _ in _RATING_BANDS]
+    unrated_ids = []
+    for fid, rating in rows:
+        if rating is None:
+            unrated_ids.append(fid)
+            continue
+        r = float(rating)
         for bi, band in enumerate(_RATING_BANDS):
             if band[0] <= r < band[1]:
-                buckets[bi].append(_film_modal_payload(uf.film, uf.rating, maps))
+                bucket_ids[bi].append(fid)
                 break
+
+    # One targeted query (with the Film join) for exactly the rows that need a
+    # full payload: the first `shown` of each band.
+    need_ids = {fid for ids in bucket_ids for fid in ids[:shown]}
+    need_ids.update(unrated_ids[:shown])
+    ufs_by_film_id = {
+        uf.film_id: uf
+        for uf in UserFilm.objects.filter(
+            user=profile, film_id__in=need_ids
+        ).select_related("film")
+    }
+
+    def _payloads(ids):
+        return [
+            _film_modal_payload(
+                ufs_by_film_id[fid].film, ufs_by_film_id[fid].rating, maps
+            )
+            for fid in ids
+        ]
+
     groups = []
-    for bi, fl in enumerate(buckets):
-        if not fl:
+    for bi, ids in enumerate(bucket_ids):
+        if not ids:
             continue
         _lo, _hi, phrase, rng, bg, text, bed, pattern = _RATING_BANDS[bi]
         groups.append(
             {
+                "key": str(bi),
                 "phrase": phrase,
                 "range": rng,
                 "bg": bg,
                 "text": text,
                 "bed": bed,
                 "pattern": pattern,
-                "total": len(fl),
-                "films": fl[:shown],
-                "extra": fl[shown:],
-                "more": max(0, len(fl) - shown),
+                "total": len(ids),
+                "films": _payloads(ids[:shown]),
+                "more": max(0, len(ids) - shown),
+            }
+        )
+    if unrated_ids:
+        # Reuses the mutedest band's palette — this isn't a resonance level,
+        # just "no verdict yet".
+        _lo, _hi, _phrase, _rng, bg, text, bed, pattern = _RATING_BANDS[-1]
+        groups.append(
+            {
+                "key": "unrated",
+                "phrase": "Not Yet Rated",
+                "range": "imported without a rating",
+                "bg": bg,
+                "text": text,
+                "bed": bed,
+                "pattern": pattern,
+                "total": len(unrated_ids),
+                "films": _payloads(unrated_ids[:shown]),
+                "more": max(0, len(unrated_ids) - shown),
             }
         )
     return groups
 
 
-def _home_log(profile, maps):
-    """The Activity log, split into (dated, backdated).
+def _home_watched_group_rows(profile, maps, key, offset):
+    """Full payload rows for one "Films Watched" band, beyond the first
+    ``offset`` already rendered on the page — fetched only once a member
+    clicks "Show all" on that band (see ``_home_watched_groups``). Ordering
+    matches it exactly, so ``offset`` lines up with what's already shown.
+    Returns ``None`` for a key that doesn't parse (a 400, not everything or
+    nothing)."""
+    qs = UserFilm.objects.filter(user=profile).exclude(film__orphaned_via_campaign=True)
+    if key == "unrated":
+        qs = qs.filter(rating__isnull=True).order_by("film__title")
+    else:
+        try:
+            band_index = int(key)
+        except ValueError:
+            return None
+        if not 0 <= band_index < len(_RATING_BANDS):
+            return None
+        lo, hi = _RATING_BANDS[band_index][0], _RATING_BANDS[band_index][1]
+        qs = qs.filter(rating__gte=lo, rating__lt=hi).order_by("-rating", "film__title")
+    ufs = qs.select_related("film")[offset:]
+    return [_film_modal_payload(uf.film, uf.rating, maps) for uf in ufs]
 
-    ``dated`` is every film logged when the user actually watched it, newest
-    first — the template shows the first rows as uniform 'blocks' and the rest as
-    a month-grouped table. ``backdated`` films (seen long ago, logged later) carry
-    no meaningful watch date, so they're kept out of the chronology and rendered
-    in their own trailing section. Driven by UserFilm, so non-canon logs appear
-    too. Each row carries the shared film-modal payload + the logged date."""
-    dated, backdated = [], []
+
+_LOG_HEAD = 9  # rows shown as "Recently Watched" blocks, ahead of the grouped table
+
+
+def _log_group_key_label(created_at, this_year):
+    """(key, label) for one watch date's group in the Activity log table.
+
+    Within the current calendar year the key/label is the month ("2026-02" /
+    "Mar 2026"); once the date falls in a past year, the whole year collapses
+    to one group ("2025" / "2025") instead of one group per month — a year
+    that's over doesn't need month-level detail, and the table would otherwise
+    grow without bound. The key is what `activity_log_group` (the on-demand
+    endpoint) parses back into a filter; the label is what the header shows."""
+    if created_at.year == this_year:
+        return created_at.strftime("%Y-%m"), created_at.strftime("%b %Y")
+    return str(created_at.year), str(created_at.year)
+
+
+def _log_row(uf, maps, now):
+    """One Activity-log row: the shared film-modal payload plus the fields the
+    log table/blocks need (logged date, relative "days ago"). Past 90 days,
+    "days ago" stops being a useful sense of recency, so the Recently Watched
+    blocks (the only consumer of ``days_ago``) show the actual date instead."""
+    row = _film_modal_payload(uf.film, uf.rating, maps)
+    row["logged_dt"] = uf.created_at
+    days = (now - uf.created_at).days
+    if days > 90:
+        row["days_ago"] = uf.created_at.strftime("%b %-d, %Y")
+    elif days <= 0:
+        row["days_ago"] = "Today"
+    elif days == 1:
+        row["days_ago"] = "1 day ago"
+    else:
+        row["days_ago"] = f"{days} days ago"
+    return row
+
+
+def _home_log(profile, maps):
+    """The Activity log's *first paint* only — see ``activity_log_group`` for
+    what a member expands into view later.
+
+    A member can have thousands of logged films, and the old version built a
+    full film-modal payload (poster/collections/etc, several hundred bytes of
+    HTML per row) for every single one on every page load, whether or not its
+    section was ever opened. Only two things need full payloads up front: the
+    "Recently Watched" blocks (a fixed first ``_LOG_HEAD`` rows) and whichever
+    group is shown expanded by default (the most recent one, right below
+    them) — everything else starts collapsed, so it only needs its header
+    (label + count), fetched cheaply, with real rows loaded on demand by
+    ``activity_log_group`` when a member actually opens that section.
+
+    Returns (head_rows, groups, backdated_count):
+    - head_rows: full payloads for the first ``_LOG_HEAD`` dated (non-backdated)
+      rows, newest first.
+    - groups: one dict per group among the *remaining* dated rows, in
+      reverse-chron order, each ``{"key", "label", "count", "rows"}`` — only
+      the first group (the one rendered expanded) has non-empty ``rows``
+      (full payloads); every other group's ``rows`` is ``[]``.
+    - backdated_count: how many logged films carry no meaningful watch date
+      (rendered alphabetically, lazily, via group key "bd" — see
+      ``activity_log_group``).
+    """
     now = timezone.now()
-    for uf in (
+    this_year = now.year
+
+    # Cheap pass: just enough per row (id, date, backdated) to split dated vs
+    # backdated, preserve order, and compute exact group boundaries/counts —
+    # no Film join, no payload building, for the whole (possibly huge) log.
+    all_rows = list(
         UserFilm.objects.filter(user=profile)
         .exclude(film__orphaned_via_campaign=True)
+        .order_by("-created_at")
+        .values_list("id", "created_at", "backdated")
+    )
+    backdated_count = sum(1 for _id, _dt, bd in all_rows if bd)
+    dated_ids_in_order = [rid for rid, _dt, bd in all_rows if not bd]
+    dated_dt_by_id = {rid: dt for rid, dt, bd in all_rows if not bd}
+
+    head_ids = dated_ids_in_order[:_LOG_HEAD]
+    rest_ids = dated_ids_in_order[_LOG_HEAD:]
+
+    groups = []
+    for rid in rest_ids:
+        key, label = _log_group_key_label(dated_dt_by_id[rid], this_year)
+        if groups and groups[-1]["key"] == key:
+            groups[-1]["count"] += 1
+            groups[-1]["_ids"].append(rid)
+        else:
+            groups.append(
+                {"key": key, "label": label, "count": 1, "_ids": [rid], "rows": []}
+            )
+
+    # Full payloads only for the head rows and the first (expanded-by-default)
+    # group — one targeted query with the Film join, instead of one per row.
+    need_payload_ids = list(head_ids) + (groups[0]["_ids"] if groups else [])
+    ufs_by_id = {
+        uf.id: uf
+        for uf in UserFilm.objects.filter(id__in=need_payload_ids).select_related(
+            "film"
+        )
+    }
+
+    head_rows = [_log_row(ufs_by_id[rid], maps, now) for rid in head_ids]
+    if groups:
+        groups[0]["rows"] = [
+            _log_row(ufs_by_id[rid], maps, now) for rid in groups[0]["_ids"]
+        ]
+    for g in groups:
+        del g["_ids"]
+
+    return head_rows, groups, backdated_count
+
+
+_GROUP_KEY_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+_GROUP_KEY_YEAR_RE = re.compile(r"^\d{4}$")
+
+
+def _home_log_group_rows(profile, maps, key):
+    """Full payload rows for one Activity-log group, identified by the same
+    key ``_home_log`` hands to the template — "YYYY-MM" (a current-year
+    month), "YYYY" (a past year, every month collapsed together), or "bd"
+    (the backdated group, sorted alphabetically since it has no real watch
+    date). Returns ``None`` for a key that doesn't parse — the view turns
+    that into a 400 rather than silently returning everything or nothing."""
+    now = timezone.now()
+    if key == "bd":
+        qs = (
+            UserFilm.objects.filter(user=profile, backdated=True)
+            .exclude(film__orphaned_via_campaign=True)
+            .select_related("film")
+        )
+        # _log_row so every group's rows share one shape (incl. logged_dt) —
+        # the view serializes that field unconditionally; the frontend just
+        # doesn't render it for this group (no real watch date to show).
+        rows = [_log_row(uf, maps, now) for uf in qs]
+        rows.sort(key=lambda r: r["title"].lower())
+        return rows
+
+    if _GROUP_KEY_MONTH_RE.match(key):
+        year, month = (int(p) for p in key.split("-"))
+        qs = UserFilm.objects.filter(
+            user=profile,
+            backdated=False,
+            created_at__year=year,
+            created_at__month=month,
+        )
+    elif _GROUP_KEY_YEAR_RE.match(key):
+        qs = UserFilm.objects.filter(
+            user=profile, backdated=False, created_at__year=int(key)
+        )
+    else:
+        return None
+
+    qs = (
+        qs.exclude(film__orphaned_via_campaign=True)
         .select_related("film")
         .order_by("-created_at")
-    ):
-        row = _film_modal_payload(uf.film, uf.rating, maps)
-        row["logged_dt"] = uf.created_at
-        if uf.backdated:
-            backdated.append(row)
-            continue
-        row["month"] = uf.created_at.strftime("%b %Y")  # for the table's month headers
-        days = (now - uf.created_at).days
-        if days <= 0:
-            row["days_ago"] = "Today"
-        elif days == 1:
-            row["days_ago"] = "1 day ago"
-        else:
-            row["days_ago"] = f"{days} days ago"
-        dated.append(row)
-    # Undated films read best alphabetically — there's no chronology to preserve.
-    backdated.sort(key=lambda r: r["title"].lower())
-    return dated, backdated
+    )
+    return [_log_row(uf, maps, now) for uf in qs]
 
 
 def _home_decades(profile):
@@ -1578,73 +1775,392 @@ def _home_decades(profile):
     return rows
 
 
+def _track_icon_library():
+    """Every pickable track icon, for the icon-picker grid."""
+    from tracks import icons as track_icons
+
+    return [
+        {"name": n, "svg": mark_safe(track_icons.body(n))}  # noqa: S308 — bundled paths
+        for n in track_icons.NAMES
+    ]
+
+
+def _home_tracks(profile):
+    """The member's Tracks for the /home-preview Tracks tab. Each is rendered as
+    its own full-width section with a film table, so every film row is returned
+    (the template shows the first ``SHOWN`` and hides the rest behind an
+    expander)."""
+    from tracks import icons as track_icons
+    from tracks.models import Track
+
+    SHOWN = 10
+    rows = []
+    for t in (
+        Track.objects.filter(user=profile)
+        .prefetch_related("entries__film")
+        .order_by("-created_at", "-id")
+    ):
+        films = [
+            {
+                "film_id": e.film_id,
+                "title": e.film.title,
+                "year": e.film.release_date.year if e.film.release_date else "",
+                "director": e.film.director or "",
+                "poster": e.film.poster_url or "",
+                "note": e.note,
+                "checked": e.checked,
+            }
+            for e in t.entries.select_related("film").order_by("position", "id")
+        ]
+        rows.append(
+            {
+                "slug": t.slug,
+                "title": t.title,
+                "description": t.description,
+                "is_ranked": t.is_ranked,
+                "is_public": t.is_public,
+                "hide_description": t.hide_description,
+                "hide_notes": t.hide_notes,
+                "icon": t.icon,
+                "icon_svg": mark_safe(track_icons.body(t.icon)),  # noqa: S308 — our own bundled Lucide paths
+                "count": len(films),
+                "checked_count": sum(1 for f in films if f["checked"]),
+                "films": films,
+                "more": max(0, len(films) - SHOWN),
+                "shown": SHOWN,
+            }
+        )
+    return rows
+
+
+def _home_goals(profile, seen_ids):
+    """The My Goals box's context, built through catalog's shared helper so the
+    Canon Progress tab renders the very same component as /canon."""
+    from catalog.models import CollectionFilm
+    from catalog.views import goals_context
+    from scoring.scoring import get_canon_index
+
+    idx = get_canon_index()
+    ratings = {
+        fid: f"{r:.2f}"
+        for fid, r in UserFilm.objects.filter(user=profile).values_list(
+            "film_id", "rating"
+        )
+        if r is not None
+    }
+    maps = _canon_maps()
+
+    def film_payload(f, _membership):
+        row = _film_modal_payload(f, Decimal(ratings.get(f.id, "0")), maps)
+        row["seen"] = f.id in seen_ids
+        row["rating"] = ratings.get(f.id, "")
+        row["poster_url"] = row["poster"]
+        return row
+
+    goal_col_ids = set(
+        Goal.objects.filter(user=profile).values_list("collection_id", flat=True)
+    )
+    goal_film_ids = (
+        set(
+            CollectionFilm.objects.filter(collection_id__in=goal_col_ids).values_list(
+                "film_id", flat=True
+            )
+        )
+        if goal_col_ids
+        else set()
+    )
+    # rich_recs: this page has no /canon film grid, so the box's client-side
+    # re-render (after a goal is added or removed) can't read seen state and
+    # film payloads off the .coll__tile elements — ship them in the data island.
+    ctx = goals_context(
+        profile,
+        seen_ids,
+        idx,
+        film_payload,
+        goal_col_ids,
+        goal_film_ids,
+        rich_recs=True,
+    )
+    # State the "recommend me a goal" modal needs.
+    from ops.models import Setting
+
+    try:
+        per_day = int(Setting.get("ai_uses_per_day", "1") or 1)
+    except (TypeError, ValueError):
+        per_day = 1
+    ctx["ai_next_available"] = profile.ai_next_available_at()
+    ctx["ai_uses_per_day"] = max(1, per_day)
+    ctx["films_rated_count"] = len(ratings)
+    return ctx
+
+
+def _home_search_index():
+    """Compact index for the Canon Progress search: every canon collection, and
+    every canon film with its director. Titles and directors only — a match
+    resolves to a slug or a film id, and the film modal hydrates from there, so
+    the payload stays small enough to ship inline.
+
+    Orphaned films are excluded, per the canon rule.
+    """
+    from catalog.models import Collection, Film
+
+    def _first_para(text):
+        for block in (text or "").split("\n\n"):
+            block = block.strip()
+            if block:
+                return block
+        return ""
+
+    collections = [
+        {
+            "n": c.name,
+            "s": c.slug,
+            "l": c.lens.singular if c.lens else "",
+            # First paragraph only — enough to say what it is without shipping
+            # the whole editorial description for all 87.
+            "d": _first_para(c.short_description or c.description),
+        }
+        for c in Collection.objects.select_related("lens").order_by("name")
+    ]
+    films = [
+        {"t": title, "d": director or "", "i": fid}
+        for fid, title, director in (
+            Film.objects.filter(orphaned_via_campaign=False)
+            .filter(memberships__isnull=False)
+            .distinct()
+            .order_by("title")
+            .values_list("id", "title", "director")
+        )
+    ]
+    return {"collections": collections, "films": films}
+
+
+def _home_canon(profile, seen_ids):
+    """Canon Progress: every collection, grouped by how far through it you are.
+
+    Each row carries a TICK LIST — one mark per film, filled for the ones seen —
+    so a single device shows both the collection's size and the share consumed.
+    Collections longer than ``TICKS_MAX`` are scaled (each mark stands for more
+    than one film) to keep the marks visible; the exact count is printed beside
+    the strip either way, so nothing is lost.
+    """
+    from catalog import badge as badge_art
+    from scoring.scoring import get_canon_index
+
+    member_name = profile.get_full_name().strip() or profile.profile_slug
+    profile_url = f"cinebrats.com/{profile.profile_slug}"
+    TICKS_MAX = 60
+    idx = get_canon_index()
+    metas = {c.id: c for c in Collection.objects.select_related("lens")}
+    titles = dict(Film.objects.values_list("id", "title"))
+
+    rows, films_total, films_seen = [], 0, 0
+    for cid, size in idx["coll_size"].items():
+        c = metas.get(cid)
+        if not size or c is None:
+            continue
+        seen = len(idx["coll_films"][cid] & seen_ids)
+        pct = round(100 * seen / size)
+        films_total += size
+        films_seen += seen
+        # Seen films first, then unseen — so the filled run reads left to right
+        # and every tick can name the film it stands for.
+        members = idx["coll_films"][cid]
+        got = sorted(
+            ((f, titles.get(f, "")) for f in members & seen_ids),
+            key=lambda x: x[1].lower(),
+        )
+        left = sorted(
+            ((f, titles.get(f, "")) for f in members - seen_ids),
+            key=lambda x: x[1].lower(),
+        )
+        ordered = got + left
+        if size <= TICKS_MAX:
+            ticks = [
+                {"on": i < seen, "tip": t, "film_id": fid}
+                for i, (fid, t) in enumerate(ordered)
+            ]
+        else:
+            # Too many films to give each its own mark, so the strip is scaled
+            # and the marks stop standing for individual titles. They still carry
+            # a tip saying so — otherwise hovering a big collection's strip does
+            # nothing and reads as broken next to the ones that name a film.
+            marks = TICKS_MAX
+            lit = round(marks * seen / size)
+            per = -(-size // marks)  # ceil
+            tip = f"Scaled strip — each mark stands for about {per} films"
+            ticks = [{"on": i < lit, "tip": tip, "film_id": None} for i in range(marks)]
+        rows.append(
+            {
+                "name": c.name,
+                "slug": c.slug,
+                "lens": c.lens.slug if c.lens else "",
+                "size": size,
+                "seen": seen,
+                "pct": pct,
+                "ticks": ticks,
+            }
+        )
+
+    done = sorted([r for r in rows if r["pct"] >= 100], key=lambda r: r["name"].lower())
+    if done:
+        by_slug = {
+            c.slug: c
+            for c in Collection.objects.filter(
+                slug__in=[r["slug"] for r in done]
+            ).select_related("lens")
+        }
+        for r in done:
+            c = by_slug.get(r["slug"])
+            r["badge_svg"] = (
+                mark_safe(badge_art.render(c, member_name, profile_url))  # noqa: S308
+                if c
+                else ""
+            )
+    started = sorted(
+        [r for r in rows if 0 < r["pct"] < 100],
+        key=lambda r: (-r["pct"], r["name"].lower()),
+    )
+    untouched = sorted(
+        [r for r in rows if r["seen"] == 0], key=lambda r: r["name"].lower()
+    )
+
+    # The hero rule: one segment per collection, width proportional to its share
+    # of the canon, sorted most-consumed first so the whole thing reads as a
+    # single descending run of ink.
+    segments = [
+        {
+            "name": r["name"],
+            "pct": r["pct"],
+            "seen": r["seen"],
+            "size": r["size"],
+            "width": (100 * r["size"] / films_total) if films_total else 0,
+        }
+        for r in sorted(rows, key=lambda r: (-r["pct"], -r["size"]))
+    ]
+
+    def by_lens(bucket):
+        """Order a bucket by lens (the canon's own order), tagging the FIRST row
+        of each run so the table can print the lens name once and let shading
+        carry it down the rest of the run."""
+        out = []
+        for slug, label in (
+            ("movements", "Movements"),
+            ("auteurs", "Auteurs"),
+            ("lists", "Lists"),
+        ):
+            run = [r for r in bucket if r["lens"] == slug]
+            for i, r in enumerate(run):
+                out.append({**r, "lens_label": label, "lens_first": i == 0})
+        return out
+
+    return {
+        # ``show_pct`` only where a percentage says anything: a completed
+        # collection is always 100 and an untouched one always 0, so the column
+        # would be a blank rail in those two sections.
+        "groups": [
+            {
+                "label": "Completed",
+                "count": len(done),
+                "rows": by_lens(done),
+                "empty": "Finish every film in a collection to complete it.",
+                "show_pct": False,
+                "show_badge": True,
+            },
+            {
+                "label": "In progress",
+                "count": len(started),
+                "rows": by_lens(started),
+                "empty": "Log a film from any collection to start one.",
+                "show_pct": True,
+            },
+            {
+                "label": "Not started",
+                "count": len(untouched),
+                "rows": by_lens(untouched),
+                "empty": "You've started every collection. Remarkable.",
+                "show_pct": False,
+            },
+        ],
+        "segments": segments,
+        "n_done": len(done),
+        "n_started": len(started),
+        "n_untouched": len(untouched),
+        "n_total": len(rows),
+        "films_seen": films_seen,
+        "films_total": films_total,
+        "pct": round(100 * films_seen / films_total) if films_total else 0,
+    }
+
+
 def _home_badges(profile, seen_ids):
-    """The Badges tab, as ``(summary, sections)``.
+    """The Badges tab, as ``(summary, badges)``.
 
     ``summary`` is the single shareable plate that sums up the member's whole
     record (generated on demand — it's per-member, not per-collection).
-    ``sections`` is one entry per Lens (Movements / Auteurs / Lists), ALWAYS
-    present even when empty, listing the stored badge for every Collection in
-    that Lens the user has completed."""
+    ``badges`` is a FLAT list of every completed Collection's badge, ordered by
+    Lens then name so related plates still sit together, but without the tab
+    being broken into per-Lens sections."""
     from catalog import badge as badge_art
     from scoring.scoring import get_canon_index
 
     # The badge names its holder — real first/last name, never the handle.
     member_name = profile.get_full_name().strip() or profile.profile_slug
+    # The badge is a share artefact, so it prints where to find this member.
+    profile_url = f"cinebrats.com/{profile.profile_slug}"
     idx = get_canon_index()
-    sections = [
-        {"key": s, "label": lbl, "badges": []}
-        for s, lbl in (
-            ("movements", "Movements"),
-            ("auteurs", "Auteurs"),
-            ("lists", "Lists"),
-        )
-    ]
-    by_key = {s["key"]: s for s in sections}
+    lens_order = {"movements": 0, "auteurs": 1, "lists": 2}
     completed = [
         cid
         for cid, size in idx["coll_size"].items()
         if size and idx["coll_films"][cid] <= seen_ids
     ]
+    rows = []
     for c in (
         Collection.objects.filter(id__in=completed)
         .select_related("lens")
         .order_by("name")
     ):
-        sec = by_key.get(c.lens.slug if c.lens else "")
-        if sec is None:
-            continue
-        size = idx["coll_size"].get(c.id, 0)
-        sec["badges"].append(
+        lens_slug = c.lens.slug if c.lens else ""
+        rows.append(
             {
                 "name": c.name,
                 "slug": c.slug,
-                "size": size,
-                "svg": badge_art.render(c, member_name),
+                "lens": lens_slug,
+                "size": idx["coll_size"].get(c.id, 0),
+                "svg": badge_art.render(c, member_name, profile_url),
+                "_ord": lens_order.get(lens_slug, 9),
             }
         )
-    done_names = [b["name"] for s in sections for b in s["badges"]]
-    lens_groups = [
-        (s["key"], s["label"], sorted((b["name"] for b in s["badges"]), key=str.lower))
-        for s in sections
+    rows.sort(key=lambda r: (r["_ord"], r["name"].lower()))
+
+    lens_labels = {"movements": "Movements", "auteurs": "Auteurs", "lists": "Lists"}
+    groups = [
+        (
+            s,
+            lens_labels[s],
+            sorted((r["name"] for r in rows if r["lens"] == s), key=str.lower),
+        )
+        for s in ("movements", "auteurs", "lists")
     ]
     score, _pct = user_score(profile)
     stats = catalog_stats()
     summary = {
         "name": member_name,
-        "count": len(done_names),
+        "count": len(rows),
         "slug": f"cinebrats-{profile.profile_slug}-record",
         "svg": badge_art.generate_summary_badge(
             member_name,
             profile.profile_slug,
-            lens_groups,
+            groups,
             len(seen_ids),
             films_total=f"{stats['film_count']:,}",
             score=fmt_points(score),
             score_max=fmt_points(stats["max_score"]),
+            profile_url=profile_url,
         ),
     }
-    return summary, sections
+    return summary, rows
 
 
 def _home_completions(profile, seen_ids, maps):
@@ -1693,8 +2209,11 @@ def _home_completions(profile, seen_ids, maps):
         # Each poster is a full film-modal trigger; capped so a huge List (e.g.
         # the spine) can't balloon a row — the strip clips to fit anyway.
         strip = [_film_modal_payload(uf.film, uf.rating, maps) for uf in logs[:30]]
-        ratings = [float(uf.rating) for uf in logs]
-        avg = sum(ratings) / len(ratings)
+        # Some members of a completed collection may carry no rating (a
+        # Letterboxd import with none) — average only over the ones that have
+        # one; an all-unrated collection has no average to show at all.
+        ratings = [float(uf.rating) for uf in logs if uf.rating is not None]
+        avg_shown = round(sum(ratings) / len(ratings), 2) if ratings else None
         worth = collection_worth(idx, cid)
         days = (now - done_dt).days
         if days <= 0:
@@ -1710,8 +2229,18 @@ def _home_completions(profile, seen_ids, maps):
                 "lens": c.lens.name if c.lens else "",
                 "size": len(member_ids),
                 "points": fmt_points(worth),
-                "avg": f"{avg:.2f}",
-                "avg_band": ("high" if avg >= 0.75 else "low" if avg < 0.25 else "mid"),
+                # Band on the ROUNDED value, so the mark always agrees with the
+                # number printed beside it (a raw 0.4995 shows as "0.50").
+                "avg": f"{avg_shown:.2f}" if avg_shown is not None else "",
+                "avg_band": (
+                    "unrated"
+                    if avg_shown is None
+                    else "high"
+                    if avg_shown >= 0.75
+                    else "low"
+                    if avg_shown < 0.25
+                    else "mid"
+                ),
                 "strip": strip,
                 "done_dt": done_dt,
                 "days_ago": days_ago,
@@ -1722,10 +2251,107 @@ def _home_completions(profile, seen_ids, maps):
     return rows
 
 
-def home_page_mock(request):
-    # Login-required (enforced by the default-deny middleware — not in
-    # PUBLIC_URL_NAMES), so the page always renders the signed-in user's own data.
-    profile = request.user
+@require_GET
+def film_modal_data(request, film_id):
+    """One film's modal payload.
+
+    The Canon Progress tick strips carry only a film id — inlining the full
+    payload on ~1,450 marks would add close to a megabyte to the page — so a
+    tick fetches its data the first time it's clicked and then opens the shared
+    modal like any other trigger.
+
+    Public, because a member page is public: a logged-out visitor clicking a
+    film must be able to open it. The film metadata here is the same data the
+    public /canon tiles already carry; the only per-viewer fields are seen and
+    rating, which are simply empty for an anonymous viewer.
+    """
+    film = get_object_or_404(Film, pk=film_id)
+    rating = None
+    if request.user.is_authenticated:
+        rating = (
+            UserFilm.objects.filter(user=request.user, film=film)
+            .values_list("rating", flat=True)
+            .first()
+        )
+    payload = _film_modal_payload(
+        film, rating if rating is not None else 0, _canon_maps()
+    )
+    payload["seen"] = rating is not None
+    if rating is None:
+        payload["rating"] = ""
+    return JsonResponse({"ok": True, "film": payload})
+
+
+@require_GET
+def film_modal_data_by_tmdb(request, tmdb_id):
+    """The same modal payload, addressed by TMDB id.
+
+    Taste answers and My Top Ten store only a TMDB id and may point at films
+    that were never ingested into the canon, so they cannot use the pk route.
+    A film we DO hold resolves to the full payload (points, collections, the
+    viewer's own rating); anything else is built from cached TMDB basics so the
+    modal still opens — just without canon figures.
+    """
+    film = Film.objects.filter(tmdb_id=tmdb_id).first()
+    if film is not None:
+        return film_modal_data(request, film.pk)
+    basics = movie_basics(tmdb_id)
+    if not basics:
+        raise Http404()
+    # An UNSAVED Film carries the action-URL logic (reviews, trailer, analysis,
+    # watch), so those formulas live in exactly one place. Nothing is written —
+    # opening a modal must not ingest a film.
+    year = basics.get("year") or ""
+    stub = Film(
+        tmdb_id=tmdb_id,
+        title=basics.get("title", ""),
+        director=basics.get("director", ""),
+        release_date=date(int(year), 1, 1) if str(year).isdigit() else None,
+    )
+    poster = basics.get("poster_url", "")
+    payload = {
+        "film_id": "",
+        "title": stub.title,
+        "alt": stub.title,
+        "director": stub.director,
+        "country": "",
+        "year": year,
+        "desc": basics.get("overview", ""),
+        "points": "",
+        "poster": poster,
+        "poster_url": poster,
+        "tmdb_url": stub.tmdb_url,
+        "reviews_url": stub.reviews_url if stub.release_date else "",
+        "trailer_url": stub.trailer_search_url if stub.release_date else "",
+        "analysis_url": stub.analysis_search_url if stub.release_date else "",
+        "watch_url": stub.watch_url,
+        "collections_json": "[]",
+        "centrality": "",
+        "rating": "",
+        "seen": False,
+    }
+    return JsonResponse({"ok": True, "film": payload})
+
+
+@ensure_csrf_cookie
+def member_page(request, slug):
+    """A member's page at /<profile_slug>/ — the site's home for a signed-in
+    member and the public face of any member.
+
+    One template serves both: the OWNER gets the editing affordances (tracks,
+    goals, badge sharing, settings links), a visitor gets the same page rendered
+    from that member's data with those removed. A visitor can still open a film
+    and log it — that writes to the VISITOR's own account, not the page owner's.
+
+    ``ensure_csrf_cookie`` so the shared film modal's log/rate POST works here.
+    """
+    User = get_user_model()
+    profile = get_object_or_404(User, profile_slug=slug)
+    # A private page is visible only to its owner; everyone else 404s (the same
+    # rule the old profile page enforced).
+    if profile.profile_private and request.user.pk != profile.pk:
+        raise Http404()
+    is_owner = request.user.is_authenticated and request.user.pk == profile.pk
 
     score, score_pct = user_score(profile)
     stats = catalog_stats()
@@ -1758,18 +2384,21 @@ def home_page_mock(request):
         if b
     )
     maps = _canon_maps()
-    log_dated, log_backdated = _home_log(profile, maps)
-    badge_summary, badge_sections = _home_badges(profile, seen_ids)
+    log_head, log_groups, log_backdated_count = _home_log(profile, maps)
+    badge_summary, badge_list = _home_badges(profile, seen_ids)
     # Whole-number score + max for the compact top-metric (decimals dropped so the
     # "N of M" pair fits without overflow); commas kept. Elsewhere use fmt_points.
     score_int = f"{round(score):,}"
     max_score_int = f"{round(stats['max_score']):,}"
-    canon_seen_count = len(seen_ids & set(maps[0]))
+    canon_seen_count = len(seen_ids & get_canon_index()["canon_film_ids"])
     films_this_year = (
         UserFilm.objects.filter(user=profile, created_at__year=timezone.now().year)
         .exclude(film__orphaned_via_campaign=True)
         .count()
     )
+
+    timeline_rows, timeline_has_more = user_timeline(profile, page=1)
+    _enrich_timeline_films(timeline_rows)
 
     return render(
         request,
@@ -1779,9 +2408,7 @@ def home_page_mock(request):
             "display_name": profile.get_full_name() or profile.profile_slug,
             "profile_header": profile.profile_header or PROFILE_HEADER_DEFAULT,
             "handle": profile.profile_slug,
-            "is_owner": (
-                request.user.is_authenticated and request.user.pk == profile.pk
-            ),
+            "is_owner": is_owner,
             "score": fmt_points(score),
             "max_score": fmt_points(stats["max_score"]),
             "score_int": score_int,
@@ -1799,8 +2426,15 @@ def home_page_mock(request):
             "canon_seen_count": canon_seen_count,
             "films_this_year": films_this_year,
             "rating_avg": (
-                f"{UserFilm.objects.filter(user=profile).exclude(film__orphaned_via_campaign=True).aggregate(a=Avg('rating'))['a']:.2f}"
-                if seen_ids
+                f"{_rating_avg:.2f}"
+                if (
+                    _rating_avg := (
+                        UserFilm.objects.filter(user=profile)
+                        .exclude(film__orphaned_via_campaign=True)
+                        .aggregate(a=Avg("rating"))["a"]
+                    )
+                )
+                is not None
                 else None
             ),
             "about_age": profile.age_decade,
@@ -1808,25 +2442,90 @@ def home_page_mock(request):
             "about_socials": about_socials,
             "about_bio": profile.bio,
             "home_nav": [
-                "Taste",
-                "All Films",
                 "Activity",
+                "Film Log",
+                "Taste",
                 "Tracks",
-                "Canon Progress",
+                "Canon",
                 "Badges",
             ],
+            "tracks": _home_tracks(profile),
+            "canon": _home_canon(profile, seen_ids),
+            **_home_goals(profile, seen_ids),
+            "track_icons": _track_icon_library(),
             "badge_summary": badge_summary,
-            "badge_sections": badge_sections,
+            "badges": badge_list,
             "taste": _home_taste(profile),
             "moments": _home_moments(profile),
+            "search_index": _home_search_index(),
+            # Score timeline — the ledger of how this score was built. Page 1
+            # here; "Load more" pages through the profile_timeline endpoint.
+            "timeline_rows": timeline_rows,
+            "timeline_has_more": timeline_has_more,
             "decades": _home_decades(profile),
             "watched_groups": _home_watched_groups(profile, maps),
-            "log": log_dated,
-            "log_backdated": log_backdated,
+            "log_head": log_head,
+            "log_groups": log_groups,
+            "log_backdated_count": log_backdated_count,
             "completions": _home_completions(profile, seen_ids, maps),
             "top_ten": _home_top_ten(profile),
         },
     )
+
+
+@require_GET
+def activity_log_group(request, slug):
+    """GET /<slug>/activity-log-group/?group=<key> — a collapsed Activity-log
+    section's rows, fetched only once a member actually opens it (see
+    ``_home_log`` for why: full payloads for every row, for every section, on
+    every page load doesn't scale to a member with thousands of logs). Same
+    visibility rule as the profile page itself: a private profile 404s for
+    anyone but its owner, rather than leaking log rows through this endpoint."""
+    User = get_user_model()
+    profile = get_object_or_404(User, profile_slug=slug)
+    if profile.profile_private and request.user.pk != profile.pk:
+        raise Http404()
+
+    key = request.GET.get("group", "")
+    maps = _canon_maps()
+    rows = _home_log_group_rows(profile, maps, key)
+    if rows is None:
+        return JsonResponse(
+            {"ok": False, "error": "Unrecognized group key."}, status=400
+        )
+
+    for row in rows:
+        row["logged_dt"] = row["logged_dt"].isoformat()
+    return JsonResponse({"ok": True, "rows": rows})
+
+
+@require_GET
+def activity_watched_group(request, slug):
+    """GET /<slug>/activity-watched-group/?group=<key>&offset=<n> — the rest of
+    one "Films Watched" resonance band's tiles, beyond what's already on the
+    page, fetched only once a member clicks "Show all" on that band (see
+    ``_home_watched_groups`` for why). Same visibility rule as the profile
+    page itself: a private profile 404s for anyone but its owner."""
+    User = get_user_model()
+    profile = get_object_or_404(User, profile_slug=slug)
+    if profile.profile_private and request.user.pk != profile.pk:
+        raise Http404()
+
+    key = request.GET.get("group", "")
+    try:
+        offset = int(request.GET.get("offset", "0"))
+    except ValueError:
+        offset = -1
+    if offset < 0:
+        return JsonResponse({"ok": False, "error": "Bad offset."}, status=400)
+
+    maps = _canon_maps()
+    rows = _home_watched_group_rows(profile, maps, key, offset)
+    if rows is None:
+        return JsonResponse(
+            {"ok": False, "error": "Unrecognized group key."}, status=400
+        )
+    return JsonResponse({"ok": True, "rows": rows})
 
 
 # ---------------------------------------------------------------------------

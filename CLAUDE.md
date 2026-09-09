@@ -38,6 +38,25 @@ Formula (§4 of the design doc):
 score = Σ √(membership_count)   over every film the user has SEEN
       + Σ completion_bonus      over every Collection fully COMPLETED
 ```
+
+**Points come from the canon and nowhere else — `base_z = 0`.** A film earns you
+points *because* it belongs to Collections; a film in none is worth exactly
+0.00. This is the premise the site rests on, so it lives in the formula rather
+than in a filter: `ScoringWeightsVersion.base_z` defaults to **0.0**, so a
+personal log of a non-canon film (and a `orphaned_via_campaign` film) moves no
+score and writes a **zero-delta ledger item** — a real record of the action that
+`scoring/timeline.py` filters out of the **Scoring Timeline** (the Activity feed
+still shows it). Do not reintroduce a per-film base. Because points now come
+*only* from memberships, **every Lens must carry weight** or a film could be in
+the canon and still score nothing: **`auteur_weight` (0.15)** was added alongside
+— deliberately the smallest, since a great director doesn't by itself make a film
+essential — so the ordering is Auteur < Movement < List < spine. Weights rows are
+immutable,
+so a database created before this carries the old `base_z = 1.0` version and is
+moved over by the idempotent **`apply_canon_only_weights`** command, which routes
+through `mutations.apply_weights` (new version + all-user recalibration + one
+`weights_changed` ledger event, so `reconcile_ledger` stays at zero drift).
+Tested in `scoring/tests.py::CanonOnlyScoringTests` / `CanonOnlyWeightsCommandTests`.
 `membership_count` = a film's row count in `collection_films`. `completion_bonus` = a function of Collection size, granted when the user has seen all of a Collection's films. The whole score is derivable from `user_films` + `collection_films` + `collections` — nothing is inherently stored.
 
 **Display:** a Cinephilia Score (and every points figure) is ALWAYS shown to two decimal places AND with a thousands separator every three digits (e.g. `140.31`, `96.00`, `1,097.06`). Computation keeps full precision; the format is presentation-only. (The score is a sum of square roots, so it's almost never a whole number.) **The single source of truth for this format is `scoring.scoring.fmt_points(x)`** — route every user-visible points/score string through it (server side); never hand-format with `f"{x:.2f}"`. Client-side, the top-bar `CBScore` and the logger parse scores by stripping commas first (`String(s).replace(/,/g,'')`) — any new JS that reads a rendered score must do the same, since the value now contains commas.
@@ -69,10 +88,20 @@ score = Σ √(membership_count)   over every film the user has SEEN
 
 ## Public URL design (for browse views)
 
-- **Collection pages are BUILT at `/c/<collection_slug>/`** (`catalog.CollectionDetailView`, name `collection_detail`) — a single-segment route (e.g. `/c/french-new-wave/`), member-only via the default-deny middleware. Renders: chip = the collection's Lens type, hero = the collection name, the **full collection `description`** (via `_description_body` → `desc_body`: the first paragraph shows by default with an inline **Show more/less** toggle — `.cdesc__toggle`, styled like the column headers — that expands the rest; `desc_has_more` gates the toggle; falls back to `short_description` when the body is empty), the films grid, and the Campaigns box.
-- **Collection slugs are globally unique** (`Collection.slug = SlugField(unique=True)`, `catalog/0034`) so a bare `/c/<slug>/` resolves to exactly one collection — the earlier per-Lens-only uniqueness is retired. `Collection.save()` mints the slug globally (via `catalog.models._unique_slug` with no `lens=` scope). The `/c/` prefix keeps collections off the root `/<slug>/` namespace, which belongs to **user profiles** (`ProfileView`).
+- **The canon has TWO pages with two different jobs — and NO standalone page per collection.** A collection's "page" is a drill-in panel on one of these two, addressed by a **URL hash**, not a server route.
+  - **`/canon/`** (`catalog.CanonView` → `canon.html`, name `canon`) is the **public introduction**: a stable `<h1>`, a metrics row, then **one card per collection** — name plus a quiet Lens mark, nothing else — which drills in to that collection's body in place (see below). It carries **no viewer data at all**, so it reads the same signed in or out. Cards are **shuffled per request** via `_interleave_by_lens`, which deals each Lens across the sequence at its own stride. A card's colour is its Lens (`CANON_CARD_COLORS` — three muted tones, one per Lens, so colour is information); ink is computed by `_readable_text`, never stored. It carries the SEO metadata (title/description/canonical/OG + a JSON-LD `ItemList`, whose per-collection `url` is a hash address — `{canon_url}#/c/<slug>` — since there's nothing else to link to). ~104KB.
+  - **`/canon/browse/`** (`catalog.DiscoverView` → `discover.html`, name **`canon_browse`**) is the member instrument that used to own `/canon/`: statbox, My Goals, per-Lens meters, seen/not-seen chips, goal toggle, film-tile mosaics, search/random/filter, All Films. Member-only UI is gated on **`show_member_ui`** (set from `user.is_authenticated`). Still public, but **`Disallow`d in robots.txt** and carrying no canonical/JSON-LD. ~4.9MB — a personalised tool, not a page to index.
+  - When you move a canon landing point, check both: the post-login redirect, the onboarding toast (`{% url 'canon_browse' %}#goals`), the magic-link default and the paired-signup reload in `base.html` all land on **browse**. `ReturningMemberMiddleware` exempts `canon` **by URL name** (not the `/canon` prefix) so a logged-out member gets the public page while browse keeps its re-login nudge. Tested in `tests/test_canon_page.py`.
+- **The drill-in IS the collection page — `/c/<collection_slug>/` was deleted.** It existed earlier this session as a standalone `CollectionDetailView`/`collection_detail.html`; once both drill-ins could render the same body in place, it became redundant and was removed outright (an old link to it now 404s — a deliberate choice, not an oversight). What's left under `/c/<slug>/`:
+  - **`collection_fragment`** (name `collection_fragment`) — the JSON endpoint both drill-ins fetch, returning `partials/_collection_detail_body.html` rendered from `collection_films_context()`. `?public=1` drops the viewer (`show_viewer_data=False`) and omits the hero (`omit_hero`), so the body is byte-identical signed-in and signed-out — used by `/canon/`. Without it, the default (`show_viewer_data=None` → `user.is_authenticated`) is the member's own view — used by `/canon/browse/`.
+  - **`collection_films`** (name `collection_films`) — the campaign-refresh JSON endpoint; unrelated to the drill-in.
+  - **The drill-in itself** (in `canon.html`): clicking a card slides the grid out and injects the fetched body, updates `history` to `#/c/<slug>` (so it's linkable and survives back/forward), and shows a **full-width dark "way back" bar** (`.cn-backbar`, not a small breadcrumb) reading *"You're viewing a single collection in the CineBrats canon. Want to see more?"* — replacing the earlier `.cn-crumb`. A card's `href` is the hash itself (`#/c/<slug>`), so it's a real, bookmarkable value with JS off (inert) or on a modified click (opens a new tab that self-drills via the on-load `sync()` check) — never a link to a page that no longer exists.
+  - **A List's Sources render as their own box** (`.csrc` — numbered, bordered, external-link icons) inside the shared `partials/_collection_films.html`, right after the description's Show-more toggle, gated on `is_list and collection.sources`. Lives in the shared partial, so it appears on **both** drill-ins.
+  - **`[[coll:<slug>]]` editorial tokens** (`ops.templatetags.cb_markdown.coll_links`) now expand to `/canon/#/c/<slug>` — a fixed, always-valid address — rather than the deleted page.
+  - **The sitemap no longer lists collections** (`ops/seo.py` — a hash fragment is never sent to the server, so there's no per-collection URL to index; `/canon/` and `/canon/browse/` are the whole story now).
+- **Collection slugs stay globally unique** (`Collection.slug = SlugField(unique=True)`, `catalog/0034`) — the earlier per-Lens-only uniqueness is retired. `Collection.save()` mints the slug globally (via `catalog.models._unique_slug` with no `lens=` scope). The slug is still the addressing key for the drill-in hash and the `#<slug>` anchor on `/canon/browse/`, even with no server route at `/c/<slug>/` anymore.
 - **Lens pages — NOT built yet.** Intended at `/lens/<lens_slug>/` (lens slug is globally unique). The `/lens/` prefix namespaces them off top-level routes.
-- **Slugs are internal plumbing, auto-minted, never hand-edited on `/admin`.** `Lens.save()` / `Collection.save()` derive the slug from the name on create (via `catalog.models._unique_slug` — globally unique for both now), and **never regenerate an existing slug** (it's the collection's `/c/<slug>/` URL, anchors the `#<slug>` permalinks on `/canon`, and seeds the collection's mosaic art). The `/admin` (siteadmin) console — the single editorial CRUD for Lenses/Collections — neither shows nor edits slugs (the `LensForm`/`CollectionForm` omit the field and the list views dropped the Slug column). Slugs today power the client-side `#slug` deep-links + mosaic seed; `Lens.slug` is also the stable semantic key the scoring engine branches on (`lens__slug == "movements"/"lists"`). Films have **no** general slug — only `rt_slug`, a Rotten Tomatoes external id for the reviews URL.
+- **Slugs are internal plumbing, auto-minted, never hand-edited on `/admin`.** `Lens.save()` / `Collection.save()` derive the slug from the name on create (via `catalog.models._unique_slug` — globally unique for both now), and **never regenerate an existing slug** (it's the collection's drill-in hash address, `#/c/<slug>`, and the older `#<slug>` anchor on `/canon/browse/`, and seeds the collection's mosaic art). The `/admin` (siteadmin) console — the single editorial CRUD for Lenses/Collections — neither shows nor edits slugs (the `LensForm`/`CollectionForm` omit the field and the list views dropped the Slug column). Slugs today power the client-side `#slug` deep-links + mosaic seed; `Lens.slug` is also the stable semantic key the scoring engine branches on (`lens__slug == "movements"/"lists"`). Films have **no** general slug — only `rt_slug`, a Rotten Tomatoes external id for the reviews URL.
 
 ## Editorial voice
 
@@ -269,6 +298,17 @@ Per-user outbound webhooks: when a member logs a **new** film, CineBrats POSTs a
 - **A user's dead endpoint is NOT an admin `InfraNotification`** — that feed is for CineBrats' own jobs; a failing user URL surfaces only in their `/settings` status + auto-disables. Settings CRUD lives in `webhooks/views.py` (`webhook_add`/`_delete`/`_toggle`, owner-scoped). Tested in `webhooks/tests.py`.
 
 ## Conventions established so far
+
+- **A /settings section that rewrites its rows wholesale MUST submit a sentinel.**
+  Taste answers, My Top Ten and Moments each delete-and-recreate on save, deriving
+  "the member emptied this" from "no fields arrived" — so a POST to the profile
+  form that didn't carry the section would silently destroy saved data (a bare
+  `form=profile` bio save wiped all three). Each section now renders a hidden
+  `taste_submitted` / `top_ten_submitted` / `moments_submitted` field and its save
+  path no-ops via **`accounts.views._section_submitted`** unless that sentinel is
+  present; clearing on purpose still works because the blank fields and the
+  sentinel arrive together. **Any new wholesale-replace section must do the same.**
+  Regression tests: `tests/test_settings_sections.py`.
 
 - **`accounts.UserFilm.backdated`** (`accounts/0043`) marks "I've seen this, but not recently" — the member is logging a film from long before they kept records, so `created_at` is when they *told* us, not when they watched it. Backdated films are kept out of the chronological Activity diary and grouped separately; they do NOT affect scoring or collection completion.
 - **User presence — `accounts.User.last_seen_at` + `ops.LastSeenMiddleware`.** The middleware (last in `MIDDLEWARE`, after auth) stamps `last_seen_at` on each authenticated request, **throttled to ≤1 write/user/60s** (a single cheap `UPDATE`, no save signals, best-effort). The `/admin` **Users** list uses it for an **"online now"** indicator (green dot + badge for anyone seen within `ONLINE_WINDOW_MINUTES = 5`, in `siteadmin.views`) plus a **Last seen** column — distinct from `last_login` (sign-in time only). Note: site-wide background polling (e.g. campaign toasts) keeps an *open-but-idle* tab "online", so it means "has the site open", not "actively clicking".

@@ -30,26 +30,6 @@ urlpatterns = [
     ),
     path("users/<int:pk>/delete/", views.user_delete, name="user_delete"),
     path(
-        "profile-questions/",
-        views.profile_questions_list,
-        name="profile_questions_list",
-    ),
-    path(
-        "profile-questions/new/",
-        views.profile_question_form,
-        name="profile_question_create",
-    ),
-    path(
-        "profile-questions/<int:pk>/",
-        views.profile_question_form,
-        name="profile_question_edit",
-    ),
-    path(
-        "profile-questions/<int:pk>/delete/",
-        views.profile_question_delete,
-        name="profile_question_delete",
-    ),
-    path(
         "taste-questions/",
         views.taste_questions_list,
         name="taste_questions_list",

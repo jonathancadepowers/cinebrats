@@ -100,7 +100,7 @@ class TestRequestView:
 
     def test_external_next_is_sanitized(self, anon_client, mailoutbox):
         _request(anon_client, "n@example.com", next="https://evil.example/steal")
-        assert MagicLinkToken.objects.get().next_url == "/canon/"
+        assert MagicLinkToken.objects.get().next_url == "/canon/browse/"
 
     def test_safe_next_is_kept(self, anon_client, mailoutbox):
         _request(anon_client, "n@example.com", next="/settings/")
@@ -137,7 +137,7 @@ class TestVerifyView:
         _request(anon_client, "fresh@example.com")
         link = _link_from(mailoutbox)
         r = anon_client.post(link)
-        assert r.status_code == 302 and r.headers["Location"] == "/canon/"
+        assert r.status_code == 302 and r.headers["Location"] == "/canon/browse/"
         assert "_auth_user_id" in anon_client.session
         from django.contrib.auth import get_user_model
 

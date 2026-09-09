@@ -3,6 +3,7 @@
 {% block title %}Canon · CineBrats{% endblock %}
 
 {% block head %}
+{% include 'partials/_goals_css.html' %}
 <style>
   /* dedicated "goal" color — a deep teal-green; a saturated, unmistakably
      colored third against the cream + blood-red palette (cream text stays legible) */
@@ -533,7 +534,7 @@
   .film__poster{display:block;border-radius:5px;overflow:hidden;box-shadow:0 3px 12px rgba(0,0,0,.18)}
   .film__poster img{width:100%;height:auto;display:block}
   .film__body{min-width:0;display:flex;flex-direction:column;align-items:flex-start}
-  .film__title{font-weight:600;font-size:1.35rem;letter-spacing:-.01em;line-height:1.22;color:var(--ink);
+  .film__title{font-weight:600;font-size:1.42rem;letter-spacing:-.01em;line-height:1.22;color:var(--ink);
     overflow-wrap:break-word;overflow:visible}
   .film__alt{font-family:var(--serif);font-style:italic;font-weight:400;font-size:1.02rem;line-height:1.3;
     color:var(--ink-2);margin-top:.3rem;overflow-wrap:break-word}
@@ -663,163 +664,6 @@
      link stays hidden until a film is actually logged */
   .logfold__unlog[hidden]{display:none}
 
-  /* ---- My Goals box (above the Lenses) ---- */
-  .goals{border:1px solid var(--faint);border-left:3px solid var(--goal);
-    border-radius:8px;padding:clamp(1.5rem,3vw,2.2rem);margin-top:2.8rem}
-  /* temporary attention pulse when deep-linked open from the Canon onboarding link */
-  .goals--pulse{animation:goalsPulse 1s ease-in-out 3}
-  @keyframes goalsPulse{0%,100%{box-shadow:0 0 0 0 rgba(28,110,98,0)}
-    50%{box-shadow:0 0 0 3px rgba(28,110,98,.45),0 0 16px 2px rgba(28,110,98,.32)}}
-  @media (prefers-reduced-motion:reduce){.goals--pulse{animation:none}}
-  summary.goals__bar{list-style:none;cursor:pointer;user-select:none;
-    display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap}
-  summary.goals__bar::-webkit-details-marker{display:none}
-  .goals[open] .lensdef__chev{transform:rotate(180deg)}
-  /* chip matches the Lens chips + the CineBrats Canon chip (mono) — red fill */
-  .goals__chip{display:inline-flex;align-items:center;gap:.36rem;
-    font-family:var(--mono);font-weight:600;text-transform:uppercase;letter-spacing:.16em;
-    line-height:1;font-size:clamp(.454rem,1.385vw,.673rem);margin:0;flex:0 0 auto;
-    color:var(--canvas);background:var(--goal);padding:.42rem .6rem;border-radius:0}
-  .goals__ico{display:inline-flex;line-height:0;flex:0 0 auto}
-  .goals__ico svg{width:.82rem;height:.82rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
-  .goals__desc{font-size:.95rem;line-height:1.6;color:var(--ink);flex:1 1 320px;min-width:0;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  /* spelled-out counts, simply bolded */
-  .goals__num{font-weight:700;color:var(--ink)}
-  /* one column per goal slot, divided vertically */
-  .goals__cols{margin-top:1.7rem;padding-top:1.6rem;border-top:1px solid var(--faint);
-    display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-  /* Balanced padding so all three columns have EQUAL content width (and thus
-     wrap identically): outer edges flush, each column loses the same 1.6rem. */
-  .goalcol{padding:0 .8rem}
-  .goalcol:first-child{padding-left:0;padding-right:1.6rem}
-  .goalcol:last-child{padding-left:1.6rem;padding-right:0}
-  .goalcol + .goalcol{border-left:1px solid var(--faint)}
-  .goalcol__head{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.18em;
-    text-transform:uppercase;color:var(--ink-2);margin-bottom:.9rem}
-  /* a completed goal: tint the header teal + a small check, so "done" reads at a glance */
-  .goalcol__head--done{color:var(--goal)}
-  .goalcol__check{width:.9em;height:.9em;vertical-align:-.12em;margin-left:.4em}
-  @media (max-width:760px){
-    .goals__cols{grid-template-columns:1fr}
-    .goalcol,.goalcol:first-child,.goalcol:last-child{padding:0}
-    .goalcol + .goalcol{border-left:0;border-top:1px solid var(--faint);margin-top:1.6rem;padding-top:1.6rem}
-  }
-  /* each goal: a clickable poster + recommendation prose (title opens modal) */
-  .goalfilm__row{display:flex;gap:1.1rem;align-items:flex-start}
-  .goalfilm__side{flex:0 0 auto;width:64px;display:flex;flex-direction:column;gap:.5rem}
-  .goalfilm__poster{display:block;flex:0 0 auto;width:64px;border:0;padding:0;background:none;cursor:pointer;
-    border-radius:4px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.16);transition:box-shadow .15s}
-  .goalfilm__poster:hover{box-shadow:0 5px 16px rgba(0,0,0,.28)}
-  .goalfilm__poster img{width:100%;height:auto;display:block}
-  /* placeholder poster for an unfilled slot (no film chosen yet) */
-  .goalfilm__poster--ph{cursor:default;box-shadow:none}
-  .goalfilm__poster--ph svg{width:64px;height:auto;display:block}
-  /* "collection complete" poster (every film seen) */
-  .goalfilm__poster--done{cursor:default;box-shadow:none}
-  .goalfilm__poster--done svg{width:64px;height:auto;display:block}
-  .goalfilm__prose{flex:1 1 auto;min-width:0;margin:0;font-size:.92rem;line-height:1.5;color:var(--ink)}
-  .goalfilm__prose b{color:var(--accent);font-weight:700}
-  .goalfilm__coll{color:var(--ink);font-weight:700}
-  .goalfilm__prose a{font-weight:600;color:var(--ink);text-decoration:none;cursor:pointer;
-    border-bottom:1px solid var(--accent);padding-bottom:1px}
-  .goalfilm__prose a:hover{background:rgba(158,27,27,.12)}
-  .goalfilm__prose--empty{color:var(--ink-2)}
-  .goalfilm__prose--empty b{color:var(--ink-2);font-weight:600}
-  .goalfilm__donebody{flex:1 1 auto;min-width:0}
-  /* points earned from completing the Collection */
-  .goalfilm__earned{display:inline-flex;align-items:center;margin-top:.7rem;
-    background:var(--goal);color:#fff;font-family:var(--mono);font-size:.66rem;
-    font-weight:600;letter-spacing:.04em;padding:.34rem .6rem;border-radius:4px}
-  /* subtle "Remove Goal" action under the poster — SVG text spans poster width */
-  .goalfilm__remove{display:block;width:64px;padding:0;border:0;background:none;cursor:pointer}
-  .goalfilm__remove svg{display:block;width:100%;height:auto}
-  .goalfilm__remove text{font-family:var(--mono);font-weight:600;fill:#a9a49a;
-    transition:fill .12s}
-  .goalfilm__remove:hover text{fill:var(--accent)}
-
-  /* ============================================================
-     MOBILE (phones) — additive only. Desktop (>=641px) is untouched;
-     640px is the project's standard phone breakpoint. Coexists with the
-     existing (max-width:760px / 560px / 520px) rules above.
-     ============================================================ */
-  @media (max-width:640px){
-    /* --- page frame: tighter padding, no sideways scroll --- */
-    .statbox,.lensdef,.goals{padding:1.2rem 1.05rem}
-    .lensdef,.goals{margin-top:1.8rem}
-    /* reserve room on the title for the fixed top-right tools so they don't
-       overlap it (the tools stay pinned; the heading just wraps clear of them) */
-    .disco__title{font-size:clamp(1.7rem,7.5vw,2.4rem);padding-right:8rem}
-
-    /* --- pinned canon tools: a touch bigger to tap, tighter gap --- */
-    /* translateZ(0) promotes the fixed toolbar to its own compositing layer so
-       iOS Safari keeps it pinned to the viewport (a flex-container <body> — used
-       for the sticky footer — otherwise lets position:fixed descendants scroll
-       with the page on iOS). */
-    .canontools{gap:.35rem;transform:translateZ(0)}
-    .canontools__btn,.cfilter__btn{width:36px;height:36px}
-    /* the filter/sort popover is too fiddly on a phone — hide it here (search +
-       random stay); the underlying DOM filtering JS is unaffected */
-    .cfilter{display:none}
-
-    /* --- stat box: smaller numbers; still horizontally scrollable --- */
-    .statbox{gap:1.3rem}
-    .facts{gap:1.1rem 1.6rem}
-    .fact dd{font-size:1.6rem}
-
-    /* --- lens / goal chips: legible on small screens --- */
-    .lensdef__title,.goals__chip{font-size:.6rem}
-    /* box-header descriptions wrap in full instead of truncating to one line */
-    .lensdef__body,.goals__desc{white-space:normal;overflow:visible;text-overflow:clip}
-
-    /* --- collection cards: tighter, and tiles WRAP so a long title can never
-       force the page to scroll sideways (they're nowrap on desktop) --- */
-    summary.coll__head{padding:.95rem 1rem;gap:.55rem .7rem}
-    .coll__body{padding:0 1rem 1.1rem}
-    .coll__tile,.tl-film{white-space:normal}
-    /* collection titles often wrap to 2 lines on phones — the desktop line-height:1
-       slams them together, so give wrapped lines breathing room */
-    .coll__name{line-height:1.15}
-
-    /* --- All Films section: hidden entirely on phones (the long chronological
-       timeline is desktop-oriented; the lens boxes above are the mobile focus).
-       Still in the DOM, so the search modal can find its films. --- */
-    #all-films{display:none}
-
-    /* --- MODALS: full-width sheets (film / dossier / random / search) --- */
-    .modal{padding:.6rem}
-    .modal__panel,
-    .modal__panel--random,
-    .modal__panel--search,
-    .modal__panel--film{width:100%;max-width:none;max-height:92vh;overflow-y:auto}
-    .modal__panel--search{margin-top:5vh}
-    .modal__inner{padding:1.1rem}
-    .modal__inner.rnd{padding:1.3rem 1.1rem 1.1rem}
-
-    /* film-modal actions collapse to "Log it" + a "More" list (no sideways scroll) */
-    .actions{overflow:visible;flex-wrap:wrap}
-    .act--more{display:inline-flex}
-    /* the extra actions drop IN-FLOW (full width, below the row) so they're part
-       of the modal's scroll — never clipped or stranded below the fold */
-    .actions__extra{display:none;flex-basis:100%;width:100%;margin-top:.4rem;
-      flex-direction:column;gap:.15rem;background:var(--panel);
-      border:1px solid var(--faint);border-radius:8px;padding:.35rem}
-    .actions__extra.is-open{display:flex}
-    .actions__extra .act{width:100%;justify-content:flex-start;border:0;background:none}
-    .actions__extra .act:hover{background:rgba(26,23,18,.06)}
-
-    /* dossier modal: on phones the metrics + poster fan STACK (metrics, then the
-       fan on its own line) rather than sharing the row as on desktop. */
-    .crit__meta{flex-wrap:wrap;gap:1.2rem 1.6rem}
-    .crit__posters{flex-basis:100%;justify-content:flex-start;padding-top:0}
-    .crit__metrics{gap:1rem 1.8rem}
-    .crit__metric dd{font-size:1.4rem}
-    /* the link metric (Analysis) baseline-aligns to the numeric metrics via a
-       padding-top on desktop; stacked on mobile that just reads as a gap — drop it */
-    .crit__metric--link dd{padding-top:0}
-    .crit__name{margin:.6rem 0 1rem}
-  }
-
   /* the logged-out point-of-intent sign-in film action reuses the log button look */
   .act--signin{text-decoration:none}
 
@@ -836,70 +680,6 @@
   body.cb-has-notice .cb-top{bottom:calc(1.4rem + 5.2rem)}
   @media (max-width:640px){ .cb-top{display:none} }
 
-  /* "Recommend me a goal" modal */
-  /* a subtle text link (not a button) to open the goal-recommendation modal.
-     Icon is inline so a wrapping label carries it along; accent only on hover. */
-  .goalfilm__recchip{display:inline-block;background:none;border:0;padding:0;cursor:pointer;
-    font-family:var(--sans);font-size:.85rem;font-weight:500;line-height:1.4;color:var(--accent);text-align:left;
-    text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px;
-    transition:color .15s,text-decoration-color .15s}
-  .goalfilm__recchip:hover,.goalfilm__recchip:focus-visible{color:var(--ink-2);text-decoration-color:var(--faint);outline:none}
-  .goalfilm__tip{display:block;margin-top:.6rem;font-size:.76rem;line-height:1.5;color:var(--ink-2)}
-  .goalfilm__tip b{color:var(--ink);font-weight:600}
-  /* "NO GOAL SET." under the placeholder — same treatment as REMOVE GOAL */
-  .goalfilm__nogoal{display:block;width:64px}
-  .goalfilm__nogoal svg{display:block;width:100%;height:auto;overflow:visible}
-  /* match REMOVE GOAL's size exactly: its text sits in a <button> (UA 13.333px),
-     this one in a <span> (16px) — pin it so both labels render identically */
-  .goalfilm__nogoal text{font-family:var(--mono);font-weight:600;fill:#a9a49a;font-size:13.3333px}
-  .grec{position:fixed;inset:0;z-index:140;display:flex;align-items:center;justify-content:center;padding:1.2rem}
-  .grec[hidden]{display:none}
-  .grec__scrim{position:absolute;inset:0;background:rgba(26,23,18,.6)}
-  .grec__card{position:relative;width:min(40rem,100%);max-height:calc(100dvh - 2.4rem);overflow-y:auto;
-    background:var(--panel);border-radius:16px;padding:1.8rem;box-shadow:0 24px 70px rgba(26,23,18,.4)}
-  /* the card is a BFC (overflow), so a child's trailing/leading margin would count
-     as extra height — zero them so the card padding is identical all the way around */
-  .grec__pane > :first-child{margin-top:0}
-  .grec__pane > :last-child{margin-bottom:0}
-  .grec__x{position:absolute;top:.7rem;right:.8rem;width:30px;height:30px;border:0;background:none;
-    font-size:1.5rem;line-height:1;color:var(--ink-2);cursor:pointer;border-radius:6px}
-  .grec__x:hover{background:var(--faint);color:var(--ink)}
-  .grec__pane{display:none}
-  .grec__card[data-grec-stage="intro"] .grec__pane--intro,
-  .grec__card[data-grec-stage="limited"] .grec__pane--limited,
-  .grec__card[data-grec-stage="waiting"] .grec__pane--waiting,
-  .grec__card[data-grec-stage="result"] .grec__pane--result,
-  .grec__card[data-grec-stage="error"] .grec__pane--error{display:block}
-  .grec__card[data-grec-stage="waiting"] .grec__x{display:none}
-  .grec__title{font-family:var(--serif);font-size:1.5rem;line-height:1.12;margin:0 0 .7rem;color:var(--ink)}
-  .grec__title--tight{margin-bottom:.35rem}   /* pull the line under the header up close */
-  .grec__mosaic{margin-top:1rem}
-  .grec__lead{margin:0 0 1rem;color:var(--ink-2);font-size:.98rem;line-height:1.5}
-  .grec__lead b{color:var(--ink)}
-  .grec__lead a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
-  .grec__note{margin:0 0 1.1rem;color:var(--ink-2);font-size:.85rem;line-height:1.45}
-  .grec__note b{color:var(--ink)}
-  /* intro CTA: full-width button, then the "N per 24h" note beneath it */
-  .grec__cta{display:flex;flex-direction:column;gap:.6rem}
-  .grec__cta .grec__note{margin:0;text-align:center}
-  .grec__btn--primary{display:inline-flex;align-items:center;gap:.5rem}
-  .grec__cta .grec__btn--primary{width:100%;justify-content:center}
-  .grec__btn--primary svg{width:17px;height:17px;flex:0 0 auto}
-  .grec__btn{font-family:var(--sans);font-weight:700;font-size:.92rem;padding:.7rem 1.2rem;border-radius:9px;
-    cursor:pointer;border:1px solid transparent}
-  .grec__btn--primary{background:var(--accent);color:#fff}
-  .grec__btn--primary:hover{opacity:.92}
-  .grec__btn--ghost{background:none;color:var(--ink-2);border-color:var(--faint)}
-  .grec__btn--ghost:hover{color:var(--ink);border-color:var(--ink-2)}
-  .grec__spinner{width:38px;height:38px;margin:1rem auto 1.3rem;border:3px solid var(--faint);
-    border-top-color:var(--accent);border-radius:50%;animation:grecspin .8s linear infinite}
-  @keyframes grecspin{to{transform:rotate(360deg)}}
-  .grec__pick__lens{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
-  .grec__pick__name{font-family:var(--serif);font-size:1.5rem;line-height:1.14;color:var(--ink);margin:.15rem 0 .4rem}
-  .grec__pick__reason{font-size:.95rem;line-height:1.5;color:var(--ink-2)}
-  .grec__pick__reason b{color:var(--ink);font-weight:600}
-  .grec__pick__meta{margin-top:.7rem;font-family:var(--mono);font-size:.62rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
-  .grec__pick__meta b{color:var(--ink);font-weight:700}
 </style>
 {% endblock %}
 
@@ -953,7 +733,7 @@
       </div>
       {% endif %}
       {% comment %}Seen/completed filters only mean something for a signed-in member.{% endcomment %}
-      {% if user.is_authenticated %}
+      {% if show_member_ui %}
       <div class="cfilter__sec">
         <label class="cfilter__row cfilter__row--toggle"><input type="checkbox" data-cf-almostdone><span>Almost completed (1 film left)</span></label>
         <label class="cfilter__row cfilter__row--toggle"><input type="checkbox" data-cf-hidecompleted><span>Hide completed collections</span></label>
@@ -968,7 +748,7 @@
   <h1 class="disco__title">{{ disco_title }}</h1>
 
   {% comment %}The whole canon/your-numbers statbox is member-only.{% endcomment %}
-  {% if user.is_authenticated %}
+  {% if show_member_ui %}
   <div class="statbox">
     <div class="statbox__stats">
       <div class="statgroup">
@@ -996,67 +776,8 @@
   {% endif %}
 
   {% comment %}My Goals box: members only (goals enabled). Hidden for logged-out visitors.{% endcomment %}
-  {% if user.is_authenticated and user.goals_enabled %}
-  {{ goal_recs|json_script:"goal-recs" }}
-  {{ goal_slots|json_script:"goal-slots" }}
-  <details class="goals" id="goals" data-goals-box data-goal-max="{{ goal_max }}" open>
-    <summary class="goals__bar">
-      <h2 class="goals__chip"><span class="goals__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg></span>My Goals</h2>
-      <span class="goals__desc" data-goals-desc>{{ goals_desc }}</span>
-      <svg class="lensdef__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-    </summary>
-    <div class="goals__cols" data-goals-cols>
-      {% for col in goal_columns %}
-      <div class="goalcol">
-        <div class="goalcol__head{% if col.filled and not col.has_film %} goalcol__head--done{% endif %}">Goal #{{ col.num }}{% if col.filled and not col.has_film %}<svg class="goalcol__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>{% endif %}</div>
-        {% if col.filled and col.has_film %}
-        <div class="goalfilm" data-film-id="{{ col.film_id }}" data-seen="{% if col.seen %}1{% endif %}" data-rating="{{ col.rating }}" data-title="{{ col.title }}" data-alt="{{ col.alt }}" data-dir="{{ col.director }}" data-country="{{ col.country }}" data-year="{{ col.year }}" data-cent="{{ col.centrality }}" data-desc="{{ col.desc }}" data-points="{{ col.points }}" data-poster="{{ col.poster_url }}" data-tmdb="{{ col.tmdb_url }}" data-reviews="{{ col.reviews_url }}" data-trailer="{{ col.trailer_url }}" data-analysis="{{ col.analysis_url }}" data-watch="{{ col.watch_url }}" data-collections="{{ col.collections_json }}">
-          <div class="goalfilm__row">
-            <div class="goalfilm__side">
-              <button type="button" class="goalfilm__poster goalfilm__open" aria-label="Open {{ col.title }}">
-                {% if col.poster_url %}<img src="{{ col.poster_url }}" alt="" loading="lazy">{% endif %}
-              </button>
-              <button type="button" class="goalfilm__remove" data-goal-remove="{{ col.id }}" aria-label="Remove {{ col.coll_name }} from goals">
-                <svg viewBox="0 0 100 12" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="0" y="9.5" textLength="100" lengthAdjust="spacingAndGlyphs">REMOVE GOAL</text></svg>
-              </button>
-            </div>
-            <p class="goalfilm__prose">I've completed <b>{{ col.coll_pct }}%</b> of the <a class="goalfilm__coll" href="#{{ col.coll_slug }}">{{ col.coll_name }}</a> Collection. Watch <a class="goalfilm__open" role="button" tabindex="0">{{ col.title }}</a> to progress my goal.</p>
-          </div>
-        </div>
-        {% elif col.filled %}
-        <div class="goalfilm goalfilm--done">
-          <div class="goalfilm__row">
-            <div class="goalfilm__donebody">
-              <p class="goalfilm__prose">I've completed the <a class="goalfilm__coll" href="#{{ col.coll_slug }}">{{ col.coll_name }}</a> Collection. <a data-goal-remove="{{ col.id }}" role="button" tabindex="0" aria-label="Remove {{ col.coll_name }} from goals">Remove this goal</a> and add a new one.</p>
-              <span class="goalfilm__earned">{{ col.earned }} points earned</span>
-            </div>
-          </div>
-        </div>
-        {% else %}
-        <div class="goalfilm goalfilm--empty">
-          <div class="goalfilm__row">
-            <div class="goalfilm__side">
-              <span class="goalfilm__poster goalfilm__poster--ph" aria-hidden="true">
-                <svg viewBox="0 0 60 90" role="img" aria-label="No film selected">
-                  <rect x="1.5" y="1.5" width="57" height="87" rx="4" fill="#e7e5e1" stroke="#c7c3bb" stroke-width="1.5" stroke-dasharray="5 4"/>
-                  <g fill="none" stroke="#b0aca2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="16" y="31" width="28" height="22" rx="2.5"/>
-                    <circle cx="24" cy="39" r="2.4" fill="#b0aca2" stroke="none"/>
-                    <path d="M16 49l8-7 5 4 6-6 9 8"/>
-                  </g>
-                  <path d="M22 64h16M20 71h20" stroke="#c7c3bb" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-              </span>
-              <span class="goalfilm__nogoal"><svg viewBox="0 0 100 12" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="50" y="9.5" text-anchor="middle">NOT SET</text></svg></span>
-            </div>
-            <p class="goalfilm__prose goalfilm__prose--empty">{% if user.is_authenticated %}<button type="button" class="goalfilm__recchip" data-open-goalrec>Recommend My Next Collection</button><span class="goalfilm__tip">{% if col.num == 1 %}<b>Tip:</b> A Goal declares your intention to complete a Collection. We recommend setting three, then cycling between them.{% elif col.num == 2 %}<b>Tip:</b> Don&rsquo;t want a recommended goal? Click a Collection&rsquo;s <b>Add to Goals</b> button below to add your own.{% else %}<b>Tip:</b> The buttons in the top-right corner of the page let you search, sort, filter, and more.{% endif %}</span>{% else %}Pick a List, Movement, or Auteur below and click <b>Add to Goals</b>.{% endif %}</p>
-          </div>
-        </div>
-        {% endif %}
-      </div>
-      {% endfor %}
-    </div>
-  </details>
+  {% if show_member_ui and user.goals_enabled %}
+{% include 'partials/_goals_body.html' %}
   {% endif %}
 
   {% for L in lens_blocks %}
@@ -1065,7 +786,7 @@
       <h2 class="lensdef__title" style="background:{{ L.color }};color:{{ L.title_color }}"><span class="lensdef__ico" aria-hidden="true">{% if L.slug == "lists" %}<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>{% elif L.slug == "movements" %}<svg viewBox="0 0 24 24"><path d="M2.5 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>{% elif L.slug == "auteurs" %}<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.1"/><path d="M5.6 20a6.4 6.4 0 0 1 12.8 0"/></svg>{% endif %}</span>{{ L.name }} <span class="lensdef__count">({{ L.collections|length }})</span></h2>
       <span class="lensdef__body">{{ L.desc }}</span>
       {% comment %}Per-lens progress meter is member-only (a guest has no seen counts).{% endcomment %}
-      {% if user.is_authenticated %}
+      {% if show_member_ui %}
       <span class="lensmeter" data-tip="I've watched {{ L.n_seen }} of {{ L.n_films }} films in this Lens.">
         <span class="lensmeter__track"><span class="lensmeter__fill" style="width:{{ L.pct_num }}%"></span></span>
         <span class="lensmeter__marker" style="left:{{ L.pct_num }}%"><span class="lensmeter__mpct">{{ L.pct_label }}</span></span>
@@ -1079,20 +800,20 @@
       <details class="coll{% if L.slug != 'lists' %} coll--static{% endif %}" id="{{ c.slug }}"{% if L.slug != 'lists' %} open{% endif %} data-sort-name="{{ c.sort_name }}" data-min-year="{{ c.min_year }}" data-max-year="{{ c.max_year }}" data-avg-year="{{ c.avg_year }}" data-created="{{ c.created_at|date:'U' }}" data-remaining="{{ c.not_seen }}" data-decades="{% for d in c.decades %}{{ d }} {% endfor %}"{% if c.completed %} data-completed="1"{% endif %}{% if c.is_spine %} data-spine="1"{% endif %}>
         <summary class="coll__head">
           <span class="coll__title">
-            <a class="coll__ico coll__icolink" href="{% url 'canon' %}#{{ c.slug }}"
+            <a class="coll__ico coll__icolink" href="{% url 'canon_browse' %}#{{ c.slug }}"
                aria-label="Permalink to {{ c.name }}">{{ c.icon_svg|safe }}</a>
             <button type="button" class="coll__namelink" data-criteria="{{ c.id }}" aria-haspopup="dialog" aria-label="Open the {{ c.name }} dossier"><span class="coll__name">{{ c.name }}</span></button>{% if c.span %}<span class="coll__span">({{ c.span }})</span>{% endif %}
           </span>
           <div class="coll__stats{% if c.not_seen == 0 and c.seen %} is-complete{% endif %}">
             {% comment %}Seen / not-seen / completed chips are member-only; a logged-out visitor sees only the Dossier button.{% endcomment %}
-            {% if user.is_authenticated %}
+            {% if show_member_ui %}
             <span class="coll__stat coll__stat--seen"><b>{{ c.seen }}</b> seen</span>
             <span class="coll__stat coll__stat--unseen"><b>{{ c.not_seen }}</b> not seen</span>
             <span class="coll__stat coll__stat--done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>I've Completed this Collection</span>
             {% endif %}
             <button type="button" class="coll__stat coll__crit" data-criteria="{{ c.id }}" aria-haspopup="dialog">Dossier</button>
             {% comment %}Goal toggle: members with goals on only. Hidden for logged-out visitors.{% endcomment %}
-            {% if user.is_authenticated and user.goals_enabled %}
+            {% if show_member_ui and user.goals_enabled %}
             <button type="button" class="coll__goal{% if c.is_goal %} is-on{% endif %}" data-goal="{{ c.id }}" data-umami-event="goal-toggle" aria-pressed="{% if c.is_goal %}true{% else %}false{% endif %}"{% if not c.is_goal and goals_full %} hidden{% endif %}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg>
               <span class="coll__goal__txt">{% if c.is_goal %}Goal{% else %}Add to Goals{% endif %}</span>
@@ -1123,7 +844,7 @@
       <h2 class="lensdef__title" style="background:#5b6570;color:var(--canvas)"><span class="lensdef__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></svg></span>All Films <span class="lensdef__count">({{ all_films_count }})</span></h2>
       <span class="lensdef__body">Every film across the entire CineBrats canon.</span>
       {% comment %}Per-lens progress meter is member-only (a guest has no seen counts).{% endcomment %}
-      {% if user.is_authenticated %}
+      {% if show_member_ui %}
       <span class="lensmeter" data-tip="I've watched {{ seen_count }} of {{ all_films_count }} films in the canon.">
         <span class="lensmeter__track"><span class="lensmeter__fill" style="width:{% widthratio seen_count all_films_count 100 %}%"></span></span>
         <span class="lensmeter__marker" style="left:{% widthratio seen_count all_films_count 100 %}%"><span class="lensmeter__mpct">{% widthratio seen_count all_films_count 100 %}%</span></span>
@@ -1142,7 +863,7 @@
             </select>
           </label>
           {% comment %}Seen/Not-Seen filter is member-only (guests have no seen state).{% endcomment %}
-          {% if user.is_authenticated %}
+          {% if show_member_ui %}
           <div class="tlfilter__seg" data-tl-seen role="group" aria-label="Filter by seen">
             <button type="button" class="tlfilter__opt is-on" data-val="all">All</button>
             <button type="button" class="tlfilter__opt" data-val="seen">Seen</button>
@@ -1151,7 +872,7 @@
           {% endif %}
           <button type="button" class="tlfilter__clear" data-tl-clear hidden>Clear filters</button>
         </div>
-        {% if user.is_authenticated %}
+        {% if show_member_ui %}
         <div class="tlfacts">
           <span class="coll__stat coll__stat--seen"><b data-num="seen_count">{{ seen_count }}</b> Seen</span>
           <span class="coll__stat coll__stat--unseen"><b data-num="not_seen">{{ not_yet_seen }}</b> Not Seen</span>
@@ -1257,7 +978,7 @@
             <p class="film__just" id="fm-just"></p>
             <div class="actions">
               {% comment %}Logging is member-only on Canon — a logged-out visitor gets a browse-only modal (no "Log it").{% endcomment %}
-              {% if user.is_authenticated %}
+              {% if show_member_ui %}
               <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
               {% endif %}
@@ -1397,44 +1118,6 @@
     Back to Top
   </button>
 
-  {% if user.is_authenticated %}
-  {# "Recommend me a goal" modal (members) — an AI-recommended, auto-set goal #}
-  <div class="grec" data-goalrec data-grec-next="{% if ai_next_available %}{{ ai_next_available|date:'c' }}{% endif %}" hidden role="dialog" aria-modal="true" aria-label="Recommend a goal">
-    <div class="grec__scrim" data-grec-close></div>
-    <div class="grec__card" data-grec-stage="intro">
-      <button type="button" class="grec__x" data-grec-close aria-label="Close">&times;</button>
-      <div class="grec__pane grec__pane--intro">
-        <h2 class="grec__title">Recommend My Next Goal</h2>
-        <p class="grec__lead">You&rsquo;ve rated <b data-grec-films>{{ films_rated_count }}</b> film{{ films_rated_count|pluralize }}. The <a href="/logger/">more you rate</a>, the sharper your recommendations.</p>
-        <div class="grec__cta">
-          <button type="button" class="grec__btn grec__btn--primary" data-grec-go>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V5"/><circle cx="12" cy="3.4" r="1.1"/><path d="M2 13v2M22 13v2"/><circle cx="9.6" cy="13.2" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.4" cy="13.2" r="1.15" fill="currentColor" stroke="none"/></svg>
-            Recommend My Next List, Movement, or Auteur Collection
-          </button>
-          <span class="grec__note">You get <b>{{ ai_uses_per_day }}</b> AI recommendation{{ ai_uses_per_day|pluralize }} per 24 hours. Edit your recommendation preferences on <a href="{% url 'account_settings' %}#goal-recommendation-preferences">Settings</a>.</span>
-        </div>
-      </div>
-      <div class="grec__pane grec__pane--limited">
-        <h2 class="grec__title grec__title--tight">Your Recommendations Budget is Spent</h2>
-        <p class="grec__lead">You can get another recommended goal in <b data-grec-countdown>&mdash;</b>. In the meantime, you can always set a goal yourself by clicking a Collection&rsquo;s <b>Add to Goals</b> button.</p>
-      </div>
-      <div class="grec__pane grec__pane--waiting">
-        <div class="grec__spinner" aria-hidden="true"></div>
-        <p class="grec__lead" style="text-align:center">Reading your taste and searching the canon&hellip;</p>
-      </div>
-      <div class="grec__pane grec__pane--result">
-        <h2 class="grec__title grec__title--tight">Your New Recommended Goal</h2>
-        <p class="grec__lead">Based on your ratings, we&rsquo;ve selected this Collection for you to explore.</p>
-        <div class="grec__pick" data-grec-pick></div>
-      </div>
-      <div class="grec__pane grec__pane--error">
-        <h2 class="grec__title">Hmm &mdash; that didn&rsquo;t work.</h2>
-        <p class="grec__lead" data-grec-err>We couldn&rsquo;t get a recommendation just now. Try again in a moment.</p>
-        <button type="button" class="grec__btn grec__btn--ghost" data-grec-close>Close</button>
-      </div>
-    </div>
-  </div>
-  {% endif %}
   {% if not user.is_authenticated %}
   {% comment %}Client-side scoring data so a guest's browser can compute a live score.{% endcomment %}
   {{ guest_canon|json_script:"guest-canon" }}
@@ -1448,6 +1131,7 @@
 {% endblock %}
 
 {% block scripts %}
+{% include 'partials/_goals_js.html' %}
 <script>
 // Permalink to a collection: /canon#<collection-slug> auto-expands its Lens box
 // and the collection box, scrolls it into view, and briefly glows its border.
@@ -1939,258 +1623,7 @@ window.CBToast = (function(){
   }
 })();
 
-// Goal add/remove — fully live, no page reload and no section expand/collapse.
-// A toggle from anywhere (a Collection card's "Add to Goals" chip, or a column's
-// "Remove Goal" link) POSTs, then re-renders the My Goals columns + summary from
-// a per-Collection data island, flips the card chip, and shows a corner toast.
-(function(){
-  var box = document.querySelector('[data-goals-box]');
-  var colsWrap = document.querySelector('[data-goals-cols]');
-  var descEl = document.querySelector('[data-goals-desc]');
-  var toastEl = document.querySelector('[data-toast]');
-  var cardButtons = Array.prototype.slice.call(document.querySelectorAll('[data-goal]'));
-  if (!colsWrap) return;
-  var MAX = parseInt(box && box.getAttribute('data-goal-max'), 10) || 3;
-  var recs = {};
-  try { recs = JSON.parse(document.getElementById('goal-recs').textContent); } catch (e) {}
-  // Fixed slots: slots[i] holds a collection id for Goal #(i+1), or null if that
-  // slot is empty. A removed goal clears its own slot (leaving a hole); a new
-  // goal fills the lowest empty slot — matching the server, so nothing shifts.
-  var slots = [];
-  try { slots = JSON.parse(document.getElementById('goal-slots').textContent)
-                  .map(function(x){ return x == null ? null : String(x); }); } catch (e) {}
-  var busy = false;
-  // GUEST: goals live in localStorage (CBGuest), not on the server — mirror them
-  // into the fixed slots and re-render whenever guest state changes.
-  var GUEST = !!window.CBGuest;
-  function syncGuestSlots(){
-    var g = CBGuest.goals();
-    slots = [];
-    for (var i = 0; i < MAX; i++) slots.push(g[i] != null ? String(g[i]) : null);
-  }
-  if (GUEST) syncGuestSlots();
 
-  function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
-  function nameOf(id){ return recs[id] && recs[id].name ? recs[id].name : 'Collection'; }
-  var REMOVE_SVG = '<svg viewBox="0 0 100 12" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="0" y="9.5" textLength="100" lengthAdjust="spacingAndGlyphs">REMOVE GOAL</text></svg>';
-  var CHECK_SVG = '<svg class="goalcol__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-  var DONE_SVG = '<svg viewBox="0 0 60 90" role="img" aria-label="Collection complete"><rect x="1.5" y="1.5" width="57" height="87" rx="4" fill="#eaf1ee" stroke="#1c6e62" stroke-width="1.5"/><path d="M18 46l9 9 16-19" fill="none" stroke="#1c6e62" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  // A film is "seen" iff any of its tiles is marked seen (kept live on log).
-  function tileFor(fid){ return document.querySelector('.coll__tile[data-film-id="' + fid + '"]'); }
-  function isSeen(fid){ var t = tileFor(fid); return !!(t && t.getAttribute('data-seen') === '1'); }
-  // The recommendation for a Collection = its oldest UNSEEN film, recomputed live
-  // from the tiles' current seen state. Returns {name, pct, filmId|null}.
-  function pickRec(id){
-    var rec = recs[id] || {}, films = rec.films || [], seenCt = 0, recId = null, earned = 0;
-    films.forEach(function(fid){
-      if (isSeen(fid)) seenCt++; else if (recId === null) recId = fid;
-      var t = tileFor(fid), c = t ? parseFloat(t.dataset.cent) : NaN;
-      earned += Math.sqrt(c > 0 ? c : 1);
-    });
-    return { name: rec.name || 'Collection', slug: rec.slug || '', pct: films.length ? Math.round(100 * seenCt / films.length) : 0,
-             filmId: recId, earned: earned.toFixed(2) };
-  }
-  // The set goals (non-empty slots), for counting.
-  function goalIds(){ return slots.filter(function(x){ return x != null; }); }
-  var NUM = ['zero','one','two','three','four','five'];
-  function numWord(n){ return NUM[n] != null ? NUM[n] : String(n); }
-
-  function el(tag, cls){ var e = document.createElement(tag); if (cls) e.className = cls; return e; }
-  function filledColumn(num, id){
-    var pr = pickRec(id);
-    var col = el('div', 'goalcol');
-    var done = !pr.filmId;   // no next film to watch → the Collection is complete
-    var head = el('div', 'goalcol__head' + (done ? ' goalcol__head--done' : ''));
-    head.textContent = 'Goal #' + num;
-    if (done) head.insertAdjacentHTML('beforeend', CHECK_SVG);
-    col.appendChild(head);
-    var row = el('div', 'goalfilm__row');
-    var side = el('div', 'goalfilm__side');
-    var rm = el('button', 'goalfilm__remove'); rm.type = 'button';
-    rm.setAttribute('data-goal-remove', id); rm.setAttribute('aria-label', 'Remove ' + pr.name + ' from goals');
-    rm.innerHTML = REMOVE_SVG;
-    var prose = el('p', 'goalfilm__prose');
-    var coll = el('a', 'goalfilm__coll'); coll.textContent = pr.name;
-    if (pr.slug) coll.setAttribute('href', '#' + pr.slug);   // scroll to + expand the collection
-    if (pr.filmId){
-      // recommendation column — mirror the film's tile so its modal opens
-      var tile = tileFor(pr.filmId), d = tile ? tile.dataset : {};
-      var film = el('div', 'goalfilm');
-      if (tile) Array.prototype.forEach.call(tile.attributes, function(a){
-        if (a.name.indexOf('data-') === 0) film.setAttribute(a.name, a.value);
-      });
-      var poster = el('button', 'goalfilm__poster goalfilm__open'); poster.type = 'button';
-      poster.setAttribute('aria-label', 'Open ' + (d.title || ''));
-      if (d.poster){ var img = el('img'); img.src = d.poster; img.alt = ''; img.loading = 'lazy'; poster.appendChild(img); }
-      side.appendChild(poster); side.appendChild(rm);
-      var link = el('a', 'goalfilm__open'); link.setAttribute('role', 'button'); link.setAttribute('tabindex', '0'); link.textContent = d.title || '';
-      prose.appendChild(document.createTextNode("I've completed "));
-      var b = el('b'); b.textContent = pr.pct + '%'; prose.appendChild(b);
-      prose.appendChild(document.createTextNode(' of the ')); prose.appendChild(coll);
-      prose.appendChild(document.createTextNode(' Collection. Watch ')); prose.appendChild(link);
-      prose.appendChild(document.createTextNode(' to progress my goal.'));
-      row.appendChild(side); row.appendChild(prose); film.appendChild(row); col.appendChild(film);
-    } else {
-      // every film seen — Collection complete: no poster, prose with an inline
-      // "Remove this goal" link (delegated to the same goal-remove handler)
-      var doneFilm = el('div', 'goalfilm goalfilm--done');
-      prose.appendChild(document.createTextNode("I've completed the "));
-      prose.appendChild(coll);
-      prose.appendChild(document.createTextNode(' Collection. '));
-      var rmLink = el('a'); rmLink.setAttribute('data-goal-remove', id);
-      rmLink.setAttribute('role', 'button'); rmLink.setAttribute('tabindex', '0');
-      rmLink.setAttribute('aria-label', 'Remove ' + pr.name + ' from goals');
-      rmLink.textContent = 'Remove this goal'; prose.appendChild(rmLink);
-      prose.appendChild(document.createTextNode(' and add a new one.'));
-      var body = el('div', 'goalfilm__donebody'); body.appendChild(prose);
-      var earned = el('span', 'goalfilm__earned'); earned.textContent = pr.earned + ' points earned';
-      body.appendChild(earned);
-      row.appendChild(body); doneFilm.appendChild(row); col.appendChild(doneFilm);
-    }
-    return col;
-  }
-  function recTip(num){
-    if (num === 1) return '<b>Tip:</b> A Goal declares your intention to complete a Collection. We recommend setting three, then cycling between them.';
-    if (num === 2) return '<b>Tip:</b> Don’t want a recommended goal? Click a Collection’s <b>Add to Goals</b> button below to add your own.';
-    return '<b>Tip:</b> The buttons in the top-right corner of the page let you search, sort, filter, and more.';
-  }
-  function emptyColumn(num){
-    var col = el('div', 'goalcol');
-    var head = el('div', 'goalcol__head'); head.textContent = 'Goal #' + num; col.appendChild(head);
-    var film = el('div', 'goalfilm goalfilm--empty');
-    film.innerHTML = '<div class="goalfilm__row">'
-      + '<div class="goalfilm__side">'
-      + '<span class="goalfilm__poster goalfilm__poster--ph" aria-hidden="true">'
-      + '<svg viewBox="0 0 60 90" role="img" aria-label="No film selected">'
-      + '<rect x="1.5" y="1.5" width="57" height="87" rx="4" fill="#e7e5e1" stroke="#c7c3bb" stroke-width="1.5" stroke-dasharray="5 4"/>'
-      + '<g fill="none" stroke="#b0aca2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
-      + '<rect x="16" y="31" width="28" height="22" rx="2.5"/><circle cx="24" cy="39" r="2.4" fill="#b0aca2" stroke="none"/>'
-      + '<path d="M16 49l8-7 5 4 6-6 9 8"/></g>'
-      + '<path d="M22 64h16M20 71h20" stroke="#c7c3bb" stroke-width="2" stroke-linecap="round"/></svg></span>'
-      + '<span class="goalfilm__nogoal"><svg viewBox="0 0 100 12" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="50" y="9.5" text-anchor="middle">NOT SET</text></svg></span>'
-      + '</div>'
-      + '<p class="goalfilm__prose goalfilm__prose--empty">' + (window.CBGuest
-          ? 'Pick a List, Movement, or Auteur below and click <b>Add to Goals</b>.'
-          : '<button type="button" class="goalfilm__recchip" data-open-goalrec>'
-            + 'Recommend My Next Collection</button><span class="goalfilm__tip">' + recTip(num) + '</span>') + '</p>'
-      + '</div>';
-    col.appendChild(film);
-    return col;
-  }
-  function render(){
-    colsWrap.innerHTML = '';
-    for (var i = 0; i < MAX; i++){
-      colsWrap.appendChild(slots[i] ? filledColumn(i + 1, slots[i]) : emptyColumn(i + 1));
-    }
-    var set = goalIds().length, rem = MAX - set;
-    if (descEl){
-      if (set === 0){
-        descEl.innerHTML = 'I have not yet set any goals. A goal declares my intention to complete a Collection.';
-      } else {
-        // Films watched across the set goals (union; recs films already exclude
-        // honorable mentions). Recomputed live off tile seen-state.
-        var union = {}, gSeen = 0, gTotal = 0;
-        goalIds().forEach(function(id){
-          (((recs[id] && recs[id].films)) || []).forEach(function(fid){ union[fid] = true; });
-        });
-        Object.keys(union).forEach(function(fid){ gTotal++; if (isSeen(fid)) gSeen++; });
-        var scope = (set === 1) ? 'within my goal' : 'across my goals';
-        var progress = " I've watched <strong>" + gSeen + '</strong> of <strong>' + gTotal + '</strong> films ' + scope + '.';
-        var base;
-        if (set >= MAX){
-          base = "I've set <span class=\"goals__num\">" + numWord(set) + '</span> goals.';
-        } else {
-          base = "I've set <span class=\"goals__num\">" + numWord(set) + '</span> goal'
-            + (set === 1 ? '' : 's') + ". I can set <span class=\"goals__num\">" + numWord(rem) + '</span> more.';
-        }
-        descEl.innerHTML = base + progress;
-      }
-    }
-    var full = set >= MAX;
-    cardButtons.forEach(function(bn){
-      var on = bn.classList.contains('is-on');
-      bn.hidden = full && !on;   // no spots left -> hide "Add to Goals" entirely
-      var t = bn.querySelector('.coll__goal__txt'); if (t) t.textContent = on ? 'Goal' : 'Add to Goals';
-    });
-  }
-
-  var toastTimer;
-  function toast(prefix, name, suffix, kind){
-    if (!toastEl) return;
-    toastEl.className = 'toast' + (kind === 'remove' ? ' toast--remove' : '');
-    toastEl.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>';
-    var msg = toastEl.lastChild;
-    msg.appendChild(document.createTextNode(prefix));
-    if (name){ var b = document.createElement('b'); b.textContent = name; msg.appendChild(b); }
-    if (suffix) msg.appendChild(document.createTextNode(suffix));
-    // reflow so the transition replays, then show
-    void toastEl.offsetWidth; toastEl.classList.add('is-on');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function(){ toastEl.classList.remove('is-on'); }, 5600);
-  }
-
-  function cardFor(id){ return cardButtons.filter(function(b){ return b.dataset.goal === String(id); })[0]; }
-  function post(id){
-    if (GUEST){
-      id = String(id);
-      var res = CBGuest.toggleGoal(id);   // persists + fires cb:guest-change -> re-render
-      if (res.full){ toast('I can hold ' + MAX + ' goals at once. Remove one first.', '', '', 'remove'); return; }
-      toast(res.on ? 'Added ' : 'Removed ', nameOf(id), res.on ? ' to my goals. Sign in to save it.' : ' from my goals.', res.on ? 'add' : 'remove');
-      return;
-    }
-    if (busy) return;
-    id = String(id); busy = true;
-    fetch('/goals/' + id + '/toggle/', { method: 'POST', headers: { 'X-CSRFToken': csrf() } })
-      .then(function(r){ return r.json().catch(function(){ return {}; }); })
-      .then(function(j){
-        busy = false;
-        if (!j || !j.ok){
-          if (j && j.error === 'limit') toast('I can hold ' + MAX + ' goals at once. Remove one first.', '', '', 'remove');
-          return;
-        }
-        var b = cardFor(id);
-        if (b){ b.classList.toggle('is-on', j.in_goals); b.setAttribute('aria-pressed', j.in_goals ? 'true' : 'false'); }
-        // Update the fixed slots using the slot the server assigned/freed, so
-        // client and server agree and slots never shift.
-        if (j.slot){ slots[j.slot - 1] = j.in_goals ? id : null; }
-        else if (!j.in_goals){ slots = slots.map(function(x){ return x === id ? null : x; }); }
-        render();
-        // live-update the "Progress towards goals" statbox
-        var gp = document.querySelector('[data-num="goal_progress"]');
-        if (gp && j.goal_progress != null) gp.textContent = j.goal_progress;
-        // funnel: reached the goal cap (fire once per page view)
-        if (j.in_goals && j.goal_count >= MAX && !window.__cbGoals3){
-          window.__cbGoals3 = true; window.cbTrack && cbTrack('reached_3_goals');
-        }
-        toast(j.in_goals ? 'Added ' : 'Removed ', nameOf(id),
-              j.in_goals ? ' to my goals.' : ' from my goals.', j.in_goals ? 'add' : 'remove');
-      })
-      .catch(function(){ busy = false; });
-  }
-
-  // Collection cards (inside a <summary>): don't let the click collapse the card.
-  cardButtons.forEach(function(b){
-    b.addEventListener('click', function(e){
-      e.preventDefault(); e.stopPropagation();
-      if (b.disabled) return;
-      post(b.dataset.goal);
-    });
-  });
-  // "Remove Goal" links live in re-rendered columns — delegate.
-  colsWrap.addEventListener('click', function(e){
-    var rm = e.target.closest('[data-goal-remove]');
-    if (rm){ e.preventDefault(); e.stopPropagation(); post(rm.getAttribute('data-goal-remove')); }
-  });
-  // Re-evaluate every goal recommendation (e.g. after a film is logged seen, so
-  // the just-seen film stops being recommended). Reads live tile seen-state.
-  window.CBrefreshGoals = render;
-  // GUEST: render the box from local goals on load, and re-render on any guest
-  // change (rate/unrate updates progress; toggle updates the columns).
-  if (GUEST){
-    render();
-    document.addEventListener('cb:guest-change', function(){ syncGuestSlots(); render(); });
-  }
-})();
 
 // All Films timeline filters: by director + seen/not-seen. Filtering opens the
 // decades that have matches and hides empty ones; clearing restores the default
@@ -2558,100 +1991,7 @@ window.CBToast = (function(){
 
 {% if user.is_authenticated %}
 <script>
-  // "Recommend me a goal": member-only AI goal recommendation (rate-limited server-side).
-  (function(){
-    var modal = document.querySelector('[data-goalrec]');
-    if (!modal) return;
-    var card = modal.querySelector('.grec__card'),
-        pickEl = modal.querySelector('[data-grec-pick]'),
-        errEl = modal.querySelector('[data-grec-err]'),
-        cdEl = modal.querySelector('[data-grec-countdown]');
-    var didSet = false, cdTimer = null;
-    function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
-    function stage(s){ card.setAttribute('data-grec-stage', s); }
-    function esc(s){ var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
 
-    function fmtLeft(ms){
-      if (ms <= 0) return 'a moment';
-      var h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
-      if (h > 0) return h + 'h ' + m + 'm';
-      var s = Math.floor((ms % 60000) / 1000);
-      return m > 0 ? (m + 'm ' + s + 's') : (s + 's');
-    }
-    function startCountdown(nextIso){
-      if (cdTimer){ clearInterval(cdTimer); cdTimer = null; }
-      var next = nextIso ? new Date(nextIso) : null;
-      if (!next || isNaN(next)) return;
-      function tick(){
-        var left = next - new Date();
-        if (cdEl) cdEl.textContent = fmtLeft(left);
-        if (left <= 0){ clearInterval(cdTimer); cdTimer = null; stage('intro'); }
-      }
-      tick(); cdTimer = setInterval(tick, 1000);
-    }
-    function open(){
-      modal.hidden = false; document.body.style.overflow = 'hidden';
-      var nextIso = modal.getAttribute('data-grec-next') || '';
-      if (nextIso && new Date(nextIso) > new Date()){ stage('limited'); startCountdown(nextIso); }
-      else stage('intro');
-    }
-    function close(){
-      modal.hidden = true; document.body.style.overflow = '';
-      if (cdTimer){ clearInterval(cdTimer); cdTimer = null; }
-      if (didSet) window.location.reload();   // show the freshly-set goal in My Goals
-    }
-    function renderPick(p){
-      if (!pickEl) return;
-      var meta = (p.films != null)
-        ? '<div class="grec__pick__meta"><b>' + esc(String(p.films)) + '</b> film' + (p.films === 1 ? '' : 's') +
-          (p.points ? ' · worth <b>+' + esc(p.points) + '</b> pts' : '') + '</div>' : '';
-      var name = (p.lens === 'Auteurs') ? 'Essential ' + p.name : p.name;
-      pickEl.innerHTML = '<div class="grec__pick__lens">' + esc(p.lens) + '</div>' +
-        '<div class="grec__pick__name">' + esc(name) + '</div>' +
-        '<div class="grec__pick__reason">' + (p.reason || '') + '</div>' + meta +
-        '<div class="coll__mosaic grec__mosaic"></div>';
-      // render the collection's films as /canon-style mosaic tiles (safe attrs via DOM)
-      var mos = pickEl.querySelector('.grec__mosaic');
-      (p.tiles || []).forEach(function(t){
-        var el = document.createElement('span');
-        el.className = 'coll__tile' + (t.seen ? ' coll__tile--seen' : '');
-        var a = { 'data-film-id': t.film_id, 'data-seen': t.seen ? '1' : '', 'data-rating': t.rating || '',
-          'data-title': t.title || '', 'data-alt': t.alt || '', 'data-dir': t.director || '',
-          'data-country': t.country || '', 'data-year': t.year || '', 'data-cent': t.centrality || '',
-          'data-desc': t.desc || '', 'data-points': t.points || '', 'data-poster': t.poster_url || '',
-          'data-tmdb': t.tmdb_url || '', 'data-reviews': t.reviews_url || '', 'data-trailer': t.trailer_url || '',
-          'data-analysis': t.analysis_url || '', 'data-watch': t.watch_url || '', 'data-collections': t.collections_json || '[]' };
-        el.setAttribute('data-film', ''); el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0');
-        Object.keys(a).forEach(function(k){ el.setAttribute(k, a[k]); });
-        el.innerHTML = '<span class="coll__tile__t">' + esc(t.title) + '</span>' +
-          (t.poster ? '<img class="coll__tile__p" src="' + esc(t.poster) + '" alt="" loading="lazy">' : '') +
-          '<span class="coll__tile__chk" aria-hidden="true">✓</span>';
-        mos.appendChild(el);
-      });
-    }
-    function run(){
-      stage('waiting');
-      fetch('{% url "recommend_goal" %}', { method: 'POST',
-        headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/json' } })
-        .then(function(r){ return r.json().then(function(j){ return { status: r.status, j: j }; }); })
-        .then(function(res){
-          var j = res.j || {};
-          if (res.status === 200 && j.ok && j.pick){ didSet = true; renderPick(j.pick); stage('result'); return; }
-          if (res.status === 429 && j.next){ modal.setAttribute('data-grec-next', j.next); stage('limited'); startCountdown(j.next); return; }
-          if (errEl && j.error === 'no_slots') errEl.textContent = 'Your goal slots are full — remove one first.';
-          else if (errEl) errEl.textContent = "We couldn't get a recommendation just now. Try again in a moment.";
-          stage('error');
-        })
-        .catch(function(){ stage('error'); });
-    }
-
-    document.addEventListener('click', function(e){
-      if (e.target.closest('[data-open-goalrec]')){ e.preventDefault(); open(); return; }
-      if (e.target.closest('[data-grec-close]')){ close(); return; }
-      if (e.target.closest('[data-grec-go]')){ run(); return; }
-    });
-    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !modal.hidden) close(); });
-  })();
 </script>
 {% endif %}
 

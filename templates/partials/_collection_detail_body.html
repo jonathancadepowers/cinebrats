@@ -1,0 +1,80 @@
+{% comment %}
+  The collection page's content: lens chip, title, films region and the
+  campaigns box. There is no standalone /c/<slug>/ page anymore — this is
+  injected into a drill-in panel (the member's Canon Progress, or the public
+  /canon/ drill-in), so it must not assume it owns the page.
+{% endcomment %}
+  {% comment %}The public /canon/ drill-in renders its own compact header, so it asks for the body without this one (omit_hero) rather than stacking two heroes.{% endcomment %}
+  {% if not omit_hero %}
+  <span class="pagetag">{{ collection.lens.singular }}</span>
+  <h1 class="coll__title">{{ collection.name }}</h1>
+  {% endif %}
+
+  <div id="collection-films-region">
+    {% include 'partials/_collection_films.html' %}
+  </div>
+
+  {% comment %}
+    Campaigns are built and tested but not part of the friends-and-family launch,
+    so the whole surface — panel, create modal and its JS hooks — is gated off
+    behind one flag. Nothing is removed: pass show_campaigns=True from the view
+    to bring it back exactly as it was.
+  {% endcomment %}
+  {% if show_campaigns %}
+  {# ---- Community campaigns ---- #}
+  <section class="coll__campaigns" id="campaigns-panel" data-collection="{{ collection.slug }}">
+    {% include 'partials/_campaigns_panel.html' %}
+  </section>
+
+  {# create-campaign modal #}
+  <div class="cmodal" data-camp-modal hidden aria-hidden="true">
+    <div class="cmodal__back" data-camp-close></div>
+    <div class="cmodal__panel" role="dialog" aria-modal="true" aria-label="Start a campaign">
+      <div class="cmodal__head"><span class="sectag">Start a Campaign</span>
+        <button type="button" class="cmodal__x" data-camp-close aria-label="Close">✕</button></div>
+      <p class="cmodal__intro">Every campaign passes a quick automated editorial review — usually under ten minutes — then opens for voting. Reach {{ default_votes_required }} vote{{ default_votes_required|pluralize }} within {{ default_voting_window_days }} days and your change goes live; fall short and it expires. Track your campaigns on your <a href="{% url 'account_settings' %}">Settings page</a>.</p>
+      <form data-camp-form>
+        <div class="cmodal__row">
+          <label class="cmodal__lbl">How could this Collection be improved?</label>
+          <div class="cmodal__types">
+            <label><input type="radio" name="type" value="add" checked> Add a film</label>
+            <label><input type="radio" name="type" value="remove"> Remove a film</label>
+            <label><input type="radio" name="type" value="replace"> Replace a film</label>
+          </div>
+        </div>
+
+        <div class="cmodal__row" data-camp-removewrap hidden>
+          <label class="cmodal__lbl">Film to remove</label>
+          <select class="cmodal__sel" name="remove_film" data-camp-remove>
+            <option value="">Choose a film…</option>
+            {% for m in collection_members %}<option value="{{ m.film_id }}">{{ m.film.title }}{% if m.film.release_date %} ({{ m.film.release_date.year }}){% endif %}</option>{% endfor %}
+          </select>
+        </div>
+
+        <div class="cmodal__row" data-camp-addwrap>
+          <label class="cmodal__lbl">Film to add</label>
+          <input type="text" class="cmodal__search" placeholder="Search for a film…" data-camp-search autocomplete="off">
+          <div class="cmodal__results" data-camp-results></div>
+          <div class="cmodal__picked" data-camp-picked hidden></div>
+        </div>
+
+        <div class="cmodal__row">
+          <label class="cmodal__lbl">Why? <span class="cmodal__hint">(pick at least one)</span></label>
+          {% for t, rs in campaign_reasons.items %}
+            <div class="cmodal__reasons" data-camp-reasons="{{ t }}"{% if t != 'add' %} hidden{% endif %}>
+              {% for reason in rs %}<label class="cmodal__reason"><input type="checkbox" name="reasons" value="{{ reason.id }}" data-rtype="{{ t }}"> {{ reason.label }}</label>{% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="cmodal__foot">
+          <a class="camp__past" href="{% url 'guide' %}#how-campaigns-work" target="_blank" rel="noopener">How do Campaigns Work?</a>
+          <div class="cmodal__foot-right">
+            <p class="cmodal__err" data-camp-err hidden></p>
+            <button type="submit" class="camp__start" data-camp-submit>Submit</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endif %}

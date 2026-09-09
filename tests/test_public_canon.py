@@ -1,5 +1,6 @@
 """The canon is the public front door: a logged-out visitor can browse it
-(root `/` and `/canon/`) with the site-wide sign-in modal available, but it is
+(root `/` and the browse tool at `/canon/browse/`) with the site-wide sign-in
+modal available, but it is
 BROWSE-ONLY — member-only chrome (Log it, My Goals, seen/progress/completed UI,
 the whole-canon statbox, seen-filters) is hidden, leaving only the Dossier. An
 authenticated user gets the full UI. The old marketing landing is preserved (not
@@ -46,7 +47,7 @@ class TestGuestOnboardingProgress:
 @pytest.mark.django_db
 class TestGoalsCopyCapitalization:
     def test_canon_uses_capital_collection_in_goals_copy(self, member_client):
-        body = member_client.get("/canon/").content.decode()
+        body = member_client.get("/canon/browse/").content.decode()
         assert "intention to complete a Collection" in body
         assert "intention to complete a collection" not in body  # no lowercase left
 
@@ -69,11 +70,12 @@ class TestPublicLoggerHomepage:
     def test_logger_path_anon_200(self, client):
         assert client.get("/logger/").status_code == 200
 
-    def test_authed_root_redirects_to_canon(self, member_client):
-        # a logged-in visitor to "/" lands on /canon, not the guest Logger
+    def test_authed_root_redirects_to_own_page(self, member_client):
+        # a signed-in visitor to "/" lands on their own member page (via
+        # /profile/, which resolves to /<slug>/), not the guest Logger
         r = member_client.get("/")
         assert r.status_code == 302
-        assert r.headers["Location"] == "/canon/"
+        assert r.headers["Location"] == "/profile/"
 
     def test_authed_logger_path_still_serves_logger(self, member_client):
         # explicit /logger/ still works for members (only the root redirects)
@@ -121,7 +123,7 @@ class TestPublicLoggerHomepage:
 class TestPublicCanon:
     def test_root_and_canon_are_anon_200(self, client):
         assert client.get("/").status_code == 200
-        assert client.get("/canon/").status_code == 200
+        assert client.get("/canon/browse/").status_code == 200
 
     @staticmethod
     def _seed_collection():
@@ -140,7 +142,7 @@ class TestPublicCanon:
 
     def test_anon_canon_is_browse_only_with_signin(self, client):
         self._seed_collection()
-        body = client.get("/canon/").content.decode()
+        body = client.get("/canon/browse/").content.decode()
         assert "public_canon_view" in body  # funnel event
         # the site-wide sign-in modal is available and gated actions open it
         assert 'id="signin-modal"' in body
@@ -164,7 +166,7 @@ class TestPublicCanon:
 
     def test_member_canon_has_full_ui(self, member_client):
         self._seed_collection()
-        body = member_client.get("/canon/").content.decode()
+        body = member_client.get("/canon/browse/").content.decode()
         assert 'data-umami-event="film-log-open"' in body  # real Log it
         assert 'class="coll__stat coll__stat--seen"' in body  # seen chips present
         assert 'class="lensmeter"' in body  # progress meter present
@@ -190,7 +192,7 @@ class TestLearnMoreToast:
     cookie; the modal's CTA routes to the Logger."""
 
     def test_toast_and_modal_on_anon_canon(self, client):
-        body = client.get("/canon/").content.decode()
+        body = client.get("/canon/browse/").content.decode()
         assert 'class="learn-toast' in body  # the persistent toast markup
         assert "measure your film literacy" in body  # its copy
         assert "More info" in body  # the modal-opening link text
@@ -216,19 +218,22 @@ class TestLearnMoreToast:
         assert 'class="learn-toast' not in r.content.decode()
 
     def test_hidden_for_signed_in_members(self, member_client):
-        assert 'class="learn-toast' not in member_client.get("/canon/").content.decode()
+        assert (
+            'class="learn-toast'
+            not in member_client.get("/canon/browse/").content.decode()
+        )
         assert 'class="learn-toast' not in member_client.get("/guide/").content.decode()
 
-    def test_welcome_redirects_authed_to_canon(self, member_client):
+    def test_welcome_redirects_authed_to_own_page(self, member_client):
         r = member_client.get("/welcome/")
         assert r.status_code == 302
-        assert r.headers["Location"] == "/canon/"
+        assert r.headers["Location"] == "/profile/"
 
 
 @pytest.mark.django_db
 class TestSigninModalAndProfile:
     def test_anon_canon_has_signin_modal_and_guest_mode(self, client):
-        body = client.get("/canon/").content.decode()
+        body = client.get("/canon/browse/").content.decode()
         assert 'id="signin-modal"' in body  # the site-wide sign-in modal
         assert "window.CBGuest" in body  # the guest state/score module
         assert "data-guest-score" in body  # the live guest-score band in the top bar
@@ -245,7 +250,10 @@ class TestSigninModalAndProfile:
 
     def test_member_gets_no_signin_modal(self, member_client, member):
         # an authenticated viewer never gets the guest sign-in modal
-        assert 'id="signin-modal"' not in member_client.get("/canon/").content.decode()
+        assert (
+            'id="signin-modal"'
+            not in member_client.get("/canon/browse/").content.decode()
+        )
         assert (
             'id="signin-modal"'
             not in member_client.get(f"/{member.profile_slug}/").content.decode()

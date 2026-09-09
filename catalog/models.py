@@ -37,6 +37,13 @@ class Lens(models.Model):
     slug = models.SlugField(unique=True)
     description = models.TextField()
 
+    @property
+    def singular(self):
+        """The Lens name as one item — "Movement", "Auteur", "List". Lens names
+        are stored plural because they title a set; a chip labelling a single
+        collection needs the singular."""
+        return self.name[:-1] if self.name.endswith("s") else self.name
+
     class Meta:
         verbose_name_plural = "lenses"
 
@@ -65,8 +72,9 @@ class Collection(models.Model):
         related_name="collections",
     )
     name = models.TextField()
-    # Globally unique (not just per-Lens): each Collection has its own page at
-    # /c/<slug>/, so the slug must resolve to exactly one collection.
+    # Globally unique (not just per-Lens): each Collection has its own address
+    # in the canon drill-in (#/c/<slug>), so the slug must resolve to exactly
+    # one collection.
     slug = models.SlugField(unique=True)
     description = models.TextField()
     # A crisp 1-2 sentence summary for cards/lists (the full ``description`` is
@@ -100,8 +108,9 @@ class Collection(models.Model):
 
     def save(self, *args, **kwargs):
         # Auto-mint the slug from the name on create (globally unique — it's the
-        # collection's own /c/<slug>/ URL and its #<slug> anchor); never regenerate
-        # an existing one. Slugs are internal — the admin no longer edits them.
+        # collection's own drill-in address, #/c/<slug>, and the older #<slug>
+        # anchor on /canon/browse/); never regenerate an existing one. Slugs are
+        # internal — the admin no longer edits them.
         if not self.slug:
             self.slug = _unique_slug(
                 Collection,

@@ -1,4 +1,4 @@
-{% comment %}Active campaigns for a collection + the create affordance. Re-rendered wholesale after any vote/create AJAX (and by the auto-refresh poll), so it carries NO direct event listeners — all wiring in collection_detail.html is delegated. Expects campaign_panel_context(collection, user).{% endcomment %}
+{% comment %}Active campaigns for a collection + the create affordance. Re-rendered wholesale after any vote/create AJAX (and by the auto-refresh poll), so it carries NO direct event listeners — all wiring in _collection_detail_js.html is delegated. Expects campaign_panel_context(collection, user).{% endcomment %}
 <span data-panel-sig="{{ campaign_sig }}" hidden></span>
 <div class="camp__head">
   <h2 class="sectag">

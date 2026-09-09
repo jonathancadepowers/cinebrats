@@ -3,10 +3,9 @@ from django.contrib.auth.admin import UserAdmin
 
 from .models import (
     Goal,
+    LetterboxdImport,
     MagicLinkToken,
     Moment,
-    ProfileAnswer,
-    ProfileQuestion,
     TasteAnswer,
     TasteQuestion,
     User,
@@ -84,27 +83,20 @@ class UserFilmAdmin(admin.ModelAdmin):
     autocomplete_fields = ("user", "film")
 
 
+@admin.register(LetterboxdImport)
+class LetterboxdImportAdmin(admin.ModelAdmin):
+    list_display = ("user", "status", "created_at", "processed", "total", "imported")
+    list_filter = ("status",)
+    search_fields = ("user__email",)
+    autocomplete_fields = ("user",)
+
+
 @admin.register(Goal)
 class GoalAdmin(admin.ModelAdmin):
     list_display = ("user", "collection")
     list_filter = ("collection__lens",)
     search_fields = ("user__email", "collection__name")
     autocomplete_fields = ("user", "collection")
-
-
-@admin.register(ProfileQuestion)
-class ProfileQuestionAdmin(admin.ModelAdmin):
-    list_display = ("question", "type")
-    list_filter = ("type",)
-    search_fields = ("question",)
-
-
-@admin.register(ProfileAnswer)
-class ProfileAnswerAdmin(admin.ModelAdmin):
-    list_display = ("user", "question", "answer_text", "answer_tmdb_id")
-    list_filter = ("question", "question__type")
-    search_fields = ("user__email", "question__question", "answer_text")
-    autocomplete_fields = ("user", "question")
 
 
 @admin.register(TasteQuestion)

@@ -1,15 +1,23 @@
-{% extends "base.html" %}
-{% block title %}{{ collection.name }} · CineBrats{% endblock %}
-
-{% block head %}
+{% comment %}
+  The collection page's styles. There is no standalone /c/<slug>/ page anymore
+  — this is shared by both drill-ins (the member's Canon Progress, and the
+  public /canon/) so the embed is the real thing rather than a re-skin.
+{% endcomment %}
 <style>
   /* Hero — matches the house title treatment (same clamp/weight as /canon). */
   .coll__title{font-weight:700;text-transform:uppercase;letter-spacing:-.01em;line-height:1.02;
     font-size:clamp(2.2rem,5.5vw,3.8rem);margin:0;color:var(--ink)}
 
+  /* One seamless box for the whole collection body: metrics, description,
+     sources and the film table all live inside .coll-panel now, connected by
+     hairline dividers instead of floating apart with gaps between them. */
+  .coll-panel{margin:calc(.54rem + 5px) 0 0;border:1px solid var(--faint);border-radius:10px}
+  .coll-panel > :first-child{border-top-left-radius:10px;border-top-right-radius:10px}
+  .coll-panel > :last-child{border-bottom-left-radius:10px;border-bottom-right-radius:10px}
+
   /* Metadata bar across the top: a row of label-over-value cells. */
   .coll__meta{display:flex;flex-wrap:wrap;align-items:flex-start;gap:1.4rem 3rem;
-    margin:calc(.54rem + 5px) 0 0;padding-bottom:.2rem}
+    margin:0;padding:1.05rem 1.25rem 1rem;border-bottom:1px solid var(--faint)}
   .cmeta{display:flex;flex-direction:column;gap:.55rem;min-width:0}
   .cmeta__label{font-family:var(--mono);font-size:.64rem;font-weight:500;
     text-transform:uppercase;letter-spacing:.15em;color:var(--ink-2);white-space:nowrap}
@@ -22,15 +30,15 @@
   .cmeta__link:hover,.cmeta__link:focus-visible{border-bottom-color:var(--ink)}
   .cmeta__link svg{width:.9em;height:.9em;flex:0 0 auto;opacity:.7}
 
-  /* Films section — a bordered list, one row per member film. */
-  /* overflow:visible so tip-rich tooltips can escape the box; whatever lands
-     first (the description band, or the column header) rounds the box's top. */
-  .coll__films{margin:1.2rem 0 0;border:1px solid var(--faint);border-radius:10px}
-  .coll__films > :first-child{border-top-left-radius:10px;border-top-right-radius:10px}
-  /* the short description, run across the top of the box as a connected band */
+  /* Films section — no border of its own now; .coll-panel is the outer box,
+     so this is just whatever comes after the metrics divider. overflow stays
+     visible so tip-rich tooltips can escape it. */
+  .coll__films{margin:0}
+  /* the short description, run across the top of the box as a connected band.
+     No tint of its own — every section shares the panel's background except
+     the film-table's own column-header row. */
   .coll__films-desc{display:flex;align-items:flex-start;gap:.55rem;
     padding:.85rem 1.15rem;border-bottom:1px solid var(--faint);
-    background:color-mix(in srgb,var(--faint) 14%,transparent);
     font-size:clamp(calc(.95rem - 2px),1.4vw,calc(1.08rem - 2px));line-height:1.5;color:var(--ink)}
   .coll__films-desc-i{width:1.02em;height:1.02em;flex:0 0 auto;margin-top:.14em;color:var(--ink)}
   /* full description: first paragraph shown by default, the rest behind a toggle */
@@ -59,8 +67,10 @@
     grid-template-columns:37px minmax(0,1fr) 5.5rem 4.5rem 9rem 9rem;
     align-items:center;gap:1.1rem;padding:.5rem 1.15rem;border-top:1px solid var(--faint)}
   .cfilm:first-child{border-top:0}
-  /* the band's bottom hairline is the divider — don't double it on the header */
+  /* the band's bottom hairline is the divider — don't double it on whatever
+     comes next (the Sources band, or straight to the film table header) */
   .coll__films-desc + .cfilm{border-top:0}
+  .coll__films-desc + .csrc{border-top:0}
   /* header row of column labels */
   .cfilm--head{padding-top:.85rem;padding-bottom:.85rem;
     background:color-mix(in srgb,var(--faint) 22%,transparent)}
@@ -83,11 +93,15 @@
     font-family:var(--mono);font-size:.55rem;color:var(--ink-2)}
   /* title + director · year */
   .cfilm__main{min-width:0}
-  .cfilm__title{font-size:1.02rem;font-weight:600;color:var(--ink);cursor:pointer;
+  .cfilm__title{font-size:1.09rem;font-weight:600;color:var(--ink);cursor:pointer;
     background:none;border:0;padding:0;text-align:left;letter-spacing:-.01em;
     border-bottom:1px solid color-mix(in srgb,var(--ink) 28%,transparent);
     transition:border-color .12s}
   .cfilm__title:hover,.cfilm__title:focus-visible{border-bottom-color:var(--ink);outline:none}
+  /* Title line: the seen tick sits beside the title rather than inside the
+     button, so it stays clear of the title's underline and hover state. */
+  .cfilm__line{display:flex;align-items:center;gap:.42rem;min-width:0}
+  .cfilm__seen{width:13px;height:13px;flex:0 0 auto;color:var(--goal);opacity:.7}
   .cfilm__sub{margin-top:.2rem;font-size:.8rem;color:var(--ink-2);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* points */
@@ -101,20 +115,11 @@
   .cfilm__colls .tip-rich{text-align:left}
   /* rating cells (avg + yours) — a word chip; the raw number shows on hover */
   .cfilm__rate{justify-self:center}
-  .cfilm__chip{display:inline-flex;align-items:center;gap:.34em;font-size:.74rem;line-height:1.2;
-    color:var(--ink);background:color-mix(in srgb,var(--faint) 30%,transparent);
-    border:1px solid color-mix(in srgb,var(--faint) 55%,transparent);
-    border-radius:999px;padding:.24rem .62rem .24rem .5rem;white-space:nowrap}
-  .cfilm__chip-i{width:.98em;height:.98em;flex:0 0 auto}
+  .cfilm__val{font-size:1.02rem;color:var(--ink)}
+  /* Signed-out viewers get no "Your Rating" column, so the grid drops a track. */
+  .coll__films--noyou .cfilm{grid-template-columns:37px minmax(0,1fr) 5.5rem 4.5rem 9rem}
   /* three gray shades (lightest → darkest); the neutral pill fill is shared */
-  .cfilm__chip--lacking{color:#8b8579}
-  .cfilm__chip--solid{color:#645f56}
-  .cfilm__chip--classic{color:#403b34}
   /* subtle red (below its reputation) and subtle green (the canon) */
-  .cfilm__chip--overrated{color:#9e1b1b;
-    background:rgba(158,27,27,.08);border-color:rgba(158,27,27,.26)}
-  .cfilm__chip--canonized{color:#2f7a4c;
-    background:rgba(63,143,91,.10);border-color:rgba(63,143,91,.30)}
   /* "Not seen" pill — deliberately faded into the background */
   .cfilm__notseen{display:inline-block;font-family:var(--mono);font-size:.56rem;font-weight:600;
     text-transform:uppercase;letter-spacing:.1em;color:color-mix(in srgb,var(--ink-2) 62%,var(--canvas));
@@ -125,13 +130,11 @@
   .cfilm__you:focus-visible{outline:2px solid var(--ink-2);outline-offset:2px}
   .cfilm__you .cfilm__notseen{transition:border-color .12s,color .12s}
   .cfilm__you:hover .cfilm__notseen{border-color:var(--ink-2);color:var(--ink-2)}
-  .cfilm__you .cfilm__chip{transition:box-shadow .12s,filter .12s}
-  .cfilm__you:hover .cfilm__chip{box-shadow:0 0 0 2px color-mix(in srgb,currentColor 22%,transparent) inset}
   @media (max-width:680px){
     .cfilm{grid-template-columns:40px minmax(0,1fr) 3rem 3rem 6.6rem 6.6rem;gap:.6rem;padding:.6rem .7rem}
+    .coll__films--noyou .cfilm{grid-template-columns:40px minmax(0,1fr) 3rem 3rem 6.6rem}
     .cfilm__pts,.cfilm__colls{font-size:.9rem}
-    .cfilm__chip{font-size:.66rem;padding:.2rem .44rem;white-space:normal}
-  }
+    }
 
   /* ---- Community campaigns ---- */
   /* a self-contained box (matches the films box); its innerHTML is swapped on
@@ -213,7 +216,7 @@
     font-family:var(--mono);font-size:.6rem;color:var(--ink-2)}
   .camp__film--out .camp__film-poster{opacity:.5}
   .camp__film-meta{min-width:0}
-  .camp__film-title{font-size:1rem;font-weight:600;color:var(--ink);text-decoration:none;
+  .camp__film-title{font-size:1.07rem;font-weight:600;color:var(--ink);text-decoration:none;
     border-bottom:1px solid color-mix(in srgb,var(--ink) 26%,transparent);transition:border-color .12s}
   .camp__film-title:hover{border-bottom-color:var(--ink)}
   .camp__film--out .camp__film-title{color:var(--ink-2);text-decoration:line-through;border-bottom:0}
@@ -224,7 +227,7 @@
   .camp__col-film--swap{gap:.3rem}
   .camp__col-film--swap .camp__film-poster{width:28px;height:42px;border-radius:3px}
   .camp__col-film--swap .camp__film{gap:.6rem}
-  .camp__col-film--swap .camp__film-title{font-size:.92rem}
+  .camp__col-film--swap .camp__film-title{font-size:.99rem}
   .camp__col-film--swap .camp__film-sub{font-size:.76rem;margin-top:.1rem}
   .camp__col-film--swap .camp__film-conn{font-size:.9rem;padding-left:calc(28px / 2 - .45rem)}
   .camp__deadline{font-size:.82rem;line-height:1.5;color:var(--ink-2);margin:0 0 1rem}
@@ -263,7 +266,7 @@
   .pastc__verb{font-family:var(--mono);font-size:.52rem;font-weight:700;text-transform:uppercase;
     letter-spacing:.1em;color:var(--ink-2);background:color-mix(in srgb,var(--faint) 45%,transparent);
     border-radius:5px;padding:.22rem .45rem;position:relative;top:-1px}
-  .pastc__film{font-size:.94rem;font-weight:600;color:var(--ink);text-decoration:none;
+  .pastc__film{font-size:1.01rem;font-weight:600;color:var(--ink);text-decoration:none;
     border-bottom:1px solid color-mix(in srgb,var(--ink) 24%,transparent);transition:border-color .12s}
   .pastc__film:hover{border-bottom-color:var(--ink)}
   .pastc__year{font-weight:400;color:var(--ink-2)}
@@ -319,307 +322,27 @@
   .cmodal__err{color:var(--accent);font-size:.85rem;margin:0;text-align:right}
   .cmodal__foot{display:flex;gap:.6rem 1rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
   .cmodal__foot-right{display:flex;align-items:center;gap:1rem;margin-left:auto}
+
+  /* A List's citation apparatus — what the list is built from. A connected
+     band inside .coll-panel (a divider above, none below since the film
+     table's own header/rows follow immediately), not a floating box of its
+     own. Always sits behind the same "Show more" fold as the description
+     (the view guarantees a .cdesc sibling exists whenever sources do), so it
+     never shows until that toggle is opened. */
+  .csrc{display:none;margin:0;border-top:1px solid var(--faint);padding:1.1rem 1.25rem}
+  .cdesc.is-open ~ .csrc{display:block}
+  .csrc__head{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-2);margin:0 0 .75rem}
+  .csrc__list{list-style:none;counter-reset:src;margin:0;padding:0;
+    display:flex;flex-direction:column;gap:.55rem}
+  .csrc__item{counter-increment:src;display:flex;gap:.85rem;align-items:baseline;
+    font-size:.92rem;line-height:1.4}
+  .csrc__item::before{content:counter(src,decimal-leading-zero);flex:0 0 auto;
+    font-family:var(--mono);font-size:.62rem;font-weight:500;color:var(--ink-2);
+    opacity:.7;min-width:1.6em}
+  .csrc__link{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--faint);
+    transition:border-color .12s}
+  .csrc__link:hover,.csrc__link:focus-visible{border-bottom-color:var(--ink)}
+  .csrc__link svg{width:.78em;height:.78em;margin-left:.35em;opacity:.55;flex:0 0 auto;
+    vertical-align:-.05em}
 </style>
-{% include 'partials/_film_modal_css.html' %}
-{% endblock %}
-
-{% block content %}
-  <span class="pagetag">{{ collection.lens.name }}</span>
-  <h1 class="coll__title">{{ collection.name }}</h1>
-
-  <div id="collection-films-region">
-    {% include 'partials/_collection_films.html' %}
-  </div>
-
-  {# ---- Community campaigns ---- #}
-  <section class="coll__campaigns" id="campaigns-panel" data-collection="{{ collection.slug }}">
-    {% include 'partials/_campaigns_panel.html' %}
-  </section>
-
-  {# create-campaign modal #}
-  <div class="cmodal" data-camp-modal hidden aria-hidden="true">
-    <div class="cmodal__back" data-camp-close></div>
-    <div class="cmodal__panel" role="dialog" aria-modal="true" aria-label="Start a campaign">
-      <div class="cmodal__head"><span class="sectag">Start a Campaign</span>
-        <button type="button" class="cmodal__x" data-camp-close aria-label="Close">✕</button></div>
-      <p class="cmodal__intro">Every campaign passes a quick automated editorial review — usually under ten minutes — then opens for voting. Reach {{ default_votes_required }} vote{{ default_votes_required|pluralize }} within {{ default_voting_window_days }} days and your change goes live; fall short and it expires. Track your campaigns on your <a href="{% url 'account_settings' %}">Settings page</a>.</p>
-      <form data-camp-form>
-        <div class="cmodal__row">
-          <label class="cmodal__lbl">How could this Collection be improved?</label>
-          <div class="cmodal__types">
-            <label><input type="radio" name="type" value="add" checked> Add a film</label>
-            <label><input type="radio" name="type" value="remove"> Remove a film</label>
-            <label><input type="radio" name="type" value="replace"> Replace a film</label>
-          </div>
-        </div>
-
-        <div class="cmodal__row" data-camp-removewrap hidden>
-          <label class="cmodal__lbl">Film to remove</label>
-          <select class="cmodal__sel" name="remove_film" data-camp-remove>
-            <option value="">Choose a film…</option>
-            {% for m in collection_members %}<option value="{{ m.film_id }}">{{ m.film.title }}{% if m.film.release_date %} ({{ m.film.release_date.year }}){% endif %}</option>{% endfor %}
-          </select>
-        </div>
-
-        <div class="cmodal__row" data-camp-addwrap>
-          <label class="cmodal__lbl">Film to add</label>
-          <input type="text" class="cmodal__search" placeholder="Search for a film…" data-camp-search autocomplete="off">
-          <div class="cmodal__results" data-camp-results></div>
-          <div class="cmodal__picked" data-camp-picked hidden></div>
-        </div>
-
-        <div class="cmodal__row">
-          <label class="cmodal__lbl">Why? <span class="cmodal__hint">(pick at least one)</span></label>
-          {% for t, rs in campaign_reasons.items %}
-            <div class="cmodal__reasons" data-camp-reasons="{{ t }}"{% if t != 'add' %} hidden{% endif %}>
-              {% for reason in rs %}<label class="cmodal__reason"><input type="checkbox" name="reasons" value="{{ reason.id }}" data-rtype="{{ t }}"> {{ reason.label }}</label>{% endfor %}
-            </div>
-          {% endfor %}
-        </div>
-
-        <div class="cmodal__foot">
-          <a class="camp__past" href="{% url 'guide' %}#how-campaigns-work" target="_blank" rel="noopener">How do Campaigns Work?</a>
-          <div class="cmodal__foot-right">
-            <p class="cmodal__err" data-camp-err hidden></p>
-            <button type="submit" class="camp__start" data-camp-submit>Submit</button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  {% include 'partials/_film_modal.html' %}
-  <div class="toast" data-toast aria-live="polite"></div>
-{% endblock %}
-
-{% block scripts %}
-  {% include 'partials/_film_modal_js.html' %}
-<script>
-// Collection description: toggle the full text (first paragraph shown by
-// default). Delegated, so it survives the films-region live-refresh swap.
-document.addEventListener('click', function(e){
-  var btn = e.target.closest('.cdesc__toggle');
-  if (!btn) return;
-  var box = btn.closest('.cdesc');
-  if (!box) return;
-  var open = box.classList.toggle('is-open');
-  var txt = btn.querySelector('.cdesc__toggle__txt');
-  if (txt) txt.textContent = open ? 'Show less' : 'Show more';
-  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-});
-</script>
-
-<script>
-(function(){
-  var panel = document.getElementById('campaigns-panel');
-  if (!panel) return;
-  var slug = panel.getAttribute('data-collection');
-  function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
-  function esc(s){ return (''+s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-  function toast(msg, kind){ if (window.CBToast) CBToast(msg, '', '', kind); }
-  function swap(html){ panel.innerHTML = html; if (window.CBTip) CBTip.refresh(); if (window.CBLocalize) CBLocalize(); tickCountdowns(); }
-
-  // ---- live "X days remain" countdown, flipping every second ----
-  function pad(n){ return (n < 10 ? '0' : '') + n; }
-  function tickCountdowns(){
-    var els = panel.querySelectorAll('[data-camp-deadline]');
-    var now = Date.now();
-    for (var i = 0; i < els.length; i++){
-      var end = new Date(els[i].getAttribute('data-camp-deadline')).getTime();
-      var sec = Math.floor((end - now) / 1000);
-      if (isNaN(end)) continue;
-      if (sec <= 0){ els[i].textContent = 'voting has closed'; continue; }
-      var d = Math.floor(sec / 86400); sec -= d * 86400;
-      var h = Math.floor(sec / 3600);  sec -= h * 3600;
-      var m = Math.floor(sec / 60);    var s = sec - m * 60;
-      var clock = pad(h) + ':' + pad(m) + ':' + pad(s);
-      els[i].textContent = (d > 0 ? d + ' day' + (d === 1 ? '' : 's') + ', ' : '') + clock + ' remain';
-    }
-  }
-  tickCountdowns();
-  setInterval(tickCountdowns, 1000);
-  function post(url, body){
-    return fetch(url, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':csrf()}, body:body})
-      .then(function(r){ return r.json(); });
-  }
-
-  // ---- vote / unvote / open-modal / past (delegated on the re-rendered panel) ----
-  panel.addEventListener('submit', function(e){
-    var f = e.target.closest('[data-camp-voteform]'); if (!f) return;
-    e.preventDefault();
-    var b = new URLSearchParams();
-    var id = f.getAttribute('data-id');
-    b.append('campaign', id);
-    post('/campaigns/vote/', b).then(function(j){
-      if (!j.ok){ toast(j.error || 'Error', 'remove'); return; }
-      swap(j.panel);
-      // The deciding vote just ratified the campaign — a subtle celebration for
-      // the voter, anchored on the now-"implementing" card.
-      if (j.ratified && window.CBFireworks){
-        var card = panel.querySelector('.camp[data-id="' + id + '"]');
-        CBFireworks.burst(card || undefined);
-      }
-    });
-  });
-  panel.addEventListener('click', function(e){
-    var u = e.target.closest('[data-camp-unvote]');
-    if (u){ var b = new URLSearchParams(); b.append('campaign', u.getAttribute('data-id'));
-      post('/campaigns/unvote/', b).then(function(j){ if (j.ok) swap(j.panel); }); return; }
-    var s = e.target.closest('[data-camp-start]');
-    if (s && !s.classList.contains('camp__start--off')){ openModal(); return; }
-    var p = e.target.closest('[data-camp-past]');
-    if (p){ var pm = document.querySelector('[data-past-modal]'); if (pm){ pm.hidden = false; } return; }
-  });
-  // past modal close
-  document.addEventListener('click', function(e){
-    if (e.target.closest('[data-past-close]')){ var pm = document.querySelector('[data-past-modal]'); if (pm) pm.hidden = true; }
-  });
-
-  // Auto-refresh: swap the panel when its live state changes (a campaign opens for
-  // voting / enacts / expires), keyed on a cheap signature so we don't re-render
-  // constantly — and never while the user is typing in the panel.
-  function panelSig(html){ var m = ('' + html).match(/data-panel-sig="([^"]*)"/); return m ? m[1] : null; }
-  function idsIn(html){
-    var d = document.createElement('div'); d.innerHTML = html;
-    return Array.prototype.map.call(d.querySelectorAll('.camp[data-id]'), function(c){ return c.getAttribute('data-id'); });
-  }
-  // Re-render just the metrics + films region (a campaign enactment changed the
-  // collection's membership; or the viewer logged/rated a film from the modal),
-  // in place, no reload — CBTip.refresh() re-wires the fresh region's tooltips.
-  function refreshFilms(){
-    var region = document.getElementById('collection-films-region');
-    if (!region) return;
-    fetch('/c/' + encodeURIComponent(slug) + '/films/', {headers:{'X-Requested-With':'XMLHttpRequest'}})
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(j){ if (j && j.html){ region.innerHTML = j.html; if (window.CBTip) CBTip.refresh(); } })
-      .catch(function(){});
-  }
-  // A film logged / rating updated / unlogged from the shared modal changes this
-  // viewer's "Your Rating" chip (and the community average) — re-render the region.
-  document.addEventListener('cb:film-logged', refreshFilms);
-  document.addEventListener('cb:film-unlogged', refreshFilms);
-  // Apply a fresh panel render. If an "implementing" card has enacted (gone from
-  // the new render), fade + collapse it first (the cards below slide up), THEN
-  // swap in the renumbered panel and refresh the films region above.
-  function applyPanel(newHtml){
-    var newIds = idsIn(newHtml);
-    var leaving = Array.prototype.filter.call(panel.querySelectorAll('.camp[data-id]'), function(c){
-      return c.classList.contains('camp--implementing') && newIds.indexOf(c.getAttribute('data-id')) === -1;
-    });
-    if (!leaving.length){ swap(newHtml); if (window.CBCampaignNotifyPoll) window.CBCampaignNotifyPoll(); return; }
-    leaving.forEach(function(c){ c.style.maxHeight = c.offsetHeight + 'px'; c.classList.add('camp--leaving'); });
-    setTimeout(function(){ leaving.forEach(function(c){ c.classList.add('camp--collapsing'); c.style.maxHeight = '0px'; }); }, 360);
-    setTimeout(function(){
-      swap(newHtml);
-      refreshFilms();
-      if (window.CBCampaignNotifyPoll) window.CBCampaignNotifyPoll();
-    }, 860);
-  }
-  setInterval(function(){
-    if (document.activeElement && panel.contains(document.activeElement)) return;
-    // Don't swap the panel out from under an open "Past campaigns" modal — it
-    // re-renders (fresh) the next tick after the user closes it.
-    var pm = panel.querySelector('[data-past-modal]');
-    if (pm && !pm.hidden) return;
-    fetch('/campaigns/panel/?collection=' + encodeURIComponent(slug), {headers:{'X-Requested-With':'XMLHttpRequest'}})
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(j){
-        if (!j || !j.panel) return;
-        var cur = panel.querySelector('[data-panel-sig]');
-        if (panelSig(j.panel) !== (cur ? cur.getAttribute('data-panel-sig') : null)) applyPanel(j.panel);
-      })
-      .catch(function(){});
-  }, 15000);
-
-  // ---- create modal ----
-  var modal = document.querySelector('[data-camp-modal]');
-  var form = modal ? modal.querySelector('[data-camp-form]') : null;
-  var picked = {};
-  var si = modal ? modal.querySelector('[data-camp-search]') : null;
-  var results = modal ? modal.querySelector('[data-camp-results]') : null;
-  var pickedEl = modal ? modal.querySelector('[data-camp-picked]') : null;
-  var timer, lastResults = [];
-  function clearPick(){ picked = {}; if (pickedEl){ pickedEl.hidden = true; pickedEl.innerHTML = ''; } }
-  function openModal(){ if (modal){ clearPick(); if (si) si.value = ''; if (results) results.innerHTML = ''; modal.hidden = false; modal.setAttribute('aria-hidden','false'); } }
-  function closeModal(){ if (modal){ modal.hidden = true; modal.setAttribute('aria-hidden','true'); } }
-  if (modal){
-    modal.addEventListener('click', function(e){ if (e.target.closest('[data-camp-close]')) closeModal(); });
-    modal.addEventListener('change', function(e){
-      if (e.target.name === 'type'){
-        var t = e.target.value;
-        modal.querySelector('[data-camp-removewrap]').hidden = (t === 'add');
-        modal.querySelector('[data-camp-addwrap]').hidden = (t === 'remove');
-        modal.querySelectorAll('[data-camp-reasons]').forEach(function(g){ g.hidden = g.getAttribute('data-camp-reasons') !== t; });
-      }
-    });
-    if (si) si.addEventListener('input', function(){
-      clearTimeout(timer);
-      clearPick();                       // typing again drops any prior selection
-      var q = si.value.trim(); if (q.length < 2){ results.innerHTML = ''; return; }
-      timer = setTimeout(function(){
-        fetch('/campaigns/search/?q=' + encodeURIComponent(q) + '&collection=' + encodeURIComponent(slug))
-          .then(function(r){ return r.json(); }).then(function(j){
-          lastResults = j.results || [];
-          results.innerHTML = '';
-          lastResults.forEach(function(m, i){
-            var b = document.createElement('button'); b.type = 'button'; b.className = 'cmodal__result'; b.setAttribute('data-idx', i);
-            var meta = ' (' + esc(m.year) + ')';
-            if (m.in_collection){
-              b.className += ' cmodal__result--dupe'; b.disabled = true;
-              meta += '<span class="cmodal__result-note">Already in this collection</span>';
-            }
-            b.innerHTML = (m.poster_url ? '<img src="' + m.poster_url + '" alt="">' : '') + '<span>' + esc(m.title) + meta + '</span>';
-            results.appendChild(b);
-          });
-        });
-      }, 250);
-    });
-    // Delegated pick — robust even if the button re-renders under a late response.
-    if (results) results.addEventListener('click', function(e){
-      var b = e.target.closest('[data-idx]'); if (!b) return;
-      clearTimeout(timer);
-      var m = lastResults[+b.getAttribute('data-idx')]; if (!m) return;
-      if (m.in_collection){ return; }  // already a member — not selectable
-      picked = m;
-      si.value = m.title;                // programmatic set — doesn't refire input
-      results.innerHTML = '';
-      pickedEl.innerHTML = '<span class="cmodal__picked-chk">✓</span> Selected: ' + esc(m.title) + ' (' + esc(m.year) + ')';
-      pickedEl.hidden = false;
-    });
-    form.addEventListener('submit', function(e){
-      e.preventDefault();
-      var errEl = modal.querySelector('[data-camp-err]'); errEl.hidden = true;
-      var type = form.querySelector('input[name=type]:checked').value;
-      var body = new URLSearchParams(); body.append('type', type); body.append('collection', slug);
-      modal.querySelectorAll('[data-camp-reasons="' + type + '"] input:checked').forEach(function(ch){ body.append('reasons', ch.value); });
-      if (type === 'remove' || type === 'replace'){ body.append('remove_film', (modal.querySelector('[data-camp-remove]') || {}).value || ''); }
-      if (type === 'add' || type === 'replace'){
-        // Fallback: if nothing was explicitly clicked, accept an exact title match
-        // (or the sole result) from the current search, so "type the film + submit"
-        // just works.
-        if (!picked.tmdb_id && lastResults.length){
-          var q = (si.value || '').trim().toLowerCase();
-          var selectable = lastResults.filter(function(m){ return !m.in_collection; });
-          picked = selectable.filter(function(m){ return (m.title || '').toLowerCase() === q; })[0]
-                   || (selectable.length === 1 ? selectable[0] : picked);
-        }
-        if (!picked.tmdb_id){ errEl.textContent = 'Pick a film from the search results.'; errEl.hidden = false; return; }
-        if (picked.in_collection){ errEl.textContent = 'That film is already in this collection.'; errEl.hidden = false; return; }
-        body.append('new_film_tmdb_id', picked.tmdb_id); body.append('new_film_title', picked.title);
-        body.append('new_film_year', picked.year || ''); body.append('new_film_poster_path', picked.poster_path || '');
-        body.append('new_film_overview', picked.overview || '');
-      }
-      post('/campaigns/create/', body).then(function(j){
-        if (j.ok){
-          closeModal(); if (j.panel) swap(j.panel); toast(j.message || 'Submitted', 'add');
-          // Validation runs async and usually settles in a few seconds; poll the
-          // notifications a few times so its result toast appears without a refresh.
-          if (window.CBCampaignNotifyPoll){ [3000, 7000, 12000].forEach(function(t){ setTimeout(window.CBCampaignNotifyPoll, t); }); }
-        }
-        else { errEl.textContent = j.error || 'Error'; errEl.hidden = false; }
-      });
-    });
-  }
-})();
-</script>
-{% endblock %}

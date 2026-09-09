@@ -1,0 +1,175 @@
+"""Activity log lazy-loading: only the first (expanded-by-default) group's
+rows ship on first paint; every other group is a bare header until fetched
+via /<slug>/activity-log-group/?group=<key> — see accounts.views._home_log /
+_home_log_group_rows / activity_log_group."""
+
+from decimal import Decimal
+
+import pytest
+from django.utils import timezone
+
+from tests.factories import FilmFactory, UserFactory, UserFilmFactory
+
+
+def _logged(owner, dt, backdated=False, title=None):
+    film = FilmFactory(title=title) if title else FilmFactory()
+    uf = UserFilmFactory(user=owner, film=film, backdated=backdated)
+    uf.created_at = dt
+    uf.save(update_fields=["created_at"])
+    return uf
+
+
+@pytest.mark.django_db
+class TestActivityLazyLoad:
+    def _owner_with_two_months(self, private=False):
+        owner = UserFactory(profile_slug="lazy-owner", profile_private=private)
+        now = timezone.now()
+        if now.month < 3:
+            pytest.skip("needs two elapsed months in the current year")
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        for _ in range(9):
+            _logged(owner, now)  # fills the "Recently Watched" head
+        month_a = midnight.replace(month=now.month - 1, day=1)  # first table group
+        month_b = midnight.replace(month=now.month - 2, day=1)  # second table group
+        _logged(owner, month_a, title="Month A Film")
+        _logged(owner, month_b, title="Month B Film")
+        return owner, month_a, month_b
+
+    def test_only_first_group_ships_rows(self, client):
+        owner, _month_a, month_b = self._owner_with_two_months()
+        body = client.get(f"/{owner.profile_slug}/").content.decode()
+
+        # Scope to the Activity tab's dated log table specifically — both
+        # titles legitimately appear elsewhere on the page regardless (the
+        # Film Log tab's "Films Watched" tiles are unrelated to this
+        # lazy-loading change and show every logged film).
+        table_start = body.find('<table class="log">')
+        table_end = body.find("</table>", table_start)
+        log_table = body[table_start:table_end]
+
+        # First group's own film is rendered...
+        assert "Month A Film" in log_table
+        # ...the second group's film is not — only its header/count exists.
+        assert "Month B Film" not in log_table
+        label_b = month_b.strftime("%b %Y")
+        assert label_b in log_table  # header still present
+        assert f'data-log-sec="{month_b.strftime("%Y-%m")}"' in log_table
+
+    def test_endpoint_returns_the_requested_groups_rows(self, client):
+        owner, _month_a, month_b = self._owner_with_two_months()
+        key = month_b.strftime("%Y-%m")
+        resp = client.get(f"/{owner.profile_slug}/activity-log-group/?group={key}")
+        data = resp.json()
+        assert data["ok"] is True
+        titles = [r["title"] for r in data["rows"]]
+        assert titles == ["Month B Film"]
+        assert data["rows"][0]["logged_dt"]  # serialized, present
+
+    def test_endpoint_rejects_unparseable_key(self, client):
+        owner, *_ = self._owner_with_two_months()
+        resp = client.get(f"/{owner.profile_slug}/activity-log-group/?group=not-a-key")
+        assert resp.status_code == 400
+        assert resp.json()["ok"] is False
+
+    def test_endpoint_respects_private_profile(self, client):
+        owner, _month_a, month_b = self._owner_with_two_months(private=True)
+        key = month_b.strftime("%Y-%m")
+        resp = client.get(f"/{owner.profile_slug}/activity-log-group/?group={key}")
+        assert resp.status_code == 404
+
+    def test_backdated_group_lazy_loads_alphabetically(self, client):
+        owner = UserFactory(profile_slug="lazy-bd-owner", profile_private=False)
+        _logged(owner, timezone.now(), backdated=True, title="Zeta Film")
+        _logged(owner, timezone.now(), backdated=True, title="Alpha Film")
+
+        body = client.get(f"/{owner.profile_slug}/").content.decode()
+        assert "A Long Time Ago, Before Records Were Kept" in body
+        # Scope to the Activity tab's backdated table specifically — both
+        # titles legitimately appear elsewhere on the page regardless of tab
+        # (the Film Log tab's "Films Watched" tiles are unrelated to this
+        # lazy-loading change and show every logged film, backdated or not).
+        bd_start = body.find('class="log log--backdated"')
+        bd_table = body[bd_start : bd_start + 2000]
+        assert "(2)" in bd_table
+        assert "Zeta Film" not in bd_table
+        assert "Alpha Film" not in bd_table
+
+        resp = client.get(f"/{owner.profile_slug}/activity-log-group/?group=bd")
+        data = resp.json()
+        assert [r["title"] for r in data["rows"]] == ["Alpha Film", "Zeta Film"]
+
+
+@pytest.mark.django_db
+class TestFilmsWatchedLazyLoad:
+    """The "Films Watched" resonance bands (Film Log tab): only the first
+    ``shown`` (50) tiles per band ship on first paint; the rest are fetched
+    via /<slug>/activity-watched-group/?group=<key>&offset=<n> — see
+    accounts.views._home_watched_groups / _home_watched_group_rows /
+    activity_watched_group."""
+
+    def _owner_with_deep_resonance_films(self, count, private=False):
+        owner = UserFactory(profile_slug="watched-lazy-owner", profile_private=private)
+        for i in range(count):
+            film = FilmFactory(title=f"Deep Film {i:02d}")
+            UserFilmFactory(user=owner, film=film, rating=Decimal("0.80"))
+        return owner
+
+    def test_only_the_first_shown_tiles_ship(self, client):
+        owner = self._owner_with_deep_resonance_films(60)
+        body = client.get(f"/{owner.profile_slug}/").content.decode()
+
+        start = body.find("data-watchgroup-tiles")
+        end = body.find("</div>", start)
+        tiles_html = body[start:end]
+        assert tiles_html.count("data-film-id=") == 50
+        assert 'data-watch-more="0"' in body
+        assert 'data-watch-offset="50"' in body
+        assert "Show all 60 films" in body
+
+    def test_endpoint_returns_the_remaining_tiles(self, client):
+        owner = self._owner_with_deep_resonance_films(60)
+        resp = client.get(
+            f"/{owner.profile_slug}/activity-watched-group/?group=0&offset=50"
+        )
+        data = resp.json()
+        assert data["ok"] is True
+        assert len(data["rows"]) == 10
+
+    def test_endpoint_rejects_an_unknown_band_key(self, client):
+        owner = self._owner_with_deep_resonance_films(1)
+        resp = client.get(
+            f"/{owner.profile_slug}/activity-watched-group/?group=nonsense&offset=0"
+        )
+        assert resp.status_code == 400
+        assert resp.json()["ok"] is False
+
+    def test_endpoint_rejects_a_bad_offset(self, client):
+        owner = self._owner_with_deep_resonance_films(1)
+        resp = client.get(
+            f"/{owner.profile_slug}/activity-watched-group/?group=0&offset=-1"
+        )
+        assert resp.status_code == 400
+
+    def test_endpoint_respects_private_profile(self, client):
+        owner = self._owner_with_deep_resonance_films(60, private=True)
+        resp = client.get(
+            f"/{owner.profile_slug}/activity-watched-group/?group=0&offset=50"
+        )
+        assert resp.status_code == 404
+
+    def test_unrated_group_lazy_loads_too(self, client):
+        owner = UserFactory(profile_slug="watched-lazy-unrated", profile_private=False)
+        for i in range(55):
+            film = FilmFactory(title=f"Unrated Film {i:02d}")
+            UserFilmFactory(user=owner, film=film, rating=None)
+
+        body = client.get(f"/{owner.profile_slug}/").content.decode()
+        assert 'data-watch-more="unrated"' in body
+        assert 'data-watch-offset="50"' in body
+
+        resp = client.get(
+            f"/{owner.profile_slug}/activity-watched-group/?group=unrated&offset=50"
+        )
+        data = resp.json()
+        assert data["ok"] is True
+        assert len(data["rows"]) == 5

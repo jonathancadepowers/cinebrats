@@ -401,6 +401,54 @@ class TestPairService:
         assert "VIEWER PREFERENCES" in prompt  # the honor directive (all three prefs)
         assert all(p["lens"] == "Movements" for p in picks)  # results all match
 
+    def test_seen_film_ids_excludes_mostly_seen_collections(self, settings):
+        # pair_collections's own ratings dict is only ever a handful of films
+        # (e.g. onboarding's Top Ten) — seen_film_ids lets a caller fold in a
+        # much bigger already-seen history (e.g. an imported Letterboxd
+        # library) so a mostly-finished Collection is still excluded even
+        # though none of those extra films were "rated" in this call.
+        settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
+        self._wire_llm_key()
+        lens = LensFactory(slug="movements", name="Movements")
+        seen_col = CollectionFactory(lens=lens, name="Already Seen")
+        fresh_col = CollectionFactory(lens=lens, name="Fresh One")
+        seen_films = [FilmFactory() for _ in range(2)]
+        for f in seen_films:
+            CollectionFilmFactory(collection=seen_col, film=f)
+        for _ in range(2):
+            CollectionFilmFactory(collection=fresh_col, film=FilmFactory())
+        rated = FilmFactory()
+        reply = ('{"picks":[{"collection":"Fresh One","reason":"y"}]}', {})
+        with patch("ai.pairing.call_and_log", return_value=reply) as m:
+            picks = pair_collections(
+                {str(rated.id): 1.0},
+                {},
+                limit=1,
+                seen_film_ids={f.id for f in seen_films},
+            )
+        prompt_text = m.call_args[0][2]
+        assert "Already Seen" not in prompt_text
+        assert "Fresh One" in prompt_text
+        assert picks and picks[0]["name"] == "Fresh One"
+
+    def test_without_seen_film_ids_mostly_seen_collection_still_offered(self, settings):
+        # Sanity check for the test above: WITHOUT seen_film_ids, the same
+        # already-finished collection is not excluded (its films were never
+        # part of `ratings`), confirming the exclusion above is driven by the
+        # new parameter and not some other rule.
+        settings.FIELD_ENCRYPTION_KEY = Fernet.generate_key().decode()
+        self._wire_llm_key()
+        lens = LensFactory(slug="movements", name="Movements")
+        seen_col = CollectionFactory(lens=lens, name="Already Seen")
+        for _ in range(2):
+            CollectionFilmFactory(collection=seen_col, film=FilmFactory())
+        rated = FilmFactory()
+        reply = ('{"picks":[{"collection":"Already Seen","reason":"y"}]}', {})
+        with patch("ai.pairing.call_and_log", return_value=reply) as m:
+            pair_collections({str(rated.id): 1.0}, {}, limit=1)
+        prompt_text = m.call_args[0][2]
+        assert "Already Seen" in prompt_text
+
     def test_never_pairs_the_broad_greatest_lists(self, settings):
         # The spine + its best-of-all-time companion Lists are never surfaced as
         # pairings — filtered from the pool before the model sees them.

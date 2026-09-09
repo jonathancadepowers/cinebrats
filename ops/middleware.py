@@ -1,5 +1,6 @@
 import contextlib
 import hmac
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -66,9 +67,47 @@ class LoginRequiredMiddleware:
         "logger_pair",
         "logger_collection_card",
         "canon",
+        "canon_browse",
+        # Film-name half of the Search tool on /canon/ — collections are
+        # searched client-side off the rendered card grid, but the public page
+        # ships no film data up front, so a query has to hit this endpoint.
+        "canon_search",
+        # Film half of the Random tool on /canon/ — same rationale as
+        # canon_search: no film data ships up front on the public page.
+        "canon_random_films",
         "welcome",
+        # The public sign-up wizard, plus its two anonymous-safe TMDB search
+        # endpoints (Taste + Top Ten steps need a live search while logged out).
+        "onboarding",
+        "onboarding_movie_search",
+        "onboarding_person_search",
+        "onboarding_pair",
+        "onboarding_pick_meta",
         "profile",
         "profile_timeline",
+        # Activity log's lazy-loaded groups — a public profile page ships only
+        # the first section's rows up front (see accounts.views._home_log),
+        # so a logged-out visitor opening any other section needs this to
+        # fetch it, same rationale as profile_timeline above.
+        "activity_log_group",
+        # Same rationale, for the "Films Watched" resonance bands' "Show all"
+        # expander (see accounts.views._home_watched_groups).
+        "activity_watched_group",
+        # Read-only per-film payload for the shared modal. A public member page
+        # carries film ids only and hydrates on first click, so a logged-out
+        # visitor needs this to open a film at all.
+        "film_modal_data",
+        "film_modal_data_by_tmdb",
+        # Read-only collection region, used by both drill-ins (/canon/ and
+        # /canon/browse/). There is no standalone page at this point — the
+        # drill-in IS the collection page — so this fragment endpoint is one
+        # of the few things left under /c/<slug>/.
+        "collection_fragment",
+        # Card-grid poster filler on /canon/ — decorative, no viewer data.
+        "collection_poster_sample",
+        # Crawler plumbing — must answer without a session.
+        "robots",
+        "sitemap",
         "profile_card",
         "profile_card_instagram",
         "guide",
@@ -135,12 +174,26 @@ class ReturningMemberMiddleware:
         "/media/",
         "/.well-known/",
         "/guide",
+        # A shared collection link must open for a logged-out member too, not
+        # bounce them to /welcome.
+        "/c/",
     )
     # Public profiles live at the root (``/<slug>/``), so they can't be exempted by
     # prefix — exempt them by URL name instead, so a shared profile link renders for
     # everyone (including a logged-out member who still has the cb_member cookie).
     EXEMPT_URL_NAMES = frozenset(
-        {"profile", "profile_timeline", "profile_card", "profile_card_instagram"}
+        {
+            "profile",
+            "profile_timeline",
+            "profile_card",
+            "profile_card_instagram",
+            # The public canon page is the breadcrumb target from every
+            # collection page and a search-engine landing spot, so it has to
+            # render for a logged-out member rather than bouncing them. Named
+            # rather than prefixed so the member browse tool at /canon/browse/
+            # keeps the old re-login nudge.
+            "canon",
+        }
     )
 
     def __init__(self, get_response):
@@ -182,7 +235,11 @@ class ReturningMemberMiddleware:
 
     def __call__(self, request):
         if self._should_redirect(request):
-            return redirect(self.welcome_path())
+            # Carry the page they were actually headed to along as ?next= —
+            # /welcome reads it and, if they sign back in from there, sends
+            # them on to it instead of the generic post-login default.
+            qs = urlencode({"next": request.get_full_path()})
+            return redirect(f"{self.welcome_path()}?{qs}")
         response = self.get_response(request)
         user = getattr(request, "user", None)
         if user is not None and user.is_authenticated:

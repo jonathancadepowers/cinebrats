@@ -102,7 +102,7 @@ def _llm_key_present(pk):
 def requirements():
     """The full manifest for this environment. Lazy model imports keep the module
     import-safe (it's imported by ops.checks at app-ready time)."""
-    from accounts.models import ProfileQuestion, TasteQuestion
+    from accounts.models import TasteQuestion
     from ai.models import LLM, Prompt
     from campaigns.models import CampaignReason, CampaignType
     from ops.models import Faq, Setting
@@ -197,16 +197,6 @@ def requirements():
     )
 
     # ── Profile Questions (seeded content) ──────────────────────────────────
-    reqs.append(
-        Requirement(
-            "Profile Questions",
-            "at least one question",
-            SEEDED,
-            (lambda: ProfileQuestion.objects.exists()),
-            hint="Seeded by accounts/0024.",
-        )
-    )
-
     # ── Taste Questions (seeded content) ────────────────────────────────────
     reqs.append(
         Requirement(
@@ -226,6 +216,21 @@ def requirements():
             SEEDED,
             (lambda: Faq.objects.exists()),
             hint="Seeded by the ops FAQ migrations.",
+        )
+    )
+    reqs.append(
+        Requirement(
+            "Guide (FAQ)",
+            "Letterboxd import entry",
+            SEEDED,
+            (
+                lambda: Faq.objects.filter(
+                    slug="how-do-i-import-my-ratings-from-letterboxd", hidden=False
+                ).exists()
+            ),
+            hint="Seeded by ops/0076_faq_letterboxd_import — run `migrate`. Referenced by "
+            "the (removed) 'Before we start' modal on /settings; the /guide entry is now "
+            "the only explanation of the import flow, so it must exist and stay visible.",
         )
     )
 

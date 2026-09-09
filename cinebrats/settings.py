@@ -384,7 +384,8 @@ AUTHENTICATION_BACKENDS = [
     "allauth.account.auth_backends.AuthenticationBackend",  # social login
 ]
 
-LOGIN_REDIRECT_URL = "/canon/"
+# Signing in lands on the member's own page (/profile/ resolves to /<slug>/).
+LOGIN_REDIRECT_URL = "/profile/"
 ACCOUNT_LOGOUT_REDIRECT_URL = "/"
 
 # Email-as-identity, frictionless, no local password.

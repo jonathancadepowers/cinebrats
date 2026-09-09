@@ -11,7 +11,7 @@ Two views:
   browser), mint a token, and email the link. Never reveals whether an account
   exists (an unknown email just creates the account when the link is clicked).
 * ``magic_link_verify`` (GET) — burn the token (single-use), create the account
-  if new, log in, apply the carried guest data, and land on ``/canon/``.
+  if new, log in, apply the carried guest data, and land on ``/canon/browse/``.
 
 Both live under the already-public ``/accounts/`` prefix (see ``ops.middleware``),
 so anonymous visitors can reach them.
@@ -48,6 +48,8 @@ MAX_PER_IP_PER_HOUR = 20
 # importer re-validates every id anyway, so anything junk is simply dropped there.
 MAX_GUEST_FILMS = 200
 MAX_GUEST_GOALS = 20
+MAX_TASTE_ANSWERS = 12
+MAX_FAV_FILMS = 10
 
 # allauth's backend logs the user in the same way a social sign-in does (so the
 # session, adapters, and account plumbing all behave identically). Explicit
@@ -63,7 +65,7 @@ def _client_ip(request):
 
 
 def _safe_next(request, candidate):
-    """A same-host relative path or ``/canon/`` — never an open redirect."""
+    """A same-host relative path or ``/canon/browse/`` — never an open redirect."""
     if (
         candidate
         and candidate.startswith("/")
@@ -75,7 +77,7 @@ def _safe_next(request, candidate):
         )
     ):
         return candidate
-    return "/canon/"
+    return "/canon/browse/"
 
 
 def _clean_guest(payload):
@@ -94,6 +96,33 @@ def _clean_guest(payload):
         # keep only the three known taste keys (the importer reads exactly these)
         out["answers"] = {
             k: answers.get(k) for k in ("foreign", "oldest_decade", "focus")
+        }
+    # The /onboarding wizard's three extra pieces (Taste grid, Top Ten, profile
+    # basics) — same loose-shape-now/re-validate-on-import approach as above.
+    taste_answers = payload.get("taste_answers")
+    if isinstance(taste_answers, dict):
+        out["taste_answers"] = {
+            str(k): v for k, v in list(taste_answers.items())[:MAX_TASTE_ANSWERS]
+        }
+    fav_films = payload.get("fav_films")
+    if isinstance(fav_films, list):
+        out["fav_films"] = fav_films[:MAX_FAV_FILMS]
+    profile = payload.get("profile")
+    if isinstance(profile, dict):
+        out["profile"] = {
+            k: profile.get(k)
+            for k in (
+                "first_name",
+                "last_name",
+                "bio",
+                "avatar",
+                "birth_year",
+                "country",
+                "region",
+                "twitter",
+                "letterboxd",
+                "website",
+            )
         }
     return out
 
@@ -257,7 +286,9 @@ def magic_link_verify(request, token):
     # Apply the guest data carried through the link (works cross-browser). Safe +
     # idempotent, so the same-browser client flush re-running it later is a no-op.
     gp = obj.guest_payload or {}
-    if gp.get("films") or gp.get("goals"):
+    if any(
+        gp.get(k) for k in ("films", "goals", "taste_answers", "fav_films", "profile")
+    ):
         try:
             from catalog.views import apply_guest_import
 
@@ -267,8 +298,11 @@ def magic_link_verify(request, token):
                 goals=gp.get("goals") or [],
                 paired=bool(gp.get("paired")),
                 answers=gp.get("answers") or {},
+                taste_answers=gp.get("taste_answers") or {},
+                fav_films=gp.get("fav_films") or [],
+                profile=gp.get("profile") or {},
             )
         except Exception:
             log.exception("magic-link guest import failed for user %s", user.pk)
 
-    return redirect(obj.next_url or "/canon/")
+    return redirect(obj.next_url or "/canon/browse/")

@@ -25,7 +25,8 @@ class ScoringWeightsVersion(models.Model):
     historical ledger deltas stay coherent under the weights that were in force
     when they were recorded. ``scoring.scoring`` reads ``current()`` live.
 
-    Per-film value = base_z + movement_weight·√(movements)
+    Per-film value = base_z + auteur_weight·√(auteurs)
+                            + movement_weight·√(movements)
                             + list_weight·√(lists) + spine_premium·(on spine?).
     Completion bonus = completion_<lens>·√(collection size).
     """
@@ -43,9 +44,18 @@ class ScoringWeightsVersion(models.Model):
 
     # ── Per-film value ──
     base_z = models.FloatField(
-        default=1.0,
+        default=0.0,
         verbose_name="Base (per film seen)",
-        help_text="Points for seeing any catalog film — the unit everything else is measured against.",
+        help_text=(
+            "Points for seeing any film, canon or not. Zero by design: points "
+            "come from a film's collection memberships, so a film in no "
+            "collection is worth nothing."
+        ),
+    )
+    auteur_weight = models.FloatField(
+        default=0.15,
+        verbose_name="Auteur membership",
+        help_text="Added per Auteur collection a film belongs to, times the square root of the count. Deliberately the smallest — a great director does not by itself make a film essential.",
     )
     movement_weight = models.FloatField(
         default=0.25,

@@ -1,0 +1,1834 @@
+{% extends "base.html" %}
+{% load socialaccount %}
+{% load cb_avatars %}
+
+{% block title %}Get Started · CineBrats{% endblock %}
+
+{% comment %}A focused, distraction-free chrome for the single most important
+page on the site — no Logger/Guide links pulling a brand-new visitor away
+mid-wizard. The CINE·BRATS wordmark (outside this block) still lets them
+leave if they want to.{% endcomment %}
+{% block topnav %}{% endblock %}
+
+{% block head %}
+<style>
+  .ob{max-width:832px;margin:0 auto;padding-bottom:3rem;position:relative}
+
+  /* ---- The opening letter — a Criterion-style case, spine and all ---- */
+  @keyframes ob-case-in{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+  /* The "book gives way to the wizard" hand-off: the wizard underneath is
+     revealed first, then the book (pulled out of flow so it overlays that
+     content rather than pushing it down) lifts away on top of it. */
+  @keyframes ob-case-out{to{opacity:0;transform:translateY(-26px) scale(.97)}}
+  .ob-preamble{margin-bottom:2.2rem}
+  .ob-preamble.is-leaving{position:absolute;top:0;left:0;right:0;pointer-events:none;
+    animation:ob-case-out .6s cubic-bezier(.4,0,.2,1) forwards}
+  .ob-case{display:flex;flex-direction:column;background:var(--panel);
+    box-shadow:0 32px 70px -28px rgba(15,13,10,.45),0 2px 10px rgba(15,13,10,.08);
+    animation:ob-case-in .8s cubic-bezier(.16,1,.3,1) both}
+  @media (prefers-reduced-motion:reduce){.ob-case{animation:none}}
+  .ob-case__spine{background:#15130f;color:#c7a765;display:flex;flex-direction:row;
+    align-items:center;justify-content:space-between;padding:.75rem 1.4rem;gap:1rem}
+  .ob-case__mark,.ob-case__vertical,.ob-case__est{font-family:var(--mono);font-size:12.42px;
+    letter-spacing:.06em;color:#c7a765;opacity:.85;white-space:nowrap}
+  .ob-case__vertical{text-transform:uppercase;flex:1;text-align:center}
+  .ob-case__page{padding:1.4rem 3.6rem;min-width:0}
+  .ob-case__epigraph{font-family:var(--serif);font-style:italic;font-size:1.05rem;line-height:1.6;
+    color:var(--ink-2);margin:0 0 21.6px}
+  .ob-case__h1{font-family:var(--serif);font-weight:600;font-size:clamp(1.9rem,3.6vw,2.4rem);
+    letter-spacing:-.01em;color:var(--ink);margin:0 0 1.6rem;line-height:1.15}
+  .ob-case__body{font-family:var(--serif);font-size:1.03rem;line-height:1.75;color:var(--ink)}
+  .ob-case__body p{margin:0 0 1.15rem}
+  .ob-case__body p:last-child{margin-bottom:0}
+  .ob-case__triptych{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:0 0 1.6rem}
+  .ob-case__col{padding:1.1rem 1.2rem;border:1px solid var(--faint);border-radius:8px}
+  .ob-case__pn{display:inline-flex;align-items:center;justify-content:center;flex:none;
+    width:1.5rem;height:1.5rem;color:var(--accent);background:rgba(158,27,27,.08);
+    border:1px solid rgba(158,27,27,.25);border-radius:999px;margin-right:.4rem;vertical-align:middle}
+  .ob-case__pn svg{width:.8rem;height:.8rem}
+  .ob-case__triptych p{margin:0;font-size:.94rem;line-height:1.65}
+  .ob-case__tag{display:inline-flex;align-items:center;gap:.4rem;font-family:var(--sans);font-size:.82rem;
+    color:var(--ink);background:var(--canvas);border:1px solid var(--faint);border-radius:2px;
+    padding:.35rem .85rem;white-space:nowrap;cursor:default;
+    transition:border-color .15s ease,color .15s ease}
+  .ob-case__tag svg{width:.85rem;height:.85rem;flex:none}
+  .ob-case__tag:hover{border-color:var(--goal);color:var(--goal)}
+  .ob-case__tag--soon{color:var(--ink-2);background:none;border-style:dashed}
+  .ob-case__tag--soon:hover{border-color:var(--ink-2);color:var(--ink-2)}
+  /* The feature marquee sits below the letter, outside the case entirely —
+     a continuous right-to-left drift that pauses (via :hover on the whole
+     strip, which fires the instant the cursor lands on any one chip) so its
+     tooltip can actually be read instead of sliding out from under you. */
+  .ob-tagrow{display:flex;align-items:center;gap:1.1rem;margin-top:1.4rem}
+  .ob-tagrow__label{flex:none;font-family:var(--mono);font-size:.62rem;font-weight:600;
+    letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);opacity:.7;line-height:1.4}
+  .ob-tagmarquee{flex:1 1 auto;min-width:0;overflow:hidden;
+    -webkit-mask-image:linear-gradient(to right,transparent,#000 4%,#000 96%,transparent);
+    mask-image:linear-gradient(to right,transparent,#000 4%,#000 96%,transparent)}
+  .ob-tagmarquee__track{display:flex;gap:.5rem;width:max-content;
+    animation:ob-marquee 130s linear infinite}
+  .ob-tagmarquee:hover .ob-tagmarquee__track{animation-play-state:paused}
+  .ob-tagmarquee__set{display:flex;gap:.5rem}
+  @keyframes ob-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  @media (prefers-reduced-motion:reduce){.ob-tagmarquee__track{animation:none}}
+  .ob-case__closer{margin:2.2rem 0 0}
+  .ob-case__sign{font-family:var(--serif);font-style:italic;font-size:1.15rem;color:var(--ink)}
+  .ob-case__signrole{display:block;font-family:var(--mono);font-style:normal;font-size:.68rem;
+    letter-spacing:.05em;color:var(--ink-2);margin-top:.3rem}
+  /* The CTA is a full-width bar flush with the case's own bottom edge — the
+     same green used for a completed step on the map below, so finishing the
+     letter reads as the first "step" of the same journey. */
+  .ob-case__begin{display:flex;align-items:center;justify-content:center;gap:.6rem;width:100%;
+    font-family:var(--sans);font-size:1rem;font-weight:700;color:#fff;background:var(--goal);
+    border:0;padding:1.1rem 1.5rem;cursor:pointer;transition:filter .15s ease}
+  .ob-case__begin:hover{filter:brightness(1.08)}
+  .ob-case__begin svg{width:1.05rem;height:1.05rem;flex:none;transition:transform .15s ease}
+  .ob-case__begin:hover svg{transform:translateX(3px)}
+  @media (max-width:640px){
+    .ob-case__spine{padding:.6rem 1.1rem;gap:.7rem}
+    .ob-case__page{padding:1.1rem 1.3rem}
+    .ob-case__triptych{grid-template-columns:1fr;gap:.9rem}
+    .ob-tagrow__label{display:none}
+  }
+
+  /* ---- Progress + skip ---- */
+  .ob-top{display:flex;align-items:flex-start;justify-content:space-between;gap:1.5rem;margin-bottom:.72rem}
+  .ob-top[hidden]{display:none}
+  .ob-dots{display:flex;align-items:flex-start;flex:1 1 auto;min-width:0}
+  .ob-dotstep{display:flex;flex-direction:column;align-items:center;gap:.35rem;flex:none;cursor:default;
+    background:none;border:0;padding:0;font:inherit}
+  .ob-dotstep.is-clickable{cursor:pointer}
+  .ob-dotstep.is-clickable:hover .ob-dot{border-color:var(--ink-2)}
+  .ob-dotstep.is-clickable:hover .ob-dotlabel{color:var(--ink)}
+  .ob-dotlabel{font-family:var(--mono);font-size:.58rem;font-weight:600;text-transform:uppercase;
+    letter-spacing:.08em;color:var(--ink-2);white-space:nowrap}
+  .ob-dot{display:flex;align-items:center;justify-content:center;width:1.6rem;height:1.6rem;flex:none;
+    border-radius:50%;border:1.5px solid var(--faint);
+    color:var(--ink-2);background:var(--panel);transition:all .2s ease}
+  .ob-dot svg{width:.85rem;height:.85rem}
+  .ob-dot.is-active{border-color:var(--accent);color:var(--accent);background:var(--panel)}
+  .ob-dot.is-done{border-color:var(--goal);color:#fff;background:var(--goal)}
+  .ob-dotline{flex:1 1 auto;height:1.5px;background:var(--faint);margin-top:.8rem}
+
+  /* ---- Stage shell ---- */
+  .ob-stage{position:relative;animation:ob-in .35s ease;border:1px solid var(--faint);border-radius:14px;
+    background:linear-gradient(to bottom,var(--panel) 0%,var(--panel) var(--ob-fade-start,100%),var(--canvas) 100%);
+    padding:2.4rem 2.6rem}
+  @keyframes ob-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+  /* A quiet way back to the letter — Step 1 only, sitting just outside the
+     card's own bottom-left corner rather than competing with its content. */
+  .ob-back-intro{position:absolute;bottom:-2.3rem;left:0;display:flex;align-items:center;
+    justify-content:center;width:1.8rem;height:1.8rem;border:0;background:none;color:var(--ink-2);
+    cursor:pointer;padding:0;opacity:.55;transition:opacity .15s ease,color .15s ease}
+  .ob-back-intro:hover{opacity:1;color:var(--ink)}
+  .ob-back-intro svg{width:1.15rem;height:1.15rem}
+  .ob-h1{font-family:var(--serif);font-size:clamp(1.7rem,4vw,2.15rem);font-weight:600;letter-spacing:-.01em;
+    color:var(--ink);margin:0 0 .5rem;line-height:1.15}
+  .ob-lead{font-family:var(--sans);font-size:.98rem;line-height:1.55;color:var(--ink-2);margin:0 0 12.65px}
+  .ob-actions{display:flex;align-items:center;gap:1rem;margin-top:2rem}
+  .ob-actions--full .ob-btn{width:100%;text-align:center}
+  /* The gap above Continue must read the same on every step — governed
+     solely by .ob-actions's own margin-top, never by whatever precedes it
+     (which each step's content wrapper has its own margin-bottom for). */
+  .ob-field:has(+ .ob-actions),
+  .ob-grid:has(+ .ob-actions),
+  .ob-tqwrap:has(+ .ob-actions),
+  .ob-topten:has(+ .ob-actions),
+  .ob-q:has(+ .ob-actions){margin-bottom:0}
+
+  /* ---- Buttons ---- */
+  .ob-btn{font-family:var(--sans);font-size:.95rem;font-weight:600;border-radius:9px;
+    padding:.8rem 1.5rem;cursor:pointer;transition:all .15s ease;border:1.5px solid transparent}
+  .ob-btn--primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .ob-btn--primary:hover:not(:disabled){filter:brightness(1.08)}
+  .ob-btn--primary:disabled{opacity:.4;cursor:default}
+  .ob-btn--ghost{background:none;color:var(--ink-2);border-color:var(--faint)}
+  .ob-btn--ghost:hover{color:var(--ink);border-color:var(--ink-2)}
+  .ob-hint{font-family:var(--sans);font-size:.82rem;color:var(--ink-2)}
+
+  /* ---- Form basics ---- */
+  .ob-field{margin-bottom:1.3rem}
+  .ob-label{display:block;font-family:var(--sans);font-size:.88rem;font-weight:600;color:var(--ink);margin-bottom:.4rem}
+  .ob-label--row{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem}
+  .ob-label__link{font-family:var(--sans);font-size:.78rem;font-weight:400;color:var(--ink-2);
+    text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+  .ob-label__link:hover{color:var(--ink)}
+  .ob-input{width:100%;box-sizing:border-box;padding:.7rem .85rem;border-radius:8px;
+    border:1.5px solid var(--faint);background:var(--panel);color:var(--ink);
+    font-family:var(--sans);font-size:.95rem}
+  .ob-input:focus{outline:none;border-color:var(--ink-2)}
+  .ob-textarea{resize:vertical;min-height:4.5rem;font-family:var(--sans)}
+  .ob-label-row{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;margin-bottom:.2rem}
+  .ob-label-row .ob-label{margin-bottom:0}
+  .ob-count{display:block;font-family:var(--mono);font-size:.68rem;line-height:1;color:var(--ink-2)}
+
+  /* ---- Autocomplete ---- */
+  .ob-ac{position:relative}
+  .ob-ac__menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;max-height:15rem;
+    overflow-y:auto;background:var(--canvas);border:1px solid var(--faint);border-radius:8px;
+    box-shadow:0 8px 24px rgba(0,0,0,.12);padding:.3rem}
+  .ob-ac__menu[hidden]{display:none}
+  .ob-ac__item{display:flex;flex-direction:column;width:100%;text-align:left;padding:.5rem .6rem;
+    border-radius:6px;border:0;background:none;cursor:pointer;font-family:var(--sans)}
+  .ob-ac__item:hover{background:var(--faint)}
+  .ob-ac__main{font-size:.9rem;color:var(--ink)}
+  .ob-ac__sub{font-size:.76rem;color:var(--ink-2)}
+
+  /* ---- Step 1: Taste — all questions on one page, each its own contained box ---- */
+  .ob-tqwrap{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+  .ob-tqcol{position:relative;min-width:0;padding:1.2rem 1.3rem .7rem;border:1.5px solid var(--faint);
+    border-radius:10px;background:var(--canvas);transition:border-color .15s ease}
+  .ob-tqcol.is-set{border-color:var(--goal)}
+  .ob-tqcol.is-current{border-color:var(--ink-2)}
+  /* Only one not-yet-answered card is open at a time — every other
+     not-yet-reached card sits behind an icon veil. Answering it reveals the
+     poster/answer permanently (never re-veiled) with its own reset control;
+     after the brief "just answered" pulse, the next card in the randomized
+     reveal order fades open. */
+  .ob-tqveil{position:absolute;inset:0;z-index:2;display:flex;align-items:center;
+    justify-content:center;border-radius:8.5px;background:var(--canvas);
+    color:var(--ink-2);opacity:0;pointer-events:none;
+    transition:opacity .35s ease .12s}
+  .ob-tqcol.is-veiled .ob-tqveil{opacity:1;pointer-events:auto}
+  .ob-tqveil__icon{width:1.6rem;height:1.6rem;opacity:.55}
+  @keyframes ob-tq-pop{0%{transform:scale(1)}45%{transform:scale(1.025)}100%{transform:scale(1)}}
+  .ob-tqcol.is-justset{animation:ob-tq-pop .3s ease}
+  @media (prefers-reduced-motion:reduce){
+    .ob-tqveil{transition:none}
+    .ob-tqcol.is-justset{animation:none}
+  }
+  /* Reserve room for TWO lines always (not just when a given label happens to
+     wrap) — otherwise a column whose question fits on one line starts its
+     search box higher than a sibling column whose question wraps to two,
+     since each column's box only pushes down as far as its OWN label needs. */
+  .ob-tqcol__q{display:block;font-family:var(--sans);font-size:.86rem;font-weight:600;color:var(--ink);
+    margin-bottom:11.1px;min-height:2.6em;line-height:1.3}
+  .ob-tqanswer{display:flex;align-items:flex-start;gap:.7rem;margin-bottom:.7rem;
+    text-align:left;animation:ob-in .25s ease}
+  .ob-tqanswer[hidden]{display:none}
+  .ob-tqposter{position:relative;width:2.3rem;flex:none;overflow:visible}
+  .ob-tqposter img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;background:var(--faint);
+    border-radius:6px;box-shadow:0 2px 8px rgba(26,23,18,.15)}
+  .ob-tqposter__clear{position:absolute;top:-.4rem;right:-.4rem;width:1.3rem;height:1.3rem;
+    border-radius:50%;border:1.5px solid var(--panel);background:var(--ink);color:#fff;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 1px 4px rgba(0,0,0,.25);transition:background .15s}
+  .ob-tqposter__clear:hover{background:var(--accent)}
+  .ob-tqmeta{flex:1 1 auto;min-width:0;padding-top:.15rem;font-family:var(--sans);
+    font-size:.76rem;line-height:1.6;color:var(--ink-2);overflow-wrap:anywhere}
+  .ob-tqmeta dt{display:inline;font-weight:600;color:var(--ink)}
+  .ob-tqmeta dd{display:inline;margin:0}
+  .ob-tqmeta .ob-tqmeta__row{display:block}
+  .ob-tqcol.has-poster .ob-ac{display:none}
+  .ob-tqcol .ob-ac{position:relative}
+  .ob-tqcol .ob-input{padding-right:2.2rem}
+  .ob-tq__clear{position:absolute;right:.5rem;top:50%;transform:translateY(-50%);width:1.3rem;height:1.3rem;
+    border:0;background:none;color:var(--ink-2);cursor:pointer;display:flex;align-items:center;
+    justify-content:center;border-radius:50%}
+  .ob-tq__clear:hover{background:var(--faint);color:var(--ink)}
+  .ob-tqcol.is-set .ob-input{border-color:var(--goal);background:rgba(28,110,98,.06)}
+
+  /* ---- Step 2: Top Ten ---- */
+  .ob-topten{display:flex;flex-direction:column;gap:.6rem}
+  .ob-tt{display:flex;align-items:center;gap:.7rem;position:relative}
+  .ob-tt__rank{flex:none;width:2.2rem;font-family:var(--serif);font-weight:600;font-size:1.15rem;color:var(--ink-2);text-align:center}
+  .ob-tt .ob-ac{flex:1 1 auto;min-width:0}
+  .ob-tt .ob-tq__clear{position:static;transform:none}
+  .ob-tt.is-set .ob-tt__rank{color:var(--accent)}
+  .ob-tt.is-set .ob-input{border-color:var(--goal);background:rgba(28,110,98,.06)}
+  /* A tiny poster chip inside the input's own right edge once a film is
+     picked — sized to the input's own height so no row ever grows. */
+  .ob-tt .ob-input{padding-right:2.7rem}
+  .ob-fav-poster{position:absolute;top:50%;right:.45rem;transform:translateY(-50%);
+    height:2.1rem;width:auto;aspect-ratio:2/3;object-fit:cover;border-radius:4px;
+    box-shadow:0 1px 4px rgba(26,23,18,.3);pointer-events:none}
+  .ob-fav-poster[hidden]{display:none}
+
+  /* ---- Step 3: Profile ---- */
+  .ob-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  .ob-grid--3{grid-template-columns:1fr 1fr 1fr}
+  .ob-avatars{display:flex;flex-wrap:wrap;gap:.35rem}
+  .ob-avopt{flex:1 1 2.6rem;min-width:2.6rem;max-width:3rem}
+  .ob-avopt input{position:absolute;opacity:0;pointer-events:none}
+  .ob-avopt__tile{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1;border-radius:8px;
+    border:1.5px solid var(--faint);color:var(--ink-2);cursor:pointer;transition:all .15s}
+  .ob-avopt__tile svg{width:62%;height:62%}
+  .ob-avopt input:checked + .ob-avopt__tile{border-color:var(--accent);color:var(--accent);background:rgba(158,27,27,.06)}
+  .ob-avopt__tile:hover{border-color:var(--ink-2)}
+
+  /* ---- Step 4: Letterboxd — same UI as /settings' Data Import card. ---- */
+  /* The fork is the whole box (no hero/lead above it) — a grid row stretches
+     both options to match the taller card's height, and each option lays out
+     icon/title/desc as its own column so headers and descriptions land on
+     the same baseline across both cards regardless of copy length. */
+  .ob-lbfork{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:stretch}
+  .ob-lbfork[hidden]{display:none}
+  .ob-lbfork__opt{display:flex;flex-direction:column;align-items:flex-start;height:100%;
+    box-sizing:border-box;text-align:left;font:inherit;cursor:pointer;border:1.5px solid var(--faint);
+    border-radius:12px;background:var(--canvas);padding:1.7rem 1.6rem;transition:all .15s ease}
+  .ob-lbfork__opt:hover{border-color:var(--ink-2);transform:translateY(-1px)}
+  .ob-lbfork__icon{display:flex;align-items:center;justify-content:center;flex:none;
+    width:2.6rem;height:2.6rem;border-radius:50%;border:1.5px solid var(--faint);
+    color:var(--ink-2);margin-bottom:1.1rem;transition:all .15s ease}
+  .ob-lbfork__icon svg{width:1.2rem;height:1.2rem}
+  .ob-lbfork__opt:hover .ob-lbfork__icon{border-color:var(--ink-2);color:var(--ink)}
+  .ob-lbfork__title{display:block;font-family:var(--sans);font-weight:700;font-size:1.02rem;
+    color:var(--ink);margin-bottom:.45rem}
+  .ob-lbfork__desc{display:block;font-family:var(--sans);font-size:.87rem;line-height:1.55;color:var(--ink-2)}
+  .ob-lb__steps{margin:0 0 1.4rem;padding-left:1.3rem;font-family:var(--sans);font-size:.92rem;
+    line-height:1.7;color:var(--ink)}
+  .ob-lb__steps a{color:inherit}
+  .ob-lb__note{font-family:var(--sans);font-size:.88rem;color:var(--ink-2);font-style:italic;margin:0}
+  /* Data Import: Letterboxd — the whole flow (incl. the file picker + submit
+     button) rendered as one numbered sequence, since it genuinely is one.
+     Every step is forced to the same height regardless of its content. */
+  .lbimport__steps{display:flex;flex-direction:column}
+  .lbstep{display:flex;gap:1rem;align-items:center;min-height:4.4rem;
+    padding:.6rem 0;border-bottom:1px solid var(--faint)}
+  .lbstep:first-child{padding-top:0}
+  .lbstep:last-child{padding-bottom:0;border-bottom:0}
+  .lbstep__n{flex:none;width:1.85rem;height:1.85rem;border-radius:50%;background:var(--canvas);
+    border:1px solid var(--faint);display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:.82rem;font-weight:700;color:var(--ink-2)}
+  .lbstep__n.is-done{background:var(--accent);border-color:var(--accent);color:#fff}
+  .lbstep__n.is-locked{opacity:.45}
+  .lbstep__body{flex:1;min-width:0}
+  .lbstep__body p{margin:0 0 .6rem;font-size:.9rem;line-height:1.55;color:var(--ink-2)}
+  .lbstep__body p:last-child{margin-bottom:0}
+  .lbstep__body a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+  .lbstep__body code{font-family:var(--mono);font-size:.82rem;background:var(--canvas);
+    border:1px solid var(--faint);border-radius:4px;padding:.05rem .35rem}
+  .lbstep__file, .lbstep__cfg, .lbstep__go{flex:0 1 auto;max-width:100%;display:inline-flex;
+    align-items:center;justify-content:center;text-align:center;cursor:pointer;
+    border:1px dashed var(--ink-2);border-radius:8px;background:var(--canvas);
+    padding:.4rem 1.1rem;font-family:var(--sans);font-weight:400;font-size:.9rem;
+    line-height:1.4;color:var(--ink);transition:background .15s ease,border-color .15s ease,opacity .15s ease}
+  .lbstep__file:hover, .lbstep__cfg:hover, .lbstep__go:hover{background:var(--faint);border-style:solid}
+  .lbstep__fileinput{position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+    overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .lbstep__file.is-ready, .lbstep__cfg.is-ready, .lbstep__go.is-ready{
+    border:0;background:var(--accent);color:#fff}
+  .lbstep__file.is-ready:hover, .lbstep__cfg.is-ready:hover, .lbstep__go.is-ready:hover{
+    background:var(--accent);opacity:.92}
+  .lbstep__file.is-done::before, .lbstep__cfg.is-done::before, .lbstep__go.is-done::before{
+    content:"\2713";margin-right:.5rem;color:#2e7d32;font-weight:700}
+  .lbstep__file.is-locked, .lbstep__cfg.is-locked, .lbstep__go.is-locked{
+    opacity:.5;cursor:not-allowed;pointer-events:none}
+  .lbimport__err{margin:.6rem 0 0;font-size:.85rem;color:#c0392b}
+  .lbimp{position:fixed;inset:0;z-index:1300;display:flex;align-items:center;justify-content:center;padding:1rem}
+  .lbimp[hidden]{display:none}
+  .lbimp__back{position:absolute;inset:0;background:rgba(23,20,13,.55)}
+  .lbimp__panel{position:relative;background:var(--panel);border-radius:12px;padding:1.25rem 1.4rem;
+    width:min(440px,100%);max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  .lbimp__panel--wide{width:min(480px,100%)}
+  .lbimp__x{position:absolute;top:.5rem;right:.5rem;width:1.7rem;height:1.7rem;border:0;
+    border-radius:50%;background:transparent;color:var(--ink-2);font-size:1.3rem;line-height:1;
+    cursor:pointer}
+  .lbimp__x:hover{background:var(--faint);color:var(--ink)}
+  .lbimp__title{margin:0 1.6rem .5rem 0;font-size:1rem;font-weight:700;color:var(--ink)}
+  .lbimp__bar{height:7px;border-radius:999px;background:var(--faint);overflow:hidden}
+  .lbimp__fill{height:100%;width:0%;background:var(--accent);border-radius:999px;transition:width .3s ease}
+  .lbimp__step{margin:.55rem 0 0;font-size:.85rem;color:var(--ink-2)}
+  .lbimp__eta{margin:.15rem 0 0;font-family:var(--mono);font-size:.7rem;color:var(--ink-2);opacity:.8}
+  .lbimp__stats{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.8rem 0 0}
+  .lbimp__stats>div{text-align:center;border:1px solid var(--faint);border-radius:8px;padding:.4rem .3rem;background:var(--canvas)}
+  .lbimp__stats dt{margin:0;display:flex;align-items:center;justify-content:center;gap:.3rem;
+    font-family:var(--mono);font-size:.6rem;letter-spacing:.06em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .lbimp__stats dd{margin:.1rem 0 0;font-size:1rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+  .lbimp__stat-info{flex:none;width:12px;height:12px;color:var(--ink-2);cursor:help;opacity:.7}
+  .lbimp__stat-info:hover{opacity:1;color:var(--ink)}
+  .lbimp__err{margin-top:.6rem;font-size:.88rem;color:#c0392b}
+  .lbrate__intro{margin:0 0 1rem;font-size:.86rem;line-height:1.55;color:var(--ink-2)}
+  .lbrate__presets{display:flex;flex-direction:column;gap:.6rem}
+  .lbrate__preset{position:relative;display:block;cursor:pointer}
+  .lbrate__preset input{position:absolute;opacity:0;width:0;height:0}
+  .lbrate__preset__tile{display:block;border:1px solid var(--faint);border-radius:10px;
+    padding:.75rem .9rem;background:var(--canvas);transition:border-color .15s ease,transform .15s ease}
+  .lbrate__preset:hover .lbrate__preset__tile{border-color:rgba(26,23,18,.32);transform:translateY(-1px)}
+  .lbrate__preset input:checked + .lbrate__preset__tile{border-color:var(--accent);
+    background:var(--panel);box-shadow:inset 0 0 0 1px var(--accent)}
+  .lbrate__preset input:focus-visible + .lbrate__preset__tile{outline:2px solid var(--accent);outline-offset:2px}
+  .lbrate__preset__name{display:block;font-weight:700;font-size:.92rem;color:var(--ink);margin-bottom:.2rem}
+  .lbrate__preset input:checked + .lbrate__preset__tile .lbrate__preset__name{color:var(--accent)}
+  .lbrate__preset__desc{display:block;font-size:.82rem;line-height:1.5;color:var(--ink-2);margin-bottom:.45rem}
+  .lbrate__preset__sample{display:grid;grid-template-columns:repeat(3,1fr);
+    margin-top:.15rem;border-top:1px solid var(--hair)}
+  .lbrate__preset__samplecell{display:flex;flex-direction:column;align-items:center;
+    gap:.15rem;padding:.4rem 0 0;border-left:1px solid var(--hair)}
+  .lbrate__preset__samplecell:first-child{border-left:0}
+  .lbrate__preset__samplestar{font-family:var(--mono);font-size:.68rem;letter-spacing:.02em;color:var(--ink-2)}
+  .lbrate__preset__samplevalue{font-family:var(--mono);font-size:.88rem;font-weight:700;
+    color:var(--ink);font-variant-numeric:tabular-nums}
+  .lbrate__preset input:checked + .lbrate__preset__tile .lbrate__preset__samplevalue{color:var(--accent)}
+  .lbrate__note{margin:1rem 0 0;font-size:.83rem;line-height:1.5;color:var(--ink-2);
+    border-top:1px solid var(--faint);padding-top:.9rem}
+  .lbrate__actions{margin-top:1.1rem}
+  .lbrate__save{display:block;width:100%;border:0;background:var(--accent);color:#fff}
+  .lbrate__save:hover{background:var(--accent);border-style:solid;opacity:.92}
+
+  /* ---- Step 5: Survey + picks ---- */
+  .ob-q{margin-bottom:1.4rem}
+  .ob-q__lbl{display:block;font-family:var(--sans);font-size:.9rem;font-weight:600;color:var(--ink);margin-bottom:.55rem}
+  .ob-chips{display:flex;flex-wrap:wrap;gap:.5rem}
+  .ob-chip{font-family:var(--sans);font-size:.85rem;padding:.5rem .95rem;border-radius:20px;
+    border:1.5px solid var(--faint);background:none;color:var(--ink-2);cursor:pointer;transition:all .15s}
+  .ob-chip.is-on{border-color:var(--accent);color:#fff;background:var(--accent)}
+  .ob-range{width:100%;accent-color:var(--accent)}
+  .ob-range__val{display:block;text-align:center;font-family:var(--mono);font-size:.82rem;color:var(--ink);margin-top:.3rem}
+
+  .ob-ai{display:flex;flex-direction:column;align-items:center;gap:1rem;padding:3rem 0}
+  .ob-ai[hidden]{display:none}
+  .ob-ai__ring{width:3rem;height:3rem;border-radius:50%;border:3px solid var(--faint);
+    border-top-color:var(--accent);animation:ob-spin 1s linear infinite}
+  @keyframes ob-spin{to{transform:rotate(360deg)}}
+  .ob-ai__status{font-family:var(--sans);font-size:.9rem;color:var(--ink-2)}
+
+  .ob-picks{display:flex;flex-direction:column;gap:.9rem;margin-bottom:1.6rem}
+  .ob-pick{display:flex;gap:.9rem;align-items:flex-start;padding:1.1rem 1.2rem;border-radius:12px;
+    border:1.5px solid var(--faint);background:var(--panel);cursor:pointer;transition:border-color .15s}
+  .ob-pick.is-accepted{border-color:var(--goal)}
+  .ob-pick input{margin-top:.3rem;flex:none;width:1.1rem;height:1.1rem;accent-color:var(--goal)}
+  .ob-pick__body{min-width:0}
+  .ob-pick__lens{font-family:var(--mono);font-size:.62rem;font-weight:600;text-transform:uppercase;
+    letter-spacing:.12em;color:var(--ink-2);margin:0 0 .25rem}
+  .ob-pick__name{font-family:var(--serif);font-size:1.2rem;font-weight:600;color:var(--ink);margin:0 0 .35rem}
+  .ob-pick__reason{font-family:var(--sans);font-size:.88rem;line-height:1.5;color:#413c34;margin:0}
+  .ob-pick__reason b{color:var(--ink)}
+
+  .ob-signup{display:flex;flex-direction:column;gap:.7rem;margin-top:1.6rem}
+  .ob-sgn{display:flex;align-items:center;justify-content:center;gap:.6em;width:100%;box-sizing:border-box;
+    padding:.85rem 1.2rem;border-radius:9px;font-family:var(--sans);font-weight:600;font-size:.92rem;
+    text-decoration:none;cursor:pointer;border:1.5px solid var(--faint);background:#fff;color:var(--ink)}
+  .ob-sgn svg{width:1.15rem;height:1.15rem;flex:none}
+  .ob-sgn:hover{border-color:var(--ink-2)}
+  .ob-legal{font-family:var(--sans);font-size:.76rem;color:var(--ink-2);text-align:center;margin:.4rem 0 0}
+  .ob-legal a{color:inherit}
+  .ob-emlsi__panel{display:flex;flex-direction:column;gap:.5rem;margin-top:.2rem}
+  .ob-emlsi__panel[hidden]{display:none}
+  .ob-emlsi__row{display:flex;gap:.5rem}
+  .ob-emlsi__row .ob-input{flex:1 1 auto}
+  .ob-emlsi__msg{font-family:var(--sans);font-size:.84rem;margin:0}
+  .ob-emlsi__msg.is-ok{color:var(--goal)}
+  .ob-emlsi__msg.is-err{color:var(--accent)}
+
+  /* ---- Final screen ---- */
+  .ob-final{text-align:center;padding:2rem 0}
+  .ob-final__check{width:3.4rem;height:3.4rem;border-radius:50%;background:var(--goal);color:#fff;
+    display:flex;align-items:center;justify-content:center;margin:0 auto 1.3rem}
+  .ob-final__check svg{width:1.7rem;height:1.7rem}
+
+  @media (max-width:640px){
+    .ob-stage{padding:1.3rem 1.1rem;border-radius:12px}
+    .ob-dotlabel{display:none}
+    .ob-top{gap:.8rem}
+    .ob-h1{font-size:1.5rem}
+    .ob-actions{flex-direction:column;align-items:stretch}
+    .ob-btn{width:100%;text-align:center}
+    .ob-input,.ob-emlsi__input{font-size:16px}
+    .ob-grid{grid-template-columns:1fr}
+    .ob-lbfork{grid-template-columns:1fr}
+    .ob-tqwrap{grid-template-columns:1fr;gap:.9rem}
+    .ob-tqcol__q{min-height:0}
+    .lbstep{gap:.7rem}
+    .lbimp__panel{padding:1.2rem}
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ob" data-ob data-authed="{% if user.is_authenticated %}1{% else %}0{% endif %}">
+
+  {% comment %}The opening chapter — a personal letter shown once, before the
+  five-step map even appears. Not one of the five steps, so it carries no dot
+  of its own and never touches state.stage/maxStage; state.began (set once,
+  on "Begin") is the only thing gating it.{% endcomment %}
+  <section class="ob-preamble" data-ob-preamble>
+    <div class="ob-case">
+      <div class="ob-case__spine">
+        <span class="ob-case__mark">CB</span>
+        <span class="ob-case__vertical">CineBrats</span>
+        <span class="ob-case__est">Est.&nbsp;2026</span>
+      </div>
+      <div class="ob-case__page">
+        <p class="ob-case__epigraph">CineBrats is a passion project built by a solo developer. It's made for people who are serious about cinema. It's free, has no ads, and is obsessively maintained. I'd love for you to check it out!</p>
+        <h1 class="ob-case__h1">I created CineBrats to solve 3 problems:</h1>
+        <div class="ob-case__body">
+          <div class="ob-case__triptych">
+            <div class="ob-case__col">
+              <p><span class="ob-case__pn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></span> I love film, way out of proportion — and I love being organized about tracking what I've seen and what I want to see.</p>
+            </div>
+            <div class="ob-case__col">
+              <p><span class="ob-case__pn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span> I'm ambitious about seeing the essential canon of film history — but I find that hard to do without a framework.</p>
+            </div>
+            <div class="ob-case__col">
+              <p><span class="ob-case__pn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span> I'm very visually oriented — a little obsessed with minimal, elegant design (with zero ads).</p>
+            </div>
+          </div>
+          <p>I like to think of CineBrats as a mix between <a href="https://letterboxd.com" target="_blank" rel="noopener">Letterboxd</a> and the <a href="https://www.criterion.com" target="_blank" rel="noopener">Criterion Collection</a>, built by someone who cares way too much about design.</p>
+          <p>I'd love for you to check it out! Onboarding is fun, fast, and helps you articulate your film taste. If you have feedback, let me know.</p>
+        </div>
+        <div class="ob-case__closer">
+          <p class="ob-case__sign">Jonathan<br><span class="ob-case__signrole">Founder, CineBrats</span></p>
+        </div>
+      </div>
+      <button type="button" class="ob-case__begin" data-ob-begin>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        Start Onboarding!
+      </button>
+    </div>
+
+    <div class="ob-tagrow">
+      <span class="ob-tagrow__label">CineBrats<br>Gives You:</span>
+      <div class="ob-tagmarquee" data-ob-tagmarquee>
+      <div class="ob-tagmarquee__track" data-ob-tagmarquee-track>
+        <div class="ob-tagmarquee__set" data-ob-tagmarquee-set>
+          <span class="ob-case__tag" data-tip="A single score, out of everyone's max, based on the essential films you've seen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2.6 14.9 8.5 21.4 9.4 16.7 14 17.8 20.4 12 17.4 6.2 20.4 7.3 14 2.6 9.4 9.1 8.5 12 2.6"/></svg>Cinephilia Score</span>
+          <span class="ob-case__tag" data-tip="Stats about your own viewing habits — decades, and more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="20" x2="5" y2="12"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="19" y1="20" x2="19" y2="15"/></svg>Watch Metrics</span>
+          <span class="ob-case__tag" data-tip="A shareable page showing your score, taste, and film history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Public Profile Page</span>
+          <span class="ob-case__tag" data-tip="Earn a badge for completing a Collection, ready to download and share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5.5"/><path d="M8.5 13 7 21l5-2.5 5 2.5-1.5-8"/></svg>Shareable Badges</span>
+          <span class="ob-case__tag" data-tip="Answer a set of questions that capture your specific taste in film"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>Film Taste</span>
+          <span class="ob-case__tag" data-tip="A running record of every film you've rated"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Watch History</span>
+          <span class="ob-case__tag" data-tip="Build and share your own custom lists of films"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21 12 16l-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Personalized Tracks</span>
+          <span class="ob-case__tag" data-tip="Collections matched to your taste, powered by AI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg>Recommendations</span>
+          <span class="ob-case__tag" data-tip="Browse the canon of essential film, organized by movement, auteur, and list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Film History Map</span>
+          <span class="ob-case__tag" data-tip="Bring over your ratings, watch history, and lists in one go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Letterboxd Import</span>
+          <span class="ob-case__tag" data-tip="Quickly rate a big batch of films you've already seen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>Batch Logger</span>
+          <span class="ob-case__tag ob-case__tag--soon" data-tip="Coming Soon: Public lists you can share with friends and the community"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>Shareable Lists</span>
+          <span class="ob-case__tag ob-case__tag--soon" data-tip="Coming Soon: Discuss films and Collections with other members"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Commenting</span>
+          <span class="ob-case__tag ob-case__tag--soon" data-tip="Coming Soon: Keep up with what other film lovers are watching and rating"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>Following Other Users</span>
+          <span class="ob-case__tag ob-case__tag--soon" data-tip="Coming Soon: Propose changes to the canon and vote alongside other members"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h13l-3 4 3 4H5"/></svg>Campaigns</span>
+          <span class="ob-case__tag ob-case__tag--soon" data-tip="Coming Soon: A space to talk film with the CineBrats community"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 3z"/></svg>Message Board</span>
+        </div>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="ob-top" data-ob-top>
+    <div class="ob-dots" data-ob-dots>
+      <button type="button" class="ob-dotstep" data-ob-dotstep="1"><span class="ob-dot" data-ob-dot="1" aria-label="Step 1: Taste">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+      </span><span class="ob-dotlabel">Taste</span></button>
+      <span class="ob-dotline"></span>
+      <button type="button" class="ob-dotstep" data-ob-dotstep="2"><span class="ob-dot" data-ob-dot="2" aria-label="Step 2: Favorites">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21 12 16l-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      </span><span class="ob-dotlabel">Favorites</span></button>
+      <span class="ob-dotline"></span>
+      <button type="button" class="ob-dotstep" data-ob-dotstep="3"><span class="ob-dot" data-ob-dot="3" aria-label="Step 3: Profile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </span><span class="ob-dotlabel">Profile</span></button>
+      <span class="ob-dotline"></span>
+      <button type="button" class="ob-dotstep" data-ob-dotstep="4"><span class="ob-dot" data-ob-dot="4" aria-label="Step 4: Letterboxd">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </span><span class="ob-dotlabel">Letterboxd</span></button>
+      <span class="ob-dotline"></span>
+      <button type="button" class="ob-dotstep" data-ob-dotstep="5"><span class="ob-dot" data-ob-dot="5" aria-label="Step 5: Goals">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6" fill="currentColor" stroke="none"/></svg>
+      </span><span class="ob-dotlabel">Goals</span></button>
+    </div>
+  </div>
+
+  {# ============================== STEP 1 — TASTE ============================== #}
+  <section class="ob-stage" data-ob-stage="1">
+    <button type="button" class="ob-back-intro" data-ob-back-intro data-tip="Back to Intro" aria-label="Back to Intro">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+    </button>
+    <h1 class="ob-h1">Describe Your Cinematic Taste.</h1>
+    <p class="ob-lead">Answers to the questions below both build your CineBrats public profile and inform our recommendation engine.</p>
+
+    <div class="ob-tqwrap">
+      {% for group in taste_groups %}{% for r in group %}
+      <div class="ob-tqcol{% if r.poster_url %} has-poster{% endif %}" data-ob-tq data-ob-tq-type="{{ r.type }}" data-ob-tq-id="{{ r.id }}" data-ob-tq-index="{{ r.index }}">
+        <div class="ob-tqveil" data-ob-tq-veil data-tip="{{ r.question }}" aria-hidden="true">
+          <svg class="ob-tqveil__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{{ r.icon_svg }}</svg>
+        </div>
+        <label class="ob-tqcol__q">{{ r.question }}:</label>
+        <div class="ob-tqanswer" data-ob-tq-answer{% if not r.poster_url %} hidden{% endif %}>
+          <div class="ob-tqposter">
+            <img data-ob-tq-poster-img alt="" {% if r.poster_url %}src="{{ r.poster_url }}"{% endif %}>
+            <button type="button" class="ob-tqposter__clear" data-ob-tq-poster-clear aria-label="Clear answer">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
+          <div class="ob-tqmeta" data-ob-tq-meta></div>
+        </div>
+        <div class="ob-ac" data-ob-tq-ac>
+          <input class="ob-input" type="text" autocomplete="off"
+                 placeholder="{% if r.type == 'director' %}Search a director…{% else %}Search a film…{% endif %}"
+                 value="{{ r.label }}" data-ob-tq-input>
+          <input type="hidden" value="{{ r.tmdb_id }}" data-ob-tq-value>
+          <button type="button" class="ob-tq__clear" data-ob-tq-clear aria-label="Clear answer">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+          <div class="ob-ac__menu" data-ob-tq-menu hidden></div>
+        </div>
+      </div>
+      {% endfor %}{% endfor %}
+    </div>
+
+    <div class="ob-actions ob-actions--full">
+      <button type="button" class="ob-btn ob-btn--primary" data-ob-tq-continue disabled>Continue</button>
+    </div>
+  </section>
+
+  {# ============================== STEP 2 — TOP TEN ============================= #}
+  <section class="ob-stage" data-ob-stage="2" hidden>
+    <h1 class="ob-h1">Build Your All-Time Top Ten</h1>
+    <p class="ob-lead">The ten films that define your taste. Stack-ranked. No ties.</p>
+
+    <div class="ob-topten" data-ob-topten>
+      {% for slot in top_ten_slots %}
+      <div class="ob-tt" data-ob-fav data-ob-fav-rank="{{ slot.rank }}">
+        <span class="ob-tt__rank">{{ slot.rank|stringformat:"02d" }}</span>
+        <div class="ob-ac">
+          <input class="ob-input" type="text" autocomplete="off" placeholder="Search a film…"
+                 value="{{ slot.label }}" data-ob-fav-input>
+          <input type="hidden" value="{{ slot.tmdb_id }}" data-ob-fav-value>
+          <img class="ob-fav-poster" data-ob-fav-poster alt=""
+               src="{{ slot.poster_url }}" {% if not slot.poster_url %}hidden{% endif %}>
+          <div class="ob-ac__menu" data-ob-fav-menu hidden></div>
+        </div>
+        <button type="button" class="ob-tq__clear" data-ob-fav-clear aria-label="Clear rank {{ slot.rank }}">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="ob-actions ob-actions--full">
+      <button type="button" class="ob-btn ob-btn--primary" data-ob-next="3" disabled>Continue</button>
+    </div>
+  </section>
+
+  {# ============================== STEP 3 — PROFILE ============================= #}
+  <section class="ob-stage" data-ob-stage="3" hidden>
+    <h1 class="ob-h1">Introduce Yourself</h1>
+    <p class="ob-lead">Everything except your first name and avatar is optional.</p>
+
+    <div class="ob-grid">
+      <div class="ob-field">
+        <label class="ob-label" for="ob-name">First name</label>
+        <input class="ob-input" id="ob-name" type="text" maxlength="150"
+               value="{{ profile_prefill.first_name }}" placeholder="Jordan" data-ob-name>
+      </div>
+      <div class="ob-field">
+        <label class="ob-label" for="ob-lastname">Last name</label>
+        <input class="ob-input" id="ob-lastname" type="text" maxlength="150"
+               value="{{ profile_prefill.last_name }}" placeholder="Rivera" data-ob-lastname>
+      </div>
+    </div>
+    <div class="ob-field">
+      <label class="ob-label">Pick an avatar</label>
+      <div class="ob-avatars" data-ob-avatars>
+        {% for a in avatar_options %}
+        <label class="ob-avopt">
+          <input type="radio" name="ob_avatar" value="{{ a.slug }}" aria-label="{{ a.label }}"
+                 {% if a.slug == profile_prefill.avatar %}checked{% endif %}>
+          <span class="ob-avopt__tile">{% avatar_svg a.slug "ob-avopt__icon" %}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="ob-grid ob-grid--3">
+      <div class="ob-field">
+        <label class="ob-label" for="ob-birthyear">Birth year</label>
+        <input class="ob-input" id="ob-birthyear" type="number" inputmode="numeric"
+               min="{{ birth_year_min }}" max="{{ birth_year_max }}"
+               value="{{ profile_prefill.birth_year }}" placeholder="e.g. 1983" data-ob-birthyear>
+      </div>
+      <div class="ob-field">
+        <label class="ob-label" for="ob-country">Country</label>
+        <select class="ob-input" id="ob-country" data-ob-country>
+          <option value="">—</option>
+          {% for code, name in countries %}
+          <option value="{{ code }}" {% if code == profile_prefill.country %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="ob-field">
+        <label class="ob-label" for="ob-region">State / Province / Region</label>
+        <input class="ob-input" id="ob-region" type="text" maxlength="100"
+               value="{{ profile_prefill.region }}" placeholder="e.g. Texas" data-ob-region>
+      </div>
+    </div>
+    <div class="ob-grid ob-grid--3">
+      <div class="ob-field">
+        <label class="ob-label ob-label--row" for="ob-twitter">Twitter / X
+          <a class="ob-label__link" href="https://x.com" target="_blank" rel="noopener">Open X &#8599;</a>
+        </label>
+        <input class="ob-input" id="ob-twitter" type="text"
+               value="{{ profile_prefill.twitter }}" placeholder="Handle or profile URL" data-ob-twitter>
+      </div>
+      <div class="ob-field">
+        <label class="ob-label ob-label--row" for="ob-letterboxd">Letterboxd
+          <a class="ob-label__link" href="https://letterboxd.com" target="_blank" rel="noopener">Open Letterboxd &#8599;</a>
+        </label>
+        <input class="ob-input" id="ob-letterboxd" type="text"
+               value="{{ profile_prefill.letterboxd }}" placeholder="username or profile URL" data-ob-letterboxd>
+      </div>
+      <div class="ob-field">
+        <label class="ob-label" for="ob-website">Personal website</label>
+        <input class="ob-input" id="ob-website" type="text"
+               value="{{ profile_prefill.website }}" placeholder="https://my-site.com" data-ob-website>
+      </div>
+    </div>
+    <div class="ob-field">
+      <div class="ob-label-row">
+        <label class="ob-label" for="ob-bio">A short bio</label>
+        <span class="ob-count" data-ob-bio-count>0 / {{ bio_max }}</span>
+      </div>
+      <textarea class="ob-input ob-textarea" id="ob-bio" rows="3" maxlength="{{ bio_max }}"
+                placeholder="Creator of things. Passionate about film." data-ob-bio>{{ profile_prefill.bio }}</textarea>
+    </div>
+
+    <div class="ob-actions ob-actions--full">
+      <button type="button" class="ob-btn ob-btn--primary" data-ob-next="4">Continue</button>
+    </div>
+  </section>
+
+  {# ============================== STEP 4 — LETTERBOXD ========================== #}
+  <section class="ob-stage" data-ob-stage="4" hidden>
+    {% comment %}The fork: shown first, every time this step is (re)entered
+    without a prior choice remembered in state.lbChoice — just a short hero,
+    no lead paragraph, so the two options are basically the whole box.{% endcomment %}
+    <h1 class="ob-h1" data-ob-lb-fork-hero>Import or Skip?</h1>
+    <div class="ob-lbfork" data-ob-lb-fork>
+      <button type="button" class="ob-lbfork__opt" data-ob-lb-choose="import">
+        <span class="ob-lbfork__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </span>
+        <span class="ob-lbfork__title">Import my Letterboxd data</span>
+        <span class="ob-lbfork__desc">Bring over your ratings, watch history, and lists.</span>
+      </button>
+      <button type="button" class="ob-lbfork__opt" data-ob-lb-choose="skip">
+        <span class="ob-lbfork__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        </span>
+        <span class="ob-lbfork__title">I'll do it myself</span>
+        <span class="ob-lbfork__desc">Skip for now. Later I'll log films manually in CineBrats.</span>
+      </button>
+    </div>
+
+    <div data-ob-lb-import hidden>
+      <h1 class="ob-h1">Import Your Letterboxd Data</h1>
+      <p class="ob-lead">Importing is dead simple. Your films, ratings, and lists are included.</p>
+
+      {# Shown while anonymous: the real upload happens right after account creation. #}
+      <div data-ob-lb-guest>
+        <ol class="ob-lb__steps">
+          <li>Sign in to Letterboxd and open your <a href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener">export page</a>.</li>
+          <li>Click <b>Export data</b> — Letterboxd emails you a <code>.zip</code> file.</li>
+        </ol>
+        <p class="ob-lb__note">Once you create your account at the end of this wizard, you'll upload your export right here to finish this step.</p>
+      </div>
+
+      {% comment %}Shown once authenticated (immediately if you're already signed in, or
+      the moment sign-up completes): the real upload — the exact same five-step flow
+      + modals /settings' Data Import card uses.{% endcomment %}
+      <div data-ob-lb-real hidden>
+        <form id="ob-lbimport-form" class="lbimport__steps">
+          <div class="lbstep">
+            <span class="lbstep__n">1</span>
+            <div class="lbstep__body">
+              <p>Sign in to Letterboxd and open your
+                <a href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener">export page</a>.</p>
+            </div>
+          </div>
+          <div class="lbstep">
+            <span class="lbstep__n">2</span>
+            <div class="lbstep__body">
+              <p>Click <strong>Export data</strong> &mdash; Letterboxd puts together a <code>.zip</code> file for you to download.</p>
+            </div>
+          </div>
+          <div class="lbstep">
+            <span class="lbstep__n">3</span>
+            <button type="button" class="lbstep__cfg" id="ob-lbimport-configure-ratings">Configure Rating Mapping</button>
+          </div>
+          <div class="lbstep">
+            <span class="lbstep__n">4</span>
+            <label class="lbstep__file">
+              <input type="file" name="file" accept=".zip" id="ob-lbimport-file" class="lbstep__fileinput" required>
+              <span data-ob-lbimport-filelabel>Upload Letterboxd .zip File</span>
+            </label>
+          </div>
+          <div class="lbstep">
+            <span class="lbstep__n">5</span>
+            <button type="button" class="lbstep__go" id="ob-lbimport-submit">Start Importing Letterboxd Data!</button>
+          </div>
+        </form>
+        <p class="lbimport__err" id="ob-lbimport-err" hidden></p>
+      </div>
+
+      <div class="ob-actions ob-actions--full">
+        <button type="button" class="ob-btn ob-btn--primary" data-ob-next="5">Continue</button>
+      </div>
+    </div>
+  </section>
+
+  {# ============================== STEP 5 — CANON GOALS ========================= #}
+  <section class="ob-stage" data-ob-stage="5" hidden>
+    <h1 class="ob-h1">Your Recommended Collections</h1>
+    <p class="ob-lead">Answer three quick questions and we'll match your taste to the CineBrats canon.</p>
+
+    <div data-ob-g5-survey>
+      <div class="ob-q">
+        <label class="ob-q__lbl">Do you like non-English films?</label>
+        <div class="ob-chips" data-ob-q="foreign">
+          {% for c in foreign_choices %}<button type="button" class="ob-chip" data-val="{{ c }}">{{ c }}</button>{% endfor %}
+        </div>
+      </div>
+      <div class="ob-q">
+        <label class="ob-q__lbl">What's the oldest decade you're up for?</label>
+        <input type="range" class="ob-range" min="0" max="{{ decade_max_idx }}" step="1"
+               value="{{ decade_default_idx }}" data-ob-decade aria-label="Oldest decade you're up for">
+        <span class="ob-range__val" data-ob-decade-label>{{ decade_default_label }}</span>
+      </div>
+      <div class="ob-q">
+        <label class="ob-q__lbl">Which Collection types interest you?</label>
+        <div class="ob-chips" data-ob-q="focus" data-multi>
+          {% for c in collection_types %}<button type="button" class="ob-chip" data-val="{{ c }}">{{ c }}</button>{% endfor %}
+        </div>
+      </div>
+      <div class="ob-actions ob-actions--full">
+        <button type="button" class="ob-btn ob-btn--primary" data-ob-pair disabled>Get My Recommendations</button>
+      </div>
+    </div>
+
+    <div class="ob-ai" data-ob-g5-loading hidden>
+      <div class="ob-ai__ring" aria-hidden="true"></div>
+      <p class="ob-ai__status">Reading your taste…</p>
+    </div>
+
+    <div data-ob-g5-error hidden>
+      <p class="ob-lead" data-ob-g5-errmsg>We couldn't reach the recommender just now. Try again in a moment.</p>
+      <button type="button" class="ob-btn ob-btn--ghost" data-ob-pair-retry>Try again</button>
+    </div>
+
+    <div data-ob-g5-results hidden>
+      <p class="ob-lead">Uncheck anything that doesn't feel right — the rest become your first Goals.</p>
+      <div class="ob-picks" data-ob-picks></div>
+
+      <div data-ob-finish-anon>
+        <p class="ob-h1" style="font-size:1.3rem">Create Your Free Account to Save All of This</p>
+        <div class="ob-signup">
+          <a class="ob-sgn" href="{% provider_login_url 'google' next='/onboarding/' %}" data-ob-signup-link>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+            Continue with Google
+          </a>
+          <a class="ob-sgn" href="{% provider_login_url 'apple' next='/onboarding/' %}" data-ob-signup-link>
+            <svg viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
+            Continue with Apple
+          </a>
+          <button type="button" class="ob-sgn" data-ob-email-open>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+            Continue with email
+          </button>
+          <div class="ob-emlsi__panel" data-ob-email-panel hidden>
+            <p class="ob-hint">We'll send a one-time sign-in link — no password needed. It expires in an hour.</p>
+            <div class="ob-emlsi__row">
+              <input class="ob-input" type="email" placeholder="you@example.com" data-ob-email-input>
+              <button type="button" class="ob-btn ob-btn--primary" data-ob-email-send>Send link</button>
+            </div>
+            <p class="ob-emlsi__msg" data-ob-email-msg hidden></p>
+          </div>
+        </div>
+        <p class="ob-legal">By continuing, you agree to our <a href="/guide/" target="_blank" rel="noopener">Terms &amp; Privacy</a>.</p>
+      </div>
+
+      <div data-ob-finish-authed hidden class="ob-actions ob-actions--full">
+        <button type="button" class="ob-btn ob-btn--primary" data-ob-save-authed>Save my goals</button>
+      </div>
+    </div>
+  </section>
+
+  {# ============================== FINAL ======================================== #}
+  <section class="ob-stage" data-ob-final hidden>
+    <div class="ob-final" data-ob-final-body>
+      <div class="ob-final__check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+      <h1 class="ob-h1">You're All Set</h1>
+      <p class="ob-lead" style="margin-left:auto;margin-right:auto">Welcome to CineBrats. Your taste, Top Ten, profile and goals are saved.</p>
+      <div class="ob-actions" style="justify-content:center">
+        <a class="ob-btn ob-btn--primary" href="/canon/">Go to my Canon</a>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="lbimp" id="ob-lbimport-modal" hidden>
+  <div class="lbimp__back"></div>
+  <div class="lbimp__panel" role="dialog" aria-modal="true" aria-label="Letterboxd import">
+    <button type="button" class="lbimp__x" data-ob-lbimp-close aria-label="Close">&times;</button>
+    <h3 class="lbimp__title" data-ob-lbimp-title>Importing your Letterboxd data&hellip;</h3>
+    <div class="lbimp__bar"><div class="lbimp__fill" data-ob-lbimp-fill></div></div>
+    <p class="lbimp__step" data-ob-lbimp-step>Reading your export&hellip;</p>
+    <p class="lbimp__eta" data-ob-lbimp-eta></p>
+    <dl class="lbimp__stats">
+      <div><dt>Imported<svg class="lbimp__stat-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" data-tip="Films newly logged on CineBrats from this import, using your chosen rating mapping."><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="5.3" r=".9" fill="currentColor" stroke="none"/><path d="M8 7.5v4" stroke-linecap="round"/></svg></dt><dd data-ob-lbimp-imported>0</dd></div>
+      <div><dt>Already logged<svg class="lbimp__stat-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" data-tip="Films already logged on CineBrats before this import — left untouched, never overwritten."><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="5.3" r=".9" fill="currentColor" stroke="none"/><path d="M8 7.5v4" stroke-linecap="round"/></svg></dt><dd data-ob-lbimp-skipped>0</dd></div>
+      <div><dt>No rating<svg class="lbimp__stat-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" data-tip="Of the imported films, how many you'd watched but never rated on Letterboxd — logged with no rating." data-tip-below><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="5.3" r=".9" fill="currentColor" stroke="none"/><path d="M8 7.5v4" stroke-linecap="round"/></svg></dt><dd data-ob-lbimp-norating>0</dd></div>
+      <div><dt>Not found<svg class="lbimp__stat-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" data-tip="Films CineBrats couldn't match to a title in its catalog, so they weren't imported." data-tip-below><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="5.3" r=".9" fill="currentColor" stroke="none"/><path d="M8 7.5v4" stroke-linecap="round"/></svg></dt><dd data-ob-lbimp-unresolved>0</dd></div>
+      <div><dt>Tracks<svg class="lbimp__stat-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" data-tip="Lists you created on Letterboxd, imported as matching Tracks on your CineBrats profile." data-tip-below><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="5.3" r=".9" fill="currentColor" stroke="none"/><path d="M8 7.5v4" stroke-linecap="round"/></svg></dt><dd data-ob-lbimp-lists>0</dd></div>
+    </dl>
+    <p class="lbimp__err" data-ob-lbimp-err hidden></p>
+  </div>
+</div>
+
+<div class="lbimp" id="ob-lbrating-modal" hidden>
+  <div class="lbimp__back" data-ob-lbrate-close></div>
+  <div class="lbimp__panel lbimp__panel--wide" role="dialog" aria-modal="true" aria-label="Rating mapping">
+    <button type="button" class="lbimp__x" data-ob-lbrate-close aria-label="Close">&times;</button>
+    <h3 class="lbimp__title">Map Letterboxd Ratings to CineBrats</h3>
+    <p class="lbrate__intro">CineBrats and Letterboxd use different rating scales. Pick whichever
+      sounds most like how you rate on Letterboxd.</p>
+    <div class="lbrate__presets">
+      <label class="lbrate__preset">
+        <input type="radio" name="ob-lbrate-preset" value="even" data-ob-lbrate-preset checked>
+        <span class="lbrate__preset__tile">
+          <span class="lbrate__preset__name">Even</span>
+          <span class="lbrate__preset__desc">Every half-star bump counts the same.</span>
+          <span class="lbrate__preset__sample">
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">1&#9733;</span><span class="lbrate__preset__samplevalue">0.20</span></span>
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">3&#9733;</span><span class="lbrate__preset__samplevalue">0.60</span></span>
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">5&#9733;</span><span class="lbrate__preset__samplevalue">1.00</span></span>
+          </span>
+        </span>
+      </label>
+      <label class="lbrate__preset">
+        <input type="radio" name="ob-lbrate-preset" value="generous" data-ob-lbrate-preset>
+        <span class="lbrate__preset__tile">
+          <span class="lbrate__preset__name">Generous</span>
+          <span class="lbrate__preset__desc">For loose raters &mdash; stretches out your favorites.</span>
+          <span class="lbrate__preset__sample">
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">1&#9733;</span><span class="lbrate__preset__samplevalue">0.09</span></span>
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">3&#9733;</span><span class="lbrate__preset__samplevalue">0.46</span></span>
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">5&#9733;</span><span class="lbrate__preset__samplevalue">1.00</span></span>
+          </span>
+        </span>
+      </label>
+      <label class="lbrate__preset">
+        <input type="radio" name="ob-lbrate-preset" value="strict" data-ob-lbrate-preset>
+        <span class="lbrate__preset__tile">
+          <span class="lbrate__preset__name">Strict</span>
+          <span class="lbrate__preset__desc">For harsh raters &mdash; stretches out your low ratings.</span>
+          <span class="lbrate__preset__sample">
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">1&#9733;</span><span class="lbrate__preset__samplevalue">0.28</span></span>
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">3&#9733;</span><span class="lbrate__preset__samplevalue">0.75</span></span>
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">5&#9733;</span><span class="lbrate__preset__samplevalue">1.00</span></span>
+          </span>
+        </span>
+      </label>
+    </div>
+    <p class="lbrate__note">A logged film never rated on Letterboxd will be imported into
+      CineBrats without a rating. We&rsquo;ll provide you with a .csv of all such films at the end of
+      the import process so you can rate them in CineBrats (if you want to).</p>
+    <div class="lbrate__actions">
+      <button type="button" class="lbstep__go lbrate__save" data-ob-lbrate-save>Save mapping</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ decade_labels|json_script:"ob-decades" }}
+<script>
+(function(){
+  var root = document.querySelector('[data-ob]');
+  if (!root) return;
+  var AUTHED = root.getAttribute('data-authed') === '1';
+  var LSKEY = 'cb_onboard_v1';
+
+  // ================= Feature marquee (below the letter) =================
+  // Duplicate the one authored set so the CSS animation can loop seamlessly
+  // (translateX(-50%) lands exactly on the start of the clone). The clone is
+  // hidden from assistive tech since it's a visual repeat, not new content.
+  (function(){
+    var track = document.querySelector('[data-ob-tagmarquee-track]');
+    var original = document.querySelector('[data-ob-tagmarquee-set]');
+    if (!track || !original) return;
+    var clone = original.cloneNode(true);
+    clone.removeAttribute('data-ob-tagmarquee-set');
+    clone.setAttribute('aria-hidden', 'true');
+    track.appendChild(clone);
+  })();
+
+  function esc(s){ var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+  function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
+  function getJSON(url){ return fetch(url, {headers:{'X-Requested-With':'XMLHttpRequest'}}).then(function(r){ return r.json(); }); }
+  function postJSON(url, body){
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
+      body: JSON.stringify(body || {})
+    }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return {status:r.status, body:j}; }); });
+  }
+  function debounce(fn, ms){ var t; return function(){ var a=arguments,c=this; clearTimeout(t); t=setTimeout(function(){ fn.apply(c,a); }, ms); }; }
+
+  function loadState(){
+    try { return JSON.parse(localStorage.getItem(LSKEY)) || {}; } catch (e) { return {}; }
+  }
+  function saveState(){ try { localStorage.setItem(LSKEY, JSON.stringify(state)); } catch (e) {} }
+  var state = loadState();
+  state.taste = state.taste || {};
+  state.topten = state.topten || [];
+  state.profile = state.profile || {};
+  state.survey = state.survey || {};
+  state.accepted = state.accepted || [];
+  state.lbDone = !!state.lbDone;
+  state.lbChoice = state.lbChoice || '';
+  state.flushed = !!state.flushed;
+  state.maxStage = state.maxStage || state.stage || 1;
+  // Anyone already mid-wizard from before this preamble existed has, by
+  // definition, already "begun" — never show it retroactively.
+  state.began = !!(state.began || state.stage);
+  saveState();
+
+  function flush(partial){
+    if (!AUTHED) return Promise.resolve();
+    return postJSON('/guest/import/', Object.assign({films:{}, goals:[], paired:false, answers:{}}, partial));
+  }
+
+  // ---- Generic autocomplete (mirrors settings.html's attachAC exactly — the
+  // caller owns clearing-on-type + re-syncing; this only drives the dropdown). ----
+  function attachAC(input, menu, fetchResults, render, onPick){
+    if (!input || !menu) return;
+    var items = [];
+    function close(){ menu.hidden = true; menu.innerHTML = ''; }
+    function open(list){
+      items = list || [];
+      if (!items.length) { close(); return; }
+      menu.innerHTML = items.map(function(it, i){
+        return '<button type="button" class="ob-ac__item" data-i="' + i + '">' + render(it) + '</button>';
+      }).join('');
+      menu.hidden = false;
+    }
+    var run = debounce(function(){
+      var q = input.value.trim();
+      if (q.length < 2) { close(); return; }
+      fetchResults(q).then(open).catch(close);
+    }, 220);
+    input.addEventListener('input', run);
+    menu.addEventListener('mousedown', function(e){
+      var b = e.target.closest('.ob-ac__item'); if (!b) return;
+      e.preventDefault();
+      onPick(items[+b.dataset.i]); close();
+    });
+    document.addEventListener('click', function(e){
+      if (e.target !== input && !menu.contains(e.target)) close();
+    });
+  }
+
+  // ================= Stage navigation =================
+  var stages = Array.prototype.slice.call(document.querySelectorAll('[data-ob-stage]'));
+  var finalStage = document.querySelector('[data-ob-final]');
+  var dots = Array.prototype.slice.call(document.querySelectorAll('[data-ob-dot]'));
+  var preamble = document.querySelector('[data-ob-preamble]');
+  var topMap = document.querySelector('[data-ob-top]');
+
+  // The opening letter — not one of the five steps, so it has no dot and
+  // never touches state.stage. Shown once, before the map even appears.
+  function showPreamble(){
+    topMap.hidden = true;
+    stages.forEach(function(s){ s.hidden = true; });
+    finalStage.hidden = true;
+    preamble.classList.remove('is-leaving');
+    preamble.hidden = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  var beginBtn = document.querySelector('[data-ob-begin]');
+  if (beginBtn) beginBtn.addEventListener('click', function(){
+    state.began = true;
+    saveState();
+    // Reveal the wizard underneath first, THEN let the book lift away on top
+    // of it — a hand-off, not a swap. Skips straight to the plain swap when
+    // motion is reduced (no animationend would otherwise fire to clean up).
+    topMap.hidden = false;
+    showStage(state.stage && state.stage >= 1 && state.stage <= 5 ? state.stage : 1);
+    var reduceMotion = window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      preamble.hidden = true;
+      return;
+    }
+    preamble.classList.add('is-leaving');
+    preamble.addEventListener('animationend', function done(){
+      preamble.hidden = true;
+      preamble.classList.remove('is-leaving');
+      preamble.removeEventListener('animationend', done);
+    });
+  });
+  var backIntroBtn = document.querySelector('[data-ob-back-intro]');
+  if (backIntroBtn) backIntroBtn.addEventListener('click', showPreamble);
+
+  function showStage(n){
+    stages.forEach(function(s){ s.hidden = (s.getAttribute('data-ob-stage') != n); });
+    finalStage.hidden = true;
+    dots.forEach(function(d){
+      var i = +d.getAttribute('data-ob-dot');
+      d.classList.toggle('is-active', i === n);
+      d.classList.toggle('is-done', i < n);
+    });
+    root.setAttribute('data-ob-active-stage', n);
+    state.stage = n;
+    state.maxStage = Math.max(state.maxStage || 1, n);
+    saveState();
+    updateDotAccess();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function showFinal(){
+    stages.forEach(function(s){ s.hidden = true; });
+    finalStage.hidden = false;
+    dots.forEach(function(d){ d.classList.add('is-done'); d.classList.remove('is-active'); });
+    root.setAttribute('data-ob-active-stage', 'final');
+    state.maxStage = Math.max(state.maxStage || 1, 6);
+    saveState();
+    updateDotAccess();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  var dotSteps = Array.prototype.slice.call(document.querySelectorAll('[data-ob-dotstep]'));
+  function updateDotAccess(){
+    dotSteps.forEach(function(d){
+      var i = +d.getAttribute('data-ob-dotstep');
+      d.classList.toggle('is-clickable', i <= (state.maxStage || 1));
+    });
+  }
+  updateDotAccess();
+  dotSteps.forEach(function(d){
+    d.addEventListener('click', function(){
+      var i = +d.getAttribute('data-ob-dotstep');
+      if (i > (state.maxStage || 1)) return;
+      showStage(i);
+      // Jumping to Letterboxd from the map always re-asks the fork question —
+      // even if a choice was already made — rather than resuming straight
+      // into whichever side was picked.
+      if (i === 4) {
+        state.lbChoice = '';
+        saveState();
+        if (window.__obRenderStage4) window.__obRenderStage4();
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-ob-next]').forEach(function(btn){
+    btn.addEventListener('click', function(){ showStage(+btn.getAttribute('data-ob-next')); });
+  });
+  // ================= Step 1: Taste — one card unveils at a time =================
+  (function(){
+    var rows = Array.prototype.slice.call(document.querySelectorAll('[data-ob-tq]'));
+    if (!rows.length) return;
+    var nextBtn = document.querySelector('[data-ob-stage="1"] [data-ob-tq-continue]');
+    var byId = {};
+    rows.forEach(function(r){ byId[r.getAttribute('data-ob-tq-id')] = r; });
+
+    // A random reveal order, generated once and kept in state so a reload (or
+    // resuming later) doesn't re-shuffle mid-flow. Falls back to a fresh
+    // shuffle if the saved order doesn't match this set of questions (e.g. an
+    // admin added/removed one since).
+    var ids = rows.map(function(r){ return r.getAttribute('data-ob-tq-id'); });
+    function shuffled(arr){
+      var a = arr.slice();
+      for (var i = a.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+      }
+      return a;
+    }
+    var order = (state.tasteOrder && state.tasteOrder.length === ids.length &&
+      state.tasteOrder.every(function(id){ return ids.indexOf(id) !== -1; }))
+      ? state.tasteOrder : shuffled(ids);
+    state.tasteOrder = order;
+    saveState();
+
+    function isSet(row){ return !!row.querySelector('[data-ob-tq-value]').value; }
+    function allComplete(){ return rows.every(isSet); }
+
+    // Normally the current (open) card is just the first not-yet-answered one
+    // in the random order — but resetting an already-answered card (its own
+    // poster "×") jumps it to the front immediately, so a deliberate reset is
+    // always answerable right away rather than waiting its turn again.
+    var manualCurrentId = null;
+    function currentRow(){
+      if (manualCurrentId) {
+        var m = byId[manualCurrentId];
+        if (m && !isSet(m)) return m;
+      }
+      for (var i = 0; i < order.length; i++) {
+        var r = byId[order[i]];
+        if (!isSet(r)) return r;
+      }
+      return null;
+    }
+
+    // Only one not-yet-answered card is ever open: the current one — every
+    // other not-yet-reached card stays behind its icon veil. An answered card
+    // is never re-veiled; it keeps showing its poster/answer, with its own
+    // reset control always available.
+    function refreshCurrent(focus){
+      var cur = currentRow();
+      rows.forEach(function(r){
+        var isCur = r === cur;
+        var set = isSet(r);
+        r.classList.toggle('is-current', isCur);
+        r.classList.toggle('is-veiled', !isCur && !set);
+        var inp = r.querySelector('[data-ob-tq-input]');
+        var clr = r.querySelector('[data-ob-tq-clear]');
+        if (inp) inp.disabled = !isCur;
+        if (clr) clr.disabled = !isCur;
+      });
+      if (focus && cur) {
+        var inp = cur.querySelector('[data-ob-tq-input]');
+        if (inp) inp.focus({ preventScroll: true });
+      }
+    }
+
+    function sync(){
+      rows.forEach(function(r){ r.classList.toggle('is-set', isSet(r)); });
+      nextBtn.disabled = !allComplete();
+      state.taste = {};
+      rows.forEach(function(r){
+        var v = r.querySelector('[data-ob-tq-value]').value;
+        if (v) state.taste[r.getAttribute('data-ob-tq-id')] = v;
+      });
+      saveState();
+    }
+
+    // After answering, give the card a brief "just answered" pulse, then open
+    // the next one in the (resumed) random order — the minimal hand-off
+    // animation the reveal is built around.
+    function advance(row){
+      manualCurrentId = null;
+      row.classList.add('is-justset');
+      setTimeout(function(){
+        row.classList.remove('is-justset');
+        refreshCurrent(true);
+      }, 260);
+    }
+
+    rows.forEach(function(row){
+      var input = row.querySelector('[data-ob-tq-input]');
+      var hiddenEl = row.querySelector('[data-ob-tq-value]');
+      var menu = row.querySelector('[data-ob-tq-menu]');
+      var clear = row.querySelector('[data-ob-tq-clear]');
+      var answer = row.querySelector('[data-ob-tq-answer]');
+      var posterImg = row.querySelector('[data-ob-tq-poster-img]');
+      var posterClear = row.querySelector('[data-ob-tq-poster-clear]');
+      var metaEl = row.querySelector('[data-ob-tq-meta]');
+      var isPerson = row.getAttribute('data-ob-tq-type') === 'director';
+
+      function setPoster(url){
+        row.classList.toggle('has-poster', !!url);
+        if (url) { posterImg.src = url; answer.hidden = false; }
+        else { answer.hidden = true; posterImg.removeAttribute('src'); metaEl.innerHTML = ''; }
+      }
+      function loadMeta(tmdbId){
+        metaEl.innerHTML = '';
+        var url = '{% url "onboarding_pick_meta" %}?tmdb_id=' + encodeURIComponent(tmdbId) +
+          '&type=' + (isPerson ? 'director' : 'film');
+        getJSON(url).then(function(j){
+          if (!j.ok) return;
+          if (isPerson) {
+            metaEl.textContent = j.films || '';
+          } else {
+            metaEl.innerHTML =
+              '<p class="ob-tqmeta__row"><dt>Year:</dt> <dd>' + esc(j.year || '—') + '</dd></p>' +
+              '<p class="ob-tqmeta__row"><dt>Director:</dt> <dd>' + esc(j.director || '—') + '</dd></p>';
+          }
+        }).catch(function(){});
+      }
+      function clearAnswer(){
+        input.value = ''; hiddenEl.value = ''; setPoster('');
+        manualCurrentId = row.getAttribute('data-ob-tq-id');
+        sync();
+        refreshCurrent(true);
+      }
+
+      input.addEventListener('input', function(){ hiddenEl.value = ''; setPoster(''); sync(); });
+      attachAC(input, menu,
+        function(q){
+          var url = (isPerson ? '{% url "onboarding_person_search" %}' : '{% url "onboarding_movie_search" %}') + '?q=' + encodeURIComponent(q);
+          return getJSON(url).then(function(j){ return j.results || []; });
+        },
+        function(it){
+          var main = esc(isPerson ? it.name : it.title);
+          var sub = isPerson ? it.known_for : (it.year || '');
+          return '<span class="ob-ac__main">' + main + '</span>' + (sub ? '<span class="ob-ac__sub">' + esc(String(sub)) + '</span>' : '');
+        },
+        function(it){
+          input.value = isPerson ? it.name : it.title;
+          hiddenEl.value = it.tmdb_id;
+          setPoster(it.poster_url || '');
+          if (it.poster_url) loadMeta(it.tmdb_id);
+          sync();
+          advance(row);
+        }
+      );
+      clear.addEventListener('click', clearAnswer);
+      if (posterClear) posterClear.addEventListener('click', clearAnswer);
+
+      // A returning member's already-answered row is server-rendered with its
+      // poster in place (see accounts.views._taste_rows) — the year/director/
+      // canon (or director filmography) text still needs the async fetch.
+      if (hiddenEl.value) loadMeta(hiddenEl.value);
+    });
+
+    nextBtn.addEventListener('click', function(){
+      flush({ taste_answers: state.taste });
+      showStage(2);
+    });
+
+    sync();
+    refreshCurrent();
+  })();
+
+  // ================= Step 2: Top Ten =================
+  (function(){
+    var rows = Array.prototype.slice.call(document.querySelectorAll('[data-ob-fav]'));
+    if (!rows.length) return;
+    var nextBtn = document.querySelector('[data-ob-stage="2"] [data-ob-next]');
+
+    function sync(){
+      var vals = rows.map(function(r){ return r.querySelector('[data-ob-fav-value]').value; });
+      rows.forEach(function(r, i){ r.classList.toggle('is-set', !!vals[i]); });
+      var filled = vals.filter(Boolean).length;
+      var complete = filled === rows.length;
+      nextBtn.disabled = !complete;
+      state.topten = vals;
+      saveState();
+    }
+
+    rows.forEach(function(row){
+      var input = row.querySelector('[data-ob-fav-input]');
+      var hiddenEl = row.querySelector('[data-ob-fav-value]');
+      var menu = row.querySelector('[data-ob-fav-menu]');
+      var clear = row.querySelector('[data-ob-fav-clear]');
+      var posterImg = row.querySelector('[data-ob-fav-poster]');
+      function setPoster(url){
+        if (url) { posterImg.src = url; posterImg.hidden = false; }
+        else { posterImg.hidden = true; posterImg.removeAttribute('src'); }
+      }
+      input.addEventListener('input', function(){ hiddenEl.value = ''; setPoster(''); sync(); });
+      attachAC(input, menu,
+        function(q){ return getJSON('{% url "onboarding_movie_search" %}?q=' + encodeURIComponent(q)).then(function(j){ return j.results || []; }); },
+        function(it){ return '<span class="ob-ac__main">' + esc(it.title) + '</span>' + (it.year ? '<span class="ob-ac__sub">' + esc(String(it.year)) + '</span>' : ''); },
+        function(it){ input.value = it.title + (it.year ? ' (' + it.year + ')' : ''); hiddenEl.value = it.tmdb_id; setPoster(it.poster_url || ''); sync(); }
+      );
+      clear.addEventListener('click', function(){ input.value = ''; hiddenEl.value = ''; setPoster(''); sync(); input.focus(); });
+    });
+    nextBtn.addEventListener('click', function(){ flush({ fav_films: state.topten }); });
+    sync();
+  })();
+
+  // ================= Step 3: Profile =================
+  (function(){
+    var nameEl = document.querySelector('[data-ob-name]');
+    var lastNameEl = document.querySelector('[data-ob-lastname]');
+    var birthYearEl = document.querySelector('[data-ob-birthyear]');
+    var countryEl = document.querySelector('[data-ob-country]');
+    var regionEl = document.querySelector('[data-ob-region]');
+    var twitterEl = document.querySelector('[data-ob-twitter]');
+    var letterboxdEl = document.querySelector('[data-ob-letterboxd]');
+    var websiteEl = document.querySelector('[data-ob-website]');
+    var bioEl = document.querySelector('[data-ob-bio]');
+    var bioCount = document.querySelector('[data-ob-bio-count]');
+    var bioMax = bioEl ? (bioEl.getAttribute('maxlength') || 240) : 240;
+    var nextBtn = document.querySelector('[data-ob-stage="3"] [data-ob-next]');
+    if (!nameEl) return;
+
+    function currentAvatar(){
+      var el = document.querySelector('[name="ob_avatar"]:checked');
+      return el ? el.value : '';
+    }
+    function updateBioCount(){ if (bioCount) bioCount.textContent = bioEl.value.length + ' / ' + bioMax; }
+    function sync(){
+      state.profile = {
+        first_name: nameEl.value.trim(),
+        last_name: lastNameEl ? lastNameEl.value.trim() : '',
+        bio: bioEl ? bioEl.value.trim() : '',
+        avatar: currentAvatar(),
+        birth_year: birthYearEl ? birthYearEl.value.trim() : '',
+        country: countryEl ? countryEl.value : '',
+        region: regionEl ? regionEl.value.trim() : '',
+        twitter: twitterEl ? twitterEl.value.trim() : '',
+        letterboxd: letterboxdEl ? letterboxdEl.value.trim() : '',
+        website: websiteEl ? websiteEl.value.trim() : ''
+      };
+      saveState();
+    }
+    [nameEl, lastNameEl, birthYearEl, regionEl, twitterEl, letterboxdEl, websiteEl].forEach(function(el){
+      if (el) el.addEventListener('input', sync);
+    });
+    if (countryEl) countryEl.addEventListener('change', sync);
+    if (bioEl) bioEl.addEventListener('input', function(){ updateBioCount(); sync(); });
+    document.querySelectorAll('[name="ob_avatar"]').forEach(function(r){ r.addEventListener('change', sync); });
+    updateBioCount(); sync();
+    nextBtn.addEventListener('click', function(){ flush({ profile: state.profile }); });
+  })();
+
+  // ================= Step 4: Letterboxd — settings-parity flow + modals =================
+  (function(){
+    var forkEl = document.querySelector('[data-ob-lb-fork]');
+    var importWrap = document.querySelector('[data-ob-lb-import]');
+    var guestNote = document.querySelector('[data-ob-lb-guest]');
+    var realPanel = document.querySelector('[data-ob-lb-real]');
+    var nextBtn = document.querySelector('[data-ob-stage="4"] [data-ob-next]');
+    var form = document.getElementById('ob-lbimport-form');
+    if (!realPanel || !form) return;
+
+    var fileInput = document.getElementById('ob-lbimport-file');
+    var fileLabel = form.querySelector('[data-ob-lbimport-filelabel]');
+    var defaultFileLabel = fileLabel.textContent;
+    var submitBtn = document.getElementById('ob-lbimport-submit');
+    var inlineErr = document.getElementById('ob-lbimport-err');
+
+    var modal = document.getElementById('ob-lbimport-modal');
+    var title = modal.querySelector('[data-ob-lbimp-title]');
+    var fill = modal.querySelector('[data-ob-lbimp-fill]');
+    var stepEl = modal.querySelector('[data-ob-lbimp-step]');
+    var etaEl = modal.querySelector('[data-ob-lbimp-eta]');
+    var impOut = modal.querySelector('[data-ob-lbimp-imported]');
+    var skipOut = modal.querySelector('[data-ob-lbimp-skipped]');
+    var noRatingOut = modal.querySelector('[data-ob-lbimp-norating]');
+    var unresOut = modal.querySelector('[data-ob-lbimp-unresolved]');
+    var listsOut = modal.querySelector('[data-ob-lbimp-lists]');
+    var errOut = modal.querySelector('[data-ob-lbimp-err]');
+    var closeBtn = modal.querySelector('[data-ob-lbimp-close]');
+    var pollTimer;
+    var importCompleted = false;
+
+    var rateModal = document.getElementById('ob-lbrating-modal');
+    var presetInputs = rateModal.querySelectorAll('[data-ob-lbrate-preset]');
+    var configureBtn = document.getElementById('ob-lbimport-configure-ratings');
+
+    // --- Sequential step gating: step 4 unlocks once step 3 is done, step 5
+    // unlocks once step 4 is done. Only the current step is ever "ready";
+    // earlier steps show as done, later ones stay locked (disabled, unclickable).
+    var fileStepLabel = fileInput.closest('.lbstep__file');
+    var fileStepN = fileInput.closest('.lbstep').querySelector('.lbstep__n');
+    var cfgStepN = configureBtn.closest('.lbstep').querySelector('.lbstep__n');
+    var goStepN = submitBtn.closest('.lbstep').querySelector('.lbstep__n');
+    var ratingConfigured = false;
+    var fileChosen = false;
+
+    function setStepState(el, s){
+      el.classList.remove('is-ready', 'is-done', 'is-locked');
+      el.classList.add('is-' + s);
+    }
+
+    function refreshStepStates(){
+      var cfgState = ratingConfigured ? 'done' : 'ready';
+      setStepState(configureBtn, cfgState);
+      setStepState(cfgStepN, cfgState === 'done' ? 'done' : 'ready');
+
+      var fileState = !ratingConfigured ? 'locked' : (fileChosen ? 'done' : 'ready');
+      setStepState(fileStepLabel, fileState);
+      fileInput.disabled = fileState === 'locked';
+      setStepState(fileStepN, fileState);
+
+      var goState = fileChosen ? 'ready' : 'locked';
+      setStepState(submitBtn, goState);
+      submitBtn.disabled = goState === 'locked';
+      setStepState(goStepN, goState);
+    }
+
+    // Three prebuilt mappings instead of 10 freely-editable numbers — see
+    // settings.html for the rationale behind the exact curves.
+    var RATING_PRESETS = {
+      even:     {'0.5': 0.10, '1.0': 0.20, '1.5': 0.30, '2.0': 0.40, '2.5': 0.50, '3.0': 0.60, '3.5': 0.70, '4.0': 0.80, '4.5': 0.90, '5.0': 1.00},
+      generous: {'0.5': 0.03, '1.0': 0.09, '1.5': 0.16, '2.0': 0.25, '2.5': 0.35, '3.0': 0.46, '3.5': 0.59, '4.0': 0.72, '4.5': 0.85, '5.0': 1.00},
+      strict:   {'0.5': 0.15, '1.0': 0.28, '1.5': 0.41, '2.0': 0.54, '2.5': 0.65, '3.0': 0.75, '3.5': 0.84, '4.0': 0.91, '4.5': 0.97, '5.0': 1.00}
+    };
+    var selectedPreset = 'even';
+    var ratingMap = RATING_PRESETS.even;
+
+    function fmtEta(startedAt, processed, total){
+      if (!startedAt || !processed || !total || processed >= total) return '';
+      var elapsed = (Date.now() - new Date(startedAt).getTime()) / 1000;
+      var remaining = Math.max(0, Math.round((elapsed / processed) * (total - processed)));
+      if (remaining < 5) return 'Almost done…';
+      if (remaining < 60) return 'About ' + remaining + 's remaining';
+      return 'About ' + Math.ceil(remaining / 60) + ' min remaining';
+    }
+
+    fileInput.addEventListener('change', function(){
+      fileLabel.textContent = fileInput.files[0] ? fileInput.files[0].name : defaultFileLabel;
+      fileChosen = !!fileInput.files[0];
+      refreshStepStates();
+    });
+
+    // --- Step 3: rating-mapping modal ---------------------------------------
+    configureBtn.addEventListener('click', function(){
+      presetInputs.forEach(function(input){ input.checked = (input.value === selectedPreset); });
+      rateModal.hidden = false;
+    });
+    rateModal.querySelectorAll('[data-ob-lbrate-close]').forEach(function(el){
+      el.addEventListener('click', function(){ rateModal.hidden = true; });
+    });
+    rateModal.querySelector('[data-ob-lbrate-save]').addEventListener('click', function(){
+      var checked = rateModal.querySelector('[data-ob-lbrate-preset]:checked');
+      selectedPreset = checked ? checked.value : 'even';
+      ratingMap = RATING_PRESETS[selectedPreset];
+      rateModal.hidden = true;
+      ratingConfigured = true;
+      refreshStepStates();
+    });
+
+    refreshStepStates();
+
+    // --- Step 5: start the import ---------------------------------------
+    function reset(){
+      title.textContent = 'Importing your Letterboxd data…';
+      fill.style.width = '0%';
+      stepEl.textContent = 'Reading your export…';
+      etaEl.textContent = '';
+      impOut.textContent = '0'; skipOut.textContent = '0';
+      noRatingOut.textContent = '0'; unresOut.textContent = '0';
+      listsOut.textContent = '0';
+      errOut.hidden = true;
+      importCompleted = false;
+    }
+
+    function poll(id){
+      getJSON('/settings/letterboxd/import/' + id + '/status/').then(function(j){
+        if (!j.ok) return;
+        var combinedTotal = (j.total || 0) + (j.lists_total || 0);
+        var combinedProcessed = (j.processed || 0) + (j.lists_processed || 0);
+        var pct = combinedTotal ? Math.round((combinedProcessed / combinedTotal) * 100) : 0;
+        fill.style.width = pct + '%';
+        stepEl.textContent = j.step || '';
+        etaEl.textContent = fmtEta(j.started_at, combinedProcessed, combinedTotal);
+        impOut.textContent = j.imported;
+        skipOut.textContent = j.skipped;
+        noRatingOut.textContent = j.no_rating;
+        unresOut.textContent = j.unresolved;
+        listsOut.textContent = j.lists_imported;
+        if (j.status === 'completed') {
+          title.textContent = 'Import complete';
+          fill.style.width = '100%';
+          etaEl.textContent = '';
+          importCompleted = true;
+          state.lbDone = true; saveState();
+          nextBtn.disabled = false;
+          var msg = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="#2e7d32" ' +
+            'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
+            'style="vertical-align:-2px;margin-right:.35rem" aria-hidden="true">' +
+            '<path d="M3 8.5l3.2 3.2L13 4.8"/></svg>' +
+            'All done — feel free to close this window now.';
+          if (j.lists_imported) {
+            msg += ' Created ' + j.lists_imported + ' Track' + (j.lists_imported === 1 ? '' : 's') + ' from your Letterboxd lists.';
+          }
+          if (j.has_report) {
+            var parts = [];
+            if (j.skipped) parts.push(j.skipped + ' already logged on CineBrats (untouched)');
+            if (j.no_rating) parts.push(j.no_rating + ' imported with no rating');
+            msg += ' ' + parts.join(', ') + ' — ' +
+              '<a href="/settings/letterboxd/import/' + id + '/report.csv">download the list</a>.';
+          }
+          stepEl.innerHTML = msg;
+          return;
+        }
+        if (j.status === 'failed') {
+          title.textContent = 'Import failed';
+          errOut.hidden = false;
+          errOut.textContent = j.error || 'Something went wrong.';
+          return;
+        }
+        pollTimer = setTimeout(function(){ poll(id); }, 1200);
+      }).catch(function(){ pollTimer = setTimeout(function(){ poll(id); }, 2500); });
+    }
+
+    submitBtn.addEventListener('click', function(){
+      inlineErr.hidden = true;
+      var file = fileInput.files[0];
+      if (!file) {
+        inlineErr.hidden = false;
+        inlineErr.textContent = 'Choose your Letterboxd .zip file first.';
+        return;
+      }
+      submitBtn.disabled = true;
+      var prevLabel = submitBtn.textContent;
+      submitBtn.textContent = 'Uploading…';
+      var body = new FormData();
+      body.append('file', file);
+      body.append('rating_map', JSON.stringify(ratingMap));
+      fetch('/settings/letterboxd/import/', { method: 'POST', headers: { 'X-CSRFToken': csrf() }, body: body })
+        .then(function(r){ return r.json().then(function(j){ return { status: r.status, body: j }; }); })
+        .then(function(res){
+          if (!res.body.ok) {
+            inlineErr.hidden = false;
+            inlineErr.textContent = res.body.error || 'That import could not be started.';
+            return;
+          }
+          reset();
+          modal.hidden = false;
+          poll(res.body.import_id);
+        })
+        .catch(function(){
+          inlineErr.hidden = false;
+          inlineErr.textContent = 'That import could not be started — check your connection and try again.';
+        })
+        .finally(function(){
+          submitBtn.textContent = prevLabel;
+          fileInput.value = '';
+          fileLabel.textContent = defaultFileLabel;
+          fileChosen = false;
+          refreshStepStates();
+        });
+    });
+
+    closeBtn.addEventListener('click', function(){
+      clearTimeout(pollTimer);
+      modal.hidden = true;
+    });
+
+    // --- The fork: import my data, or skip and self-log later ---------------
+    var forkHero = document.querySelector('[data-ob-lb-fork-hero]');
+    function applyChoice(){
+      if (state.lbChoice === 'import') {
+        if (forkHero) forkHero.hidden = true;
+        forkEl.hidden = true;
+        importWrap.hidden = false;
+        if (AUTHED) { guestNote.hidden = true; realPanel.hidden = false; }
+        else { guestNote.hidden = false; realPanel.hidden = true; }
+      } else {
+        if (forkHero) forkHero.hidden = false;
+        forkEl.hidden = false;
+        importWrap.hidden = true;
+      }
+    }
+    forkEl.querySelectorAll('[data-ob-lb-choose]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var choice = btn.getAttribute('data-ob-lb-choose');
+        state.lbChoice = choice;
+        if (choice === 'skip') {
+          state.lbDone = true; saveState();
+          showStage(5);
+          return;
+        }
+        saveState();
+        applyChoice();
+      });
+    });
+
+    window.__obRenderStage4 = applyChoice;
+    applyChoice();
+  })();
+
+  // ================= Step 5: Survey + pairing + goals =================
+  (function(){
+    var card = document.querySelector('[data-ob-stage="5"]');
+    if (!card) return;
+    var pairBtn = card.querySelector('[data-ob-pair]');
+    var decadeSlider = card.querySelector('[data-ob-decade]');
+    var decadeLabel = card.querySelector('[data-ob-decade-label]');
+    var surveyEl = card.querySelector('[data-ob-g5-survey]');
+    var loadingEl = card.querySelector('[data-ob-g5-loading]');
+    var errorEl = card.querySelector('[data-ob-g5-error]');
+    var resultsEl = card.querySelector('[data-ob-g5-results]');
+    var picksEl = card.querySelector('[data-ob-picks]');
+    var retryBtn = card.querySelector('[data-ob-pair-retry]');
+    var finishAnon = card.querySelector('[data-ob-finish-anon]');
+    var finishAuthed = card.querySelector('[data-ob-finish-authed]');
+    var DECADES = (function(){
+      try { var el = document.getElementById('ob-decades'); if (el) return JSON.parse(el.textContent) || []; } catch (e) {}
+      return [];
+    })();
+
+    card.querySelectorAll('.ob-chips').forEach(function(group){
+      var multi = group.hasAttribute('data-multi');
+      group.querySelectorAll('.ob-chip').forEach(function(chip){
+        chip.addEventListener('click', function(){
+          if (!multi) group.querySelectorAll('.ob-chip').forEach(function(c){ c.classList.remove('is-on'); });
+          chip.classList.toggle('is-on');
+          syncSurvey();
+        });
+      });
+    });
+    if (decadeSlider) decadeSlider.addEventListener('input', function(){
+      decadeLabel.textContent = DECADES[+decadeSlider.value] || decadeLabel.textContent;
+      syncSurvey();
+    });
+
+    function chipVal(q){ var el = card.querySelector('[data-ob-q="' + q + '"] .ob-chip.is-on'); return el ? el.getAttribute('data-val') : ''; }
+    function chipVals(q){ return Array.prototype.slice.call(card.querySelectorAll('[data-ob-q="' + q + '"] .ob-chip.is-on')).map(function(c){ return c.getAttribute('data-val'); }); }
+
+    function syncSurvey(){
+      state.survey = {
+        foreign: chipVal('foreign'),
+        oldest_decade: decadeLabel ? decadeLabel.textContent : '',
+        focus: chipVals('focus')
+      };
+      saveState();
+      var ready = !!state.survey.foreign && state.survey.focus.length > 0;
+      var enoughFilms = state.topten.filter(Boolean).length >= 10;
+      pairBtn.disabled = !(ready && enoughFilms);
+    }
+    syncSurvey();
+
+    function renderPicks(picks){
+      picksEl.innerHTML = picks.map(function(p, i){
+        return '<label class="ob-pick is-accepted" data-i="' + i + '">' +
+          '<input type="checkbox" checked data-ob-pick-check>' +
+          '<span class="ob-pick__body">' +
+            '<p class="ob-pick__lens">' + esc(p.lens) + '</p>' +
+            '<h3 class="ob-pick__name">' + esc(p.name) + '</h3>' +
+            '<p class="ob-pick__reason">' + (p.reason || '') + '</p>' +
+          '</span>' +
+        '</label>';
+      }).join('');
+      function recompute(){
+        state.accepted = [];
+        picksEl.querySelectorAll('.ob-pick').forEach(function(wrap){
+          var cb = wrap.querySelector('[data-ob-pick-check]');
+          wrap.classList.toggle('is-accepted', cb.checked);
+          if (cb.checked) state.accepted.push(picks[+wrap.getAttribute('data-i')].id);
+        });
+        saveState();
+      }
+      picksEl.querySelectorAll('[data-ob-pick-check]').forEach(function(cb){
+        cb.addEventListener('change', recompute);
+      });
+      recompute();
+      surveyEl.hidden = true; loadingEl.hidden = true; errorEl.hidden = true; resultsEl.hidden = false;
+      finishAnon.hidden = AUTHED; finishAuthed.hidden = !AUTHED;
+    }
+
+    function runPair(){
+      surveyEl.hidden = true; loadingEl.hidden = false; errorEl.hidden = true; resultsEl.hidden = true;
+      postJSON('{% url "onboarding_pair" %}', { topten: state.topten, answers: state.survey }).then(function(res){
+        if (res.body && res.body.ok) { renderPicks(res.body.picks || []); return; }
+        loadingEl.hidden = true; errorEl.hidden = false;
+      }).catch(function(){ loadingEl.hidden = true; errorEl.hidden = false; });
+    }
+    pairBtn.addEventListener('click', runPair);
+    if (retryBtn) retryBtn.addEventListener('click', runPair);
+
+    // ---- Email sign-up (bespoke — carries the full onboarding payload) ----
+    var emailOpen = card.querySelector('[data-ob-email-open]');
+    var emailPanel = card.querySelector('[data-ob-email-panel]');
+    var emailInput = card.querySelector('[data-ob-email-input]');
+    var emailSend = card.querySelector('[data-ob-email-send]');
+    var emailMsg = card.querySelector('[data-ob-email-msg]');
+    if (emailOpen) emailOpen.addEventListener('click', function(){
+      emailPanel.hidden = !emailPanel.hidden;
+      if (!emailPanel.hidden) emailInput.focus();
+    });
+    if (emailSend) emailSend.addEventListener('click', function(){
+      var email = (emailInput.value || '').trim();
+      if (!email) { emailInput.focus(); return; }
+      emailSend.disabled = true;
+      postJSON('{% url "magic_link_request" %}', {
+        email: email,
+        next: '/onboarding/',
+        films: {}, goals: state.accepted, paired: state.accepted.length > 0, answers: state.survey,
+        taste_answers: state.taste, fav_films: state.topten, profile: state.profile
+      }).then(function(res){
+        emailMsg.hidden = false;
+        if (res.body && res.body.ok) {
+          emailMsg.textContent = 'Check your inbox at ' + email + '.';
+          emailMsg.className = 'ob-emlsi__msg is-ok';
+        } else {
+          emailMsg.textContent = (res.body && res.body.error) || 'Something went wrong — try again.';
+          emailMsg.className = 'ob-emlsi__msg is-err';
+          emailSend.disabled = false;
+        }
+      }).catch(function(){
+        emailMsg.hidden = false; emailMsg.textContent = 'Network hiccup — try again.'; emailMsg.className = 'ob-emlsi__msg is-err';
+        emailSend.disabled = false;
+      });
+    });
+
+    // ---- Authenticated: save goals directly, then finish ----
+    var saveAuthedBtn = card.querySelector('[data-ob-save-authed]');
+    if (saveAuthedBtn) saveAuthedBtn.addEventListener('click', function(){
+      saveAuthedBtn.disabled = true;
+      flush({ goals: state.accepted, paired: state.accepted.length > 0, answers: state.survey }).then(function(){
+        if (state.lbDone) { showFinal(); }
+        else { showStage(4); if (window.__obRenderStage4) window.__obRenderStage4(); }
+      });
+    });
+  })();
+
+  // ================= Post-signup: flush a completed guest wizard =================
+  // Every path below except showPreamble() itself means "the letter is done" —
+  // hide it upfront so a returning visitor (state.began already true) never
+  // sees it stacked above the wizard.
+  if (state.began) preamble.hidden = true;
+  var hasGuestData = Object.keys(state.taste).length || state.topten.filter(Boolean).length || state.profile.first_name || state.accepted.length;
+  if (AUTHED && hasGuestData && !state.flushed) {
+    showFinal();
+    var body = document.querySelector('[data-ob-final-body]');
+    if (body) body.innerHTML = '<div class="ob-ai__ring" style="margin:0 auto 1.3rem" aria-hidden="true"></div><h1 class="ob-h1">Finishing Up…</h1><p class="ob-lead" style="margin-left:auto;margin-right:auto">Saving your taste, Top Ten, profile and goals.</p>';
+    var topTenComplete = state.topten.filter(Boolean).length === {{ top_ten_size }};
+    flush({
+      goals: state.accepted,
+      paired: state.accepted.length > 0,
+      answers: state.survey,
+      taste_answers: state.taste,
+      fav_films: topTenComplete ? state.topten : [],
+      profile: state.profile
+    }).then(function(){
+      state.flushed = true; saveState();
+      if (state.lbDone) {
+        location.reload();  // simplest correct render of the true final screen
+      } else {
+        showStage(4);
+        if (window.__obRenderStage4) window.__obRenderStage4();
+      }
+    });
+  } else if (!state.began) {
+    showPreamble();
+  } else {
+    showStage(state.stage && state.stage >= 1 && state.stage <= 5 ? state.stage : 1);
+  }
+
+  // ================= Equal step footprint (desktop/tablet only) =================
+  // Every step already has its own subtle framing (.ob-stage's border) — rather
+  // than adding a new visual element, the tallest one's natural height becomes
+  // a shared min-height for the rest, so that existing framing simply stretches
+  // to match instead of each step having a different footprint. The letter
+  // (.ob-case) is deliberately NOT part of this — it's a one-off intro, not one
+  // of the five steps, and stretching it to match just left dead space under
+  // its own closing rule. Left alone on mobile, where vertical space is precious
+  // and steps already stay compact.
+  (function(){
+    var targets = stages;
+    if (!targets.length) return;
+    var mq = window.matchMedia('(min-width: 641px)');
+
+    function measure(el){
+      var prevEl = el.getAttribute('style');
+      el.style.cssText = 'display:block;visibility:hidden;position:absolute;' +
+        'top:0;left:0;width:100%;min-height:0;pointer-events:none';
+      var h = el.offsetHeight;
+      if (prevEl) el.setAttribute('style', prevEl);
+      else el.removeAttribute('style');
+      return h;
+    }
+    function apply(){
+      if (!mq.matches) {
+        targets.forEach(function(el){
+          el.style.minHeight = '';
+          el.style.removeProperty('--ob-fade-start');
+        });
+        return;
+      }
+      var heights = targets.map(measure);
+      var max = Math.max.apply(null, heights);
+      targets.forEach(function(el, i){
+        el.style.minHeight = max + 'px';
+        // The filled-in area below a step's own real content fades toward the
+        // canvas color instead of staying a big flat panel — the fade starts
+        // exactly where that step's actual content ends (100% = the tallest
+        // step, which has no unused space at all, so no fade).
+        el.style.setProperty('--ob-fade-start', (heights[i] / max * 100) + '%');
+      });
+    }
+    apply();
+    window.addEventListener('resize', debounce(apply, 200));
+  })();
+})();
+</script>
+{% endblock %}

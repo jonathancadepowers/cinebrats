@@ -1,4 +1,4 @@
-"""Member-facing campaign endpoints (on a collection page ``/c/<slug>/``):
+"""Member-facing campaign endpoints (on a collection's drill-in panel):
 TMDB search for add/replace, campaign creation (with the limits + duplicate-target
 guard), and voting. All JSON/AJAX; CSRF-protected via the session middleware.
 """
@@ -162,7 +162,7 @@ def campaign_directory_rows():
 
 
 def campaign_panel_context(collection, user):
-    """Everything the `/c/<slug>/` Campaigns section needs: the active (voting)
+    """Everything a collection's Campaigns section needs: the active (voting)
     campaigns with vote state for this viewer, plus whether they may start one."""
     # Shown on the panel: campaigns still gathering votes (VOTING) AND ones that
     # just crossed the threshold and are being applied to the canon (PASSED — the

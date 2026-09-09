@@ -338,8 +338,9 @@
     {% if campaign_dir %}
       <div class="campdir__list" data-campdir-list data-per-page="{{ campaign_dir_per_page }}">
         {% for c in campaign_dir %}
+          {% comment %}No standalone collection page anymore — the drill-in on /canon/ is the collection page, addressed by URL hash.{% endcomment %}
           <a class="camprow{% if c.implementing %} camprow--impl{% endif %}"
-             href="{% url 'collection_detail' c.collection_slug %}#campaigns-panel"
+             href="{% url 'canon' %}#/c/{{ c.collection_slug }}"
              data-camprow>
             <span class="camprow__lens camprow__lens--{{ c.lens_slug }}">{{ c.lens_name }}</span>
             <span class="camprow__posters" aria-hidden="true">

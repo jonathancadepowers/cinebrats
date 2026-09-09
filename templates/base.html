@@ -203,9 +203,9 @@
       <a class="chip" href="/">CINE<i>·</i><b>BRATS</b></a>
       <nav class="topnav">
         {% block topnav %}
-          {# Logger is the public front door now — shown to everyone. #}
+          {% comment %}Same three items everywhere. Home is a member's own page; a signed-out visitor has none, so it points at the front door.{% endcomment %}
+          <a href="{% if user.is_authenticated %}{% url 'my_profile' %}{% else %}/{% endif %}" data-umami-event="nav-home"{% if user.is_authenticated and request.path == '/'|add:user.profile_slug|add:'/' %} class="nav-active"{% endif %}>Home</a>
           <a href="/logger/" data-umami-event="nav-logger"{% if request.path == '/logger/' or request.path == '/' %} class="nav-active"{% endif %}>Logger</a>
-          <a href="/canon/" id="nav-canon" data-umami-event="nav-canon"{% if request.path == '/canon/' %} class="nav-active"{% endif %}>Canon</a>
           <a href="/guide/" data-umami-event="nav-guide"{% if request.path == '/guide/' %} class="nav-active"{% endif %}>Guide</a>
         {% endblock %}
       </nav>
@@ -215,7 +215,7 @@
     <div class="topbar__right">
       <div class="scoremeta">
         <span class="scorelabel">My Cinephilia<br>Score:</span>
-        <a class="scoreband" href="{% url 'my_profile' %}" data-umami-event="nav-score-profile" aria-label="View my profile">
+        <a class="scoreband" href="{% url 'my_profile' %}" data-umami-event="nav-score-profile" aria-label="Go to my home page">
           <span class="val" data-tip="Every film/collection you complete increases your score. Not all are equal." data-tip-nomobile>{{ user_score }}</span><span class="pct" data-tip="Your percentage of the max possible score." data-tip-nomobile>{{ user_pct }}</span>
         </a>
       </div>
@@ -228,7 +228,6 @@
         </summary>
         <div class="menu__panel">
           <div class="menu__email">{{ user.email }}</div>
-          <a href="{% url 'my_profile' %}">Profile</a>
           <a href="/settings/">Settings</a>
           {% if user.is_staff %}<a href="{% url 'siteadmin:dashboard' %}">Admin</a>{% endif %}
           <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
@@ -476,7 +475,7 @@
           try { localStorage.removeItem(FKEY); localStorage.removeItem(GKEY); localStorage.removeItem('cb_l2_answers'); } catch (e) {}
           // pairing sign-up: reload to /canon so the imported goals render in "My Goals"
           // (the welcome toast is server-rendered there for the state-2 account).
-          if (paired){ location.replace('/canon/'); return; }
+          if (paired){ location.replace('/canon/browse/'); return; }
           if (j && j.ok && (j.films || j.goals)){
             // The nav score was rendered before this flush, so it still reads 0 —
             // roll it up to the freshly-saved value (and celebrate the jump).

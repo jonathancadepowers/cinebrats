@@ -12,10 +12,18 @@ Never use the native `title=""` attribute for tooltips — use these.
 <style>
   /* ── 1. Simple single-value tip (floating, JS-driven) ── */
   /* z-index above modals (.cmodal is 1200) so the tip is never hidden behind an overlay */
+  /* Centring notes: letter-spacing adds a trailing space after the LAST glyph of
+     every line, which counts toward the line width — so text-align:center lands
+     the visible glyphs half a letter-space left of true centre. text-indent adds
+     the same amount back at the start, which re-centres them. Vertically the box
+     is a flex container so the text block is centred on the box rather than
+     depending on line-height leading being symmetric. */
   .tip{position:fixed;z-index:3000;pointer-events:none;transform:translate(-50%,-100%);
+    display:flex;align-items:center;justify-content:center;
     background:#1a1712;color:#ecebe8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
     font-size:.7rem;letter-spacing:.03em;line-height:1.35;text-align:center;
-    padding:.4rem .58rem;border-radius:5px;width:max-content;max-width:min(260px,80vw);
+    text-indent:.03em;
+    padding:.42rem .58rem;border-radius:5px;width:max-content;max-width:min(260px,80vw);
     overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.24);opacity:0;transition:opacity .12s ease}
   .tip.is-on{opacity:1}
   .tip.tip--below{transform:translate(-50%,0)}

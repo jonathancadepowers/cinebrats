@@ -24,6 +24,16 @@
 
   /* setting cards — same box language as the rest of the site */
   .set-cards{display:flex;flex-direction:column;gap:1.2rem}
+  /* The profile-facing cards read as one group: a shared label, and a tighter
+     gap between them than between top-level cards, so proximity does the work. */
+  .setgroup{display:flex;flex-direction:column;gap:.7rem}
+  .setgroup__head{padding:.2rem 0 .1rem}
+  .setgroup__label{margin:0;font-family:var(--mono);font-size:.6rem;font-weight:600;
+    letter-spacing:.18em;text-transform:uppercase;color:var(--ink-2)}
+  .setgroup__desc{margin:.42rem 0 .85rem;font-size:.88rem;color:var(--ink-2);
+    padding-bottom:.85rem;border-bottom:1px solid var(--hair)}
+  .setgroup__desc a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+  .setgroup__desc a:hover{color:var(--accent)}
   /* one form spanning several cards — lays its cards out like .set-cards so it
      drops seamlessly into that column, with a single Save button at the end */
   .set-multi{display:flex;flex-direction:column;gap:1.2rem}
@@ -97,6 +107,50 @@
     padding:.62rem .8rem;border:1px solid var(--faint);border-radius:6px;
     background:var(--canvas);color:var(--ink);transition:border-color .15s}
   .set-input:focus{outline:none;border-color:var(--accent)}
+  .set-textarea{resize:none;line-height:1.5;font-family:inherit}
+  /* Taste menu: one question per row — label, typeahead, clear. */
+  .tqgroup{display:flex;flex-direction:column;gap:1.05rem}
+  .tqgroup + .tqgroup{margin-top:1.4rem;padding-top:1.4rem;border-top:1px solid var(--hair)}
+  .tq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) auto;
+    align-items:center;gap:.9rem}
+  .tq .set-flabel{margin:0}
+  .tq .ac{position:relative;min-width:0}
+  .tq__clear{display:inline-flex;align-items:center;justify-content:center;
+    width:26px;height:26px;flex:0 0 auto;cursor:pointer;color:var(--ink-2);
+    background:none;border:1px solid var(--hair);border-radius:50%;padding:0;
+    opacity:0;pointer-events:none;transition:opacity .12s,color .12s,border-color .12s}
+  .tq.is-set .tq__clear{opacity:1;pointer-events:auto}
+  .tq__clear:hover{color:var(--accent);border-color:var(--accent)}
+  .tq__clear svg{width:12px;height:12px}
+  /* The second row of six stays inert until the first row is complete. */
+  .tqgroup--locked > .tq{opacity:.4;pointer-events:none}
+  .tqgroup--locked .tqgroup__lock{display:block}
+  .tqgroup__lock{display:none;margin:0 0 .2rem;font-family:var(--mono);font-size:.6rem;
+    letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+  /* Top Ten: same row shape, with the rank standing in for the label. */
+  .tq--rank{grid-template-columns:1.6rem minmax(0,1fr) auto}
+  .tq__rank{font-family:var(--mono);font-size:.78rem;font-weight:600;color:var(--ink-2);
+    text-align:right;font-variant-numeric:tabular-nums}
+  /* Moments: a stacked block per clip, since each carries three fields. */
+  .mlist{display:flex;flex-direction:column;gap:1.1rem}
+  .moment{display:flex;flex-direction:column;gap:.5rem;padding:1rem;
+    border:1px solid var(--hair);border-radius:8px;background:rgba(26,23,18,.015)}
+  .moment__head{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+  .moment__n{font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .moment .tq__clear{opacity:1;pointer-events:auto}
+  .set-addbtn{align-self:flex-start;margin-top:1rem;cursor:pointer;
+    font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--ink-2);background:none;
+    border:1px dashed var(--hair);border-radius:999px;padding:.5rem .9rem;
+    transition:color .12s,border-color .12s}
+  .set-addbtn:hover{color:var(--ink);border-color:var(--ink-2)}
+  .set-addbtn[hidden]{display:none}
+  @media (max-width:640px){
+    .tq{grid-template-columns:minmax(0,1fr) auto;row-gap:.4rem}
+    .tq .set-flabel{grid-column:1 / -1}
+    .tq--rank{grid-template-columns:1.4rem minmax(0,1fr) auto}
+  }
   .set-count{align-self:flex-end;font-family:var(--mono);font-size:.62rem;color:var(--ink-2)}
   /* taste card: checkbox group + save button */
   .set-checks{display:flex;flex-direction:column;gap:.5rem}
@@ -154,10 +208,6 @@
   .ac-hint{margin-top:.35rem;font-family:var(--mono);font-size:.66rem;color:var(--ink-2)}
 
   /* profile-question slots */
-  .qslot{display:grid;grid-template-columns:1fr 1fr;gap:1rem;padding-bottom:1.1rem;
-    border-bottom:1px solid var(--faint)}
-  .qslot:last-of-type{border-bottom:0;padding-bottom:0}
-  @media (max-width:520px){.qslot{grid-template-columns:1fr}}
 
   /* social logins */
   .social-list{display:flex;flex-direction:column;gap:.7rem}
@@ -188,7 +238,24 @@
 
   /* ---- Things You're Tracking: one collapsible sub-box of activity per type ---- */
   .trk-ico{width:1em;height:1em;flex:0 0 auto}
-  .trk-sub{border:1px solid var(--faint);border-radius:10px;background:var(--canvas);margin-bottom:.7rem}
+  /* Collapsible sub-box — shared by the profile sections and the tracking
+     groups, so both read as the same kind of thing. */
+  .trk-sub,.subbox{border:1px solid var(--faint);border-radius:10px;background:var(--canvas);margin-bottom:.7rem}
+  .subbox:last-child{margin-bottom:0}
+  .subbox__h{display:flex;align-items:center;gap:.5rem;margin:0;padding:.8rem 1rem;cursor:pointer;
+    position:relative;font-family:var(--sans);font-size:.92rem;font-weight:600;color:var(--ink);
+    -webkit-user-select:none;user-select:none}
+  .subbox__ico{display:inline-flex;color:var(--ink-2)}
+  .subbox__ico svg{width:15px;height:15px;display:block}
+  .subbox__h::after{content:"";position:absolute;right:1rem;top:50%;margin-top:-.3rem;
+    width:.44rem;height:.44rem;border-right:1.6px solid var(--ink-2);border-bottom:1.6px solid var(--ink-2);
+    transform:rotate(-45deg);transition:transform .16s}
+  .subbox.is-open > .subbox__h::after{transform:rotate(45deg)}
+  .subbox__h:focus-visible{outline:2px solid var(--ink-2);outline-offset:-2px;border-radius:10px}
+  .subbox__body{padding:0 1rem 1.1rem}
+  .subbox:not(.is-open) > .subbox__body{display:none}
+  .subbox__desc{margin:0 0 .9rem;font-size:.86rem;color:var(--ink-2)}
+  .subbox__desc a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
   .trk-sub:last-child{margin-bottom:0}
   .trk-sub__h{display:flex;align-items:center;gap:.45rem;margin:0;padding:.8rem 1rem;cursor:pointer;position:relative;
     font-family:var(--mono);font-size:.62rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em;
@@ -243,6 +310,114 @@
   .sim__out b{color:var(--ink);font-variant-numeric:tabular-nums}
   .sim__note{margin:1rem 0 0;font-size:.82rem;line-height:1.5;color:var(--ink-2);opacity:.85}
   .sim__note b{color:var(--ink);font-variant-numeric:tabular-nums}
+  /* Data Import: Letterboxd — the whole flow (incl. the file picker + submit
+     button) rendered as one numbered sequence, since it genuinely is one.
+     Every step is forced to the same height regardless of its content. */
+  .lbimport__steps{display:flex;flex-direction:column}
+  .lbstep{display:flex;gap:1rem;align-items:center;min-height:4.4rem;
+    padding:.6rem 0;border-bottom:1px solid var(--faint)}
+  .lbstep:first-child{padding-top:0}
+  .lbstep:last-child{padding-bottom:0;border-bottom:0}
+  .lbstep__n{flex:none;width:1.85rem;height:1.85rem;border-radius:50%;background:var(--canvas);
+    border:1px solid var(--faint);display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:.82rem;font-weight:700;color:var(--ink-2)}
+  .lbstep__n.is-done{background:var(--accent);border-color:var(--accent);color:#fff}
+  .lbstep__n.is-locked{opacity:.45}
+  .lbstep__body{flex:1;min-width:0}
+  .lbstep__body p{margin:0 0 .6rem;font-size:.9rem;line-height:1.55;color:var(--ink-2)}
+  .lbstep__body p:last-child{margin-bottom:0}
+  .lbstep__body a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+  .lbstep__body code{font-family:var(--mono);font-size:.82rem;background:var(--canvas);
+    border:1px solid var(--faint);border-radius:4px;padding:.05rem .35rem}
+  /* Steps whose whole row IS the control — a big clickable button, not a
+     description with a separate control underneath. One shared visual
+     language across all three (file / configure / go) for three states:
+     ready (the one step currently demanding action — filled accent),
+     done (completed, still revisitable — muted box + green check), and
+     locked (not available yet — muted box, inert). Base/unstated = locked's
+     look, since a control starts locked until JS assigns it a real state. */
+  .lbstep__file, .lbstep__cfg, .lbstep__go{flex:0 1 auto;max-width:100%;display:inline-flex;
+    align-items:center;justify-content:center;text-align:center;cursor:pointer;
+    border:1px dashed var(--ink-2);border-radius:8px;background:var(--canvas);
+    padding:.4rem 1.1rem;font-family:var(--sans);font-weight:400;font-size:.9rem;
+    line-height:1.4;color:var(--ink);transition:background .15s ease,border-color .15s ease,opacity .15s ease}
+  .lbstep__file:hover, .lbstep__cfg:hover, .lbstep__go:hover{background:var(--faint);border-style:solid}
+  .lbstep__fileinput{position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+    overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  /* Ready — the one step currently demanding attention. */
+  .lbstep__file.is-ready, .lbstep__cfg.is-ready, .lbstep__go.is-ready{
+    border:0;background:var(--accent);color:#fff}
+  .lbstep__file.is-ready:hover, .lbstep__cfg.is-ready:hover, .lbstep__go.is-ready:hover{
+    background:var(--accent);opacity:.92}
+  /* Already completed — still clickable (to go back and change it), just no
+     longer the step demanding attention. */
+  .lbstep__file.is-done::before, .lbstep__cfg.is-done::before, .lbstep__go.is-done::before{
+    content:"\2713";margin-right:.5rem;color:#2e7d32;font-weight:700}
+  /* Not available yet — inert until the step before it is done. */
+  .lbstep__file.is-locked, .lbstep__cfg.is-locked, .lbstep__go.is-locked{
+    opacity:.5;cursor:not-allowed;pointer-events:none}
+  .lbimport__err{margin:.6rem 0 0;font-size:.85rem;color:#c0392b}
+  .lbimp{position:fixed;inset:0;z-index:1300;display:flex;align-items:center;justify-content:center;padding:1rem}
+  .lbimp[hidden]{display:none}
+  .lbimp__back{position:absolute;inset:0;background:rgba(23,20,13,.55)}
+  .lbimp__panel{position:relative;background:var(--panel);border-radius:12px;padding:1.25rem 1.4rem;
+    width:min(440px,100%);max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  .lbimp__panel--wide{width:min(480px,100%)}
+  .lbimp__x{position:absolute;top:.5rem;right:.5rem;width:1.7rem;height:1.7rem;border:0;
+    border-radius:50%;background:transparent;color:var(--ink-2);font-size:1.3rem;line-height:1;
+    cursor:pointer}
+  .lbimp__x:hover{background:var(--faint);color:var(--ink)}
+  .lbimp__title{margin:0 1.6rem .5rem 0;font-size:1rem;font-weight:700;color:var(--ink)}
+  .lbimp__bar{height:7px;border-radius:999px;background:var(--faint);overflow:hidden}
+  .lbimp__fill{height:100%;width:0%;background:var(--accent);border-radius:999px;transition:width .3s ease}
+  .lbimp__step{margin:.55rem 0 0;font-size:.85rem;color:var(--ink-2)}
+  .lbimp__eta{margin:.15rem 0 0;font-family:var(--mono);font-size:.7rem;color:var(--ink-2);opacity:.8}
+  .lbimp__stats{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.8rem 0 0}
+  .lbimp__stats>div{text-align:center;border:1px solid var(--faint);border-radius:8px;padding:.4rem .3rem;background:var(--canvas)}
+  .lbimp__stats dt{margin:0;display:flex;align-items:center;justify-content:center;gap:.3rem;
+    font-family:var(--mono);font-size:.6rem;letter-spacing:.06em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .lbimp__stats dd{margin:.1rem 0 0;font-size:1rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+  .lbimp__stat-info{flex:none;width:12px;height:12px;color:var(--ink-2);cursor:help;opacity:.7}
+  .lbimp__stat-info:hover{opacity:1;color:var(--ink)}
+  .lbimp__err{margin-top:.6rem;font-size:.88rem;color:#c0392b}
+  /* Rating-mapping modal — three prebuilt presets, radio-card pattern
+     matching .avatar-opt above, rather than 10 freely-editable numbers. */
+  .lbrate__intro{margin:0 0 1rem;font-size:.86rem;line-height:1.55;color:var(--ink-2)}
+  .lbrate__presets{display:flex;flex-direction:column;gap:.6rem}
+  .lbrate__preset{position:relative;display:block;cursor:pointer}
+  .lbrate__preset input{position:absolute;opacity:0;width:0;height:0}
+  .lbrate__preset__tile{display:block;border:1px solid var(--faint);border-radius:10px;
+    padding:.75rem .9rem;background:var(--canvas);transition:border-color .15s ease,transform .15s ease}
+  .lbrate__preset:hover .lbrate__preset__tile{border-color:rgba(26,23,18,.32);transform:translateY(-1px)}
+  .lbrate__preset input:checked + .lbrate__preset__tile{border-color:var(--accent);
+    background:var(--panel);box-shadow:inset 0 0 0 1px var(--accent)}
+  .lbrate__preset input:focus-visible + .lbrate__preset__tile{outline:2px solid var(--accent);outline-offset:2px}
+  .lbrate__preset__name{display:block;font-weight:700;font-size:.92rem;color:var(--ink);margin-bottom:.2rem}
+  .lbrate__preset input:checked + .lbrate__preset__tile .lbrate__preset__name{color:var(--accent)}
+  .lbrate__preset__desc{display:block;font-size:.82rem;line-height:1.5;color:var(--ink-2);margin-bottom:.45rem}
+  /* Sample row: three little stat cells (star → value) instead of one run-on
+     line, divided by hairlines. Same column widths across all three preset
+     cards, so scanning down a column compares that star rating across
+     Even/Generous/Strict at a glance. */
+  .lbrate__preset__sample{display:grid;grid-template-columns:repeat(3,1fr);
+    margin-top:.15rem;border-top:1px solid var(--hair)}
+  .lbrate__preset__samplecell{display:flex;flex-direction:column;align-items:center;
+    gap:.15rem;padding:.4rem 0 0;border-left:1px solid var(--hair)}
+  .lbrate__preset__samplecell:first-child{border-left:0}
+  .lbrate__preset__samplestar{font-family:var(--mono);font-size:.68rem;letter-spacing:.02em;color:var(--ink-2)}
+  .lbrate__preset__samplevalue{font-family:var(--mono);font-size:.88rem;font-weight:700;
+    color:var(--ink);font-variant-numeric:tabular-nums}
+  .lbrate__preset input:checked + .lbrate__preset__tile .lbrate__preset__samplevalue{color:var(--accent)}
+  .lbrate__note{margin:1rem 0 0;font-size:.83rem;line-height:1.5;color:var(--ink-2);
+    border-top:1px solid var(--faint);padding-top:.9rem}
+  .lbrate__actions{margin-top:1.1rem}
+  .lbrate__save{display:block;width:100%;border:0;background:var(--accent);color:#fff}
+  .lbrate__save:hover{background:var(--accent);border-style:solid;opacity:.92}
+  @media (max-width:640px){
+    .lbstep{gap:.7rem}
+    .lbimp__panel{padding:1.2rem}
+  }
 </style>
 {% endblock %}
 
@@ -297,6 +472,8 @@
     </section>
 
     {# Profile (name + details + questions + header): one form, one Save button. #}
+    {# ---- Everything a visitor sees, grouped so the connection is explicit ---- #}
+
     <form class="set-multi" id="profile-form" method="post" action="{% url 'account_settings' %}">
       {% csrf_token %}
       <input type="hidden" name="form" value="profile">
@@ -310,159 +487,274 @@
           </svg>
           CineBrats Profile
         </h2>
-        <p class="setcard__desc">My <a href="{% url 'my_profile' %}">profile</a> is public.
-          Share as much (or as little) as I like.</p>
+        <p class="setcard__desc">Everything below is what visitors see at
+          <a href="{% url 'my_profile' %}">my profile</a>. Share as much (or as little) as I like.</p>
         <div class="setcard__body set-subs">
 
           {# name #}
-          <div class="set-sub">
-            <div class="set-form">
-              <div class="set-grid">
-                <div class="set-field">
-                  <label class="set-flabel" for="id_first_name">First name</label>
-                  <input class="set-input" id="id_first_name" name="first_name" type="text"
-                         maxlength="150" value="{{ user.first_name }}">
-                </div>
-                <div class="set-field">
-                  <label class="set-flabel" for="id_last_name">Last name</label>
-                  <input class="set-input" id="id_last_name" name="last_name" type="text"
-                         maxlength="150" value="{{ user.last_name }}">
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {# avatar #}
-          <div class="set-sub">
-            <h3 class="set-sub__h">Avatar</h3>
-            <p class="set-sub__desc">The icon that represents me across CineBrats.</p>
-            <div class="avatar-grid">
-              {% for a in avatar_options %}
-              <label class="avatar-opt">
-                <input type="radio" name="avatar" value="{{ a.slug }}" aria-label="{{ a.label }}" {% if a.slug == current_avatar %}checked{% endif %}>
-                <span class="avatar-opt__tile">{% avatar_svg a.slug "avatar-opt__icon" %}</span>
-              </label>
-              {% endfor %}
-            </div>
-          </div>
-
-          {# details #}
-          <div class="set-sub">
-            <h3 class="set-sub__h">Details</h3>
-            <div class="set-form">
-              <div class="set-grid">
-                <div class="set-field">
-                  <label class="set-flabel" for="id_birth_year">Birth year</label>
-                  <input class="set-input" id="id_birth_year" name="birth_year" type="number"
-                         inputmode="numeric" min="{{ birth_year_min }}" max="{{ birth_year_max }}"
-                         value="{{ user.birth_year|default_if_none:'' }}" placeholder="e.g. 1983">
-                </div>
-                <div class="set-field">
-                  <label class="set-flabel" for="id_country">Country</label>
-                  <select class="set-input" id="id_country" name="country">
-                    <option value="">—</option>
-                    {% for code, name in countries %}
-                    <option value="{{ code }}" {% if code == current_country %}selected{% endif %}>{{ name }}</option>
-                    {% endfor %}
-                  </select>
-                </div>
-              </div>
-              <div class="set-field">
-                <label class="set-flabel" for="id_region">State / Province / Region</label>
-                <input class="set-input" id="id_region" name="region" type="text" maxlength="100"
-                       value="{{ user.region }}" placeholder="e.g. Texas">
-              </div>
-              <div class="set-grid">
-                <div class="set-field">
-                  <label class="set-flabel" for="id_twitter">Twitter / X</label>
-                  <input class="set-input" id="id_twitter" name="twitter" type="text"
-                         value="{{ user.twitter_handle }}" placeholder="Handle or profile URL">
-                </div>
-                <div class="set-field">
-                  <label class="set-flabel" for="id_letterboxd">Letterboxd</label>
-                  <input class="set-input" id="id_letterboxd" name="letterboxd" type="text"
-                         value="{{ user.letterboxd_username }}" placeholder="username or profile URL">
-                </div>
-              </div>
-              <div class="set-field ac" data-person-ac>
-                <label class="set-flabel" for="id_imdb">IMDb credits page</label>
-                <input class="set-input" id="id_imdb" name="imdb" type="text" autocomplete="off"
-                       value="{{ user.imdb_id }}"
-                       placeholder="Only if I have personal IMDB credits (above or below the line). Search my name..."
-                       data-person-input>
-                <div class="ac-menu" data-person-menu hidden></div>
-                <span class="ac-hint" data-person-hint></span>
-              </div>
-              <div class="set-field">
-                <label class="set-flabel" for="id_website">Personal website</label>
-                <input class="set-input" id="id_website" name="website" type="text"
-                       value="{{ user.website_url }}" placeholder="https://my-site.com">
-              </div>
-            </div>
-          </div>
-
-          {# profile questions #}
-          <div class="set-sub">
-            <h3 class="set-sub__h">Profile questions</h3>
-            <p class="set-sub__desc">Pick two questions/answers to display on my profile.</p>
-            <div class="set-form">
-              {% for slot in answer_slots %}
-              <div class="qslot" data-qslot>
-                <div class="set-field">
-                  <label class="set-flabel">Question {{ forloop.counter }}</label>
-                  <select class="set-input" name="q{{ forloop.counter }}_question" data-q-select>
-                    <option value="">— None —</option>
-                    {% for q in profile_questions %}
-                    <option value="{{ q.id }}" data-type="{{ q.type }}" {% if q.id == slot.question_id %}selected{% endif %}>{{ q.question }}</option>
-                    {% endfor %}
-                  </select>
-                </div>
-                <div class="set-field">
-                  <label class="set-flabel">My answer</label>
-                  <input class="set-input" type="text" name="q{{ forloop.counter }}_text" maxlength="120"
-                         value="{{ slot.text }}" placeholder="My answer" data-q-text
-                         {% if slot.type == 'film' %}hidden{% endif %}>
-                  <div class="ac" data-q-film {% if slot.type != 'film' %}hidden{% endif %}>
-                    <input class="set-input" type="text" autocomplete="off" placeholder="Search a film…"
-                           value="{{ slot.film_title }}" data-q-film-input>
-                    <input type="hidden" name="q{{ forloop.counter }}_tmdb_id"
-                           value="{{ slot.tmdb_id }}" data-q-tmdb>
-                    <div class="ac-menu" data-q-film-menu hidden></div>
+            <div class="subbox">
+              <h3 class="subbox__h"><span class="subbox__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>Name</h3>
+              <div class="subbox__body">
+              <div class="set-form">
+                <div class="set-grid">
+                  <div class="set-field">
+                    <label class="set-flabel" for="id_first_name">First name</label>
+                    <input class="set-input" id="id_first_name" name="first_name" type="text"
+                           maxlength="150" value="{{ user.first_name }}">
+                  </div>
+                  <div class="set-field">
+                    <label class="set-flabel" for="id_last_name">Last name</label>
+                    <input class="set-input" id="id_last_name" name="last_name" type="text"
+                           maxlength="150" value="{{ user.last_name }}">
                   </div>
                 </div>
               </div>
-              {% endfor %}
-            </div>
-          </div>
-
-          {# profile header #}
-          <div class="set-sub">
-            <h3 class="set-sub__h">Profile header</h3>
-            <p class="set-sub__desc">The large headline at the top of my profile page.
-              Leave it blank to use the default text.</p>
-            <div class="set-form">
-              <div class="set-field">
-                <input class="set-input" id="id_profile_header" name="profile_header" type="text"
-                       maxlength="{{ profile_header_max }}" value="{{ user.profile_header }}"
-                       placeholder="{{ profile_header_default }}" data-header-input>
-                <span class="set-count" data-header-count>0 / {{ profile_header_max }}</span>
               </div>
             </div>
-          </div>
-
-          <div class="set-sub">
-            <h3 class="set-sub__h">Privacy</h3>
-            <div class="set-form">
-              <label class="set-toggle">
-                <input type="checkbox" name="profile_private" {% if user.profile_private %}checked{% endif %}>
-                <span>Make my profile private</span>
-              </label>
+            <div class="subbox">
+              <h3 class="subbox__h"><span class="subbox__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5a6 6 0 0 1 11 0"/></svg></span>Avatar</h3>
+              <div class="subbox__body">
+              <p class="set-sub__desc">The icon that represents me across CineBrats.</p>
+              <div class="avatar-grid">
+                {% for a in avatar_options %}
+                <label class="avatar-opt">
+                  <input type="radio" name="avatar" value="{{ a.slug }}" aria-label="{{ a.label }}" {% if a.slug == current_avatar %}checked{% endif %}>
+                  <span class="avatar-opt__tile">{% avatar_svg a.slug "avatar-opt__icon" %}</span>
+                </label>
+                {% endfor %}
+              </div>
+              </div>
             </div>
-          </div>
+            <div class="subbox">
+              <h3 class="subbox__h"><span class="subbox__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg></span>Details</h3>
+              <div class="subbox__body">
+              <div class="set-form">
+                <div class="set-grid">
+                  <div class="set-field">
+                    <label class="set-flabel" for="id_birth_year">Birth year</label>
+                    <input class="set-input" id="id_birth_year" name="birth_year" type="number"
+                           inputmode="numeric" min="{{ birth_year_min }}" max="{{ birth_year_max }}"
+                           value="{{ user.birth_year|default_if_none:'' }}" placeholder="e.g. 1983">
+                  </div>
+                  <div class="set-field">
+                    <label class="set-flabel" for="id_country">Country</label>
+                    <select class="set-input" id="id_country" name="country">
+                      <option value="">—</option>
+                      {% for code, name in countries %}
+                      <option value="{{ code }}" {% if code == current_country %}selected{% endif %}>{{ name }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                </div>
+                <div class="set-field">
+                  <label class="set-flabel" for="id_region">State / Province / Region</label>
+                  <input class="set-input" id="id_region" name="region" type="text" maxlength="100"
+                         value="{{ user.region }}" placeholder="e.g. Texas">
+                </div>
+                <div class="set-grid">
+                  <div class="set-field">
+                    <label class="set-flabel" for="id_twitter">Twitter / X</label>
+                    <input class="set-input" id="id_twitter" name="twitter" type="text"
+                           value="{{ user.twitter_handle }}" placeholder="Handle or profile URL">
+                  </div>
+                  <div class="set-field">
+                    <label class="set-flabel" for="id_letterboxd">Letterboxd</label>
+                    <input class="set-input" id="id_letterboxd" name="letterboxd" type="text"
+                           value="{{ user.letterboxd_username }}" placeholder="username or profile URL">
+                  </div>
+                </div>
+                <div class="set-field ac" data-person-ac>
+                  <label class="set-flabel" for="id_imdb">IMDb credits page</label>
+                  <input class="set-input" id="id_imdb" name="imdb" type="text" autocomplete="off"
+                         value="{{ user.imdb_id }}"
+                         placeholder="Only if I have personal IMDB credits (above or below the line). Search my name..."
+                         data-person-input>
+                  <div class="ac-menu" data-person-menu hidden></div>
+                  <span class="ac-hint" data-person-hint></span>
+                </div>
+                <div class="set-field">
+                  <label class="set-flabel" for="id_website">Personal website</label>
+                  <input class="set-input" id="id_website" name="website" type="text"
+                         value="{{ user.website_url }}" placeholder="https://my-site.com">
+                </div>
+              </div>
+              </div>
+            </div>
+            <div class="subbox">
+              <h3 class="subbox__h"><span class="subbox__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/></svg></span>Profile header</h3>
+              <div class="subbox__body">
+              <p class="set-sub__desc">The large headline at the top of my profile page.
+                Leave it blank to use the default text.</p>
+              <div class="set-form">
+                <div class="set-field">
+                  <input class="set-input" id="id_profile_header" name="profile_header" type="text"
+                         maxlength="{{ profile_header_max }}" value="{{ user.profile_header }}"
+                         placeholder="{{ profile_header_default }}" data-header-input>
+                  <span class="set-count" data-header-count>0 / {{ profile_header_max }}</span>
+                </div>
+              </div>
+              </div>
+            </div>
+            <div class="subbox" id="about-me-subbox">
+              <h3 class="subbox__h"><span class="subbox__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v12H8l-4 3z"/></svg></span>About me</h3>
+              <div class="subbox__body">
+              <p class="set-sub__desc">A short blurb shown beside my name on my profile.
+                The box is a fixed size, so this is capped to what fits.</p>
+              <div class="set-form">
+                <div class="set-field">
+                  <textarea class="set-input set-textarea" id="id_bio" name="bio" rows="3"
+                            maxlength="{{ bio_max }}" placeholder="Creator of things. Passionate about film."
+                            data-bio-input>{{ user.bio }}</textarea>
+                  <span class="set-count" data-bio-count>0 / {{ bio_max }}</span>
+                </div>
+              </div>
+              </div>
+            </div>
+            <div class="subbox">
+              <h3 class="subbox__h"><span class="subbox__ico"><svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 5h16M4 12h16M4 19h10"/>
+          </svg></span>Taste Questions</h3>
+              <div class="subbox__body">
+              <p class="subbox__desc">These appear on my profile as a grid of posters.
+          They come in rows of {{ taste_row_size }} — answer the first {{ taste_row_size }}
+          to unlock the rest.</p>
+{% comment %}Marks this section as present in the POST. Without it the save path cannot tell "the member cleared this" from "these fields never got submitted", and the latter would wipe saved answers. See accounts.views._section_submitted.{% endcomment %}
+              <input type="hidden" name="taste_submitted" value="1" form="profile-form">
+              <div class="tqgroup" data-tq-group="1">
+                {% for r in taste_rows %}{% if forloop.counter <= taste_row_size %}
+                <div class="tq" data-tq data-tq-type="{{ r.type }}">
+                  <label class="set-flabel" for="id_tq_{{ r.id }}">{{ r.question }}</label>
+                  <div class="ac" data-tq-ac>
+                    <input class="set-input" id="id_tq_{{ r.id }}" type="text" autocomplete="off"
+                           placeholder="{% if r.type == 'director' %}Search a director&hellip;{% else %}Search a film&hellip;{% endif %}"
+                           value="{{ r.label }}" data-tq-input form="profile-form">
+                    <input type="hidden" name="tq_{{ r.id }}" value="{{ r.tmdb_id }}" data-tq-id form="profile-form">
+                    <div class="ac-menu" data-tq-menu hidden></div>
+                  </div>
+                  <button type="button" class="tq__clear" data-tq-clear aria-label="Clear answer">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                  </button>
+                </div>
+                {% endif %}{% endfor %}
+              </div>
+
+              <div class="tqgroup tqgroup--locked" data-tq-group="2" data-tq-locked>
+                <p class="tqgroup__lock" data-tq-lockmsg>Answer all {{ taste_row_size }} above to unlock the second {{ taste_row_size }}.</p>
+                {% for r in taste_rows %}{% if forloop.counter > taste_row_size %}
+                <div class="tq" data-tq data-tq-type="{{ r.type }}">
+                  <label class="set-flabel" for="id_tq_{{ r.id }}">{{ r.question }}</label>
+                  <div class="ac" data-tq-ac>
+                    <input class="set-input" id="id_tq_{{ r.id }}" type="text" autocomplete="off"
+                           placeholder="{% if r.type == 'director' %}Search a director&hellip;{% else %}Search a film&hellip;{% endif %}"
+                           value="{{ r.label }}" data-tq-input form="profile-form">
+                    <input type="hidden" name="tq_{{ r.id }}" value="{{ r.tmdb_id }}" data-tq-id form="profile-form">
+                    <div class="ac-menu" data-tq-menu hidden></div>
+                  </div>
+                  <button type="button" class="tq__clear" data-tq-clear aria-label="Clear answer">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                  </button>
+                </div>
+                {% endif %}{% endfor %}
+              </div>
+              </div>
+            </div>
+            <div class="subbox">
+              <h3 class="subbox__h"><span class="subbox__ico"><svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/>
+        </svg></span>My Top Ten</h3>
+              <div class="subbox__body">
+              <p class="subbox__desc">My ten all-time favorite films, ranked. All or nothing &mdash;
+        fill every slot or leave them all empty.</p>
+{% comment %}Marks this section as present in the POST. Without it the save path cannot tell "the member cleared this" from "these fields never got submitted", and the latter would wipe saved answers. See accounts.views._section_submitted.{% endcomment %}
+              <input type="hidden" name="top_ten_submitted" value="1" form="profile-form">
+              <div class="tqgroup">
+                {% for slot in top_ten_slots %}
+                <div class="tq tq--rank" data-fav>
+                  <span class="tq__rank">{{ slot.rank }}</span>
+                  <div class="ac" data-fav-ac>
+                    <input class="set-input" type="text" autocomplete="off" placeholder="Search a film&hellip;"
+                           value="{{ slot.label }}" data-fav-input form="profile-form"
+                           aria-label="Top Ten rank {{ slot.rank }}">
+                    <input type="hidden" name="fav_{{ slot.rank }}" value="{{ slot.tmdb_id }}" data-fav-id form="profile-form">
+                    <div class="ac-menu" data-fav-menu hidden></div>
+                  </div>
+                  <button type="button" class="tq__clear" data-fav-clear aria-label="Clear rank {{ slot.rank }}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                  </button>
+                </div>
+                {% endfor %}
+              </div>
+              </div>
+            </div>
+            <div class="subbox">
+              <h3 class="subbox__h"><span class="subbox__ico"><svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5l5 2.5-5 2.5z"/>
+        </svg></span>Moments</h3>
+              <div class="subbox__body">
+              <p class="subbox__desc">Share scenes from films you loved using videos on YouTube.
+        Tip: <a href="https://www.youtube.com/results?search_query=movie+scene"
+        target="_blank" rel="noopener noreferrer">Search YouTube</a>, find the scene,
+        grab its URL.</p>
+{% comment %}Marks this section as present in the POST. Without it the save path cannot tell "the member cleared this" from "these fields never got submitted", and the latter would wipe saved answers. See accounts.views._section_submitted.{% endcomment %}
+              <input type="hidden" name="moments_submitted" value="1" form="profile-form">
+              <div class="mlist" data-moments data-moments-max="{{ moments_max }}">
+                {% for m in moments %}
+                <div class="moment" data-moment>
+                  <div class="moment__head">
+                    <span class="moment__n" data-moment-n></span>
+                    <button type="button" class="tq__clear" data-moment-remove aria-label="Remove this moment">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                  </div>
+                  <input class="set-input" type="text" name="moment_youtube" value="{{ m.youtube_id }}"
+                         placeholder="YouTube Link&hellip;" form="profile-form" aria-label="YouTube link">
+                  <input class="set-input" type="text" name="moment_title" value="{{ m.title }}" maxlength="120"
+                         placeholder="Title for this Moment&hellip; (e.g., &quot;Ending of Citizen Kane&quot;)" form="profile-form" aria-label="Moment title">
+                  <textarea class="set-input set-textarea" name="moment_desc" rows="2" maxlength="280"
+                            placeholder="Why this film means something to you&hellip; (optional)" form="profile-form" aria-label="Moment description">{{ m.description }}</textarea>
+                </div>
+                {% endfor %}
+              </div>
+              <button type="button" class="set-addbtn" data-moment-add>+ Add a moment</button>
+              </div>
+            </div>
+            <div class="subbox">
+              <h3 class="subbox__h"><span class="subbox__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>Privacy</h3>
+              <div class="subbox__body">
+              <div class="set-form">
+                {% comment %}The switch styling hides the real input and draws .set-toggle__track, so a bare input renders invisible.{% endcomment %}
+                <label class="set-toggle">
+                  <input type="checkbox" name="profile_private" form="profile-form" {% if user.profile_private %}checked{% endif %}>
+                  <span class="set-toggle__track"></span>
+                  <span class="set-toggle__text">Make my profile private</span>
+                </label>
+              </div>
+              </div>
+            </div>
 
         </div>
       </section>
     </form>
+
+    <template data-moment-template>
+      <div class="moment" data-moment>
+        <div class="moment__head">
+          <span class="moment__n" data-moment-n></span>
+          <button type="button" class="tq__clear" data-moment-remove aria-label="Remove this moment">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <input class="set-input" type="text" name="moment_youtube" value=""
+               placeholder="YouTube Link&hellip;" form="profile-form" aria-label="YouTube link">
+        <input class="set-input" type="text" name="moment_title" value="" maxlength="120"
+               placeholder="Title for this Moment&hellip; (e.g., &quot;Ending of Citizen Kane&quot;)" form="profile-form" aria-label="Moment title">
+        <textarea class="set-input set-textarea" name="moment_desc" rows="2" maxlength="280"
+                  placeholder="Why this film means something to you&hellip; (optional)" form="profile-form" aria-label="Moment description"></textarea>
+      </div>
+    </template>
 
     {# ---- Scoring Simulator: read-only "what-if" calculator (no form, JS only) ---- #}
     <section class="setcard" id="scoring-simulator">
@@ -575,12 +867,10 @@
       </h2>
       <p class="setcard__desc">The three answers we use to recommend Collections for you. Update them any time.</p>
       <div class="setcard__body">
-        <form class="set-fields" method="post" action="{% url 'account_settings' %}">
-          {% csrf_token %}
-          <input type="hidden" name="form" value="taste">
+        <div class="set-fields">
           <div class="set-field">
             <label class="set-flabel" for="id_taste_foreign">Do you like non-English films?</label>
-            <select class="set-input" id="id_taste_foreign" name="taste_foreign">
+            <select class="set-input" id="id_taste_foreign" name="taste_foreign" form="profile-form">
               <option value="">No preference</option>
               {% for c in taste_foreign_choices %}
                 <option value="{{ c }}" {% if taste.foreign == c %}selected{% endif %}>{{ c }}</option>
@@ -589,7 +879,7 @@
           </div>
           <div class="set-field">
             <label class="set-flabel" for="id_taste_decade">What&rsquo;s the oldest decade you&rsquo;re up for?</label>
-            <select class="set-input" id="id_taste_decade" name="taste_oldest_decade">
+            <select class="set-input" id="id_taste_decade" name="taste_oldest_decade" form="profile-form">
               <option value="">No preference</option>
               {% for d in taste_decade_options %}
                 <option value="{{ d }}" {% if taste.oldest_decade == d %}selected{% endif %}>{{ d }}</option>
@@ -601,14 +891,13 @@
             <div class="set-checks">
               {% for t in taste_collection_types_all %}
                 <label class="set-check">
-                  <input type="checkbox" name="taste_collection_types" value="{{ t }}"
+                  <input type="checkbox" name="taste_collection_types" value="{{ t }}" form="profile-form"
                          {% if t in taste.collection_types %}checked{% endif %}>{{ t }}
                 </label>
               {% endfor %}
             </div>
           </div>
-          <button type="submit" class="set-savebtn">Save taste</button>
-        </form>
+        </div>
       </div>
     </section>
 
@@ -684,6 +973,53 @@
                  placeholder="https://hooks.zapier.com/hooks/catch/...">
           <button type="submit" class="set-savebtn">Add webhook</button>
         </form>
+      </div>
+    </section>
+
+    {# ---- Data Import: Letterboxd ---- #}
+    <section class="setcard" id="data-import">
+      <h2 class="setcard__h">
+        <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Data Import
+      </h2>
+      <p class="setcard__desc">Bring your ratings, watch history, and lists over from Letterboxd.</p>
+      <div class="setcard__body">
+        <form id="lbimport-form" class="lbimport__steps">
+          <div class="lbstep">
+            <span class="lbstep__n">1</span>
+            <div class="lbstep__body">
+              <p>Sign in to Letterboxd and open your
+                <a href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener">export page</a>.</p>
+            </div>
+          </div>
+          <div class="lbstep">
+            <span class="lbstep__n">2</span>
+            <div class="lbstep__body">
+              <p>Click <strong>Export data</strong> &mdash; Letterboxd puts together a <code>.zip</code> file for you to download.</p>
+            </div>
+          </div>
+          <div class="lbstep">
+            <span class="lbstep__n">3</span>
+            <button type="button" class="lbstep__cfg" id="lbimport-configure-ratings">Configure Rating Mapping</button>
+          </div>
+          <div class="lbstep">
+            <span class="lbstep__n">4</span>
+            <label class="lbstep__file">
+              <input type="file" name="file" accept=".zip" id="lbimport-file" class="lbstep__fileinput" required>
+              <span data-lbimport-filelabel>Upload Letterboxd .zip File</span>
+            </label>
+          </div>
+          <div class="lbstep">
+            <span class="lbstep__n">5</span>
+            <button type="button" class="lbstep__go" id="lbimport-submit">Start Importing Letterboxd Data!</button>
+          </div>
+        </form>
+        <p class="lbimport__err" id="lbimport-err" hidden></p>
       </div>
     </section>
 
@@ -811,12 +1147,16 @@
 </script>
 <script>
   (function(){
-    var input = document.querySelector('[data-header-input]');
-    var count = document.querySelector('[data-header-count]');
-    if (!input || !count) return;
-    var max = input.getAttribute('maxlength');
-    function upd(){ count.textContent = input.value.length + ' / ' + max; }
-    input.addEventListener('input', upd); upd();
+    // Live "used / allowed" counters for the length-capped profile fields.
+    [['[data-header-input]', '[data-header-count]'],
+     ['[data-bio-input]', '[data-bio-count]']].forEach(function(pair){
+      var input = document.querySelector(pair[0]);
+      var count = document.querySelector(pair[1]);
+      if (!input || !count) return;
+      var max = input.getAttribute('maxlength');
+      function upd(){ count.textContent = input.value.length + ' / ' + max; }
+      input.addEventListener('input', upd); upd();
+    });
   })();
 </script>
 
@@ -861,6 +1201,126 @@
       });
     }
 
+    // ---- Taste menu: a typeahead per question ----
+    // Film questions search TMDB movies, director questions search TMDB people.
+    // The hidden field carries the id; free-typing clears it, so a half-typed
+    // title can never be mistaken for a chosen answer.
+    (function(){
+      var rows = Array.prototype.slice.call(document.querySelectorAll('[data-tq]'));
+      if(!rows.length) return;
+      var group2 = document.querySelector('[data-tq-group="2"]');
+      var ROW = rows.length / 2;
+
+      function isSet(row){ return !!row.querySelector('[data-tq-id]').value; }
+      function sync(){
+        rows.forEach(function(r){ r.classList.toggle('is-set', isSet(r)); });
+        // The second six unlock once the first six are all answered — that's
+        // what keeps a member at 6 or 12 rather than something in between.
+        if (group2) {
+          var firstRowDone = rows.slice(0, ROW).every(isSet);
+          group2.classList.toggle('tqgroup--locked', !firstRowDone);
+        }
+      }
+
+      rows.forEach(function(row){
+        var input = row.querySelector('[data-tq-input]');
+        var hidden = row.querySelector('[data-tq-id]');
+        var menu = row.querySelector('[data-tq-menu]');
+        var clear = row.querySelector('[data-tq-clear]');
+        var isPerson = row.getAttribute('data-tq-type') === 'director';
+
+        input.addEventListener('input', function(){ hidden.value = ''; sync(); });
+        clear.addEventListener('click', function(){
+          input.value = ''; hidden.value = ''; sync(); input.focus();
+        });
+
+        attachAC(input, menu,
+          function(q){
+            var url = isPerson
+              ? '{% url "person_search" %}?q=' + encodeURIComponent(q)
+              : '{% url "tracks:film_search" %}?q=' + encodeURIComponent(q);
+            return getJSON(url).then(function(j){ return j.results || []; });
+          },
+          function(it){
+            var main = esc(isPerson ? it.name : it.title);
+            var sub = isPerson ? it.known_for : (it.year || '');
+            return '<span class="ac-item__main">' + main + '</span>' +
+                   (sub ? '<span class="ac-item__sub">' + esc(String(sub)) + '</span>' : '');
+          },
+          function(it){
+            input.value = isPerson ? it.name : it.title;
+            hidden.value = it.tmdb_id;
+            sync();
+          }
+        );
+      });
+      sync();
+    })();
+
+    // ---- My Top Ten: a film typeahead per rank ----
+    Array.prototype.forEach.call(document.querySelectorAll('[data-fav]'), function(row){
+      var input = row.querySelector('[data-fav-input]');
+      var hidden = row.querySelector('[data-fav-id]');
+      var menu = row.querySelector('[data-fav-menu]');
+      var clear = row.querySelector('[data-fav-clear]');
+      function sync(){ row.classList.toggle('is-set', !!hidden.value); }
+      // Free-typing drops the id, so a half-typed title is never a saved pick.
+      input.addEventListener('input', function(){ hidden.value = ''; sync(); });
+      clear.addEventListener('click', function(){
+        input.value = ''; hidden.value = ''; sync(); input.focus();
+      });
+      attachAC(input, menu,
+        function(q){ return getJSON('{% url "tracks:film_search" %}?q=' + encodeURIComponent(q))
+          .then(function(j){ return j.results || []; }); },
+        function(it){ return '<span class="ac-item__main">' + esc(it.title) + '</span>' +
+          (it.year ? '<span class="ac-item__sub">' + esc(String(it.year)) + '</span>' : ''); },
+        function(it){
+          input.value = it.title + (it.year ? ' (' + it.year + ')' : '');
+          hidden.value = it.tmdb_id; sync();
+        }
+      );
+      sync();
+    });
+
+    // ---- Moments: add / remove rows, capped ----
+    (function(){
+      var list = document.querySelector('[data-moments]');
+      if(!list) return;
+      var addBtn = document.querySelector('[data-moment-add]');
+      var tpl = document.querySelector('[data-moment-template]');
+      var MAX = parseInt(list.getAttribute('data-moments-max'), 10) || 9;
+
+      function renumber(){
+        var rows = list.querySelectorAll('[data-moment]');
+        Array.prototype.forEach.call(rows, function(r, i){
+          var n = r.querySelector('[data-moment-n]');
+          if (n) n.textContent = 'Moment ' + (i + 1);
+        });
+        // At the cap there is nothing to add, so the control goes away rather
+        // than sitting there inert.
+        if (addBtn) addBtn.hidden = rows.length >= MAX;
+      }
+
+      list.addEventListener('click', function(e){
+        var btn = e.target.closest('[data-moment-remove]');
+        if(!btn) return;
+        var row = btn.closest('[data-moment]');
+        if (row) { row.remove(); renumber(); }
+      });
+
+      if (addBtn) addBtn.addEventListener('click', function(){
+        if (list.querySelectorAll('[data-moment]').length >= MAX) return;
+        list.appendChild(tpl.content.cloneNode(true));
+        renumber();
+        var rows = list.querySelectorAll('[data-moment]');
+        var last = rows[rows.length - 1];
+        var first = last && last.querySelector('input');
+        if (first) first.focus();
+      });
+
+      renumber();
+    })();
+
     // ---- IMDb person autocomplete ----
     var pWrap = document.querySelector('[data-person-ac]');
     if(pWrap){
@@ -881,34 +1341,6 @@
         }
       );
     }
-
-    // ---- question slots: type toggle + film autocomplete ----
-    Array.prototype.forEach.call(document.querySelectorAll('[data-qslot]'), function(slot){
-      var sel = slot.querySelector('[data-q-select]');
-      var textIn = slot.querySelector('[data-q-text]');
-      var filmWrap = slot.querySelector('[data-q-film]');
-      var filmIn = slot.querySelector('[data-q-film-input]');
-      var filmMenu = slot.querySelector('[data-q-film-menu]');
-      var tmdbHidden = slot.querySelector('[data-q-tmdb]');
-      function syncType(){
-        var opt = sel.options[sel.selectedIndex];
-        var isFilm = opt && opt.getAttribute('data-type') === 'film';
-        filmWrap.hidden = !isFilm;
-        textIn.hidden = !!isFilm;
-        if(isFilm){ textIn.value = ''; } else { filmIn.value = ''; tmdbHidden.value = ''; }
-      }
-      sel.addEventListener('change', syncType);
-      attachAC(filmIn, filmMenu,
-        function(q){ return getJSON('{% url "favorites_search" %}?q='+encodeURIComponent(q))
-          .then(function(j){ return j.results; }); },
-        function(it){ return '<span class="ac-item__main">'+esc(it.title)+'</span>'+
-          (it.year ? '<span class="ac-item__sub">'+it.year+'</span>' : ''); },
-        function(it){
-          filmIn.value = it.title + (it.year ? (' ('+it.year+')') : '');
-          tmdbHidden.value = it.tmdb_id;
-        }
-      );
-    });
   })();
 </script>
 
@@ -937,20 +1369,33 @@
     });
 
     // Permalink: /settings#section-id opens that section on load and scrolls to it.
+    // The target can be a top-level .setcard OR something nested inside one
+    // (a .subbox / .trk-sub) — either way, every collapsible ancestor (and the
+    // target itself, if collapsible) gets opened so the anchor is visible.
     function openFromHash(){
       var id = (location.hash || '').slice(1);
       if (!id) return;
-      var card = document.getElementById(id);
-      if (!card || !card.classList.contains('setcard')) return;
-      card.classList.add('is-open');
-      var h = card.querySelector(':scope > .setcard__h');
-      if (h) h.setAttribute('aria-expanded', 'true');
-      requestAnimationFrame(function(){ card.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      var target = document.getElementById(id);
+      if (!target) return;
+      var el = target;
+      while (el && el.nodeType === 1) {
+        if (el.classList.contains('setcard') || el.classList.contains('subbox') || el.classList.contains('trk-sub')) {
+          el.classList.add('is-open');
+          var h = el.querySelector(':scope > .setcard__h, :scope > .subbox__h, :scope > .trk-sub__h');
+          if (h) h.setAttribute('aria-expanded', 'true');
+        }
+        el = el.parentElement;
+      }
+      requestAnimationFrame(function(){ target.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     }
     openFromHash();
     window.addEventListener('hashchange', openFromHash);
     document.querySelectorAll('.trk-sub').forEach(function(sub){
       var h = sub.querySelector(':scope > .trk-sub__h');
+      if (h) wire(sub, h);
+    });
+    document.querySelectorAll('.subbox').forEach(function(sub){
+      var h = sub.querySelector(':scope > .subbox__h');
       if (h) wire(sub, h);
     });
 
@@ -1096,4 +1541,324 @@
   })();
 </script>
 {% include 'partials/_back_to_top.html' %}
+
+<div class="lbimp" id="lbimport-modal" hidden>
+  <div class="lbimp__back"></div>
+  <div class="lbimp__panel" role="dialog" aria-modal="true" aria-label="Letterboxd import">
+    <button type="button" class="lbimp__x" data-lbimp-close aria-label="Close">&times;</button>
+    <h3 class="lbimp__title" data-lbimp-title>Importing your Letterboxd data&hellip;</h3>
+    <div class="lbimp__bar"><div class="lbimp__fill" data-lbimp-fill></div></div>
+    <p class="lbimp__step" data-lbimp-step>Reading your export&hellip;</p>
+    <p class="lbimp__eta" data-lbimp-eta></p>
+    <dl class="lbimp__stats">
+      <div><dt>Imported<svg class="lbimp__stat-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" data-tip="Films newly logged on CineBrats from this import, using your chosen rating mapping."><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="5.3" r=".9" fill="currentColor" stroke="none"/><path d="M8 7.5v4" stroke-linecap="round"/></svg></dt><dd data-lbimp-imported>0</dd></div>
+      <div><dt>Already logged<svg class="lbimp__stat-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" data-tip="Films already logged on CineBrats before this import — left untouched, never overwritten."><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="5.3" r=".9" fill="currentColor" stroke="none"/><path d="M8 7.5v4" stroke-linecap="round"/></svg></dt><dd data-lbimp-skipped>0</dd></div>
+      <div><dt>No rating<svg class="lbimp__stat-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" data-tip="Of the imported films, how many you'd watched but never rated on Letterboxd — logged with no rating." data-tip-below><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="5.3" r=".9" fill="currentColor" stroke="none"/><path d="M8 7.5v4" stroke-linecap="round"/></svg></dt><dd data-lbimp-norating>0</dd></div>
+      <div><dt>Not found<svg class="lbimp__stat-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" data-tip="Films CineBrats couldn't match to a title in its catalog, so they weren't imported." data-tip-below><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="5.3" r=".9" fill="currentColor" stroke="none"/><path d="M8 7.5v4" stroke-linecap="round"/></svg></dt><dd data-lbimp-unresolved>0</dd></div>
+      <div><dt>Tracks<svg class="lbimp__stat-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" data-tip="Lists you created on Letterboxd, imported as matching Tracks on your CineBrats profile." data-tip-below><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="5.3" r=".9" fill="currentColor" stroke="none"/><path d="M8 7.5v4" stroke-linecap="round"/></svg></dt><dd data-lbimp-lists>0</dd></div>
+    </dl>
+    <p class="lbimp__err" data-lbimp-err hidden></p>
+  </div>
+</div>
+
+<div class="lbimp" id="lbrating-modal" hidden>
+  <div class="lbimp__back" data-lbrate-close></div>
+  <div class="lbimp__panel lbimp__panel--wide" role="dialog" aria-modal="true" aria-label="Rating mapping">
+    <button type="button" class="lbimp__x" data-lbrate-close aria-label="Close">&times;</button>
+    <h3 class="lbimp__title">Map Letterboxd Ratings to CineBrats</h3>
+    <p class="lbrate__intro">CineBrats and Letterboxd use different rating scales. Pick whichever
+      sounds most like how you rate on Letterboxd.</p>
+    <div class="lbrate__presets">
+      <label class="lbrate__preset">
+        <input type="radio" name="lbrate-preset" value="even" data-lbrate-preset checked>
+        <span class="lbrate__preset__tile">
+          <span class="lbrate__preset__name">Even</span>
+          <span class="lbrate__preset__desc">Every half-star bump counts the same.</span>
+          <span class="lbrate__preset__sample">
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">1&#9733;</span><span class="lbrate__preset__samplevalue">0.20</span></span>
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">3&#9733;</span><span class="lbrate__preset__samplevalue">0.60</span></span>
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">5&#9733;</span><span class="lbrate__preset__samplevalue">1.00</span></span>
+          </span>
+        </span>
+      </label>
+      <label class="lbrate__preset">
+        <input type="radio" name="lbrate-preset" value="generous" data-lbrate-preset>
+        <span class="lbrate__preset__tile">
+          <span class="lbrate__preset__name">Generous</span>
+          <span class="lbrate__preset__desc">For loose raters &mdash; stretches out your favorites.</span>
+          <span class="lbrate__preset__sample">
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">1&#9733;</span><span class="lbrate__preset__samplevalue">0.09</span></span>
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">3&#9733;</span><span class="lbrate__preset__samplevalue">0.46</span></span>
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">5&#9733;</span><span class="lbrate__preset__samplevalue">1.00</span></span>
+          </span>
+        </span>
+      </label>
+      <label class="lbrate__preset">
+        <input type="radio" name="lbrate-preset" value="strict" data-lbrate-preset>
+        <span class="lbrate__preset__tile">
+          <span class="lbrate__preset__name">Strict</span>
+          <span class="lbrate__preset__desc">For harsh raters &mdash; stretches out your low ratings.</span>
+          <span class="lbrate__preset__sample">
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">1&#9733;</span><span class="lbrate__preset__samplevalue">0.28</span></span>
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">3&#9733;</span><span class="lbrate__preset__samplevalue">0.75</span></span>
+            <span class="lbrate__preset__samplecell"><span class="lbrate__preset__samplestar">5&#9733;</span><span class="lbrate__preset__samplevalue">1.00</span></span>
+          </span>
+        </span>
+      </label>
+    </div>
+    <p class="lbrate__note">A logged film never rated on Letterboxd will be imported into
+      CineBrats without a rating. We&rsquo;ll provide you with a .csv of all such films at the end of
+      the import process so you can rate them in CineBrats (if you want to).</p>
+    <div class="lbrate__actions">
+      <button type="button" class="lbstep__go lbrate__save" data-lbrate-save>Save mapping</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function(){
+    var form = document.getElementById('lbimport-form');
+    if (!form) return;
+    // Closing the "Import complete" modal takes the user to their own Film Log
+    // (?imported=1 is read there to fire a confirmation toast, then stripped).
+    var PROFILE_FILM_LOG_URL = '{{ user.profile_slug|default:""|escapejs }}'
+      ? '/{{ user.profile_slug|default:""|escapejs }}/?imported=1#film-log'
+      : '/profile/?imported=1#film-log';
+    var importCompleted = false;
+    var fileInput = document.getElementById('lbimport-file');
+    var fileLabel = form.querySelector('[data-lbimport-filelabel]');
+    var defaultFileLabel = fileLabel.textContent;
+    var submitBtn = document.getElementById('lbimport-submit');
+    var inlineErr = document.getElementById('lbimport-err');
+
+    var modal = document.getElementById('lbimport-modal');
+    var title = modal.querySelector('[data-lbimp-title]');
+    var fill = modal.querySelector('[data-lbimp-fill]');
+    var stepEl = modal.querySelector('[data-lbimp-step]');
+    var etaEl = modal.querySelector('[data-lbimp-eta]');
+    var impOut = modal.querySelector('[data-lbimp-imported]');
+    var skipOut = modal.querySelector('[data-lbimp-skipped]');
+    var noRatingOut = modal.querySelector('[data-lbimp-norating]');
+    var unresOut = modal.querySelector('[data-lbimp-unresolved]');
+    var listsOut = modal.querySelector('[data-lbimp-lists]');
+    var errOut = modal.querySelector('[data-lbimp-err]');
+    var closeBtn = modal.querySelector('[data-lbimp-close]');
+    var pollTimer;
+
+    var rateModal = document.getElementById('lbrating-modal');
+    var presetInputs = rateModal.querySelectorAll('[data-lbrate-preset]');
+    var configureBtn = document.getElementById('lbimport-configure-ratings');
+
+
+    // --- Sequential step gating: step 4 unlocks once step 3 is done, step 5
+    // unlocks once step 4 is done. Only the current step is ever "ready";
+    // earlier steps show as done, later ones stay locked (disabled, unclickable).
+    var fileStepLabel = fileInput.closest('.lbstep__file');
+    var fileStepN = fileInput.closest('.lbstep').querySelector('.lbstep__n');
+    var cfgStepN = configureBtn.closest('.lbstep').querySelector('.lbstep__n');
+    var goStepN = submitBtn.closest('.lbstep').querySelector('.lbstep__n');
+    var ratingConfigured = false;
+    var fileChosen = false;
+
+    function setStepState(el, state){
+      el.classList.remove('is-ready', 'is-done', 'is-locked');
+      el.classList.add('is-' + state);
+    }
+
+    function refreshStepStates(){
+      var cfgState = ratingConfigured ? 'done' : 'ready';
+      setStepState(configureBtn, cfgState);
+      setStepState(cfgStepN, cfgState === 'done' ? 'done' : 'ready');
+
+      var fileState = !ratingConfigured ? 'locked' : (fileChosen ? 'done' : 'ready');
+      setStepState(fileStepLabel, fileState);
+      fileInput.disabled = fileState === 'locked';
+      setStepState(fileStepN, fileState);
+
+      var goState = fileChosen ? 'ready' : 'locked';
+      setStepState(submitBtn, goState);
+      submitBtn.disabled = goState === 'locked';
+      setStepState(goStepN, goState);
+    }
+
+    // Three prebuilt mappings instead of 10 freely-editable numbers — picking
+    // one is a single click and can't produce an invalid (non-ascending)
+    // mapping, since each is generated from a fixed curve over the 10 half-star
+    // steps rather than typed by hand. "even" is star/5 (linear); "generous"
+    // is (star/5)^1.5 (compresses low stars, stretches the top so favorites
+    // stand out); "strict" is 1-(1-star/5)^1.5 (the mirror image — stretches
+    // the bottom so mediocre/bad films are easier to tell apart, compresses
+    // the top since almost everything above ~3.5 stars already reads as great).
+    var RATING_PRESETS = {
+      even:     {'0.5': 0.10, '1.0': 0.20, '1.5': 0.30, '2.0': 0.40, '2.5': 0.50, '3.0': 0.60, '3.5': 0.70, '4.0': 0.80, '4.5': 0.90, '5.0': 1.00},
+      generous: {'0.5': 0.03, '1.0': 0.09, '1.5': 0.16, '2.0': 0.25, '2.5': 0.35, '3.0': 0.46, '3.5': 0.59, '4.0': 0.72, '4.5': 0.85, '5.0': 1.00},
+      strict:   {'0.5': 0.15, '1.0': 0.28, '1.5': 0.41, '2.0': 0.54, '2.5': 0.65, '3.0': 0.75, '3.5': 0.84, '4.0': 0.91, '4.5': 0.97, '5.0': 1.00}
+    };
+    var ratingMap = RATING_PRESETS.even;
+
+    function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
+
+    function fmtEta(startedAt, processed, total){
+      if (!startedAt || !processed || !total || processed >= total) return '';
+      var elapsed = (Date.now() - new Date(startedAt).getTime()) / 1000;
+      var remaining = Math.max(0, Math.round((elapsed / processed) * (total - processed)));
+      if (remaining < 5) return 'Almost done…';
+      if (remaining < 60) return 'About ' + remaining + 's remaining';
+      return 'About ' + Math.ceil(remaining / 60) + ' min remaining';
+    }
+
+    fileInput.addEventListener('change', function(){
+      fileLabel.textContent = fileInput.files[0] ? fileInput.files[0].name : defaultFileLabel;
+      fileChosen = !!fileInput.files[0];
+      refreshStepStates();
+    });
+
+    // --- Step 3: rating-mapping modal ---------------------------------------
+    // Picking one of the three RATING_PRESETS above — no freeform numbers to
+    // get wrong, so there's nothing left to validate.
+
+    var selectedPreset = 'even';
+
+    configureBtn.addEventListener('click', function(){
+      presetInputs.forEach(function(input){ input.checked = (input.value === selectedPreset); });
+      rateModal.hidden = false;
+    });
+
+    rateModal.querySelectorAll('[data-lbrate-close]').forEach(function(el){
+      el.addEventListener('click', function(){ rateModal.hidden = true; });
+    });
+
+    rateModal.querySelector('[data-lbrate-save]').addEventListener('click', function(){
+      var checked = rateModal.querySelector('[data-lbrate-preset]:checked');
+      selectedPreset = checked ? checked.value : 'even';
+      ratingMap = RATING_PRESETS[selectedPreset];
+      rateModal.hidden = true;
+      ratingConfigured = true;
+      refreshStepStates();
+    });
+
+    refreshStepStates();
+
+    // --- Step 5: start the import ---------------------------------------
+
+    function reset(){
+      title.textContent = 'Importing your Letterboxd data…';
+      fill.style.width = '0%';
+      stepEl.textContent = 'Reading your export…';
+      etaEl.textContent = '';
+      impOut.textContent = '0'; skipOut.textContent = '0';
+      noRatingOut.textContent = '0'; unresOut.textContent = '0';
+      listsOut.textContent = '0';
+      errOut.hidden = true;
+      importCompleted = false;
+    }
+
+    function poll(id){
+      fetch('/settings/letterboxd/import/' + id + '/status/')
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          if (!j.ok) return;
+          var combinedTotal = (j.total || 0) + (j.lists_total || 0);
+          var combinedProcessed = (j.processed || 0) + (j.lists_processed || 0);
+          var pct = combinedTotal ? Math.round((combinedProcessed / combinedTotal) * 100) : 0;
+          fill.style.width = pct + '%';
+          stepEl.textContent = j.step || '';
+          etaEl.textContent = fmtEta(j.started_at, combinedProcessed, combinedTotal);
+          impOut.textContent = j.imported;
+          skipOut.textContent = j.skipped;
+          noRatingOut.textContent = j.no_rating;
+          unresOut.textContent = j.unresolved;
+          listsOut.textContent = j.lists_imported;
+          if (j.status === 'completed'){
+            title.textContent = 'Import complete';
+            fill.style.width = '100%';
+            etaEl.textContent = '';
+            importCompleted = true;
+            var msg = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="#2e7d32" ' +
+              'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
+              'style="vertical-align:-2px;margin-right:.35rem" aria-hidden="true">' +
+              '<path d="M3 8.5l3.2 3.2L13 4.8"/></svg>' +
+              'All done — feel free to close this window now.';
+            if (j.lists_imported){
+              msg += ' Created ' + j.lists_imported + ' Track' + (j.lists_imported === 1 ? '' : 's') +
+                ' from your Letterboxd lists — ' +
+                '<a href="' + PROFILE_FILM_LOG_URL.replace('#film-log', '#tracks') + '">view them</a>.';
+            }
+            if (j.has_report){
+              var parts = [];
+              if (j.skipped) parts.push(j.skipped + ' already logged on CineBrats (untouched)');
+              if (j.no_rating) parts.push(j.no_rating + ' imported with no rating');
+              msg += ' ' + parts.join(', ') + ' — ' +
+                '<a href="/settings/letterboxd/import/' + id + '/report.csv">download the list</a>.';
+            }
+            stepEl.innerHTML = msg;
+            return;
+          }
+          if (j.status === 'failed'){
+            title.textContent = 'Import failed';
+            errOut.hidden = false;
+            errOut.textContent = j.error || 'Something went wrong.';
+            return;
+          }
+          pollTimer = setTimeout(function(){ poll(id); }, 1200);
+        })
+        .catch(function(){
+          pollTimer = setTimeout(function(){ poll(id); }, 2500);
+        });
+    }
+
+    submitBtn.addEventListener('click', function(){
+      inlineErr.hidden = true;
+      var file = fileInput.files[0];
+      if (!file){
+        inlineErr.hidden = false;
+        inlineErr.textContent = 'Choose your Letterboxd .zip file first.';
+        return;
+      }
+      submitBtn.disabled = true;
+      var prevLabel = submitBtn.textContent;
+      submitBtn.textContent = 'Uploading…';
+      var body = new FormData();
+      body.append('file', file);
+      body.append('rating_map', JSON.stringify(ratingMap));
+      fetch('/settings/letterboxd/import/', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrf() },
+        body: body
+      })
+        .then(function(r){ return r.json().then(function(j){ return { status: r.status, body: j }; }); })
+        .then(function(res){
+          if (!res.body.ok){
+            inlineErr.hidden = false;
+            inlineErr.textContent = res.body.error || 'That import could not be started.';
+            return;
+          }
+          reset();
+          modal.hidden = false;
+          poll(res.body.import_id);
+        })
+        .catch(function(){
+          inlineErr.hidden = false;
+          inlineErr.textContent = 'That import could not be started — check your connection and try again.';
+        })
+        .finally(function(){
+          submitBtn.textContent = prevLabel;
+          fileInput.value = '';
+          fileLabel.textContent = defaultFileLabel;
+          fileChosen = false;
+          refreshStepStates();
+        });
+    });
+
+    closeBtn.addEventListener('click', function(){
+      clearTimeout(pollTimer);
+      modal.hidden = true;
+      if (importCompleted) {
+        location.href = PROFILE_FILM_LOG_URL;
+        return;
+      }
+      location.reload();
+    });
+  })();
+</script>
 {% endblock %}

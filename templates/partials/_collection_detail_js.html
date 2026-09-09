@@ -1,0 +1,236 @@
+{% comment %}
+  The collection page's behaviour (description toggle + the campaigns panel).
+  There is no standalone /c/<slug>/ page anymore — shared by both drill-ins;
+  the campaigns block exposes an init so it can be re-run against freshly
+  injected markup.
+{% endcomment %}
+<script>
+// Collection description: toggle the full text (first paragraph shown by
+// default). Delegated, so it survives the films-region live-refresh swap.
+document.addEventListener('click', function(e){
+  var btn = e.target.closest('.cdesc__toggle');
+  if (!btn) return;
+  var box = btn.closest('.cdesc');
+  if (!box) return;
+  var open = box.classList.toggle('is-open');
+  var txt = btn.querySelector('.cdesc__toggle__txt');
+  if (txt) txt.textContent = open ? 'Show less' : 'Show more';
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+</script>
+
+<script>
+window.CBCampaignsInit = function(){
+  var panel = document.getElementById('campaigns-panel');
+  if (!panel || panel.dataset.campWired) return;
+  panel.dataset.campWired = '1';
+  var slug = panel.getAttribute('data-collection');
+  function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
+  function esc(s){ return (''+s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function toast(msg, kind){ if (window.CBToast) CBToast(msg, '', '', kind); }
+  function swap(html){ panel.innerHTML = html; if (window.CBTip) CBTip.refresh(); if (window.CBLocalize) CBLocalize(); tickCountdowns(); }
+
+  // ---- live "X days remain" countdown, flipping every second ----
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function tickCountdowns(){
+    var els = panel.querySelectorAll('[data-camp-deadline]');
+    var now = Date.now();
+    for (var i = 0; i < els.length; i++){
+      var end = new Date(els[i].getAttribute('data-camp-deadline')).getTime();
+      var sec = Math.floor((end - now) / 1000);
+      if (isNaN(end)) continue;
+      if (sec <= 0){ els[i].textContent = 'voting has closed'; continue; }
+      var d = Math.floor(sec / 86400); sec -= d * 86400;
+      var h = Math.floor(sec / 3600);  sec -= h * 3600;
+      var m = Math.floor(sec / 60);    var s = sec - m * 60;
+      var clock = pad(h) + ':' + pad(m) + ':' + pad(s);
+      els[i].textContent = (d > 0 ? d + ' day' + (d === 1 ? '' : 's') + ', ' : '') + clock + ' remain';
+    }
+  }
+  tickCountdowns();
+  setInterval(tickCountdowns, 1000);
+  function post(url, body){
+    return fetch(url, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':csrf()}, body:body})
+      .then(function(r){ return r.json(); });
+  }
+
+  // ---- vote / unvote / open-modal / past (delegated on the re-rendered panel) ----
+  panel.addEventListener('submit', function(e){
+    var f = e.target.closest('[data-camp-voteform]'); if (!f) return;
+    e.preventDefault();
+    var b = new URLSearchParams();
+    var id = f.getAttribute('data-id');
+    b.append('campaign', id);
+    post('/campaigns/vote/', b).then(function(j){
+      if (!j.ok){ toast(j.error || 'Error', 'remove'); return; }
+      swap(j.panel);
+      // The deciding vote just ratified the campaign — a subtle celebration for
+      // the voter, anchored on the now-"implementing" card.
+      if (j.ratified && window.CBFireworks){
+        var card = panel.querySelector('.camp[data-id="' + id + '"]');
+        CBFireworks.burst(card || undefined);
+      }
+    });
+  });
+  panel.addEventListener('click', function(e){
+    var u = e.target.closest('[data-camp-unvote]');
+    if (u){ var b = new URLSearchParams(); b.append('campaign', u.getAttribute('data-id'));
+      post('/campaigns/unvote/', b).then(function(j){ if (j.ok) swap(j.panel); }); return; }
+    var s = e.target.closest('[data-camp-start]');
+    if (s && !s.classList.contains('camp__start--off')){ openModal(); return; }
+    var p = e.target.closest('[data-camp-past]');
+    if (p){ var pm = document.querySelector('[data-past-modal]'); if (pm){ pm.hidden = false; } return; }
+  });
+  // past modal close
+  document.addEventListener('click', function(e){
+    if (e.target.closest('[data-past-close]')){ var pm = document.querySelector('[data-past-modal]'); if (pm) pm.hidden = true; }
+  });
+
+  // Auto-refresh: swap the panel when its live state changes (a campaign opens for
+  // voting / enacts / expires), keyed on a cheap signature so we don't re-render
+  // constantly — and never while the user is typing in the panel.
+  function panelSig(html){ var m = ('' + html).match(/data-panel-sig="([^"]*)"/); return m ? m[1] : null; }
+  function idsIn(html){
+    var d = document.createElement('div'); d.innerHTML = html;
+    return Array.prototype.map.call(d.querySelectorAll('.camp[data-id]'), function(c){ return c.getAttribute('data-id'); });
+  }
+  // Re-render just the metrics + films region (a campaign enactment changed the
+  // collection's membership; or the viewer logged/rated a film from the modal),
+  // in place, no reload — CBTip.refresh() re-wires the fresh region's tooltips.
+  function refreshFilms(){
+    var region = document.getElementById('collection-films-region');
+    if (!region) return;
+    fetch('/c/' + encodeURIComponent(slug) + '/films/', {headers:{'X-Requested-With':'XMLHttpRequest'}})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){ if (j && j.html){ region.innerHTML = j.html; if (window.CBTip) CBTip.refresh(); } })
+      .catch(function(){});
+  }
+  // A film logged / rating updated / unlogged from the shared modal changes this
+  // viewer's "Your Rating" chip (and the community average) — re-render the region.
+  document.addEventListener('cb:film-logged', refreshFilms);
+  document.addEventListener('cb:film-unlogged', refreshFilms);
+  // Apply a fresh panel render. If an "implementing" card has enacted (gone from
+  // the new render), fade + collapse it first (the cards below slide up), THEN
+  // swap in the renumbered panel and refresh the films region above.
+  function applyPanel(newHtml){
+    var newIds = idsIn(newHtml);
+    var leaving = Array.prototype.filter.call(panel.querySelectorAll('.camp[data-id]'), function(c){
+      return c.classList.contains('camp--implementing') && newIds.indexOf(c.getAttribute('data-id')) === -1;
+    });
+    if (!leaving.length){ swap(newHtml); if (window.CBCampaignNotifyPoll) window.CBCampaignNotifyPoll(); return; }
+    leaving.forEach(function(c){ c.style.maxHeight = c.offsetHeight + 'px'; c.classList.add('camp--leaving'); });
+    setTimeout(function(){ leaving.forEach(function(c){ c.classList.add('camp--collapsing'); c.style.maxHeight = '0px'; }); }, 360);
+    setTimeout(function(){
+      swap(newHtml);
+      refreshFilms();
+      if (window.CBCampaignNotifyPoll) window.CBCampaignNotifyPoll();
+    }, 860);
+  }
+  setInterval(function(){
+    if (document.activeElement && panel.contains(document.activeElement)) return;
+    // Don't swap the panel out from under an open "Past campaigns" modal — it
+    // re-renders (fresh) the next tick after the user closes it.
+    var pm = panel.querySelector('[data-past-modal]');
+    if (pm && !pm.hidden) return;
+    fetch('/campaigns/panel/?collection=' + encodeURIComponent(slug), {headers:{'X-Requested-With':'XMLHttpRequest'}})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){
+        if (!j || !j.panel) return;
+        var cur = panel.querySelector('[data-panel-sig]');
+        if (panelSig(j.panel) !== (cur ? cur.getAttribute('data-panel-sig') : null)) applyPanel(j.panel);
+      })
+      .catch(function(){});
+  }, 15000);
+
+  // ---- create modal ----
+  var modal = document.querySelector('[data-camp-modal]');
+  var form = modal ? modal.querySelector('[data-camp-form]') : null;
+  var picked = {};
+  var si = modal ? modal.querySelector('[data-camp-search]') : null;
+  var results = modal ? modal.querySelector('[data-camp-results]') : null;
+  var pickedEl = modal ? modal.querySelector('[data-camp-picked]') : null;
+  var timer, lastResults = [];
+  function clearPick(){ picked = {}; if (pickedEl){ pickedEl.hidden = true; pickedEl.innerHTML = ''; } }
+  function openModal(){ if (modal){ clearPick(); if (si) si.value = ''; if (results) results.innerHTML = ''; modal.hidden = false; modal.setAttribute('aria-hidden','false'); } }
+  function closeModal(){ if (modal){ modal.hidden = true; modal.setAttribute('aria-hidden','true'); } }
+  if (modal){
+    modal.addEventListener('click', function(e){ if (e.target.closest('[data-camp-close]')) closeModal(); });
+    modal.addEventListener('change', function(e){
+      if (e.target.name === 'type'){
+        var t = e.target.value;
+        modal.querySelector('[data-camp-removewrap]').hidden = (t === 'add');
+        modal.querySelector('[data-camp-addwrap]').hidden = (t === 'remove');
+        modal.querySelectorAll('[data-camp-reasons]').forEach(function(g){ g.hidden = g.getAttribute('data-camp-reasons') !== t; });
+      }
+    });
+    if (si) si.addEventListener('input', function(){
+      clearTimeout(timer);
+      clearPick();                       // typing again drops any prior selection
+      var q = si.value.trim(); if (q.length < 2){ results.innerHTML = ''; return; }
+      timer = setTimeout(function(){
+        fetch('/campaigns/search/?q=' + encodeURIComponent(q) + '&collection=' + encodeURIComponent(slug))
+          .then(function(r){ return r.json(); }).then(function(j){
+          lastResults = j.results || [];
+          results.innerHTML = '';
+          lastResults.forEach(function(m, i){
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'cmodal__result'; b.setAttribute('data-idx', i);
+            var meta = ' (' + esc(m.year) + ')';
+            if (m.in_collection){
+              b.className += ' cmodal__result--dupe'; b.disabled = true;
+              meta += '<span class="cmodal__result-note">Already in this collection</span>';
+            }
+            b.innerHTML = (m.poster_url ? '<img src="' + m.poster_url + '" alt="">' : '') + '<span>' + esc(m.title) + meta + '</span>';
+            results.appendChild(b);
+          });
+        });
+      }, 250);
+    });
+    // Delegated pick — robust even if the button re-renders under a late response.
+    if (results) results.addEventListener('click', function(e){
+      var b = e.target.closest('[data-idx]'); if (!b) return;
+      clearTimeout(timer);
+      var m = lastResults[+b.getAttribute('data-idx')]; if (!m) return;
+      if (m.in_collection){ return; }  // already a member — not selectable
+      picked = m;
+      si.value = m.title;                // programmatic set — doesn't refire input
+      results.innerHTML = '';
+      pickedEl.innerHTML = '<span class="cmodal__picked-chk">✓</span> Selected: ' + esc(m.title) + ' (' + esc(m.year) + ')';
+      pickedEl.hidden = false;
+    });
+    form.addEventListener('submit', function(e){
+      e.preventDefault();
+      var errEl = modal.querySelector('[data-camp-err]'); errEl.hidden = true;
+      var type = form.querySelector('input[name=type]:checked').value;
+      var body = new URLSearchParams(); body.append('type', type); body.append('collection', slug);
+      modal.querySelectorAll('[data-camp-reasons="' + type + '"] input:checked').forEach(function(ch){ body.append('reasons', ch.value); });
+      if (type === 'remove' || type === 'replace'){ body.append('remove_film', (modal.querySelector('[data-camp-remove]') || {}).value || ''); }
+      if (type === 'add' || type === 'replace'){
+        // Fallback: if nothing was explicitly clicked, accept an exact title match
+        // (or the sole result) from the current search, so "type the film + submit"
+        // just works.
+        if (!picked.tmdb_id && lastResults.length){
+          var q = (si.value || '').trim().toLowerCase();
+          var selectable = lastResults.filter(function(m){ return !m.in_collection; });
+          picked = selectable.filter(function(m){ return (m.title || '').toLowerCase() === q; })[0]
+                   || (selectable.length === 1 ? selectable[0] : picked);
+        }
+        if (!picked.tmdb_id){ errEl.textContent = 'Pick a film from the search results.'; errEl.hidden = false; return; }
+        if (picked.in_collection){ errEl.textContent = 'That film is already in this collection.'; errEl.hidden = false; return; }
+        body.append('new_film_tmdb_id', picked.tmdb_id); body.append('new_film_title', picked.title);
+        body.append('new_film_year', picked.year || ''); body.append('new_film_poster_path', picked.poster_path || '');
+        body.append('new_film_overview', picked.overview || '');
+      }
+      post('/campaigns/create/', body).then(function(j){
+        if (j.ok){
+          closeModal(); if (j.panel) swap(j.panel); toast(j.message || 'Submitted', 'add');
+          // Validation runs async and usually settles in a few seconds; poll the
+          // notifications a few times so its result toast appears without a refresh.
+          if (window.CBCampaignNotifyPoll){ [3000, 7000, 12000].forEach(function(t){ setTimeout(window.CBCampaignNotifyPoll, t); }); }
+        }
+        else { errEl.textContent = j.error || 'Error'; errEl.hidden = false; }
+      });
+    });
+  }
+};
+window.CBCampaignsInit();
+</script>

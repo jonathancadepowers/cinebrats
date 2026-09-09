@@ -93,12 +93,17 @@ class AccessControlTests(TestCase):
 
 @override_settings(CACHES=LOCMEM)
 class ProfileCompletedByLensTests(TestCase):
-    """Completed collections on the profile are grouped by Lens, in the canonical
-    order (Lists → Movements → Auteurs), each group rendered under a lens header."""
+    """Completed collections on a member page are grouped by Lens, each run headed
+    by its lens label.
+
+    Order is Movements → Auteurs → Lists, matching how /canon presents the three
+    Lenses. (The retired profile page used its own Lists-first order; the page
+    that replaced it follows the canon's.)"""
 
     def test_completed_collections_grouped_by_lens(self):
         from decimal import Decimal
 
+        from scoring.scoring import bump_canon_version
         from tests.factories import (
             CollectionFactory,
             CollectionFilmFactory,
@@ -109,7 +114,7 @@ class ProfileCompletedByLensTests(TestCase):
         )
 
         user = UserFactory()
-        # deliberately create out of canonical order to prove the view re-sorts
+        # deliberately create out of display order to prove the view re-sorts
         auteurs = LensFactory(slug="auteurs", name="Auteurs")
         lists = LensFactory(slug="lists", name="Lists")
         movements = LensFactory(slug="movements", name="Movements")
@@ -124,16 +129,32 @@ class ProfileCompletedByLensTests(TestCase):
                 CollectionFilmFactory(collection=col, film=f)
                 UserFilmFactory(user=user, film=f, rating=Decimal("0.80"))
 
+        # The factories write collection_films directly rather than through
+        # scoring.mutations, so the cached canon index would still hold whatever
+        # an earlier test in this module left behind. Bump it as a real write
+        # would, or this passes alone and fails in the suite.
+        bump_canon_version()
+
         self.client.force_login(user)
         r = self.client.get(f"/{user.profile_slug}/")
         self.assertEqual(r.status_code, 200)
 
-        groups = r.context["completed_by_lens"]
-        # canonical lens order, regardless of creation order
-        self.assertEqual([g["lens"] for g in groups], ["Lists", "Movements", "Auteurs"])
-        by_lens = {g["lens"]: [c["name"] for c in g["collections"]] for g in groups}
+        # The member page groups these in its Canon section: the "Completed"
+        # group's rows are ordered by lens, and the first row of each lens
+        # carries the label that heads the run (``lens_first``).
+        done = next(
+            g for g in r.context["canon"]["groups"] if g["label"] == "Completed"
+        )
+        rows = done["rows"]
+        self.assertEqual(
+            [x["lens_label"] for x in rows if x["lens_first"]],
+            ["Movements", "Auteurs", "Lists"],
+        )
+        by_lens = {}
+        for x in rows:
+            by_lens.setdefault(x["lens_label"], []).append(x["name"])
         self.assertEqual(by_lens["Lists"], ["Greatest Films"])
         self.assertEqual(by_lens["Movements"], ["French New Wave"])
         self.assertEqual(by_lens["Auteurs"], ["Kubrick"])
-        # the lens sub-headers render in the page
-        self.assertIn('class="donegroup__lens"', r.content.decode())
+        # the lens labels render in the page
+        self.assertIn('class="crow__lens"', r.content.decode())

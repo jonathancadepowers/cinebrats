@@ -38,6 +38,10 @@ class Track(models.Model):
     # Lens/Collection slugs.
     slug = models.SlugField(unique=True)
 
+    # A small Lucide glyph the member picks for this track (see tracks.icons).
+    # Seeded at random on create so a new track looks distinct straight away.
+    icon = models.CharField(max_length=32, blank=True, default="")
+
     # When true the member has deliberately ORDERED the films (a ranked list, "my
     # top 25 noirs"), so TrackFilm.position is meaningful and rendered as 1..N.
     # When false the Track is just a bag of films and position is only a stable
@@ -45,6 +49,10 @@ class Track(models.Model):
     is_ranked = models.BooleanField(default=False)
 
     is_public = models.BooleanField(default=True)
+    # Display preferences for the owner's own view of this track — presentation
+    # only; the underlying description/notes are never lost by hiding them.
+    hide_description = models.BooleanField(default=False)
+    hide_notes = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -60,6 +68,10 @@ class Track(models.Model):
             self.slug = _unique_slug(
                 Track, self.title, exclude_pk=self.pk, fallback="track"
             )
+        if not self.icon:
+            from .icons import pick_for
+
+            self.icon = pick_for(self.slug)
         super().save(*args, **kwargs)
 
     @property
@@ -84,8 +96,15 @@ class TrackFilm(models.Model):
         Film, on_delete=models.PROTECT, related_name="track_memberships"
     )
     position = models.PositiveIntegerField(default=0)
-    # Optional "why this film is here" — the member's own note.
+    # Optional "why this film is here" — the member's own note, scoped to this
+    # film IN THIS TRACK (the track belongs to one user, so the note is already
+    # per-user; the same film in another track carries its own note).
     note = models.CharField(max_length=280, blank=True, default="")
+    # A tick-box the owner can flip on a film without removing it from the track
+    # — a checklist marker ("done with this one"), NOT a deletion and NOT a
+    # "seen" log. Watching a film is still recorded by accounts.UserFilm; this
+    # is purely the member's own bookkeeping within the track.
+    checked = models.BooleanField(default=False)
     added_at = models.DateTimeField(default=timezone.now, editable=False)
 
     class Meta:

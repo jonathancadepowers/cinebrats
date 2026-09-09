@@ -250,10 +250,16 @@ def _extract_taste(text):
     return None, None
 
 
-def _run(ratings, answers, *, limit=3, collections=None):
+def _run(ratings, answers, *, limit=3, collections=None, seen_film_ids=None):
     """Core pairing: pick ``limit`` Collections that fit ``ratings``
     (``{film_id: rating}``) + ``answers`` (foreign / focus / oldest_decade).
     ``collections`` restricts the candidate pool (default: the whole canon).
+    ``seen_film_ids`` is an optional broader "films the viewer has already
+    seen" set (e.g. a full imported watch history, beyond just the films
+    being rated here) — folded into the same seen-set used for the Auteur
+    dedupe and the mostly-seen prune below, so a big Letterboxd import is
+    actually taken into account even though only a handful of films are
+    being rated in this call.
     Returns ``(picks, raw_reply_text)``; raises ``PairingError`` on any failure.
     Wrapped by ``pair_collections`` (list) and ``pair_collections_rich`` (dict with
     the taste headline/summary)."""
@@ -303,6 +309,8 @@ def _run(ratings, answers, *, limit=3, collections=None):
 
     idx = catalog_index()
     seen_ids = {int(k) for k in ratings if str(k).isdigit()}
+    if seen_film_ids:
+        seen_ids |= {int(x) for x in seen_film_ids}
     pruned = [
         c
         for c in collections
@@ -313,6 +321,11 @@ def _run(ratings, answers, *, limit=3, collections=None):
     ]
     if pruned:
         collections = pruned
+
+    # Never recommend a Collection the viewer's basically already finished —
+    # same cheap deterministic rule the /canon goal recommender uses, applied
+    # here too now that seen_ids may include a full imported watch history.
+    collections = _prune_mostly_seen(collections, idx, seen_ids)
 
     # Honor the viewer's chosen Collection types by RESTRICTING the candidate pool to
     # those Lens types (the pool is ~72% Auteurs, so a prompt hint alone gets drowned
@@ -415,21 +428,37 @@ def _run(ratings, answers, *, limit=3, collections=None):
     return picks, text
 
 
-def pair_collections(ratings, answers, *, limit=3, collections=None):
+def pair_collections(
+    ratings, answers, *, limit=3, collections=None, seen_film_ids=None
+):
     """Pick ``limit`` best-fit Collections. Returns a list of pick dicts (each with
     ``id, name, slug, lens, reason, match, films, points, film_titles``); raises
     ``PairingError`` on failure. The stable list API used by the goal recommender
     and tests — the taste headline/summary are available via ``pair_collections_rich``."""
-    picks, _text = _run(ratings, answers, limit=limit, collections=collections)
+    picks, _text = _run(
+        ratings,
+        answers,
+        limit=limit,
+        collections=collections,
+        seen_film_ids=seen_film_ids,
+    )
     return picks
 
 
-def pair_collections_rich(ratings, answers, *, limit=6, collections=None):
+def pair_collections_rich(
+    ratings, answers, *, limit=6, collections=None, seen_film_ids=None
+):
     """Like ``pair_collections`` but also returns the bespoke taste read for the
     /logger results modal: ``{"headline", "summary", "picks"}``. Defaults to 6 picks
     so the client can show three and keep the rest as swap candidates (no extra LLM
     call). Falls back to a generic editorial headline/summary if the model omits them."""
-    picks, text = _run(ratings, answers, limit=limit, collections=collections)
+    picks, text = _run(
+        ratings,
+        answers,
+        limit=limit,
+        collections=collections,
+        seen_film_ids=seen_film_ids,
+    )
     headline, summary = _extract_taste(text)
     return {
         "headline": headline or _DEFAULT_HEADLINE,
@@ -453,6 +482,31 @@ def _seen_fraction_cap():
     except (TypeError, ValueError):
         cap = _SEEN_FRACTION_CAP_DEFAULT
     return min(max(cap, 0.0), 1.0)
+
+
+def _prune_mostly_seen(collections, idx, seen_ids, *, cap=None, keep_if_empty=True):
+    """Drop any Collection whose already-seen fraction (of ``seen_ids``) is at
+    or above ``cap`` (default: the ``ai_goal_rec_seen_cap`` Setting).
+
+    This is a cheap, deterministic, Python-side filter — same rule the /canon
+    goal recommender already used, now shared — rather than asking the LLM to
+    reason about completion state on top of everything else it's weighing.
+    ``keep_if_empty`` controls what happens if the filter would remove every
+    candidate: True (pairing's default) falls back to the unfiltered pool, so
+    a recommendation always comes back; False (the single-goal recommender)
+    returns an empty list so the caller can raise instead of suggesting a
+    Collection the viewer's basically already finished."""
+    if cap is None:
+        cap = _seen_fraction_cap()
+    kept = []
+    for c in collections:
+        members = idx["coll_films"].get(c.id) or set()
+        if members and len(members & seen_ids) / len(members) >= cap:
+            continue
+        kept.append(c)
+    if not kept and keep_if_empty:
+        return list(collections)
+    return kept
 
 
 def recommend_goal_for_user(user):
@@ -484,19 +538,17 @@ def recommend_goal_for_user(user):
     goal_ids = set(
         Goal.objects.filter(user=user).values_list("collection_id", flat=True)
     )
-    cap = _seen_fraction_cap()
-    candidates = []
-    for c in Collection.objects.select_related("lens"):
-        if c.slug in _EXCLUDED_REC_SLUGS:
-            continue  # never recommend the broad best-of-all-time Lists
-        if c.id in goal_ids:
-            continue
-        films = idx["coll_films"].get(c.id, set())
-        if not films:
-            continue
-        if len(films & seen) / len(films) >= cap:
-            continue  # already mostly consumed → not a fresh goal
-        candidates.append(c)
+    candidates = [
+        c
+        for c in Collection.objects.select_related("lens")
+        if c.slug not in _EXCLUDED_REC_SLUGS  # never the best-of-all-time Lists
+        and c.id not in goal_ids
+        and idx["coll_films"].get(c.id)  # a goal needs at least one film
+    ]
+    # Already mostly consumed → not a fresh goal. Unlike pairing's fallback,
+    # this must NOT fall back to a stale pool — an empty result here means
+    # "genuinely nothing fresh left," which is a real error to surface.
+    candidates = _prune_mostly_seen(candidates, idx, seen, keep_if_empty=False)
     if not candidates:
         raise PairingError("No fresh Collections left to recommend.")
 

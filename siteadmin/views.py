@@ -21,7 +21,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from accounts.models import ProfileQuestion, TasteQuestion
+from accounts.models import TasteQuestion
 from ai.lenses import LENSES
 from ai.models import LLM, AuteurArticle, AuteurSource, Orchestration, Prompt
 from campaigns.models import Campaign, CampaignReason, CampaignType
@@ -307,58 +307,6 @@ def user_delete(request, pk):
         obj.delete()
         messages.success(request, f"Deleted {email}.")
     return redirect("siteadmin:users_list")
-
-
-# ----------------------------------------------------- Profile questions -------
-
-
-class ProfileQuestionForm(forms.ModelForm):
-    class Meta:
-        model = ProfileQuestion
-        fields = ["question", "type"]
-        widgets = {
-            "question": forms.TextInput(attrs={"class": "form-control"}),
-            "type": forms.Select(attrs={"class": "form-select"}),
-        }
-
-
-@staff_required
-def profile_questions_list(request):
-    questions = ProfileQuestion.objects.annotate(nanswers=Count("answers")).order_by(
-        "type", "question"
-    )
-    return render(
-        request, "siteadmin/profile_questions_list.html", {"questions": questions}
-    )
-
-
-@staff_required
-def profile_question_form(request, pk=None):
-    obj = get_object_or_404(ProfileQuestion, pk=pk) if pk else None
-    if request.method == "POST":
-        form = ProfileQuestionForm(request.POST, instance=obj)
-        if form.is_valid():
-            saved = form.save()
-            messages.success(
-                request, f"{'Saved' if pk else 'Created'} question “{saved.question}.”"
-            )
-            return redirect("siteadmin:profile_questions_list")
-        messages.error(request, "Please fix the errors below.")
-    else:
-        form = ProfileQuestionForm(instance=obj)
-    return render(
-        request, "siteadmin/profile_question_form.html", {"form": form, "obj": obj}
-    )
-
-
-@staff_required
-@require_POST
-def profile_question_delete(request, pk):
-    obj = get_object_or_404(ProfileQuestion, pk=pk)
-    label = obj.question
-    obj.delete()  # cascades any user answers to this question
-    messages.success(request, f"Deleted question “{label}.”")
-    return redirect("siteadmin:profile_questions_list")
 
 
 class TasteQuestionForm(forms.ModelForm):

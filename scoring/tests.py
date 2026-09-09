@@ -42,6 +42,7 @@ from scoring.models import (
 )
 from scoring.scoring import (
     catalog_index,
+    catalog_stats,
     fmt_points,
     get_canon_index,
     simulator_data,
@@ -169,6 +170,25 @@ class EngineTests(CanonMixin, TestCase):
             mutations.log_film(u, f, Decimal("0.5"))
         # 4 films each value 2 (in 1 movement) + completion √4 = 8 + 2 = 10
         self.assertAlmostEqual(self.live(u), 10.0, delta=TOL)
+
+    def test_canon_film_ids_excludes_films_with_no_membership(self):
+        # A film can exist with zero Collection memberships without being
+        # campaign-orphaned — a Track-only film, or a Letterboxd import that
+        # resolved to a non-canon TMDB title. It must still count toward
+        # scoring's broader film_ids (an unflagged orphan keeps contributing
+        # base_z — see test_delete_collection), but must NOT be treated as
+        # part of the canon itself (catalog_stats' "of N" denominator, the
+        # profile's "Canon Films Seen").
+        m = self.collection(self.movements)
+        member = self.film()
+        self.add(m, member)
+        uncollected = self.film()  # never added to any collection
+        CanonVersion.bump()
+        idx = catalog_index()
+        self.assertIn(uncollected.id, idx["film_ids"])
+        self.assertNotIn(uncollected.id, idx["canon_film_ids"])
+        self.assertIn(member.id, idx["canon_film_ids"])
+        self.assertEqual(catalog_stats()["film_count"], len(idx["canon_film_ids"]))
 
     def test_spine_completion_uses_the_spine_bonus(self):
         # The spine lens has its own (largest) completion weight; complete a spine
@@ -922,3 +942,156 @@ class GuestImportTests(CanonMixin, TestCase):
         self.assertEqual(self.u.taste_oldest_decade, "1960s")
         self.assertEqual(self.u.taste_collection_types, ["Movements"])
         self.assertIsNotNone(self.u.last_ai_use_at)
+
+
+@override_settings(CACHES=LOCMEM)
+class CanonOnlyScoringTests(TestCase):
+    """Points come from the canon and nowhere else.
+
+    The site's premise: a film earns you points because it belongs to one or
+    more Collections. A film in none — a personal log, or one a campaign
+    orphaned — is worth exactly nothing. These run on the SHIPPED default
+    weights (not the all-1 test weights) because it's the default that has to
+    carry the rule.
+    """
+
+    def setUp(self):
+        cache.clear()
+        ScoringWeightsVersion.objects.all().delete()
+        self.w = ScoringWeightsVersion.current()  # the shipped defaults
+        self.lens, _ = Lens.objects.get_or_create(
+            slug="movements", defaults={"name": "Movements", "description": "x"}
+        )
+        self.col = Collection.objects.create(
+            lens=self.lens, name="Mvt", slug="mvt", description="x"
+        )
+        self.u = get_user_model().objects.create_user(email="c@x.com", password="x")
+        self._tmdb = 9000
+
+    def _film(self, title):
+        self._tmdb += 1
+        return Film.objects.create(
+            tmdb_id=self._tmdb,
+            title=title,
+            release_date=date(2000, 1, 1),
+            tmdb_synced_at=timezone.now(),
+        )
+
+    @staticmethod
+    def _titles(rows):
+        seen = []
+        for r in rows:
+            seen += [i["title"] for i in r["items"]]
+            if r["more_titles"]:
+                seen += r["more_titles"].split(" · ")
+        return seen
+
+    def test_a_film_in_no_collection_is_worth_nothing(self):
+        loose = self._film("Loose")
+        CanonVersion.bump()
+        mutations.log_film(self.u, loose, Decimal("0.9"))
+        self.assertEqual(user_totals(self.u)["score"], 0.0)
+        self.assertEqual(float(UserScore.objects.get(pk=self.u.pk).total_score), 0.0)
+
+    def test_a_film_in_a_collection_is_worth_something(self):
+        member = self._film("Member")
+        CollectionFilm.objects.create(collection=self.col, film=member)
+        CanonVersion.bump()
+        mutations.log_film(self.u, member, Decimal("0.9"))
+        self.assertGreater(user_totals(self.u)["score"], 0.0)
+
+    def test_every_lens_carries_weight_so_no_canon_film_is_worth_nothing(self):
+        """Belonging to ANY collection has to pay, Auteur included — otherwise a
+        film in the canon could still score zero."""
+        lenses = {}
+        for slug, name in (
+            ("auteurs", "Auteurs"),
+            ("movements", "Movements"),
+            ("lists", "Lists"),
+        ):
+            lenses[slug], _ = Lens.objects.get_or_create(
+                slug=slug, defaults={"name": name, "description": "x"}
+            )
+        values = {}
+        for i, (slug, lens) in enumerate(lenses.items()):
+            col = Collection.objects.create(
+                lens=lens, name=f"C{i}", slug=f"only-{slug}", description="x"
+            )
+            film = self._film(f"Only {slug}")
+            CollectionFilm.objects.create(collection=col, film=film)
+            CanonVersion.bump()
+            cache.clear()
+            values[slug] = catalog_index()["value"][film.pk]
+        for slug, v in values.items():
+            self.assertGreater(v, 0.0, f"a film only in a {slug} collection scores 0")
+        # Auteur counts least: a director's name alone doesn't make a film essential
+        self.assertLess(values["auteurs"], values["movements"])
+        self.assertLess(values["movements"], values["lists"])
+
+    def test_a_campaign_orphaned_film_is_worth_nothing(self):
+        film = self._film("Orphan")
+        CollectionFilm.objects.create(collection=self.col, film=film)
+        CanonVersion.bump()
+        mutations.log_film(self.u, film, Decimal("0.9"))
+        Film.objects.filter(pk=film.pk).update(orphaned_via_campaign=True)
+        mutations.remove_membership(self.col, film)
+        self.assertEqual(user_totals(self.u)["score"], 0.0)
+
+    def test_the_scoring_timeline_lists_canon_logs_only(self):
+        member = self._film("In The Canon")
+        CollectionFilm.objects.create(collection=self.col, film=member)
+        loose = self._film("Not In The Canon")
+        CanonVersion.bump()
+        mutations.log_film(self.u, member, Decimal("0.9"))
+        mutations.log_film(self.u, loose, Decimal("0.9"))
+        titles = self._titles(user_timeline(self.u, page=1)[0])
+        self.assertIn("In The Canon", titles)
+        self.assertNotIn("Not In The Canon", titles)
+
+
+@override_settings(CACHES=LOCMEM)
+class CanonOnlyWeightsCommandTests(CanonMixin, TestCase):
+    """``apply_canon_only_weights`` moves a legacy database onto base_z=0."""
+
+    def setUp(self):
+        self._canon()  # legacy shape: all-1 weights, so base_z == 1
+        self.col = self.collection(self.movements)
+        self.member = self.film("Member")
+        self.add(self.col, self.member)
+        self.loose = self.film("Loose")
+        CanonVersion.bump()
+        self.u = self.user("w@x.com")
+        mutations.log_film(self.u, self.member, Decimal("0.9"))
+        mutations.log_film(self.u, self.loose, Decimal("0.9"))
+
+    def test_it_zeroes_loose_films_and_keeps_the_ledger_reconciled(self):
+        # all-1 weights: member = base_z + one movement = 2, loose = base_z = 1,
+        # plus 1 for completing the (single-film) collection
+        self.assertEqual(self.live(self.u), 4.0)
+        call_command("apply_canon_only_weights", stdout=StringIO())
+        cache.clear()
+        # base_z is gone: the member keeps its membership point and the
+        # completion bonus; the loose film contributes nothing at all
+        self.assertEqual(self.live(self.u), 2.0)
+        self.assertEqual(ScoringWeightsVersion.current().base_z, 0.0)
+        self.assert_invariant(self.u)  # cache and ledger both track the new score
+
+    def test_it_preserves_every_other_weight(self):
+        call_command("apply_canon_only_weights", stdout=StringIO())
+        new = ScoringWeightsVersion.current()
+        for name in ("movement_weight", "list_weight", "spine_premium"):
+            self.assertEqual(getattr(new, name), getattr(self.w, name))
+
+    def test_it_is_idempotent(self):
+        out = StringIO()
+        call_command("apply_canon_only_weights", stdout=out)
+        versions = ScoringWeightsVersion.objects.count()
+        call_command("apply_canon_only_weights", stdout=out)
+        self.assertEqual(ScoringWeightsVersion.objects.count(), versions)
+        self.assertIn("nothing to do", out.getvalue())
+
+    def test_dry_run_writes_nothing(self):
+        out = StringIO()
+        call_command("apply_canon_only_weights", "--dry-run", stdout=out)
+        self.assertEqual(ScoringWeightsVersion.current().base_z, 1.0)
+        self.assertIn("Would insert", out.getvalue())

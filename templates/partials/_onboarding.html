@@ -1,4 +1,4 @@
-{% if user.is_authenticated and user.onboarding_state == 2 %}
+{% if user.is_authenticated and user.onboarding_state == 2 and not hide_welcome_toast %}
 <style>
   .cb-onb-toast{position:fixed;left:1.4rem;bottom:22px;z-index:90;box-sizing:border-box;
     width:270px;max-width:calc(100vw - 2.8rem);
@@ -24,7 +24,7 @@
   <ul class="cb-onb-toast__list">
     <li><a class="cb-onb-toast__link" href="{% url 'logger' %}">Log</a> more films</li>
     <li>Set up your public <a class="cb-onb-toast__link" href="{% url 'profile' user.profile_slug %}">profile</a></li>
-    <li>Watch the films tied to your <a class="cb-onb-toast__link" href="{% url 'canon' %}#goals">Goals</a></li>
+    <li>Watch the films tied to your <a class="cb-onb-toast__link" href="{% url 'canon_browse' %}#goals">Goals</a></li>
   </ul>
   <p class="cb-onb-toast__beta">CineBrats is in early beta. We&rsquo;d love your <a class="cb-onb-toast__link" href="{% url 'guide' %}#what-new-features-does-cinebrats-plan-to-add">feedback</a>!</p>
   <button type="button" class="cb-onb-toast__x" data-onb-dismiss aria-label="Close">

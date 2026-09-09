@@ -32,7 +32,7 @@ class TestRandomCollection:
         lens = LensFactory(slug="lists", name="Lists")
         for i in range(3):
             _stock(lens, f"List {i}")
-        body = member_client.get(reverse("canon")).content.decode()
+        body = member_client.get(reverse("canon_browse")).content.decode()
         assert 'id="random-pool"' in body  # the pool json_script (only when shown)
         assert "List 0" in body  # a real collection is in the pool
         assert '"slug"' in body  # the pool carries per-collection metadata
@@ -41,12 +41,12 @@ class TestRandomCollection:
         lens = LensFactory(slug="lists", name="Lists")
         for i in range(3):
             _stock(lens, f"List {i}", seen_by=member)
-        body = member_client.get(reverse("canon")).content.decode()
+        body = member_client.get(reverse("canon_browse")).content.decode()
         assert 'id="random-pool"' not in body  # nothing left to discover
 
     def test_hidden_with_a_single_incomplete_collection(self, member, member_client):
         # A slot machine needs at least two to be worth spinning.
         lens = LensFactory(slug="lists", name="Lists")
         _stock(lens, "Only One")
-        body = member_client.get(reverse("canon")).content.decode()
+        body = member_client.get(reverse("canon_browse")).content.decode()
         assert 'id="random-pool"' not in body

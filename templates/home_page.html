@@ -1,8 +1,24 @@
 {% extends "base.html" %}
+{% load cb_text %}
 {% comment %}DESIGN MOCKUP — proposed personal "Home" page. Mirrors the live profile top (templates/profile.html) exactly. Fake data.{% endcomment %}
 {% block title %}Home · CineBrats{% endblock %}
 
 {% block head %}
+{% if not profile_user.profile_private %}
+{# Rich link unfurl: pasting a public profile URL expands into the score card. #}
+<meta property="og:type" content="profile">
+<meta property="og:site_name" content="CineBrats">
+<meta property="og:title" content="{{ display_name }} — {{ pct|floatformat:0 }}% of the CineBrats canon">
+<meta property="og:description" content="{{ score }} Cinephilia Score · {{ films_count }} films seen. See how much of the canon you've seen.">
+<meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{% url 'profile' handle %}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% url 'profile_card' handle %}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ display_name }} — {{ pct|floatformat:0 }}% of the CineBrats canon">
+<meta name="twitter:description" content="{{ score }} Cinephilia Score · {{ films_count }} films seen.">
+<meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{% url 'profile_card' handle %}">
+{% endif %}
 <style>
   /* no width cap here — the content sits in base.html's .wrap (1120px), the
      exact same container /canon uses */
@@ -85,14 +101,31 @@
   .about__soc{display:inline-flex;color:var(--ink-2);transition:color .15s}
   .about__soc svg{width:calc(1.05rem - 2px);height:calc(1.05rem - 2px);display:block}
   .about__soc:hover{color:var(--accent)}
+  /* The card is a fixed-height box that clips rather than scrolls. The settings
+     field caps the text, but the column narrows on small screens, so clamp here
+     too — that, not the character cap, is what makes overflow impossible. */
   .about__bio{align-self:stretch;padding-left:1.1rem;border-left:1px solid rgba(26,23,18,.12);
-    font-family:var(--sans);font-style:italic;font-size:.9rem;line-height:1.5;color:var(--ink)}
+    font-family:var(--sans);font-style:italic;font-size:.9rem;line-height:1.5;color:var(--ink);
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden}
   .about__bio::before{content:"\201C";font-family:var(--serif);font-style:normal;font-weight:600;
     font-size:1.5em;line-height:0;color:var(--accent);margin-right:.04em;vertical-align:-.32em}
   .about__bio::after{content:"\00A0\201D";font-family:var(--serif);font-style:normal;font-weight:600;
     font-size:1.5em;line-height:0;color:var(--accent);margin-left:.04em;vertical-align:-.4em}
-  .about__hint{font-size:.85rem;color:var(--ink-2);white-space:nowrap}
-  .about__hint a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+  /* Empty-state task nudge shown in the About Me box when the owner hasn't
+     written a bio yet. Spans the box's full width (grid-column:1/-1 bumps it
+     onto its own row below the name, rather than being squeezed into the
+     narrow bio column) — a single colored-dotted-border line with a task
+     icon, deliberately reading as a to-do, not content. */
+  .about__empty{grid-column:1/-1;min-width:0;margin-top:.9rem;display:flex;
+    align-items:center;gap:.275rem;padding:.6rem .95rem;border-radius:8px;
+    border:1.5px dotted var(--accent);background:rgba(255,255,255,.55)}
+  .about__emptyicon{flex:none;width:1.1em;height:1.1em;color:var(--accent)}
+  .about__emptytext{font-family:var(--sans);font-size:.8125rem;color:var(--ink-2)}
+  .about__emptytext strong{font-weight:400}
+  .about__emptylink{color:inherit;font-weight:400;text-decoration:underline dotted;
+    text-decoration-color:rgba(90,86,78,.45);text-underline-offset:3px}
+  .about__emptylink:hover,.about__emptylink:focus-visible{color:var(--accent);
+    text-decoration-color:var(--accent)}
   @media (max-width:640px){
     .aesthetic{position:static;overflow:visible;grid-template-columns:1fr;row-gap:1rem}
     .prof__top{grid-template-columns:1fr;gap:1.6rem}
@@ -102,7 +135,7 @@
     .metric:nth-child(2n+1){padding-left:0;border-left:0}
     .metric + .metric{border-top:0;padding-top:0}
     .about__bio{align-self:auto;padding-left:0;border-left:0;border-top:1px solid rgba(26,23,18,.12);padding-top:1rem}
-    .about__hint{white-space:normal}
+    .about__empty{margin-top:1rem}
   }
   @media (max-width:400px){
     .prof__metrics{grid-template-columns:1fr;row-gap:1.4rem}
@@ -215,8 +248,8 @@
 
   /* --- All Films watched — resonance bands (copied from profile.html) --- */
   /* each band is its own block, separated by generous whitespace alone */
-  .watchgroup{margin-top:4.2rem}
-  .watchgroup:first-of-type{margin-top:2.4rem}
+  .watchgroup{margin-top:2.1rem}
+  .watchgroup:first-of-type{margin-top:1.3rem}
   .watchgroup__label{margin-bottom:.95rem;font-family:var(--mono);font-size:.64rem;
     font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--ink)}
   .watchgroup__range{font-weight:400;font-size:.56rem;letter-spacing:.1em;color:var(--ink-2)}
@@ -247,7 +280,8 @@
   .watch-more:hover,.watch-more:focus-visible{color:var(--ink)}
 
   /* All Films → By Decade: a raw-count column chart (no denominator) */
-  .decbars{display:flex;align-items:flex-end;gap:.5rem;margin:.3rem 0 .4rem}
+  .decbars{display:flex;align-items:flex-end;gap:.5rem;margin:1.3rem 0 .2rem}
+  /* the two All Films sections read as separate blocks */
   .decbar{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
   .decbar__track{position:relative;width:100%;height:60px;display:flex;align-items:flex-end;
     background:rgba(26,23,18,.045);border-radius:3px}
@@ -271,28 +305,33 @@
   .hp-secthead{font-family:var(--mono);font-size:.64rem;font-weight:600;text-transform:uppercase;
     letter-spacing:.14em;color:var(--ink);margin:0 0 .7rem}
   .blkgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-top:.4rem}
-  .blk{display:flex;align-items:flex-start;gap:.7rem;height:88px;box-sizing:border-box;overflow:hidden;
+  .blk{display:flex;align-items:flex-start;gap:.4rem;height:75px;box-sizing:border-box;overflow:hidden;
     cursor:pointer;outline:none;border:1px solid var(--hair);border-radius:8px;padding:0 0 0 .85rem;
     transition:border-color .12s,transform .12s}
   .blk:nth-child(odd){background:rgba(26,23,18,.022)}
   .blk:nth-child(even){background:rgba(26,23,18,.05)}
   .blk:hover,.blk:focus-visible{border-color:var(--faint);transform:translateY(-1px)}
-  .blk__ratewrap{flex:0 0 auto;display:flex;flex-direction:column;padding:.72rem 4px 0 0}
-  .blk__rating{font-family:var(--mono);font-size:1.5rem;font-weight:700;line-height:1;
+  .blk__ratewrap{flex:0 0 auto;display:flex;flex-direction:column;padding:.72rem 2px 0 0}
+  .blk__rating{font-family:var(--mono);font-size:1.35rem;font-weight:700;line-height:1;
     letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
   .blk__rating--high{color:var(--accent)}
   .blk__rating--low{color:rgba(26,23,18,.3)}
+  .blk__rating:empty::after{content:"—";color:rgba(26,23,18,.3)}
   .blk__when{margin-top:.32rem;font-family:var(--mono);font-size:.56rem;font-weight:500;
     letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);white-space:nowrap}
   .blk__rule{margin-top:.55rem;width:40px;height:1px;background:var(--faint)}
-  .blk__film{flex:1;display:flex;flex-direction:column;min-width:0;padding-top:.72rem}
-  .blk__title{font-family:var(--sans);font-size:.95rem;font-weight:700;color:var(--ink);line-height:1.15;
+  .blk__film{flex:1;display:flex;flex-direction:column;min-width:0;padding-top:.72rem;margin-left:6px}
+  .blk__title{font-family:var(--sans);font-size:.83rem;font-weight:700;color:var(--ink);line-height:1.15;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .blk__meta{margin-top:.12rem;font-family:var(--mono);font-size:.66rem;letter-spacing:.02em;
     color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .blk__points{margin-top:.2rem;font-family:var(--mono);font-size:.62rem;font-weight:600;
     letter-spacing:.03em;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .blk__poster{flex:0 0 auto;align-self:stretch;aspect-ratio:2/3;overflow:hidden}
+  /* Fixed 2:3 (real poster proportions) — align-self:stretch fighting
+     aspect-ratio was distorting these into a near-square crop. Explicit
+     px sizing sidesteps that, and centers with a small breathing gap
+     above/below instead of stretching edge-to-edge. */
+  .blk__poster{flex:0 0 auto;align-self:center;width:48px;height:72px;overflow:hidden;border-radius:2px}
   .blk__poster img{width:100%;height:100%;object-fit:cover;display:block}
   /* the remainder: reverse-chron table, grouped by month (poster left, film, rating right) */
   .log{width:100%;border-collapse:collapse;margin-top:1.1rem}
@@ -309,7 +348,11 @@
     transition:transform .15s;flex:0 0 auto}
   .log__month.is-collapsed .log__monthbtn::after{transform:rotate(-45deg) translate(-1px,1px)}
   .log__mcount{font-weight:400;letter-spacing:.06em;color:var(--ink-2)}
-  .log__month--backdated td{padding-top:2.6rem}
+  .log__month--backdated td{padding-top:1.5rem}
+  /* The backdated section is its own <table>, so when it directly follows the
+     dated log table its own margin-top would stack on top of this row's
+     padding-top — drop it so the gap matches every other year-header gap. */
+  .log + .log--backdated{margin-top:0}
   .log__row{border-bottom:1px solid var(--hair);cursor:pointer;outline:none;transition:background .12s}
   .log__row:last-child{border-bottom:0}
   .log__row:hover,.log__row:focus-visible{background:rgba(26,23,18,.035)}
@@ -318,35 +361,462 @@
   .log__poster img{width:38px;aspect-ratio:2/3;object-fit:cover;border-radius:3px;display:block;
     box-shadow:0 0 0 .5px rgba(0,0,0,.22)}
   .log__film{width:100%;padding-left:0}
-  .log__title{display:block;font-family:var(--sans);font-size:1.05rem;font-weight:700;
+  .log__title{display:block;font-family:var(--sans);font-size:.91rem;font-weight:700;
     color:var(--ink);line-height:1.15}
   .log__meta{display:block;margin-top:.18rem;font-family:var(--mono);font-size:.72rem;
     letter-spacing:.02em;color:var(--ink-2)}
   .log__rate{width:1%;white-space:nowrap;text-align:right}
-  .log__rating{display:block;font-family:var(--mono);font-size:1.7rem;font-weight:700;line-height:1;
+  .log__rating{display:block;font-family:var(--mono);font-size:1.53rem;font-weight:700;line-height:1;
     letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
   .log__rating--high{color:var(--accent)}
   .log__rating--low{color:rgba(26,23,18,.3)}
-  .log__when{display:block;margin-top:.3rem;font-family:var(--mono);font-size:.58rem;font-weight:500;
-    letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+  .log__rating:empty::after{content:"—";color:rgba(26,23,18,.3)}
+  /* The label stays on one line. The columns are sized to fit it, and clipping is
+     the backstop: if a longer label ever appears it ellipsises inside the cell
+     rather than spilling past it (the collections table is fixed-layout, so the
+     column will not grow for content). */
+  .log__when{display:block;margin-top:calc(.3rem + 1.5px);font-family:var(--mono);font-size:.58rem;font-weight:500;
+    letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* --- Canon Progress -----------------------------------------------------
+     Signature device: the TICK. One mark per film, filled for the ones seen —
+     the strip's length is the collection's size and its fill is the percentage,
+     so a single form carries both figures. The hero is that same idea at canon
+     scale: one rule, 87 proportional segments, sorted most-consumed first. */
+  .canon{padding:calc(1.1rem + 3px) 0 2.2rem;border-bottom:1px solid var(--hair)}
+  .canon__rule{display:flex;gap:1px;height:64px;align-items:stretch;
+    background:var(--hair);border:1px solid var(--hair);border-radius:2px;overflow:hidden}
+  .canon__seg{position:relative;min-width:2px;background:rgba(26,23,18,.05);
+    display:flex;align-items:flex-end;cursor:default}
+  .canon__segfill{display:block;height:100%;background:var(--ink);
+    transition:width .5s cubic-bezier(.2,.8,.3,1)}
+  .canon__seg:hover{background:rgba(26,23,18,.12)}
+  .canon__legend{display:flex;align-items:baseline;gap:1rem;flex-wrap:wrap;margin-top:1rem}
+  .canon__big{font-family:var(--serif);font-size:3.2rem;font-weight:600;line-height:.9;
+    color:var(--ink);letter-spacing:-.02em}
+  .canon__big i{font-style:normal;font-size:1.1rem;font-weight:600;margin-left:.12rem;color:var(--ink-2)}
+  .canon__read{flex:1;min-width:14rem;font-family:var(--sans);font-size:.86rem;color:var(--ink-2);line-height:1.45}
+  .canon__read b{font-weight:700;color:var(--ink)}
+  .canon__tally{font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--ink-2);white-space:nowrap}
+  .canon__tally b{font-weight:700;color:var(--ink)}
+  .canon__tally i{font-style:normal;opacity:.35;margin:0 .5rem}
+
+  .cgroup{margin-top:1.5rem}
+  .cgroup__empty{margin:.2rem 0 0}
+  /* collapsible section header — same chevron language as the month groups */
+  .cgroup__head{display:flex;align-items:center;gap:.45rem;width:100%;padding:0;background:none;
+    border:0;cursor:pointer;text-align:left;transition:opacity .13s}
+  .cgroup__head:hover{opacity:.62}
+  .cgroup__head .hp-secthead{margin:0;display:flex;align-items:center;gap:.45rem}
+  .cgroup__head .hp-secthead::after{content:"";width:5px;height:5px;flex:0 0 auto;
+    border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
+    transform:rotate(-45deg) translate(-1px,1px);transition:transform .15s}
+  .cgroup.is-open .cgroup__head .hp-secthead::after{transform:rotate(45deg) translate(-2px,-2px)}
+  .cgroup:not(.is-open) .cgroup__body{display:none}
+  .cgroup__body{padding-top:.7rem}
+
+  /* Lens grouping lives in its own column: the name is printed once at the head
+     of each run and a faint tint — one density step per lens — carries it down
+     the rest, so the column reads as three continuous bands. */
+  .ctab{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:.5rem}
+  .ctab .c-lens{width:5.6rem}
+  .ctab .c-name{width:30%}
+  .ctab .c-ticks{width:auto}
+  .ctab .c-pct{width:4.6rem}
+  .ctab .c-badge{width:3.4rem}
+  .ctab .c-size{width:4.6rem}
+  .ctab .c-eye{width:3rem}
+  .ctab thead th.th-name{padding-left:1.75rem}
+
+  .ctab thead th{font-family:var(--mono);font-size:.55rem;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-2);text-align:left;
+    padding:0 .35rem .45rem;border-bottom:1px solid var(--faint)}
+  .ctab th.ta-r{text-align:right}
+  .ctab th.ta-c{text-align:center}
+  .crow{border-bottom:1px solid var(--hair)}
+  .crow:last-child{border-bottom:0}
+  .crow td{padding:.5rem .35rem;vertical-align:middle}
+  .crow__lens{font-family:var(--mono);font-size:.55rem;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-2);white-space:nowrap;
+    padding-left:.6rem;padding-right:.6rem}
+  .crow[data-lens="movements"] .crow__lens{background:rgba(181,55,43,.13)}
+  .crow[data-lens="auteurs"] .crow__lens{background:rgba(47,63,122,.13)}
+  .crow[data-lens="lists"] .crow__lens{background:rgba(63,143,107,.14)}
+  /* A heavier rule divides one lens run from the next — deliberately weightier
+     than the hairline between rows, so the groups read at a glance. The first
+     run is skipped; the header already rules it off. */
+  .crow--lensfirst:not(:first-child) td{border-top:2px solid rgba(26,23,18,.3)}
+  .crow td.crow__name{padding-left:1.75rem}
+  .crow__name{font-family:var(--serif);font-size:.95rem;font-weight:600;color:var(--ink);
+    line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .crow__ticks span{display:flex;gap:1px;height:15px;align-items:stretch;overflow:hidden}
+  .crow__ticks i{flex:1 1 0;min-width:2px;max-width:6px;background:rgba(26,23,18,.13);
+    border-radius:.5px;transition:background .1s}
+  .crow__ticks i.on{background:var(--ink)}
+  .crow__ticks i[data-cf]{cursor:pointer}
+  .crow__ticks i[data-cf]:hover,.crow__ticks i[data-cf]:focus-visible{background:var(--accent)}
+
+  .crow__pct{text-align:center;font-family:var(--mono);font-size:.7rem;font-weight:700;
+    color:var(--ink);font-variant-numeric:tabular-nums}
+  /* Goal star — same mark as the collection page's Add-to-Goals control, so the
+     two read as the same action. Filled green once the collection is a goal. */
+  .crow__star{display:inline-flex;align-items:center;justify-content:center;
+    width:24px;height:24px;padding:0;border:0;background:none;cursor:pointer;
+    color:var(--ink-2);opacity:.45;transition:color .12s,opacity .12s}
+  .crow__star svg{width:15px;height:15px;display:block}
+  .crow__star:hover,.crow__star:focus-visible{opacity:1;color:var(--ink);outline:none}
+  .crow__star.is-on{color:var(--goal);opacity:1}
+  .crow__star.is-on svg{fill:currentColor}
+  .crow__star.is-full{cursor:default}
+  .crow__star.is-full:hover{opacity:.45;color:var(--ink-2)}
+  .crow__size{text-align:center;font-family:var(--mono);font-size:.66rem;color:var(--ink-2);
+    font-variant-numeric:tabular-nums}
+  /* --- the drill-down: the list slides out, the collection page slides in ---
+     Both panes live in one stage; only one is mounted at a time, so nothing
+     below the tab jumps as the (much taller) collection page arrives. */
+  .cdx-stage{position:relative;overflow:hidden}
+  .favbox.is-cdx > .favbox__head,
+  .favbox.is-cdx > .cptools,
+  .favbox.is-cdx > .box-info{display:none}
+  /* Canon Progress tools sit inline with the section header, so they read as
+     acting on it. The info mark stays pinned in the corner with the others. */
+  .cptools{display:inline-flex;align-items:center;gap:.1rem;
+    margin-left:.45rem;vertical-align:middle}
+  .cptool{display:inline-flex;align-items:center;justify-content:center;
+    width:28px;height:28px;padding:0;cursor:pointer;color:var(--ink-2);
+    background:none;border:0;border-radius:50%;transition:color .12s,background .12s}
+  .cptool svg{width:17px;height:17px;display:block}
+  .cptool:hover,.cptool:focus-visible{color:var(--ink);background:rgba(26,23,18,.06);outline:none}
+  .cptool--random:hover svg{transform:rotate(-14deg)}
+  .cptool--random svg{transition:transform .15s}
+  /* Search overlay — a plain field over the section, no result list: it filters
+     the rows in place, which is the thing you came to look at. */
+  /* Random picker — same overlay language as the search dialog. */
+  .rndm{position:fixed;inset:0;z-index:400;display:flex;align-items:flex-start;
+    justify-content:center;padding-top:16vh;background:rgba(26,23,18,.4)}
+  .rndm[hidden]{display:none}
+  .rndm__box{position:relative;width:min(460px,92vw);background:var(--panel);
+    border:1px solid var(--faint);border-radius:10px;padding:1.5rem 1.4rem 1.35rem;
+    box-shadow:0 18px 50px rgba(0,0,0,.25);text-align:center}
+  .rndm__x{position:absolute;top:.6rem;right:.6rem;width:26px;height:26px;padding:0;
+    display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+    background:none;border:0;border-radius:50%;color:var(--ink-2)}
+  .rndm__x svg{width:13px;height:13px}
+  .rndm__x:hover{color:var(--ink);background:rgba(26,23,18,.06)}
+  .rndm__q{margin:0 0 1rem;font-family:var(--mono);font-size:.6rem;font-weight:600;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+  .rndm__opts{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center}
+  .rndm__opt{cursor:pointer;padding:.6rem 1rem;border:1px solid var(--faint);
+    border-radius:999px;background:none;color:var(--ink);
+    font-family:var(--sans);font-size:.92rem;font-weight:600;
+    transition:color .12s,border-color .12s,background .12s}
+  .rndm__opt:hover,.rndm__opt:focus-visible{border-color:var(--ink);
+    background:rgba(26,23,18,.05);outline:none}
+  /* The reel holds one line and never reflows the dialog while cycling. */
+  .rndm__reel{height:2.6rem;display:flex;align-items:center;justify-content:center;
+    font-family:var(--serif);font-size:1.25rem;color:var(--ink);
+    overflow:hidden;white-space:nowrap;padding:0 .3rem}
+  .rndm__reel.is-spinning{color:var(--ink-2)}
+  .rndm__go{margin-top:1rem;cursor:pointer;padding:.55rem 1.5rem;border:0;border-radius:999px;
+    background:var(--accent);color:#fff;font-family:var(--mono);font-size:.62rem;
+    font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+  .rndm__go:hover{opacity:.92}
+  .rndm__go[disabled]{opacity:.5;cursor:default}
+  .rndm__back{margin-top:.9rem;padding:0;border:0;background:none;cursor:pointer;
+    font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .rndm__back:hover{color:var(--ink)}
+  .rndm__kicker{margin:0 0 .3rem;font-family:var(--mono);font-size:.56rem;font-weight:600;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+  .rndm__name{font-family:var(--serif);font-size:1.45rem;line-height:1.25;color:var(--ink)}
+  .rndm__desc{margin:.7rem auto 0;max-width:34rem;font-family:var(--sans);font-size:.9rem;
+    line-height:1.55;color:var(--ink-2)}
+  .rndm__desc[hidden]{display:none}
+  .rndm__acts{display:flex;align-items:center;justify-content:center;gap:1rem;flex-wrap:wrap}
+  .rndm__acts .rndm__back{margin-top:1rem}
+  @media (prefers-reduced-motion:reduce){.rndm__reel{transition:none}}
+  .cpsearch{position:fixed;inset:0;z-index:400;display:flex;align-items:flex-start;
+    justify-content:center;padding-top:16vh;background:rgba(26,23,18,.4)}
+  .cpsearch[hidden]{display:none}
+  .cpsearch__box{width:min(520px,92vw);background:var(--panel);border:1px solid var(--faint);
+    border-radius:10px;padding:1rem 1.1rem;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+  .cpsearch__in{width:100%;box-sizing:border-box;font-family:var(--sans);font-size:1.05rem;
+    color:var(--ink);background:none;border:0;border-bottom:1px solid var(--hair);
+    padding:.4rem 0;outline:none}
+  .cpsearch__in:focus{border-bottom-color:var(--ink)}
+  .cpsearch__count{margin-top:.6rem;font-family:var(--mono);font-size:.58rem;font-weight:600;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+  .cpsearch__results{margin-top:.5rem;max-height:min(52vh,420px);overflow-y:auto}
+  .cpsearch__group{margin-top:.7rem;font-family:var(--mono);font-size:.54rem;font-weight:600;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);
+    padding:.35rem 0 .3rem;border-bottom:1px solid var(--hair)}
+  .cpres{display:flex;align-items:baseline;gap:.55rem;width:100%;padding:.5rem .55rem;
+    cursor:pointer;background:none;border:0;border-radius:6px;text-align:left;
+    font:inherit;color:var(--ink)}
+  .cpres__sub{font-family:var(--mono);font-size:.6rem;letter-spacing:.04em;
+    color:var(--ink-2);margin-left:auto;white-space:nowrap}
+  /* One highlight for both hover and keyboard, so the two never disagree. */
+  .cpres:hover,.cpres.is-active{background:rgba(26,23,18,.07);outline:none}
+  .cpres.is-active{box-shadow:inset 2px 0 0 var(--accent)}
+  /* Collection-page tools, in the corner the info icon vacates. Present only
+     while a collection page is mounted. */
+  .cdxtools{display:none}
+  .favbox.is-cdx > .cdxtools{display:flex;position:absolute;top:.8rem;right:.95rem;z-index:2;
+    align-items:center;gap:.4rem}
+  .cdxtool{display:inline-flex;align-items:center;gap:.34rem;cursor:pointer;
+    font-family:var(--mono);font-size:.56rem;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-2);background:none;
+    border:1px solid var(--faint);border-radius:999px;padding:.34rem .6rem;
+    transition:color .12s,border-color .12s,background .12s}
+  .cdxtool svg{width:11px;height:11px;flex:0 0 auto}
+  .cdxtool--info{border:0;padding:.34rem .2rem;opacity:.45;text-decoration:none}
+  .cdxtool--info svg{width:14px;height:14px}
+  .cdxtool--info:hover,.cdxtool--info:focus-visible{opacity:1;color:var(--ink)}
+  .cdxtool:hover,.cdxtool:focus-visible{color:var(--ink);border-color:var(--ink-2);outline:none}
+  /* Already a goal: reads as a settled state, not an action. */
+  .cdxtool--goal.is-on{color:var(--goal);border-color:color-mix(in srgb,var(--goal) 45%,transparent);
+    background:color-mix(in srgb,var(--goal) 8%,transparent)}
+  .cdxtool--goal.is-on svg{fill:currentColor}
+  /* No slots left: shown but inert, so the cap is visible rather than mysterious. */
+  .cdxtool[disabled]{opacity:.38;cursor:default}
+  .cdxtool[disabled]:hover{color:var(--ink-2);border-color:var(--faint)}
+  @media (max-width:640px){
+    .cdxtool span{display:none}
+    .cdxtool{padding:.36rem .42rem}
+  }
+  .cdx-list,.cdx-detail{min-width:0}
+  .cdx-list.is-leaving{animation:cdxOutL .34s cubic-bezier(.4,0,.2,1) both}
+  .cdx-list.is-entering{animation:cdxInL .34s cubic-bezier(.2,.8,.3,1) both}
+  .cdx-detail.is-entering{animation:cdxInR .34s cubic-bezier(.2,.8,.3,1) both}
+  .cdx-detail.is-leaving{animation:cdxOutR .34s cubic-bezier(.4,0,.2,1) both}
+  @keyframes cdxOutL{from{opacity:1;transform:none}to{opacity:0;transform:translateX(-22px)}}
+  @keyframes cdxInL{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+  @keyframes cdxInR{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+  @keyframes cdxOutR{from{opacity:1;transform:none}to{opacity:0;transform:translateX(26px)}}
+  @media (prefers-reduced-motion:reduce){
+    .cdx-list,.cdx-detail{animation:none!important}
+  }
+  /* the collection name reads as type, not a button, until you approach it */
+  .crow td.crow__name .crow__link{display:block;max-width:100%;margin:0;padding:0;background:none;
+    border:0;border-bottom:1px solid transparent;border-radius:0;cursor:pointer;
+    font-family:var(--serif);font-size:.95rem;font-weight:600;color:var(--ink);line-height:1.25;
+    text-align:left;letter-spacing:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    transition:border-color .13s}
+  .crow__link:hover,.crow__link:focus-visible{border-bottom-color:var(--ink)}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .crow__eye{text-align:center}
+  /* the earned plate, at thumbnail size — opens the same badge preview modal */
+  .crow__badge{text-align:center}
+  .crow__plate{display:block;width:26px;padding:0;margin:0 auto;background:none;border:0;
+    border-radius:2px;overflow:hidden;cursor:pointer;line-height:0;
+    transition:transform .13s,box-shadow .13s}
+  .crow__plate svg{width:100%;height:auto;display:block}
+  .crow__plate:hover,.crow__plate:focus-visible{transform:translateY(-1px);
+    box-shadow:0 3px 9px rgba(26,23,18,.22)}
+  /* a second way into the same collection page — quiet until you reach for it */
+  .cdx-eye{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;
+    padding:0;margin:0;background:none;border:0;border-radius:5px;cursor:pointer;color:var(--ink-2);
+    opacity:.4;transition:opacity .13s,color .13s,background .13s}
+  .cdx-eye svg{width:15px;height:15px;flex:0 0 auto}
+  .cdx-eye:hover,.cdx-eye:focus-visible{opacity:1;color:var(--ink);background:rgba(26,23,18,.06)}
+  /* The section header is hidden while a collection page is mounted, so the
+     breadcrumb is the first thing in the box and needs no gap above it. */
+  .cdx-crumb{display:flex;align-items:center;gap:.5rem;padding:.1rem 0 1.3rem}
+  .cdx-back{display:inline-flex;align-items:center;gap:.35rem;width:auto;padding:0;background:none;
+    border:0;border-radius:0;cursor:pointer;font-family:var(--mono);font-size:.6rem;font-weight:600;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);transition:color .13s}
+  .cdx-back svg{width:12px;height:12px;flex:0 0 auto}
+  .cdx-back:hover,.cdx-back:focus-visible{color:var(--ink)}
+  .cdx-crumb__sep{font-family:var(--mono);font-size:.6rem;color:var(--ink-2);opacity:.5}
+  .cdx-crumb__here{font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--ink)}
+  .cdx-body .pagetag{margin-top:0}
+
+  /* Untouched rows read at full strength like every other row; only the empty
+     tick strip says they haven't been started. */
+  .crow--none .crow__ticks i{background:rgba(26,23,18,.08)}
+  @media (prefers-reduced-motion:reduce){.canon__segfill{transition:none}}
+  @media (max-width:640px){
+    .canon__rule{height:44px}
+    .canon__big{font-size:2.4rem}
+    .canon__tally{white-space:normal}
+    .ctab .c-lens{width:3.4rem}
+    .ctab .c-name{width:38%}
+    .ctab .c-pct{width:3.4rem}
+    .ctab .c-size{width:3rem}
+    .ctab .c-eye{width:2rem}
+    .ctab .c-badge{width:2.4rem}
+
+    .crow__lens{font-size:0;padding-left:.3rem;padding-right:.3rem}
+    .crow td.crow__name,.ctab thead th.th-name{padding-left:.85rem}
+    .crow td{padding:.45rem .25rem}
+    .crow__name{font-size:.88rem}
+    .crow__ticks span{height:12px}
+  }
+
+  /* --- Tracks tab: member-made film lists --- */
+  /* The heading's own bottom margin is moved onto the row — flexbox centres the
+     MARGIN box, so leaving it on the heading pushed its text above the button. */
+  .trk-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.7rem}
+  /* The add button and the info mark travel together at the right end —
+     otherwise space-between strands the middle child in the centre. */
+  .trk-head__acts{display:flex;align-items:center;gap:.55rem;flex:0 0 auto}
+  .trk-head .hp-secthead{margin:0}
+  /* The glyph is an SVG, not a text "+": flexbox centres a text node's LINE BOX
+     (which includes descender space below the baseline), so a typed plus always
+     lands slightly low. A path centred in its own viewBox can't drift. */
+  .trk-add{width:26px;height:26px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+    color:var(--ink-2);background:none;border:1px solid var(--faint);border-radius:6px;
+    cursor:pointer;padding:0;transition:color .13s,border-color .13s,background .13s}
+  .trk-add svg{width:13px;height:13px;display:block}
+  .trk-add:hover,.trk-add:focus-visible{color:var(--ink);border-color:var(--ink-2);background:rgba(26,23,18,.05)}
+  /* each track is a self-contained bordered card */
+  .trk{margin-top:1.42rem;padding:1rem 1.1rem 1.1rem;border:1px solid var(--faint);border-radius:10px;
+    box-sizing:border-box;max-width:100%;
+    background:rgba(26,23,18,.015)}
+  .trk:first-of-type{margin-top:.95rem}
+  .trk__top{display:flex;align-items:center;gap:.5rem;min-width:0}
+  .trk__spacer{flex:1}
+  .trk__title{width:auto;min-width:0;max-width:min(26ch,46%);font-family:var(--serif);font-size:1.2rem;
+    font-weight:600;color:var(--ink);background:none;border:0;border-bottom:1px solid transparent;
+    padding:.1rem 0;outline:none;text-overflow:ellipsis}
+  .trk__title:focus{border-bottom-color:var(--ink)}
+  .trk__icon{flex:0 0 auto;width:24px;height:24px;display:flex;align-items:center;justify-content:center;
+    padding:0;background:none;border:0;border-radius:5px;cursor:pointer;color:var(--ink-2);
+    opacity:.55;transition:opacity .13s,color .13s,background .13s}
+  .trk__icon svg{width:14px;height:14px}
+  .trk__icon:hover,.trk__icon:focus-visible{opacity:1;color:var(--ink);background:rgba(26,23,18,.06)}
+  .trk__count{font-family:var(--mono);font-size:.58rem;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--ink-2);white-space:nowrap}
+  .trk__desc{width:100%;box-sizing:border-box;margin-top:.54rem;font-family:var(--sans);font-size:.82rem;
+    color:var(--ink-2);background:none;border:0;border-bottom:1px solid transparent;padding:.15rem 0;outline:none}
+  .trk__desc:hover{border-bottom-color:var(--hair)}
+  .trk__desc:focus{border-bottom-color:var(--ink);color:var(--ink)}
+  .trk__addrow{position:relative;margin-top:.7rem}
+  /* Prominent while the track is empty (it's the only thing to do), quiet once
+     there are films to look at. */
+  .trk__find{width:100%;box-sizing:border-box;font-family:var(--sans);font-size:.85rem;color:var(--ink);
+    background:none;border:1px solid transparent;border-radius:6px;padding:.45rem .55rem;outline:none;
+    transition:background .13s,border-color .13s}
+  .trk__find::placeholder{color:var(--ink-2);opacity:.7}
+  .trk__find:hover{border-color:var(--hair)}
+  .trk.is-empty .trk__find{background:var(--panel);border-color:var(--faint);padding:.5rem .65rem}
+  .trk__find:focus{border-color:var(--ink-2);background:var(--canvas)}
+  .trk__ac{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;max-height:264px;overflow:auto;
+    background:var(--panel);border:1px solid var(--faint);border-radius:6px;box-shadow:0 10px 26px rgba(26,23,18,.18)}
+  .trk__ac[hidden]{display:none}
+  .trk__hit{display:flex;align-items:center;gap:.6rem;width:100%;text-align:left;padding:.4rem .55rem;
+    background:none;border:0;cursor:pointer;font-family:var(--sans);font-size:.85rem;color:var(--ink)}
+  .trk__hit:hover,.trk__hit.is-on{background:rgba(26,23,18,.06)}
+  .trk__hit img{width:30px;height:45px;object-fit:cover;border-radius:2px;flex:0 0 auto;background:var(--hair)}
+  .trk__hit span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .trk__hit em{font-style:normal;font-family:var(--mono);font-size:.62rem;color:var(--ink-2);flex:0 0 auto}
+  /* Auto layout, with the left-hand columns sized by their (fixed-size) content
+     and the TITLE column taking all the slack. Showing or hiding the notes
+     column therefore only grows/shrinks the title column — the checkbox, rank
+     and poster never move. An earlier fixed-layout + colgroup version fought
+     these widths and collapsed the title column, so don't reintroduce it. */
+  .trk__table{width:100%;table-layout:auto;border-collapse:collapse;margin-top:.7rem}
+  .trk__row{border-bottom:1px solid var(--hair)}
+  .trk__row:last-child{border-bottom:0}
+  .trk__row.hp-hidden{display:none}
+  .trk__row td{padding:.5rem .3rem;vertical-align:middle}
+  .trk__row.is-checked .trk__name{text-decoration:line-through;color:var(--ink-2)}
+  .trk__c-chk{width:1px;padding-left:6px;padding-right:.3rem;text-align:right}
+  .trk__c-chk input{display:block;margin:0 0 0 auto;vertical-align:middle}
+  .trk__c-rank{width:1px;font-family:var(--mono);font-size:.66rem;font-weight:700;color:var(--ink-2);
+    font-variant-numeric:tabular-nums;text-align:right;padding-right:.15rem;white-space:nowrap}
+  .trk:not([data-ranked="1"]) .trk__c-rank{display:none}
+  .trk__c-poster{width:1px}
+  .trk__c-poster img,.trk__nop{width:28px;height:42px;object-fit:cover;border-radius:2px;display:block;background:var(--hair)}
+  /* the flexible column: soaks up whatever the others don't use */
+  /* Sized to the title + its meta line and no wider, so the note starts right
+     after them. Long titles ellipsise (see .trk__name) rather than push it out. */
+  .trk__c-film{width:17%;min-width:8rem}
+  .trk__name{display:block;font-family:var(--sans);font-size:.95rem;font-weight:700;color:var(--ink);
+    line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .trk__meta{display:block;margin-top:.1rem;font-family:var(--mono);font-size:.6rem;letter-spacing:.02em;
+    color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* The note is the flexible column now: it starts right after the title and
+     takes every remaining pixel, so there is room to actually write one. */
+  .trk__c-note{width:100%;min-width:220px}
+  .trk[data-hide-notes="1"] .trk__c-note{display:none}
+  .trk__note{width:100%;box-sizing:border-box;font-family:var(--sans);font-size:.78rem;color:var(--ink-2);
+    background:none;border:0;border-bottom:1px solid transparent;padding:.15rem .1rem;outline:none}
+  .trk__note::placeholder{color:var(--ink-2);opacity:.7}
+  /* Visitor view: the text fields are still the content, just not editable —
+     no caret, no focus ring, no placeholder inviting input. */
+  .prof--visitor .trk__title,.prof--visitor .trk__desc,.prof--visitor .trk__note{
+    cursor:default;pointer-events:none}
+  .prof--visitor .trk__note::placeholder{color:transparent}
+  .prof--visitor .trk__desc[value=""]{display:none}
+  .trk__chkmark{color:var(--goal);font-size:.9rem}
+  .trk__note:hover{border-bottom-color:var(--hair)}
+  .trk__note:focus{border-bottom-color:var(--ink);color:var(--ink)}
+  /* The row controls span two cells (actions + checkbox), so spacing is driven by
+     one GAP value rather than per-button padding — otherwise the glyphs' own
+     side bearings make the gaps look uneven. */
+  .trk__c-acts{width:1px;white-space:nowrap;text-align:right;padding-right:0}
+  .trk__mv,.trk__rm{width:22px;height:22px;padding:0;margin-left:6px;display:inline-flex;
+    align-items:center;justify-content:center;vertical-align:middle;
+    background:none;border:0;cursor:pointer;color:var(--ink-2);line-height:1}
+  .trk__mv:first-child{margin-left:0}
+  .trk__mv{font-size:.66rem}
+  .trk__rm{font-size:1rem}
+  .trk__mv:hover{color:var(--ink)}
+  .trk__rm:hover{color:var(--accent)}
+
+  /* options + confirm dialogs, on the site-standard .tkmodal shell */
+  .tkmodal{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:1.5rem}
+  .tkmodal[hidden]{display:none}
+  .tkmodal__back{position:absolute;inset:0;background:rgba(23,20,13,.5)}
+  .tkmodal__panel{position:relative;background:var(--canvas);border-radius:12px;padding:1.4rem;
+    width:min(460px,92vw);max-height:90vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.3);
+    animation:bmrise .18s cubic-bezier(.2,.8,.3,1)}
+  .tkmodal__panel--sm{width:min(380px,92vw)}
+  .tkmodal__head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+  .tkmodal__head strong{font-family:var(--sans);font-size:1rem;color:var(--ink)}
+  .tkmodal__x{background:none;border:0;font-size:1.2rem;cursor:pointer;color:var(--ink-2);padding:0}
+  .tkmodal__x:hover{color:var(--ink)}
+  .tkmodal__intro{font-family:var(--sans);font-size:.85rem;line-height:1.5;color:var(--ink-2);margin:0 0 1.2rem}
+  .tkmodal__row{margin-bottom:1.2rem}
+  .trkopt{display:flex;align-items:center;gap:.6rem;padding:.45rem 0;cursor:pointer;
+    font-family:var(--sans);font-size:.88rem;color:var(--ink)}
+  .trkopt input{flex:0 0 auto}
+  .trkopt__foot{display:flex;align-items:center;gap:.7rem;margin-top:.4rem}
+  .trkopt__del{flex:1;text-align:left;background:none;border:0;padding:0;cursor:pointer;font-family:var(--mono);
+    font-size:.58rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+  .trkopt__del:hover{color:var(--accent)}
+  .trkopt__done,.trkopt__danger,.trkopt__cancel{font-family:var(--mono);font-size:.6rem;font-weight:700;
+    letter-spacing:.1em;text-transform:uppercase;border:0;border-radius:6px;padding:.55rem 1rem;cursor:pointer}
+  .trkopt__done{color:var(--panel);background:var(--ink)}
+  .trkopt__danger{color:#fff;background:var(--accent)}
+  .trkopt__cancel{color:var(--ink-2);background:rgba(26,23,18,.07)}
+  .trkopt__done:hover,.trkopt__danger:hover,.trkopt__cancel:hover{opacity:.86}
+  @media (max-width:640px){
+    .trk__c-note,.trk__c-poster{display:none}
+    .trk__count{display:none}
+    .trk__find,.trk__title,.trk__desc,.trk__note{font-size:16px}
+  }
+
   /* --- Badges tab: one section per Lens, each a grid of shareable seals --- */
   .badgesec{margin-bottom:3rem}
   .badgesec:last-child{margin-bottom:.5rem}
-  /* the summary plate leads the tab but sits at the same size as the rest */
-  .badgecard--hero{max-width:168px;margin-top:.9rem}
   .badgesec__n{font-weight:400;letter-spacing:.06em;color:var(--ink-2)}
   .badgesec__empty{margin:.2rem 0 0}
-  .badgegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));
-    gap:1.2rem;margin-top:.9rem}
-  .badgecard{margin:0;display:flex;flex-direction:column;gap:.5rem}
+  /* Contact sheet: hairline rules between plates instead of section headings —
+     an unbroken lattice reads as one set rather than three groups. */
+  .badgesheet{margin-top:.9rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));
+    gap:0;border-top:1px solid var(--hair);border-left:1px solid var(--hair)}
+  .badgesheet .badgecard{margin:0;padding:1.05rem;border-right:1px solid var(--hair);
+    border-bottom:1px solid var(--hair)}
+  .badgecard{margin:0}
   .badgecard__art{border-radius:3px;overflow:hidden;line-height:0;cursor:pointer;outline:none;
     box-shadow:0 1px 4px rgba(26,23,18,.14);transition:transform .14s,box-shadow .14s}
   .badgecard__art:focus-visible{box-shadow:0 0 0 2px var(--ink)}
   .badgecard__art svg{width:100%;height:auto;display:block}
   .badgecard:hover .badgecard__art{transform:translateY(-2px);box-shadow:0 6px 18px rgba(26,23,18,.13)}
-  .badgecard__foot{display:flex;flex-direction:column;gap:.3rem}
-  .badgecard__name{font-family:var(--sans);font-size:.82rem;font-weight:700;color:var(--ink);
-    line-height:1.2}
   .badgecard__acts{display:flex;gap:.75rem}
   .badgeact{background:none;border:0;padding:0;cursor:pointer;font-family:var(--mono);
     font-size:.55rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;
@@ -390,7 +860,7 @@
   /* Collections Completed table: identity left · wide poster filmstrip · avg+date right */
   .log--coll{table-layout:fixed}
   .log--coll .c-meta{width:300px}
-  .log--coll .c-rate{width:70px}
+  .log--coll .c-rate{width:120px}
   .log__row--coll{cursor:pointer}
   /* top-align so the tall poster rows don't push their text to the vertical
      centre — otherwise the first row reads as a big gap under the month header */
@@ -417,45 +887,99 @@
   @media (max-width:460px){
     .blkgrid{grid-template-columns:1fr}
     .log td{padding:.75rem .3rem}
-    .log__rating{font-size:1.4rem}
+    .log__rating{font-size:1.26rem}
     .log--coll .c-meta{width:120px}
-    .log--coll .c-rate{width:54px}
+    .log--coll .c-rate{width:112px}
     .cstrip__p img{height:38px}
   }
+  /* ---- Score timeline (moved from the retired profile page) ---- */
+  .spine{list-style:none;margin:1.4rem 0 0;padding:0;position:relative}
+  .spine::before{content:"";position:absolute;left:11px;top:11px;bottom:11px;width:2px;
+    margin-left:-1px;background:var(--faint)}
+  .spine__row{position:relative;padding:0 0 1.25rem 2.5rem}
+  .spine__row:last-of-type{padding-bottom:0}
+  .spine__node{position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;
+    background:var(--canvas);border:1px solid var(--faint);box-sizing:border-box;
+    display:flex;align-items:center;justify-content:center;color:var(--ink-2)}
+  .spine__node svg{width:11px;height:11px;display:block}
+  .spine__row--log .spine__node{color:var(--ink)}
+  .spine__row--milestone .spine__node{width:24px;height:24px;left:-1px;top:-1px;
+    background:var(--accent);border-color:var(--accent);color:var(--canvas);
+    box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent)}
+  .spine__row--milestone .spine__node svg{width:12px;height:12px}
+  .spine__top{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+  .spine__label{font-size:.95rem;color:var(--ink);overflow-wrap:anywhere}
+  .spine__label a{color:inherit;text-decoration:underline;text-underline-offset:2px;
+    text-decoration-color:rgba(26,23,18,.32)}
+  .spine__label a:hover{text-decoration-color:var(--ink)}
+  .spine__flink{cursor:pointer}  /* a film subject: opens the film modal, not a link */
+  .spine__amt{white-space:nowrap;font-family:var(--mono);font-size:.8rem;color:var(--ink-2)}
+  .spine__arw{margin:0 .1rem}
+  .spine__new.is-pos{color:#1c6e62}
+  .spine__new.is-neg{color:var(--accent)}
+  .spine__more{text-decoration:underline dotted;text-underline-offset:2px;
+    text-decoration-color:var(--faint);color:var(--ink);outline:none}
+  .spine__more:hover,.spine__more:focus-visible{text-decoration-color:var(--ink-2)}
+  /* Editorial-row info icon — explains what the site did and its score impact. */
+  .spine__info{display:inline-flex;vertical-align:middle;line-height:0;color:var(--ink-2);
+    opacity:.6;outline:none;transition:opacity .12s;position:relative;left:2px}
+  .spine__info:hover,.spine__info:focus-visible{opacity:1}
+  .spine__info svg{width:11px;height:11px;display:block}
+  .spine__sub{margin-top:.18rem;font-family:var(--mono);font-size:.6rem;
+    text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+
+  .tl__more{margin-top:1.3rem;font-family:var(--mono);font-size:.66rem;font-weight:600;
+    text-transform:uppercase;letter-spacing:.1em;color:var(--ink);background:none;
+    border:1px solid var(--ink-2);border-radius:6px;padding:.5rem .95rem;cursor:pointer;
+    transition:background .15s,color .15s}
+  .tl__more:hover{background:var(--ink);color:var(--canvas)}
+  .tl__more:disabled{opacity:.5;cursor:default}
 </style>
 {% include 'partials/_film_modal_css.html' %}
+{% include 'partials/_collection_detail_css.html' %}
+{% include 'partials/_goals_css.html' %}
+<style>
+  /* The Goals box supplies its own frame on /canon, where it stands alone.
+     Here it already sits inside a .favbox, so drop the inner frame rather than
+     nesting two containers. Page-scoped — /canon keeps the standalone box. */
+  .favbox > .goals{border:0;border-radius:0;padding:0;margin-top:1.4rem}
+  /* The favbox already carries a GOALS head chip and its own info tooltip, so
+     the box's summary bar (chip + description + chevron) is a second label for
+     the same section. Hiding it also makes the box non-collapsible: the
+     <details> is rendered `open` and the summary is the only toggle. */
+  .favbox > .goals > summary{display:none}
+  .favbox > .goals .goals__cols{margin-top:0;padding-top:0;border-top:0}
+</style>
 {% endblock %}
 
 {% block content %}
-<section class="prof">
+<section class="prof{% if not is_owner %} prof--visitor{% endif %}">
   <div class="prof__toprow">
     <span class="pagetag">{{ display_name }}</span>
     {% if is_owner and not profile_user.profile_private %}
     <div class="prof-share" data-share
        data-share-url="{{ request.scheme }}://{{ request.get_host }}{% url 'profile' handle %}"
-       data-share-msg="I've seen {{ pct|floatformat:0 }}% of the CineBrats canon. Beat me:"
        data-ig-card="{% url 'profile_card_instagram' handle %}"
        data-ig-file="cinebrats-{{ handle }}-instagram.png"
        data-ig-caption="I'm a film dork. See how much of the film canon you've seen 🎬 {{ request.scheme }}://{{ request.get_host }}{% url 'profile' handle %}"
-       data-x-films="{{ films_count }}"
+       data-x-films="{{ canon_seen_count }}"
        data-x-canon="{{ canon_film_count }}"
        data-x-score="{{ score }}"
        data-x-max="{{ max_score }}">
-    <button type="button" class="prof-share__btn" data-share-toggle aria-haspopup="menu" aria-expanded="false" aria-label="Share my profile">
+    <button type="button" class="prof-share__btn" data-share-toggle aria-haspopup="menu" aria-expanded="false" aria-label="Share this profile">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
       Share
     </button>
     <div class="prof-share__menu" data-share-menu role="menu" hidden>
       <button type="button" role="menuitem" data-share-x>
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
         Share to X
       </button>
       <button type="button" role="menuitem" data-share-instagram>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg>
         Share to Instagram
       </button>
-      <button type="button" role="menuitem" data-share-copy>Copy link</button>
+      <button type="button" role="menuitem" data-share-copy>Copy share text/link</button>
       <a role="menuitem" href="{% url 'profile_card_instagram' handle %}" download="cinebrats-{{ handle }}-instagram.png" data-share-download>Download score card</a>
       <button type="button" role="menuitem" data-share-native hidden>Share…</button>
     </div>
@@ -470,28 +994,28 @@
       <div class="prof__metrics">
         {# Row 1 — total films · films this year · average rating #}
         <div class="metric">
-          <div class="metric__num"><span class="metric__v" data-tip="Every film I've logged." tabindex="0">{{ films_count }}</span></div>
+          <div class="metric__num"><span class="metric__v" data-tip="Every logged film." tabindex="0">{{ films_count }}</span></div>
           <div class="metric__label">Total Films Seen</div>
         </div>
         <div class="metric">
-          <div class="metric__num"><span class="metric__v" data-tip="Films I've logged so far this year." tabindex="0">{{ films_this_year }}</span></div>
+          <div class="metric__num"><span class="metric__v" data-tip="Films logged so far this year." tabindex="0">{{ films_this_year }}</span></div>
           <div class="metric__label">Seen this Year</div>
         </div>
         <div class="metric">
-          <div class="metric__num">{% if rating_avg %}<span class="metric__v" data-tip="My average resonance rating across the films I've logged." tabindex="0">{{ rating_avg }}</span><span class="metric__of">of 1.00</span>{% else %}<span class="metric__v" data-tip="My average resonance rating across the films I've logged." tabindex="0">—</span>{% endif %}</div>
+          <div class="metric__num">{% if rating_avg %}<span class="metric__v" data-tip="Average resonance rating across all logged films." tabindex="0">{{ rating_avg }}</span><span class="metric__of">of 1.00</span>{% else %}<span class="metric__v" data-tip="Average resonance rating across all logged films." tabindex="0">—</span>{% endif %}</div>
           <div class="metric__label">Average Rating</div>
         </div>
         {# Row 2 — total canon films · collections completed · cinephilia score #}
         <div class="metric">
-          <div class="metric__num"><span class="metric__v" data-tip="Canon films I've seen, out of the whole canon." tabindex="0">{{ canon_seen_count }}</span><span class="metric__of">of {{ canon_film_count }}</span></div>
+          <div class="metric__num"><span class="metric__v" data-tip="Canon films seen, out of the entire CineBrats canon." tabindex="0">{{ canon_seen_count }}</span><span class="metric__of">of {{ canon_film_count }}</span></div>
           <div class="metric__label">Canon Films Seen</div>
         </div>
         <div class="metric">
-          <div class="metric__num"><span class="metric__v" data-tip="Collections where I've seen every film." tabindex="0">{{ collections_completed }}</span><span class="metric__of">of {{ collection_count }}</span></div>
+          <div class="metric__num"><span class="metric__v" data-tip="CineBrats Collections where every film has been seen." tabindex="0">{{ collections_completed }}</span><span class="metric__of">of {{ collection_count }}</span></div>
           <div class="metric__label">Collections Completed</div>
         </div>
         <div class="metric metric--score">
-          <div class="metric__num"><span class="metric__v" data-tip="My total Cinephilia Score ({{ score }}) — the weighted measure of the canon I've seen." tabindex="0">{{ score_int }}</span><span class="metric__of">of {{ max_score_int }}</span></div>
+          <div class="metric__num"><span class="metric__v" data-tip="The Cinephilia Score quantifies how much of the CineBrats canon has been seen, calculated based on cinematic importance, not just volume." tabindex="0">{{ score_int }}</span><span class="metric__of">of {{ max_score_int }}</span></div>
           <div class="metric__label">Cinephilia Score</div>
         </div>
       </div>
@@ -527,6 +1051,11 @@
 
         {% if about_bio %}
         <div class="about__bio">{{ about_bio }}</div>
+        {% elif is_owner %}
+        <div class="about__empty">
+          <svg class="about__emptyicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
+          <p class="about__emptytext"><strong>Task:</strong> <a class="about__emptylink" href="{% url 'account_settings' %}#about-me-subbox">Set up your bio</a></p>
+        </div>
         {% endif %}
       </div>
     </div>
@@ -538,15 +1067,15 @@
     {% endfor %}
   </nav>
 
-  <div class="hp-panel" data-panel="taste">
-  <section class="taste" aria-label="My taste in film">
+  <div class="hp-panel" data-panel="taste" hidden>
+  <section class="taste" aria-label="Taste in film">
     <div class="taste__grid">
       {% for t in taste %}
       <article class="tcard tcard--{{ t.kind }}">
         <span class="tcard__tick" aria-hidden="true"></span>
         <div class="tcard__q">{{ t.q }}</div>
         <div class="tcard__rule" aria-hidden="true"></div>
-        <a class="tcard__frame" href="{{ t.link }}" target="_blank" rel="noopener" aria-label="{{ t.title }} on TMDB">
+        <a class="tcard__frame" href="{{ t.link }}"{% if t.tmdb_id %} data-cf-tmdb="{{ t.tmdb_id }}" aria-label="Open {{ t.title }}"{% else %} target="_blank" rel="noopener" aria-label="{{ t.title }} on TMDB"{% endif %}>
           {% if t.collage %}
           <div class="tcard__collage">
             {% for p in t.collage %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}
@@ -563,12 +1092,12 @@
 
   <section class="favs">
     <div class="favbox">
-      <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.283.95l-3.523 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/></svg>My Top Ten</p>
-      <span class="box-info" data-tip="My ten all-time favorite films, ranked." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
+      <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.283.95l-3.523 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/></svg>Top 10</p>
+        <span class="box-info" data-tip="Ten all-time favorite films, ranked first to tenth." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
       <ol class="toplist">
         {% for s in top_ten %}
         <li class="topitem">
-          <a class="toprow" href="{{ s.tmdb }}" target="_blank" rel="noopener" aria-label="{{ s.title }} on TMDB">
+          <a class="toprow" href="{{ s.tmdb }}"{% if s.tmdb_id %} data-cf-tmdb="{{ s.tmdb_id }}" aria-label="Open {{ s.title }}"{% else %} target="_blank" rel="noopener" aria-label="{{ s.title }} on TMDB"{% endif %}>
             <span class="toprow__num">{{ s.pos|stringformat:"02d" }}</span>
             <span class="toprow__title">{{ s.title }}</span>
             <span class="toprow__meta">{{ s.director_last }}, {{ s.year }}</span>
@@ -581,7 +1110,7 @@
     {% if moments %}
     <div class="favbox">
       <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="M6.271 5.055a.5.5 0 0 1 .52.038l3.5 2.5a.5.5 0 0 1 0 .814l-3.5 2.5A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445"/></svg>Moments</p>
-      <span class="box-info" data-tip="Scenes I love — a few clips that stuck with me." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
+        <span class="box-info" data-tip="Favorite scenes from films, pinned as clips to watch on their own." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
       <div class="moments">
         {% for m in moments %}
         <div class="momentcard">
@@ -603,11 +1132,13 @@
   </section>
   </div>
 
-  <div class="hp-panel" data-panel="all-films" hidden>
+  <div class="hp-panel" data-panel="film-log" hidden>
     <section class="favs" id="live-allfilms">
+      {% if decades %}
       <div class="favbox">
-        {% if decades %}
-        <div class="hp-secthead">By Decade</div>
+        <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 11a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1zm5-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zm5-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z"/></svg>By Decade</p>
+        <span class="box-info" data-tip="Every film seen, counted by the decade it came out." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
+
         <div class="decbars">
           {% for d in decades %}
           <div class="decbar" data-tip="{{ d.count }} film{{ d.count|pluralize }} from the {{ d.label }}">
@@ -616,21 +1147,28 @@
           </div>
           {% endfor %}
         </div>
-        {% endif %}
+      </div>
+      {% endif %}
+
+      {% if watched_groups %}
+      <div class="favbox" data-profile-slug="{{ handle }}">
+        <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/></svg>Films Watched</p>
+        <span class="box-info" data-tip="How much each film resonated:  0.00 little  ·  0.50 strong  ·  1.00 deep" tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
         {% for g in watched_groups %}
         <div class="watchgroup">
           <div class="watchgroup__label">{{ g.phrase }} <span class="watchgroup__range">({{ g.range }})</span></div>
-          <div class="allfilms" style="background:{{ g.bed }};border-color:{{ g.bed }}">
-            {% for f in g.films %}<span class="allfilm{% if g.pattern %} allfilm--{{ g.pattern }}{% endif %}" style="background-color:{{ g.bg }};color:{{ g.text }}" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film role="button" tabindex="0" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}"><span class="allfilm__t">{{ f.title }}</span>{% if f.poster %}<img class="allfilm__p" src="{{ f.poster }}" alt="" loading="lazy">{% endif %}</span>{% endfor %}{% for f in g.extra %}<span class="allfilm allfilm--extra hp-hidden{% if g.pattern %} allfilm--{{ g.pattern }}{% endif %}" style="background-color:{{ g.bg }};color:{{ g.text }}" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film role="button" tabindex="0" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}"><span class="allfilm__t">{{ f.title }}</span>{% if f.poster %}<img class="allfilm__p" src="{{ f.poster }}" alt="" loading="lazy">{% endif %}</span>{% endfor %}
+          <div class="allfilms" data-watchgroup-tiles data-pattern="{{ g.pattern }}" data-bg="{{ g.bg }}" data-text="{{ g.text }}" style="background:{{ g.bed }};border-color:{{ g.bed }}">
+            {% for f in g.films %}<span class="allfilm{% if g.pattern %} allfilm--{{ g.pattern }}{% endif %}" style="background-color:{{ g.bg }};color:{{ g.text }}" data-tip="Rating: {{ f.rating|default:"not yet rated" }}" data-film role="button" tabindex="0" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}"><span class="allfilm__t">{{ f.title }}</span>{% if f.poster %}<img class="allfilm__p" src="{{ f.poster }}" alt="" loading="lazy">{% endif %}</span>{% endfor %}
           </div>
-          {% if g.more %}<button type="button" class="watch-more" data-watch-more data-show-label="Show all {{ g.total }} films">Show all {{ g.total }} films</button>{% endif %}
+          {% if g.more %}<button type="button" class="watch-more" data-watch-more="{{ g.key }}" data-watch-offset="{{ g.films|length }}" data-show-label="Show all {{ g.total }} films">Show all {{ g.total }} films</button>{% endif %}
         </div>
         {% endfor %}
       </div>
+      {% endif %}
     </section>
   </div>
 
-  <div class="hp-panel" data-panel="activity" hidden>
+  <div class="hp-panel" data-panel="activity">
     <section class="favs" id="live-activity">
       <div class="favbox">
         <div class="act-toolbar">
@@ -640,56 +1178,48 @@
           </div>
         </div>
 
-        <div class="act-view" data-view="films">
-        {% if log or log_backdated %}
-        {% if log %}
-        <div class="hp-secthead">Most Recent</div>
+        <div class="act-view" data-view="films" data-profile-slug="{{ handle }}">
+        {% if log_head or log_groups or log_backdated_count %}
+        {% if log_head %}
+        <div class="hp-secthead">Recently Watched</div>
         <div class="blkgrid">
-          {% for f in log|slice:":9" %}
-          <span class="blk" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
+          {% for f in log_head %}
+          <span class="blk" data-film role="button" tabindex="0" data-tip="{{ f.title }} — {% if f.rating %}rated {{ f.rating }}{% else %}not yet rated{% endif %}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
             <span class="blk__ratewrap"><span class="blk__rating blk__rating--{{ f.rating_band }}">{{ f.rating }}</span><span class="blk__when">{{ f.days_ago }}</span><span class="blk__rule" aria-hidden="true"></span></span>
-            <span class="blk__film"><span class="blk__title">{{ f.title }}</span>{% if f.director or f.year %}<span class="blk__meta">{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }}</span>{% endif %}<span class="blk__points">+{{ f.points }} Points</span></span>
+            <span class="blk__film"><span class="blk__title">{{ f.title }}</span>{% if f.director or f.year %}<span class="blk__meta">{{ f.director|last_names }}{% if f.director and f.year %} · {% endif %}{{ f.year }}</span>{% endif %}<span class="blk__points">+{{ f.points|points_or_zero }} Points</span></span>
             {% if f.poster %}<span class="blk__poster"><img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy"></span>{% endif %}
           </span>
           {% endfor %}
         </div>
-        {% with rest=log|slice:"9:" %}
-        {% if rest %}
+        {% endif %}
+        {% if log_groups %}
         <table class="log">
           <tbody>
-            {% regroup rest by month as month_groups %}
-            {% for grp in month_groups %}
-            <tr class="log__month{% if not forloop.first %} is-collapsed{% endif %}" data-log-sec="m{{ forloop.counter }}"><td colspan="3"><button type="button" class="log__monthbtn">{{ grp.grouper }}<span class="log__mcount" data-mcount{% if forloop.first %} hidden{% endif %}>({{ grp.list|length }})</span></button></td></tr>
-            {% for f in grp.list %}
-            <tr class="log__row{% if not forloop.parentloop.first or forloop.counter > 50 %} hp-hidden{% endif %}" data-log-group="m{{ forloop.parentloop.counter }}" data-idx="{{ forloop.counter }}" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
+            {% for grp in log_groups %}
+            {% comment %}Only the first (expanded-by-default) group ships its rows —
+               every other section is a bare header until a member opens it,
+               at which point JS fetches /<slug>/activity-log-group/?group=
+               <key> and injects rows matching this exact markup. See the
+               "Activity log — lazy-loaded groups" script below.{% endcomment %}
+            <tr class="log__month{% if not forloop.first %} is-collapsed{% endif %}" data-log-sec="{{ grp.key }}"><td colspan="3"><button type="button" class="log__monthbtn">{{ grp.label }}<span class="log__mcount" data-mcount{% if forloop.first %} hidden{% endif %}>({{ grp.count }})</span></button></td></tr>
+            {% for f in grp.rows %}
+            <tr class="log__row{% if forloop.counter > 50 %} hp-hidden{% endif %}" data-log-group="{{ grp.key }}" data-idx="{{ forloop.counter }}" data-film role="button" tabindex="0" data-tip="{{ f.title }} — {% if f.rating %}rated {{ f.rating }}{% else %}not yet rated{% endif %}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
               <td class="log__poster">{% if f.poster %}<img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy">{% endif %}</td>
-              <td class="log__film"><span class="log__title">{{ f.title }}</span><span class="log__meta">{% if f.director or f.year %}{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }} · {% endif %}+{{ f.points }} Points</span></td>
-              <td class="log__rate"><span class="log__rating log__rating--{{ f.rating_band }}">{{ f.rating }}</span><span class="log__when">{{ f.logged_dt|date:"M j" }}</span></td>
+              <td class="log__film"><span class="log__title">{{ f.title }}</span><span class="log__meta">{% if f.director or f.year %}{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }} · {% endif %}+{{ f.points|points_or_zero }} Points</span></td>
+              <td class="log__rate"><span class="log__rating log__rating--{{ f.rating_band }}">{{ f.rating }}</span><span class="log__when">Watched {{ f.logged_dt|date:"M j" }}</span></td>
             </tr>
             {% endfor %}
-            {% if grp.list|length > 50 %}
-            <tr class="log__morerow{% if not forloop.first %} hp-hidden{% endif %}" data-log-morerow="m{{ forloop.counter }}"><td colspan="3"><button type="button" class="watch-more" data-log-more="m{{ forloop.counter }}" data-show-label="Show all {{ grp.list|length }} films">Show all {{ grp.list|length }} films</button></td></tr>
+            {% if grp.count > 50 %}
+            <tr class="log__morerow{% if not forloop.first %} hp-hidden{% endif %}" data-log-morerow="{{ grp.key }}"><td colspan="3"><button type="button" class="watch-more" data-log-more="{{ grp.key }}" data-show-label="Show all {{ grp.count }} films">Show all {{ grp.count }} films</button></td></tr>
             {% endif %}
             {% endfor %}
           </tbody>
         </table>
         {% endif %}
-        {% endwith %}
-        {% endif %}
-        {% if log_backdated %}
+        {% if log_backdated_count %}
         <table class="log log--backdated">
           <tbody>
-            <tr class="log__month log__month--backdated is-collapsed" data-log-sec="bd"><td colspan="3"><button type="button" class="log__monthbtn">A Long Time Ago, Before Records Were Kept<span class="log__mcount" data-mcount>({{ log_backdated|length }})</span></button></td></tr>
-            {% for f in log_backdated %}
-            <tr class="log__row hp-hidden" data-log-group="bd" data-idx="{{ forloop.counter }}" data-film role="button" tabindex="0" data-tip="{{ f.title }} — rated {{ f.rating }}" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}">
-              <td class="log__poster">{% if f.poster %}<img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy">{% endif %}</td>
-              <td class="log__film"><span class="log__title">{{ f.title }}</span><span class="log__meta">{% if f.director or f.year %}{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }} · {% endif %}+{{ f.points }} Points</span></td>
-              <td class="log__rate"><span class="log__rating log__rating--{{ f.rating_band }}">{{ f.rating }}</span></td>
-            </tr>
-            {% endfor %}
-            {% if log_backdated|length > 50 %}
-            <tr class="log__morerow hp-hidden" data-log-morerow="bd"><td colspan="3"><button type="button" class="watch-more" data-log-more="bd" data-show-label="Show all {{ log_backdated|length }} films">Show all {{ log_backdated|length }} films</button></td></tr>
-            {% endif %}
+            <tr class="log__month log__month--backdated is-collapsed" data-log-sec="bd"><td colspan="3"><button type="button" class="log__monthbtn">A Long Time Ago, Before Records Were Kept<span class="log__mcount" data-mcount>({{ log_backdated_count }})</span></button></td></tr>
           </tbody>
         </table>
         {% endif %}
@@ -703,19 +1233,12 @@
         <table class="log log--coll">
           <colgroup><col class="c-meta"><col class="c-strip"><col class="c-rate"></colgroup>
           <tbody>
-            {% regroup completions by month as cmonth_groups %}
-            {% for grp in cmonth_groups %}
-            <tr class="log__month{% if not forloop.first %} is-collapsed{% endif %}" data-log-sec="c{{ forloop.counter }}"><td colspan="3"><button type="button" class="log__monthbtn">{{ grp.grouper }}<span class="log__mcount" data-mcount{% if forloop.first %} hidden{% endif %}>({{ grp.list|length }})</span></button></td></tr>
-            {% for c in grp.list %}
-            <tr class="log__row log__row--coll{% if not forloop.parentloop.first or forloop.counter > 50 %} hp-hidden{% endif %}" data-log-group="c{{ forloop.parentloop.counter }}" data-idx="{{ forloop.counter }}" data-href="/canon#{{ c.slug }}" role="link" tabindex="0">
-              <td class="log__cmeta"><span class="log__title">{{ c.title }}</span><span class="log__meta">{{ c.lens }} · {{ c.size }} films · +{{ c.points }} Points</span></td>
-              <td class="log__strip"><span class="cstrip">{% for p in c.strip %}<span class="cstrip__p" data-film role="button" tabindex="0" data-tip="{{ p.title }} — rated {{ p.rating }}" data-film-id="{{ p.film_id }}" data-seen="1" data-rating="{{ p.rating }}" data-title="{{ p.title }}" data-alt="{{ p.alt }}" data-dir="{{ p.director }}" data-country="{{ p.country }}" data-year="{{ p.year }}" data-cent="{{ p.centrality }}" data-desc="{{ p.desc }}" data-points="{{ p.points }}" data-poster="{{ p.poster }}" data-tmdb="{{ p.tmdb_url }}" data-reviews="{{ p.reviews_url }}" data-trailer="{{ p.trailer_url }}" data-analysis="{{ p.analysis_url }}" data-watch="{{ p.watch_url }}" data-collections="{{ p.collections_json }}"><img src="{{ p.poster }}" alt="{{ p.title }}" loading="lazy"></span>{% endfor %}</span></td>
-              <td class="log__rate"><span class="log__rating log__rating--{{ c.avg_band }}">{{ c.avg }}</span><span class="log__when">{{ c.done_dt|date:"M j" }}</span></td>
+            {% for c in completions %}
+            <tr class="log__row log__row--coll" data-href="/canon#{{ c.slug }}" role="link" tabindex="0">
+              <td class="log__cmeta"><span class="log__title">{{ c.title }}</span><span class="log__meta">{{ c.lens }} · {{ c.size }} films · +{{ c.points|points_or_zero }} Points</span></td>
+              <td class="log__strip"><span class="cstrip">{% for p in c.strip %}<span class="cstrip__p" data-film role="button" tabindex="0" data-tip="{{ p.title }} — {% if p.rating %}rated {{ p.rating }}{% else %}not yet rated{% endif %}" data-film-id="{{ p.film_id }}" data-seen="1" data-rating="{{ p.rating }}" data-title="{{ p.title }}" data-alt="{{ p.alt }}" data-dir="{{ p.director }}" data-country="{{ p.country }}" data-year="{{ p.year }}" data-cent="{{ p.centrality }}" data-desc="{{ p.desc }}" data-points="{{ p.points }}" data-poster="{{ p.poster }}" data-tmdb="{{ p.tmdb_url }}" data-reviews="{{ p.reviews_url }}" data-trailer="{{ p.trailer_url }}" data-analysis="{{ p.analysis_url }}" data-watch="{{ p.watch_url }}" data-collections="{{ p.collections_json }}"><img src="{{ p.poster }}" alt="{{ p.title }}" loading="lazy"></span>{% endfor %}</span></td>
+              <td class="log__rate"><span class="log__rating log__rating--{{ c.avg_band }}">{{ c.avg }}</span><span class="log__when">Completed {{ c.done_dt|date:"M j" }}</span></td>
             </tr>
-            {% endfor %}
-            {% if grp.list|length > 50 %}
-            <tr class="log__morerow{% if not forloop.first %} hp-hidden{% endif %}" data-log-morerow="c{{ forloop.counter }}"><td colspan="3"><button type="button" class="watch-more" data-log-more="c{{ forloop.counter }}" data-show-label="Show all {{ grp.list|length }} collections">Show all {{ grp.list|length }} collections</button></td></tr>
-            {% endif %}
             {% endfor %}
           </tbody>
         </table>
@@ -729,47 +1252,31 @@
   <div class="hp-panel" data-panel="badges" hidden>
     <section class="favs">
       <div class="favbox">
-        {% if badge_summary %}
-        <div class="badgesec badgesec--hero">
-          <div class="hp-secthead">My Record</div>
-          <figure class="badgecard badgecard--hero">
-            <div class="badgecard__art" data-badge-art role="button" tabindex="0" aria-label="Preview my record badge">{{ badge_summary.svg|safe }}</div>
-            <figcaption class="badgecard__foot">
-              <span class="badgecard__name">Certified expert in {{ badge_summary.count }} collection{{ badge_summary.count|pluralize }}</span>
-              <span class="badgecard__acts">
-                <button type="button" class="badgeact" data-badge-download data-name="{{ badge_summary.slug }}">Download</button>
-                <button type="button" class="badgeact" data-badge-share data-name="{{ badge_summary.slug }}" data-title="the CineBrats canon">Share</button>
-              </span>
-            </figcaption>
+        <div class="hp-secthead">Badges Earned{% if badges %} <span class="badgesec__n">({{ badges|length }})</span>{% endif %}</div>
+        {% comment %}
+          A contact sheet: one continuous hairline-ruled lattice rather than
+          per-Lens sections. The member's summary plate leads it as the first
+          cell — its charcoal stock is what sets it apart, not a separate box.
+        {% endcomment %}
+        <div class="badgesheet">
+          {% if badge_summary %}
+          <figure class="badgecard" data-badge-card data-name="{{ badge_summary.slug }}" data-title="the CineBrats canon" data-label="Certified expert in {{ badge_summary.count }} collection{{ badge_summary.count|pluralize }}">
+            <div class="badgecard__art" data-badge-art role="button" tabindex="0" aria-label="Preview the record badge">{{ badge_summary.svg|safe }}</div>
           </figure>
-        </div>
-        {% endif %}
-        {% for sec in badge_sections %}
-        <div class="badgesec">
-          <div class="hp-secthead">{{ sec.label }}{% if sec.badges %} <span class="badgesec__n">({{ sec.badges|length }})</span>{% endif %}</div>
-          {% if sec.badges %}
-          <div class="badgegrid">
-            {% for b in sec.badges %}
-            <figure class="badgecard">
-              <div class="badgecard__art" data-badge-art role="button" tabindex="0" aria-label="Preview the {{ b.name }} badge">{{ b.svg|safe }}</div>
-              <figcaption class="badgecard__foot">
-                <span class="badgecard__name">{{ b.name }}</span>
-                <span class="badgecard__acts">
-                  <button type="button" class="badgeact" data-badge-download data-name="cinebrats-{{ b.slug }}-badge">Download</button>
-                  <button type="button" class="badgeact" data-badge-share data-name="cinebrats-{{ b.slug }}-badge" data-title="{{ b.name }}">Share</button>
-                </span>
-              </figcaption>
-            </figure>
-            {% endfor %}
-          </div>
-          {% else %}
-          <p class="hp-stub badgesec__empty">No {{ sec.label|lower }} completed yet — finish every film in one to earn its badge.</p>
           {% endif %}
+          {% for b in badges %}
+          <figure class="badgecard" data-badge-card data-name="cinebrats-{{ b.slug }}-badge" data-title="{{ b.name }}" data-label="{{ b.name }}">
+            <div class="badgecard__art" data-badge-art role="button" tabindex="0" aria-label="Preview the {{ b.name }} badge">{{ b.svg|safe }}</div>
+          </figure>
+          {% endfor %}
         </div>
-        {% endfor %}
+        {% if not badges %}
+        <p class="hp-stub badgesec__empty">No collection badges yet — finish every film in a collection to earn its plate.</p>
+        {% endif %}
       </div>
     </section>
   </div>
+
   {# Large preview for a badge — filled in from the clicked card. #}
   <div class="bmodal" data-badge-modal hidden>
     <div class="bmodal__scrim" data-badge-close></div>
@@ -779,15 +1286,317 @@
       <div class="bmodal__foot">
         <span class="bmodal__name" data-badge-modal-name></span>
         <span class="bmodal__acts">
+          {% comment %}A badge is the owner's to keep or post; a visitor just looks at it.{% endcomment %}
+          {% if is_owner %}
           <button type="button" class="badgeact" data-badge-download data-name="" data-modal-act>Download</button>
           <button type="button" class="badgeact" data-badge-share data-name="" data-title="" data-modal-act>Share</button>
+          {% endif %}
         </span>
       </div>
     </div>
   </div>
 
-  <div class="hp-panel" data-panel="tracks" hidden><section class="favs"><div class="favbox"><p class="favbox__head">Tracks</p><p class="hp-stub">Coming soon.</p></div></section></div>
-  <div class="hp-panel" data-panel="canon-progress" hidden><section class="favs"><div class="favbox"><p class="favbox__head">Canon Progress</p><p class="hp-stub">Coming soon.</p></div></section></div>
+  <div class="hp-panel" data-panel="tracks" hidden>
+    <section class="favs" id="live-tracks">
+      <div class="favbox">
+        <div class="trk-head">
+          <div class="hp-secthead">Tracks</div>
+          <span class="trk-head__acts">
+            {% if is_owner %}
+            <button type="button" class="trk-add" data-track-new aria-label="Create a new track">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </button>
+            {% endif %}
+          </span>
+        </div>
+
+        {% for t in tracks %}
+        <section class="trk{% if not t.films %} is-empty{% endif %}" data-track="{{ t.slug }}" data-ranked="{{ t.is_ranked|yesno:'1,0' }}" data-public="{{ t.is_public|yesno:'1,0' }}" data-hide-desc="{{ t.hide_description|yesno:'1,0' }}" data-hide-notes="{{ t.hide_notes|yesno:'1,0' }}" data-icon="{{ t.icon }}">
+          <div class="trk__top">
+            <input class="trk__title" data-trk-title{% if not is_owner %} readonly tabindex="-1"{% endif %} value="{{ t.title }}" maxlength="120" aria-label="Track title">
+            <span class="trk__spacer"></span>
+            <span class="trk__count"><span data-trk-count>{{ t.count }}</span> film{{ t.count|pluralize }}{% if t.checked_count %} · <span data-trk-checked>{{ t.checked_count }}</span> checked{% endif %}</span>
+            {% if is_owner %}            <button type="button" class="trk__icon" data-trk-settings aria-label="Track settings" data-tip="Track settings">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.9 4.3h12.2M1.9 8h12.2M1.9 11.7h12.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="5.4" cy="4.3" r="1.7" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/><circle cx="10.6" cy="8" r="1.7" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/><circle cx="5.4" cy="11.7" r="1.7" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/></svg>
+            </button>{% endif %}
+          </div>
+
+          <input class="trk__desc" data-trk-desc{% if not is_owner %} readonly tabindex="-1"{% endif %} value="{{ t.description }}" maxlength="2000" placeholder="Optional description..." aria-label="Track description"{% if t.hide_description %} hidden{% endif %}>
+
+          <table class="trk__table"{% if not t.films %} hidden{% endif %}>
+            <tbody data-trk-rows>
+              {% for f in t.films %}
+              <tr class="trk__row{% if f.checked %} is-checked{% endif %}{% if forloop.counter > t.shown %} hp-hidden trk__row--extra{% endif %}" data-film-id="{{ f.film_id }}">
+                <td class="trk__c-rank" data-trk-rank>{% if t.is_ranked %}{{ forloop.counter }}{% endif %}</td>
+                <td class="trk__c-poster">{% if f.poster %}<img src="{{ f.poster }}" alt="" loading="lazy">{% else %}<span class="trk__nop"></span>{% endif %}</td>
+                <td class="trk__c-film">
+                  <span class="trk__name">{{ f.title }}</span>
+                  <span class="trk__meta">{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }}</span>
+                </td>
+                <td class="trk__c-note"><input class="trk__note" data-trk-note{% if not is_owner %} readonly tabindex="-1"{% endif %} value="{{ f.note }}" maxlength="280" placeholder="Add a note…" aria-label="Note for {{ f.title }}"></td>
+                <td class="trk__c-acts">{% if is_owner %}
+                  <button type="button" class="trk__mv" data-trk-move="-1" aria-label="Move up">&#9650;</button>
+                  <button type="button" class="trk__mv" data-trk-move="1" aria-label="Move down">&#9660;</button>
+                  <button type="button" class="trk__rm" data-trk-remove aria-label="Remove from track">&times;</button>
+                {% endif %}</td>
+                <td class="trk__c-chk">{% if is_owner %}<input type="checkbox" data-trk-check {% if f.checked %}checked{% endif %} aria-label="Mark {{ f.title }}">{% elif f.checked %}<span class="trk__chkmark" aria-label="Watched">&#10003;</span>{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+
+          {% if t.more %}
+          <button type="button" class="watch-more" data-trk-more data-show-label="Show all {{ t.count }} films">Show all {{ t.count }} films</button>
+          {% endif %}
+
+          {% if is_owner %}
+          <div class="trk__addrow">
+            <input class="trk__find" data-trk-find type="text" placeholder="Add a film..." autocomplete="off" role="combobox" aria-expanded="false">
+            <div class="trk__ac" data-trk-ac hidden></div>
+          </div>
+          {% endif %}
+        </section>
+        {% empty %}
+        <p class="hp-stub">No tracks yet — hit <strong>+</strong> to group some films into the first one.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  {# Track options — the site-standard .tkmodal pattern. #}
+  <div class="tkmodal" data-trk-modal hidden>
+    <div class="tkmodal__back" data-trk-modal-close></div>
+    <div class="tkmodal__panel" role="dialog" aria-modal="true" aria-label="Track options">
+      <div class="tkmodal__head">
+        <strong>Track Settings</strong>
+        <button type="button" class="tkmodal__x" data-trk-modal-close aria-label="Close">&times;</button>
+      </div>
+      <div class="tkmodal__row">
+        <label class="trkopt"><input type="checkbox" data-opt="is_ranked"> Ranked order</label>
+        <label class="trkopt"><input type="checkbox" data-opt="hide_description"> Hide description</label>
+        <label class="trkopt"><input type="checkbox" data-opt="hide_notes"> Hide notes</label>
+        <label class="trkopt"><input type="checkbox" data-opt="is_public"> Public</label>
+      </div>
+      <div class="trkopt__foot">
+        <button type="button" class="trkopt__del" data-trk-delete>Delete this track</button>
+        <button type="button" class="trkopt__done" data-trk-modal-close>Done</button>
+      </div>
+    </div>
+  </div>
+
+  {# Confirm — a custom dialog; never the browser's window.confirm. #}
+  <div class="tkmodal" data-confirm hidden>
+    <div class="tkmodal__back" data-confirm-no></div>
+    <div class="tkmodal__panel tkmodal__panel--sm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="tkmodal__head">
+        <strong id="confirm-title" data-confirm-title>Are you sure?</strong>
+        <button type="button" class="tkmodal__x" data-confirm-no aria-label="Close">&times;</button>
+      </div>
+      <p class="tkmodal__intro" data-confirm-body></p>
+      <div class="trkopt__foot">
+        <span class="trk__spacer"></span>
+        <button type="button" class="trkopt__cancel" data-confirm-no>Cancel</button>
+        <button type="button" class="trkopt__danger" data-confirm-yes>Delete</button>
+      </div>
+    </div>
+  </div>
+
+  {{ search_index|json_script:"canon-search" }}
+  {% if is_owner %}
+  <div class="rndm" data-rnd-overlay hidden role="dialog" aria-modal="true" aria-label="Pick something at random">
+    <div class="rndm__box">
+      <button type="button" class="rndm__x" data-rnd-close aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+
+      <div data-rnd-step="kind">
+        <p class="rndm__q">Pick something at random</p>
+        <div class="rndm__opts">
+          <button type="button" class="rndm__opt" data-rnd-kind="film">A film</button>
+          <button type="button" class="rndm__opt" data-rnd-kind="collection">A collection</button>
+        </div>
+      </div>
+
+      <div data-rnd-step="lens" hidden>
+        <p class="rndm__q">From which Lens?</p>
+        <div class="rndm__opts" data-rnd-lenses></div>
+        <button type="button" class="rndm__back" data-rnd-back>&larr; Back</button>
+      </div>
+
+      <div data-rnd-step="spin" hidden>
+        <p class="rndm__q" data-rnd-scope></p>
+        <div class="rndm__reel" data-rnd-reel>&nbsp;</div>
+      </div>
+
+      <div data-rnd-step="result" hidden>
+        <p class="rndm__kicker" data-rnd-kicker></p>
+        <div class="rndm__name" data-rnd-name></div>
+        <p class="rndm__desc" data-rnd-desc hidden></p>
+        <div class="rndm__acts">
+          <button type="button" class="rndm__go" data-rnd-open>Open</button>
+          <button type="button" class="rndm__back" data-rnd-again>Spin again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if is_owner %}
+  <div class="cpsearch" data-cp-overlay hidden role="dialog" aria-modal="true" aria-label="Search the canon">
+    <div class="cpsearch__box">
+      <input class="cpsearch__in" type="text" data-cp-input autocomplete="off"
+             placeholder="Search films, collections, or directors&hellip;"
+             aria-label="Search films, collections, or directors"
+             role="combobox" aria-expanded="false" aria-controls="cp-results" aria-autocomplete="list">
+      <div class="cpsearch__count" data-cp-count></div>
+      <div class="cpsearch__results" id="cp-results" data-cp-results role="listbox"></div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="hp-panel" data-panel="canon" hidden>
+    <section class="favs">
+      {% if is_owner and user.goals_enabled %}
+      <div class="favbox">
+        <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/> <path d="M8 13A5 5 0 1 1 8 3a5 5 0 0 1 0 10m0 1A6 6 0 1 0 8 2a6 6 0 0 0 0 12"/> <path d="M8 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6m0 1a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/> <path d="M9.5 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0"/></svg>Goals</p>
+        <span class="box-info" data-tip="A Goal declares an intention to complete a Collection. We recommend setting three, then cycling between them." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
+        {% include 'partials/_goals_body.html' %}
+      </div>
+      {% endif %}
+
+      <div class="favbox cdx-stage" data-cdx-stage>
+        <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.5.5A.5.5 0 0 1 3 0h10a.5.5 0 0 1 .5.5q0 .807-.034 1.536a3 3 0 1 1-1.133 5.89c-.79 1.865-1.878 2.777-2.833 3.011v2.173l1.425.356c.194.048.377.135.537.255L13.3 15.1a.5.5 0 0 1-.3.9H3a.5.5 0 0 1-.3-.9l1.838-1.379c.16-.12.343-.207.537-.255L6.5 13.11v-2.173c-.955-.234-2.043-1.146-2.833-3.012a3 3 0 1 1-1.132-5.89A33 33 0 0 1 2.5.5m.099 2.54a2 2 0 0 0 .72 3.935c-.333-1.05-.588-2.346-.72-3.935m10.083 3.935a2 2 0 0 0 .72-3.935c-.133 1.59-.388 2.885-.72 3.935M3.504 1q.01.775.056 1.469c.13 2.028.457 3.546.87 4.667C5.294 9.48 6.484 10 7 10a.5.5 0 0 1 .5.5v2.61a1 1 0 0 1-.757.97l-1.426.356a.5.5 0 0 0-.179.085L4.5 15h7l-.638-.479a.5.5 0 0 0-.18-.085l-1.425-.356a1 1 0 0 1-.757-.97V10.5A.5.5 0 0 1 9 10c.516 0 1.706-.52 2.57-2.864.413-1.12.74-2.64.87-4.667q.045-.694.056-1.469z"/></svg>Canon Progress</p>{% if is_owner %}<span class="cptools">
+          <button type="button" class="cptool" data-cp-search aria-haspopup="dialog" aria-label="Search collections" data-tip="Search collections" data-tip-below>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+          </button>
+          <button type="button" class="cptool cptool--random" data-cp-random aria-label="Pick a random film or collection" data-tip="Pick something at random" data-tip-below>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="9" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>
+          </button>
+        </span>{% endif %}
+        <span class="box-info" data-tip="The CineBrats Canon is a collection of obsessively curated films that we believe are cinema&#39;s most essential. Watch them to increase your Cinephilia Score. See our Guide page to learn more." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
+        {% comment %}Only mounted while a collection page is showing — see .favbox.is-cdx.{% endcomment %}
+        <div class="cdxtools" data-cdx-tools>
+          <button type="button" class="cdxtool" data-cdx-share>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 3v13M8 7l4-4 4 4"/></svg>
+            <span>Share</span>
+          </button>
+          {% if is_owner and user.goals_enabled %}
+            <button type="button" class="cdxtool cdxtool--goal" data-cdx-goal>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg>
+              <span data-cdx-goal-label>Add to Goals</span>
+            </button>
+          {% endif %}
+          {% comment %}Explains what it is you are looking at, and hands off to the Guide for the long version.{% endcomment %}
+          <a class="cdxtool cdxtool--info" href="{% url 'guide' %}"
+             data-tip="The CineBrats Canon is an obsessively curated set of cinema&#39;s most essential films, grouped into Collections by Movement, Auteur, or List. Open the Guide to learn more."
+             aria-label="What is the Canon? Open the Guide">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg>
+          </a>
+        </div>
+      <div class="cdx-list" data-cdx-list>
+        {% with c=canon %}
+        {% comment %}
+          The hero is the whole canon as one proportional rule: a segment per
+          collection, width = its share of the canon's films, fill = how much of
+          it you've seen, sorted most-consumed first. Below, the same tick device
+          repeats per collection — a strip whose LENGTH is the film count and
+          whose FILL is the percentage.
+        {% endcomment %}
+        <div class="canon">
+          <div class="canon__rule" role="img" aria-label="{{ c.pct }}% of the canon seen">
+            {% for s in c.segments %}
+            <span class="canon__seg" style="width:{{ s.width|floatformat:3 }}%" data-tip="{{ s.name }} — {{ s.seen }} of {{ s.size }}">
+              <span class="canon__segfill" style="width:{{ s.pct }}%"></span>
+            </span>
+            {% endfor %}
+          </div>
+          <div class="canon__legend">
+            <span class="canon__big">{{ c.pct }}<i>%</i></span>
+            <span class="canon__read">of the canon seen — <b>{{ c.films_seen }}</b> of {{ c.films_total }} films across <b>{{ c.n_total }}</b> collections</span>
+            <span class="canon__tally">
+              <b>{{ c.n_done }}</b> complete<i>/</i><b>{{ c.n_started }}</b> in progress<i>/</i><b>{{ c.n_untouched }}</b> not started
+            </span>
+          </div>
+        </div>
+
+        {% for g in c.groups %}
+        {# Completed is the finished business — it starts closed; the live groups stay open. #}
+        <section class="cgroup"{% if g.show_badge %} data-cgroup-done{% endif %}>
+          <button type="button" class="cgroup__head" data-cgroup aria-expanded="false">
+            <span class="hp-secthead">{{ g.label }}{% if g.count %} <span class="badgesec__n">({{ g.count }})</span>{% endif %}</span>
+          </button>
+          <div class="cgroup__body">
+            {% if not g.count %}
+            <p class="hp-stub cgroup__empty">{{ g.empty }}</p>
+            {% else %}
+            <table class="ctab">
+              <colgroup><col class="c-lens"><col class="c-name"><col class="c-ticks">{% if g.show_badge %}<col class="c-badge">{% endif %}{% if g.show_pct %}<col class="c-pct">{% endif %}{% if not g.show_badge and is_owner %}<col class="c-size">{% endif %}<col class="c-eye"></colgroup>
+              <thead><tr><th>Lens</th><th class="th-name">Collection</th><th>Progress</th>{% if g.show_badge %}<th class="ta-c">Badge</th>{% endif %}{% if g.show_pct %}<th class="ta-c th-pct">%</th>{% endif %}{% if not g.show_badge and is_owner %}<th class="ta-c th-size">Goal</th>{% endif %}<th class="ta-c">View</th></tr></thead>
+              <tbody>
+                {% for r in g.rows %}
+                <tr class="crow{% if not r.seen %} crow--none{% endif %}{% if r.lens_first %} crow--lensfirst{% endif %}" data-lens="{{ r.lens }}">
+                  <td class="crow__lens">{% if r.lens_first %}{{ r.lens_label }}{% endif %}</td>
+                  <td class="crow__name"><button type="button" class="crow__link" data-cdx="{{ r.slug }}">{{ r.name }}</button></td>
+                  <td class="crow__ticks"><span>{% for t in r.ticks %}<i class="{% if t.on %}on{% endif %}"{% if t.film_id %} data-cf="{{ t.film_id }}" data-tip="{{ t.tip }}" role="button" tabindex="0"{% elif t.tip %} data-tip="{{ t.tip }}" tabindex="0"{% endif %}></i>{% endfor %}</span></td>
+                  {% if g.show_badge %}<td class="crow__badge">{% if r.badge_svg %}<button type="button" class="crow__plate" data-badge-card data-name="cinebrats-{{ r.slug }}-badge" data-title="{{ r.name }}" data-label="{{ r.name }}" aria-label="Preview the {{ r.name }} badge"><span data-badge-art>{{ r.badge_svg }}</span></button>{% endif %}</td>{% endif %}
+                  {% if g.show_pct %}<td class="crow__pct">{{ r.pct }}%</td>{% endif %}
+                  {% if not g.show_badge %}<td class="crow__size">{% if is_owner %}<button type="button" class="crow__star" data-cp-goal="{{ r.slug }}" aria-label="Add {{ r.name }} to Goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg></button>{% endif %}</td>{% endif %}
+                  <td class="crow__eye">
+                    <button type="button" class="cdx-eye" data-cdx="{{ r.slug }}" aria-label="Open {{ r.name }}" data-tip="Open collection">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+                    </button>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            {% endif %}
+          </div>
+        </section>
+        {% endfor %}
+        {% endwith %}
+      </div>
+
+      {# the collection page, slid in over the list #}
+      <div class="cdx-detail" data-cdx-detail hidden>
+        <nav class="cdx-crumb">
+          <button type="button" class="cdx-back" data-cdx-back>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            All collections
+          </button>
+          <span class="cdx-crumb__sep">/</span>
+          <span class="cdx-crumb__here" data-cdx-here></span>
+        </nav>
+        <div class="cdx-body" data-cdx-body></div>
+      </div>
+      </div>
+    </section>
+  {% if timeline_rows %}
+  <section class="favs">
+    <div class="favbox">
+      <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0"/></svg>Scoring Timeline</p>
+      <span class="box-info" data-tip="{% if is_owner %}How my Cinephilia Score was built — every scoring event, newest first.{% else %}How this Cinephilia Score was built — every scoring event, newest first.{% endif %}" tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
+      <ol class="spine" data-timeline data-slug="{{ handle }}">
+        {% for r in timeline_rows %}
+        <li class="spine__row spine__row--{{ r.node }}">
+          <span class="spine__node" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor">{% include 'partials/_tl_icon.html' with icon=r.icon %}</svg></span>
+          <div class="spine__body">
+            <div class="spine__top">
+              <span class="spine__label">{{ r.verb }}{% if r.items %}: {% for it in r.items %}{% if not forloop.first %} · {% endif %}{% if it.film %}<a class="spine__flink" data-film role="button" tabindex="0" data-film-id="{{ it.film.film_id }}" data-title="{{ it.film.title }}" data-alt="{{ it.film.alt }}" data-dir="{{ it.film.director }}" data-country="{{ it.film.country }}" data-year="{{ it.film.year }}" data-desc="{{ it.film.desc }}" data-points="{{ it.film.points }}" data-poster="{{ it.film.poster_url }}" data-tmdb="{{ it.film.tmdb_url }}" data-reviews="{{ it.film.reviews_url }}" data-trailer="{{ it.film.trailer_url }}" data-analysis="{{ it.film.analysis_url }}" data-watch="{{ it.film.watch_url }}" data-collections="{{ it.film.collections_json }}">{{ it.title }}</a>{% elif it.url %}<a href="{{ it.url }}">{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}{% endfor %}{% endif %}{% if r.more_count %} <span class="spine__more" data-tip="{{ r.more_titles }}" tabindex="0">and {{ r.more_count }} more</span>{% endif %}{% if r.node == 'editorial' and r.info %} <span class="spine__info" data-tip="{{ r.info }}" tabindex="0" aria-label="{{ r.info }}"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>{% endif %}</span>
+              <span class="spine__amt"><span class="spine__beg">{{ r.beg }}</span> <span class="spine__arw">&rarr;</span> <span class="spine__new {% if r.positive %}is-pos{% else %}is-neg{% endif %}">{{ r.new }}</span></span>
+            </div>
+            <div class="spine__sub">{{ r.when|date:"M j, Y" }}</div>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+      {% if timeline_has_more %}
+      <button type="button" class="tl__more" data-tl-more data-page="1">Load more</button>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+  </div>
 </section>
 
 {# shared film modal (same component as /canon and the profile) + toast host #}
@@ -798,6 +1607,8 @@
 {% block scripts %}
 {{ block.super }}
 {% include 'partials/_film_modal_js.html' %}
+{% include 'partials/_collection_detail_js.html' %}
+{% include 'partials/_goals_js.html' %}
 <script>
   // Moments: click-to-load the YouTube player (delegated so it survives swaps)
   document.addEventListener('click', function (e) {
@@ -818,30 +1629,996 @@
   (function () {
     var nav = document.querySelector('.home__nav');
     if (!nav) return;
-    nav.addEventListener('click', function (e) {
-      var link = e.target.closest('.home__navlink');
-      if (!link) return;
-      e.preventDefault();
-      var tab = link.getAttribute('data-tab');
+    function show(tab) {
       nav.querySelectorAll('.home__navlink').forEach(function (a) {
-        a.classList.toggle('is-active', a === link);
+        a.classList.toggle('is-active', a.getAttribute('data-tab') === tab);
       });
       document.querySelectorAll('.hp-panel').forEach(function (p) {
         p.hidden = p.getAttribute('data-panel') !== tab;
       });
+      if (window.CBCanonReset) window.CBCanonReset();
+    }
+    // Exposed so a #/c/<slug> permalink can select the Canon tab on load.
+    window.CBHomeTab = show;
+    nav.addEventListener('click', function (e) {
+      var link = e.target.closest('.home__navlink');
+      if (!link) return;
+      e.preventDefault();
+      show(link.getAttribute('data-tab'));
+    });
+    // #film-log / #tracks on load select that tab — used by the Letterboxd
+    // import modal's close button and its "view your Tracks" link
+    // (settings.html) to land here after a completed import. ?imported=1
+    // fires a one-time confirmation toast, then is stripped so a refresh/back
+    // doesn't replay it (the hash stays — it's a harmless, bookmarkable tab
+    // selector, same as #/c/<slug> for Canon).
+    if (location.hash === '#film-log') show('film-log');
+    if (location.hash === '#tracks') show('tracks');
+    if (new URLSearchParams(location.search).get('imported')) {
+      if (window.CBToast) CBToast('Import complete — new films will appear here.');
+      history.replaceState(null, '', location.pathname + location.hash);
+    }
+  })();
+
+  // Films Watched — "more" expander: the rest of a resonance band's tiles
+  // aren't shipped up front (a member can have thousands of logged films —
+  // see accounts.views._home_watched_groups), so the first click fetches them
+  // from /<slug>/activity-watched-group/ and appends them; a second click just
+  // removes what was appended, no re-fetch needed.
+  (function () {
+    function esc(s) { return (s || '').replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' }[ch]; }); }
+    function tileHtml(f, pattern, bg, text) {
+      var tip = f.title + ' — ' + (f.rating ? 'rated ' + f.rating : 'not yet rated');
+      return '<span class="allfilm allfilm--extra' + (pattern ? ' allfilm--' + pattern : '')
+        + '" style="background-color:' + bg + ';color:' + text + '" data-tip="Rating: ' + esc(tip)
+        + '" data-film role="button" tabindex="0" data-film-id="' + f.film_id
+        + '" data-seen="1" data-rating="' + (f.rating || '') + '" data-title="' + esc(f.title) + '" data-alt="' + esc(f.alt)
+        + '" data-dir="' + esc(f.director) + '" data-country="' + esc(f.country) + '" data-year="' + f.year
+        + '" data-cent="' + f.centrality + '" data-desc="' + esc(f.desc) + '" data-points="' + f.points
+        + '" data-poster="' + esc(f.poster) + '" data-tmdb="' + esc(f.tmdb_url) + '" data-reviews="' + esc(f.reviews_url)
+        + '" data-trailer="' + esc(f.trailer_url) + '" data-analysis="' + esc(f.analysis_url) + '" data-watch="' + esc(f.watch_url)
+        + '" data-collections="' + esc(f.collections_json) + '">'
+        + '<span class="allfilm__t">' + esc(f.title) + '</span>'
+        + (f.poster ? '<img class="allfilm__p" src="' + esc(f.poster) + '" alt="" loading="lazy">' : '')
+        + '</span>';
+    }
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('[data-watch-more]');
+      if (!btn || btn.disabled) return;
+      var tiles = btn.closest('.watchgroup').querySelector('[data-watchgroup-tiles]');
+      if (btn.classList.contains('is-expanded')) {
+        tiles.querySelectorAll('.allfilm--extra').forEach(function (el) { el.remove(); });
+        btn.classList.remove('is-expanded');
+        btn.textContent = btn.getAttribute('data-show-label');
+        return;
+      }
+      var box = btn.closest('[data-profile-slug]');
+      var slug = box && box.getAttribute('data-profile-slug');
+      var group = btn.getAttribute('data-watch-more');
+      var offset = btn.getAttribute('data-watch-offset') || '0';
+      if (!slug) return;
+      var prevLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Loading…';
+      fetch('/' + slug + '/activity-watched-group/?group=' + encodeURIComponent(group) + '&offset=' + offset)
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (!data || !data.ok) throw new Error();
+          var pattern = tiles.getAttribute('data-pattern');
+          var bg = tiles.getAttribute('data-bg');
+          var text = tiles.getAttribute('data-text');
+          tiles.insertAdjacentHTML(
+            'beforeend',
+            data.rows.map(function (f) { return tileHtml(f, pattern, bg, text); }).join('')
+          );
+          btn.classList.add('is-expanded');
+          btn.textContent = 'Collapse';
+          btn.disabled = false;
+          if (window.CBTip) CBTip.refresh();
+        })
+        .catch(function () {
+          btn.disabled = false;
+          btn.textContent = prevLabel;
+          if (window.CBToast) CBToast('Could not load more films.', 'error');
+        });
     });
   })();
 
-  // All Films — "more" expander (delegated so it survives a live refresh)
+  // Score timeline "Load more" — delegated so a swapped-in button (after the
+  // profile updates live) keeps working.
+  (function(){
+    var ICONS = {
+      film: '<path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/>',
+      collection: '<path d="M2.5.5A.5.5 0 0 1 3 0h10a.5.5 0 0 1 .5.5c0 .538-.012 1.05-.034 1.536a3 3 0 1 1-1.133 5.89c-.79 1.865-1.878 2.777-2.833 3.011v2.173l1.425.356c.194.048.377.135.537.255L13.3 15.1a.5.5 0 0 1-.3.9H3a.5.5 0 0 1-.3-.9l1.838-1.379c.16-.12.343-.207.537-.255L6.5 13.11v-2.173c-.955-.234-2.043-1.146-2.833-3.012a3 3 0 1 1-1.132-5.89A33 33 0 0 1 2.5.5m.099 2.54a2 2 0 0 0 .72 3.935c-.333-1.05-.588-2.346-.72-3.935m10.083 3.935a2 2 0 0 0 .72-3.935c-.133 1.59-.388 2.885-.72 3.935"/>',
+      editorial: '<path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325"/>'
+    };
+    document.addEventListener('click', function(e){
+      var btn = e.target.closest && e.target.closest('[data-tl-more]');
+      if(!btn || btn.disabled) return;
+      var box = document.querySelector('[data-timeline]');
+      if(!box) return;
+      var slug = box.getAttribute('data-slug');
+      var next = parseInt(btn.getAttribute('data-page'), 10) + 1;
+      btn.disabled = true;
+      fetch('/timeline/' + encodeURIComponent(slug) + '/?page=' + next,
+            {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          (j.rows || []).forEach(function(r){
+            var li = document.createElement('li');
+            li.className = 'spine__row spine__row--' + r.node;
+            li.innerHTML = '<span class="spine__node" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor">' + (ICONS[r.icon] || ICONS.editorial) + '</svg></span>'
+              + '<div class="spine__body"><div class="spine__top">'
+              + '<span class="spine__label"></span>'
+              + '<span class="spine__amt"><span class="spine__beg"></span> <span class="spine__arw">→</span> <span class="spine__new ' + (r.positive ? 'is-pos' : 'is-neg') + '"></span></span>'
+              + '</div><div class="spine__sub"></div></div>';
+            var labelEl = li.querySelector('.spine__label');
+            labelEl.appendChild(document.createTextNode(r.verb));
+            (r.items || []).forEach(function(it, i){
+              labelEl.appendChild(document.createTextNode(i === 0 ? ': ' : ' · '));
+              if(it.film){
+                var fm = it.film, a = document.createElement('a');
+                a.className = 'spine__flink';
+                a.setAttribute('data-film', ''); a.setAttribute('role', 'button'); a.tabIndex = 0;
+                a.dataset.filmId = fm.film_id; a.dataset.title = fm.title || ''; a.dataset.alt = fm.alt || '';
+                a.dataset.dir = fm.director || ''; a.dataset.country = fm.country || ''; a.dataset.year = fm.year || '';
+                a.dataset.desc = fm.desc || ''; a.dataset.points = fm.points || ''; a.dataset.poster = fm.poster_url || '';
+                a.dataset.tmdb = fm.tmdb_url || ''; a.dataset.reviews = fm.reviews_url || ''; a.dataset.trailer = fm.trailer_url || '';
+                a.dataset.analysis = fm.analysis_url || ''; a.dataset.watch = fm.watch_url || ''; a.dataset.collections = fm.collections_json || '[]';
+                a.textContent = it.title;
+                labelEl.appendChild(a);
+              } else if(it.url){
+                var link = document.createElement('a');
+                link.href = it.url;
+                link.textContent = it.title;
+                labelEl.appendChild(link);
+              } else {
+                labelEl.appendChild(document.createTextNode(it.title));
+              }
+            });
+            if(r.more_count){
+              var more = document.createElement('span');
+              more.className = 'spine__more';
+              more.setAttribute('tabindex', '0');
+              more.setAttribute('data-tip', r.more_titles);
+              more.textContent = 'and ' + r.more_count + ' more';
+              labelEl.appendChild(document.createTextNode(' '));
+              labelEl.appendChild(more);
+            }
+            if(r.node === 'editorial' && r.info){
+              var info = document.createElement('span');
+              info.className = 'spine__info';
+              info.setAttribute('tabindex', '0');
+              info.setAttribute('data-tip', r.info);
+              info.setAttribute('aria-label', r.info);
+              info.innerHTML = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg>';
+              labelEl.appendChild(document.createTextNode(' '));
+              labelEl.appendChild(info);
+            }
+            li.querySelector('.spine__beg').textContent = r.beg;
+            li.querySelector('.spine__new').textContent = r.new;
+            li.querySelector('.spine__sub').textContent = r.when;
+            box.appendChild(li);
+          });
+          if(window.CBTip){ window.CBTip.refresh(); }   // wire tooltips on new "and N more"
+          btn.setAttribute('data-page', j.page);
+          if(j.has_more){ btn.disabled = false; } else { btn.remove(); }
+        })
+        .catch(function(){ btn.disabled = false; });
+    });
+  })();
+
+  // Anything carrying only a film id — a Canon Progress tick, a Goals poster —
+  // opens that film. The full payload on ~1,450 marks would cost close to a
+  // megabyte, so the first click hydrates the element into a standard
+  // [data-film] trigger and lets the shared modal handler take it from there.
+  (function () {
+    document.addEventListener('click', function (e) {
+      // [data-cf] carries our Film pk; [data-cf-tmdb] carries a TMDB id (Taste
+      // answers and Top Ten store only that, and may name a film outside the
+      // canon). Both resolve to the same payload, so the modal opens either way.
+      var tick = e.target.closest && e.target.closest('[data-cf],[data-cf-tmdb]');
+      if (!tick || tick.hasAttribute('data-film')) {
+        // Already hydrated — the modal handler takes it. If the trigger is an
+        // anchor (Taste cards and Top Ten keep an href as a no-JS fallback),
+        // suppress the navigation or the browser leaves for TMDB the instant
+        // the modal opens.
+        if (tick && tick.tagName === 'A') e.preventDefault();
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      var byTmdb = !tick.hasAttribute('data-cf');
+      var url = byTmdb
+        ? '/film/tmdb/' + tick.getAttribute('data-cf-tmdb') + '/data/'
+        : '/film/' + tick.getAttribute('data-cf') + '/data/';
+      fetch(url)
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || !d.ok) throw new Error();
+          var f = d.film;
+          tick.setAttribute('data-film', '');
+          tick.setAttribute('data-seen', f.seen ? '1' : '');
+          [['rating','rating'],['title','title'],['alt','alt'],['dir','director'],
+           ['country','country'],['year','year'],['cent','centrality'],['desc','desc'],
+           ['points','points'],['poster','poster'],['tmdb','tmdb_url'],['reviews','reviews_url'],
+           ['trailer','trailer_url'],['analysis','analysis_url'],['watch','watch_url'],
+           ['collections','collections_json'],['film-id','film_id']
+          ].forEach(function (p) { tick.setAttribute('data-' + p[0], f[p[1]] == null ? '' : f[p[1]]); });
+          tick.click();          // now a normal trigger; the modal handler opens it
+        })
+        .catch(function () {
+          if (window.CBToast) CBToast('Could not open that film.', 'error');
+        });
+    }, true);   // capture, so we hydrate before the modal's own listener runs
+  })();
+
+  // Canon Progress — drill into a collection: the list slides out and the real
+  // /c/<slug>/ body slides in, with a breadcrumb back. One pane is mounted at a
+  // time so the page below never jumps as the taller collection page arrives.
+  (function () {
+    var stage = document.querySelector('[data-cdx-stage]');
+    if (!stage) return;
+    var list = stage.querySelector('[data-cdx-list]');
+    var detail = stage.querySelector('[data-cdx-detail]');
+    var body = stage.querySelector('[data-cdx-body]');
+    var here = stage.querySelector('[data-cdx-here]');
+    var busy = false;
+    var openSlug = null;
+
+    function clearAnim(el) { el.classList.remove('is-entering', 'is-leaving'); }
+
+    // The CANON PROGRESS header titles the collections list. While a single
+    // collection's page is mounted the breadcrumb names where you are instead,
+    // so the header would be a stale second title.
+    var boxEl = stage.closest('.favbox');
+    function setChrome(onDetail) { if (boxEl) boxEl.classList.toggle('is-cdx', !!onDetail); }
+
+    // Permalink. An open collection is addressable as #/c/<slug>, so a refresh
+    // or a shared link lands straight on that page. A hash keeps this purely
+    // client-side — no extra server route, and the page itself is unchanged.
+    var HASH_RE = /^#\/c\/([A-Za-z0-9_-]+)\/?$/;
+    function slugFromHash() { var m = HASH_RE.exec(location.hash || ''); return m ? m[1] : null; }
+    function writeHash(slug, replace) {
+      if (!window.history || !history.pushState) return;
+      var url = location.pathname + location.search + (slug ? '#/c/' + slug : '');
+      history[replace ? 'replaceState' : 'pushState'](null, '', url);
+    }
+
+    // ---- collection-page tools (Share · Add to Goals) --------------------
+    var tools = stage.querySelector('[data-cdx-tools]');
+    var goalBtn = tools && tools.querySelector('[data-cdx-goal]');
+    var goalLabel = goalBtn && goalBtn.querySelector('[data-cdx-goal-label]');
+
+    // The goals box owns goal state; this only reflects it.
+    function syncTools() {
+      if (!goalBtn || !window.CBGoals || !openSlug) return;
+      var id = CBGoals.idForSlug(openSlug);
+      var on = id != null && CBGoals.has(id);
+      goalBtn.classList.toggle('is-on', on);
+      goalBtn.disabled = !on && (id == null || CBGoals.full());
+      goalLabel.textContent = on ? 'In Goals' : 'Add to Goals';
+      goalBtn.setAttribute('aria-label',
+        on ? 'In Goals' : 'Add this collection to Goals');
+    }
+    // A goal set or removed anywhere on the page re-evaluates the button.
+    document.addEventListener('cb:goals-change', syncTools);
+
+    if (goalBtn) goalBtn.addEventListener('click', function () {
+      if (goalBtn.disabled || !window.CBGoals || !openSlug) return;
+      var id = CBGoals.idForSlug(openSlug);
+      // Already a goal — this is a state readout, not a remove control.
+      if (id == null || CBGoals.has(id)) return;
+      CBGoals.toggle(id);   // posts, re-renders the box, and toasts
+    });
+
+    var shareBtn = tools && tools.querySelector('[data-cdx-share]');
+    if (shareBtn) shareBtn.addEventListener('click', function () {
+      if (!openSlug) return;
+      // The collection's own page is the durable address to hand someone.
+      var url = location.origin + '/c/' + openSlug + '/';
+      var title = (here && here.textContent) || 'CineBrats';
+      if (navigator.share) {
+        navigator.share({ title: title, url: url }).catch(function () {});
+        return;
+      }
+      var done = function () { if (window.CBToast) CBToast('Link copied.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done, function () {
+          if (window.CBToast) CBToast('Could not copy that link.', 'error');
+        });
+      } else if (window.CBToast) {
+        CBToast('Could not copy that link.', 'error');
+      }
+    });
+
+    function toDetail(slug, opts) {
+      if (busy) return;
+      opts = opts || {};
+      busy = true;
+      fetch('/c/' + slug + '/fragment/')
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || !d.ok) throw new Error();
+          body.innerHTML = d.html;
+          here.textContent = d.name;
+          openSlug = slug; syncTools();
+          if (opts.hash !== false) writeHash(slug, !!opts.replace);
+          function mount() {
+            list.hidden = true; clearAnim(list);
+            detail.hidden = false; clearAnim(detail);
+            // A permalink mounts with no slide — there is no list to slide off.
+            if (!opts.instant) detail.classList.add('is-entering');
+            setChrome(true);
+            // A user-initiated drill-in jumps to the top of the box so they
+            // land on the collection they just opened, not wherever they were
+            // scrolled to in the (now-replaced) list. A permalink/back-forward
+            // mount is already page-load/history-restored, so it's left alone.
+            if (!opts.instant && boxEl) {
+              boxEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            }
+            // hand the injected markup to the shared helpers it expects
+            if (window.CBCampaignsInit) window.CBCampaignsInit();
+            if (window.CBTip) window.CBTip.refresh();
+            if (window.CBLocalize) window.CBLocalize();
+            busy = false;
+          }
+          if (opts.instant) return mount();
+          clearAnim(list); list.classList.add('is-leaving');
+          setTimeout(mount, 300);
+        })
+        .catch(function () {
+          busy = false;
+          if (window.CBToast) CBToast('Could not open that collection.', 'error');
+        });
+    }
+
+    function toList(opts) {
+      if (busy) return;
+      opts = opts || {};
+      busy = true;
+      if (opts.hash !== false) writeHash(null);
+      clearAnim(detail); detail.classList.add('is-leaving');
+      setTimeout(function () {
+        detail.hidden = true; clearAnim(detail); setChrome(false);
+        openSlug = null;
+        // drop the embedded page so its campaign panel re-wires on the next open
+        body.innerHTML = '';
+        list.hidden = false; clearAnim(list); list.classList.add('is-entering');
+        busy = false;
+      }, 300);
+    }
+
+    document.addEventListener('click', function (e) {
+      var link = e.target.closest && e.target.closest('[data-cdx]');
+      if (link) {
+        // The film modal's collection links are anchors carrying href="#slug"
+        // as a /canon fallback; here that would jump the page and clobber the
+        // drill-down's own #/c/<slug> permalink.
+        if (link.tagName === 'A') e.preventDefault();
+        // The stage lives inside the Canon panel. Opened from any other tab —
+        // a film modal on Taste, Film Log, Activity — it would mount where
+        // nobody can see it, which reads as the click doing nothing.
+        if (window.CBHomeTab) window.CBHomeTab('canon');
+        return toDetail(link.getAttribute('data-cdx'));
+      }
+      if (e.target.closest && e.target.closest('[data-cdx-back]')) toList();
+    });
+    // Re-entering the tab always returns to the list — no animation, since the
+    // panel is hidden at that moment and a slide would just be a flicker.
+    window.CBCanonReset = function () {
+      if (detail.hidden) return;
+      detail.hidden = true; setChrome(false);
+      openSlug = null;
+      writeHash(null, true);
+      body.innerHTML = '';
+      clearAnim(detail); clearAnim(list);
+      list.hidden = false;
+      busy = false;
+    };
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !detail.hidden) toList();
+    });
+
+    // Browser Back/Forward walks the same trail the links laid down.
+    window.addEventListener('popstate', function () {
+      var slug = slugFromHash();
+      if (slug && detail.hidden) return toDetail(slug, { hash: false, instant: true });
+      if (!slug && !detail.hidden) return toList({ hash: false });
+    });
+
+    // On load, a #/c/<slug> permalink selects the Canon tab and mounts that
+    // collection. Read the slug first — switching tabs clears the hash.
+    var initial = slugFromHash();
+    if (initial) {
+      if (window.CBHomeTab) window.CBHomeTab('canon');
+      toDetail(initial, { replace: true, instant: true });
+    }
+  })();
+
+  // Canon Progress goal stars. The Goals box owns goal state (window.CBGoals),
+  // so this only reflects it and calls its toggle — no second source of truth.
+  (function () {
+    function stars(){ return document.querySelectorAll('[data-cp-goal]'); }
+    function sync(){
+      if (!window.CBGoals) return;
+      var full = CBGoals.full();
+      stars().forEach(function (b) {
+        var id = CBGoals.idForSlug(b.getAttribute('data-cp-goal'));
+        var on = id != null && CBGoals.has(id);
+        b.classList.toggle('is-on', on);
+        b.classList.toggle('is-full', !on && (id == null || full));
+        b.setAttribute('data-tip', on ? 'In Goals'
+                                : (id == null || full) ? 'No remaining goal slots'
+                                : 'Add to Goal');
+      });
+      if (window.CBTip) CBTip.refresh();
+    }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-cp-goal]');
+      if (!b || !window.CBGoals) return;
+      e.preventDefault(); e.stopPropagation();   // don't also open the row
+      var id = CBGoals.idForSlug(b.getAttribute('data-cp-goal'));
+      if (id == null) return;
+      if (CBGoals.has(id)) return;               // a set goal is dropped in the Goals box
+      if (CBGoals.full()) return;
+      CBGoals.toggle(id);
+    });
+    document.addEventListener('cb:goals-change', sync);
+    sync();
+  })();
+
+  // Canon Progress tools — search the canon; random opens an unfinished one.
+  (function () {
+    var overlay = document.querySelector('[data-cp-overlay]');
+    if (!overlay) return;
+    var input = overlay.querySelector('[data-cp-input]');
+    var count = overlay.querySelector('[data-cp-count]');
+    var list  = overlay.querySelector('[data-cp-results]');
+    var INDEX = { collections: [], films: [] };
+    try { INDEX = JSON.parse(document.getElementById('canon-search').textContent); } catch (e) {}
+
+    var MAX = 8;                 // per group — enough to choose from, short enough to scan
+    var items = [];              // flat, in render order: what the arrow keys walk
+    var active = -1;
+
+    // Accent-insensitive: the canon is full of Noé, Almodóvar, Kieślowski, and
+    // nobody types the diacritics. Strip them from both sides of the compare.
+    function norm(v){
+      return (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    }
+    function esc(v){ return String(v).replace(/[&<>"]/g, function (ch) {
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]; }); }
+
+    function search(q){
+      q = norm(q);
+      var cols = INDEX.collections.filter(function (c) { return norm(c.n).indexOf(q) !== -1; });
+      // A film matches on its own title OR its director's name — searching a
+      // director is really a search for their films.
+      var byTitle = [], byDir = [];
+      INDEX.films.forEach(function (f) {
+        if (norm(f.t).indexOf(q) !== -1) byTitle.push(f);
+        else if (norm(f.d).indexOf(q) !== -1) byDir.push(f);
+      });
+      return { cols: cols, films: byTitle, dir: byDir };
+    }
+
+    function render(q){
+      list.innerHTML = ''; items = []; active = -1;
+      if (!q.trim()){ count.textContent = ''; input.setAttribute('aria-expanded','false'); return; }
+      var r = search(q), html = '';
+      function group(label, rows, build){
+        if (!rows.length) return;
+        html += '<div class="cpsearch__group">' + label +
+                (rows.length > MAX ? ' (' + MAX + ' of ' + rows.length + ')' : '') + '</div>';
+        rows.slice(0, MAX).forEach(function (row) { html += build(row); });
+      }
+      group('Collections', r.cols, function (c) {
+        items.push({ kind: 'collection', slug: c.s });
+        return '<button type="button" class="cpres" role="option" data-i="' + (items.length - 1) + '">' +
+               '<span>' + esc(c.n) + '</span><span class="cpres__sub">' + esc(c.l) + '</span></button>';
+      });
+      group('Films', r.films, function (f) {
+        items.push({ kind: 'film', id: f.i });
+        return '<button type="button" class="cpres" role="option" data-i="' + (items.length - 1) + '">' +
+               '<span>' + esc(f.t) + '</span><span class="cpres__sub">' + esc(f.d) + '</span></button>';
+      });
+      group('By director', r.dir, function (f) {
+        items.push({ kind: 'film', id: f.i });
+        return '<button type="button" class="cpres" role="option" data-i="' + (items.length - 1) + '">' +
+               '<span>' + esc(f.t) + '</span><span class="cpres__sub">' + esc(f.d) + '</span></button>';
+      });
+      list.innerHTML = html || '';
+      var total = r.cols.length + r.films.length + r.dir.length;
+      count.textContent = total ? total + (total === 1 ? ' result' : ' results') : 'No matches';
+      input.setAttribute('aria-expanded', total ? 'true' : 'false');
+      if (items.length) setActive(0);
+    }
+
+    function nodes(){ return list.querySelectorAll('.cpres'); }
+    function setActive(i){
+      var n = nodes();
+      if (!n.length) return;
+      active = (i + n.length) % n.length;              // wraps at both ends
+      Array.prototype.forEach.call(n, function (el, k) {
+        el.classList.toggle('is-active', k === active);
+        el.setAttribute('aria-selected', k === active ? 'true' : 'false');
+      });
+      n[active].scrollIntoView({ block: 'nearest' });
+    }
+
+    // Shared by search and the random picker.
+    function openCollection(slug){
+      var link = document.querySelector('[data-cdx="' + slug + '"]');
+      if (link) link.click();
+    }
+    // A film opens the shared modal via the same id-only hydration the ticks
+    // and goal posters use — no payload needs to live in the search index.
+    function openFilm(id){
+      var probe = document.querySelector('[data-cf="' + id + '"]');
+      if (probe) { probe.click(); return; }
+      var ghost = document.createElement('span');
+      ghost.setAttribute('data-cf', id);
+      ghost.style.display = 'none';
+      document.body.appendChild(ghost);
+      ghost.click();
+      setTimeout(function () { ghost.remove(); }, 4000);
+    }
+
+    function choose(i){
+      var it = items[i];
+      if (!it) return;
+      close();
+      if (it.kind === 'collection') openCollection(it.slug);
+      else openFilm(it.id);
+    }
+
+    function open_(){ overlay.hidden = false; input.value = ''; render(''); input.focus(); }
+    function close(){ overlay.hidden = true; input.value = ''; list.innerHTML = ''; items = []; active = -1; }
+
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-cp-search]')) { open_(); return; }
+      if (e.target === overlay) { close(); return; }
+      var hit = e.target.closest && e.target.closest('.cpres');
+      if (hit && list.contains(hit)) choose(parseInt(hit.getAttribute('data-i'), 10));
+    });
+    input.addEventListener('input', function () { render(input.value); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown'){ e.preventDefault(); setActive(active + 1); }
+      else if (e.key === 'ArrowUp'){ e.preventDefault(); setActive(active - 1); }
+      else if (e.key === 'Home' && items.length){ e.preventDefault(); setActive(0); }
+      else if (e.key === 'End' && items.length){ e.preventDefault(); setActive(items.length - 1); }
+      else if (e.key === 'Enter'){ e.preventDefault(); choose(active); }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !overlay.hidden) close();
+    });
+
+    // ---- Random picker: film or collection, cycled then landed ------------
+    (function () {
+      var ov = document.querySelector('[data-rnd-overlay]');
+      if (!ov) return;
+      var steps = {};
+      ov.querySelectorAll('[data-rnd-step]').forEach(function (el) {
+        steps[el.getAttribute('data-rnd-step')] = el;
+      });
+      var reel   = ov.querySelector('[data-rnd-reel]');
+      var scope  = ov.querySelector('[data-rnd-scope]');
+      var lensesWrap = ov.querySelector('[data-rnd-lenses]');
+      var kicker = ov.querySelector('[data-rnd-kicker]');
+      var nameEl = ov.querySelector('[data-rnd-name]');
+      var descEl = ov.querySelector('[data-rnd-desc]');
+      var kind = null, lens = null, pool = [], landed = null, timer = null;
+
+      function show(step){
+        Object.keys(steps).forEach(function (k) { steps[k].hidden = k !== step; });
+      }
+      function label(it){ return kind === 'film' ? it.t : it.n; }
+
+      function buildPool(){
+        if (kind === 'film') return INDEX.films.slice();
+        return INDEX.collections.filter(function (c) { return !lens || c.l === lens; });
+      }
+
+      function openPicker(){
+        kind = null; lens = null; landed = null;
+        stop(); reel.textContent = '\u00a0';
+        descEl.hidden = true; descEl.textContent = '';
+        show('kind'); ov.hidden = false;
+      }
+      function close(){ stop(); ov.hidden = true; }
+      function stop(){ if (timer) { clearInterval(timer); timer = null; } reel.classList.remove('is-spinning'); }
+
+      function toLens(){
+        // Lens options come from the index itself, so a new Lens needs no code.
+        var seen = [];
+        INDEX.collections.forEach(function (c) {
+          if (c.l && seen.indexOf(c.l) === -1) seen.push(c.l);
+        });
+        seen.sort();
+        lensesWrap.innerHTML =
+          '<button type="button" class="rndm__opt" data-rnd-lens="">All Lenses</button>' +
+          seen.map(function (l) {
+            return '<button type="button" class="rndm__opt" data-rnd-lens="' + esc(l) + '">' +
+                   esc(l) + 's</button>';
+          }).join('');
+        show('lens');
+      }
+
+      // Straight into the cycling — there is nothing to decide on the way.
+      function toSpin(){
+        pool = buildPool();
+        scope.textContent = kind === 'film' ? 'Picking a film\u2026' : 'Picking a collection\u2026';
+        reel.textContent = '\u00a0';
+        show('spin');
+        spin();
+      }
+
+      // First paragraph only, however the source stores it.
+      function firstPara(text){
+        var parts = String(text || '').split(/\n\s*\n/);
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i].trim()) return parts[i].trim();
+        }
+        return '';
+      }
+      function setDesc(text){
+        var t = firstPara(text);
+        descEl.textContent = t;
+        descEl.hidden = !t;
+      }
+
+      function land(){
+        stop();
+        kicker.textContent = kind === 'film' ? 'Film' : (landed.l || 'Collection');
+        nameEl.textContent = label(landed);
+        show('result');
+        if (kind !== 'film') { setDesc(landed.d); return; }
+        // Film overviews are far too bulky to ship for all 1,083, so the blurb
+        // comes from the same per-film endpoint the modal hydration uses.
+        setDesc('');
+        var want = landed.i;
+        fetch('/film/' + want + '/data/')
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (!d || !d.ok || !landed || landed.i !== want) return;   // a re-spin won
+            setDesc(d.film.desc);
+          })
+          .catch(function () {});
+      }
+
+      function spin(){
+        if (!pool.length) return;
+        landed = pool[Math.floor(Math.random() * pool.length)];
+        var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+        if (reduce || pool.length === 1) { reel.textContent = label(landed); return land(); }
+        reel.classList.add('is-spinning');
+        // Cycle fast, then ease out — the slowdown is what sells the landing.
+        var ticks = 0, total = 22, delay = 55;
+        (function step(){
+          reel.textContent = label(pool[Math.floor(Math.random() * pool.length)]);
+          ticks++;
+          if (ticks >= total) { reel.textContent = label(landed); return land(); }
+          if (ticks > total - 7) delay += 42;          // decelerate near the end
+          timer = setTimeout(step, delay);
+        })();
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t.closest && t.closest('[data-cp-random]')) { openPicker(); return; }
+        if (!ov.contains(t) && t !== ov) return;
+        if (t === ov || (t.closest && t.closest('[data-rnd-close]'))) { close(); return; }
+
+        var k = t.closest && t.closest('[data-rnd-kind]');
+        if (k) { kind = k.getAttribute('data-rnd-kind'); return kind === 'film' ? toSpin() : toLens(); }
+
+        var l = t.closest && t.closest('[data-rnd-lens]');
+        if (l) { lens = l.getAttribute('data-rnd-lens') || null; return toSpin(); }
+
+        if (t.closest && t.closest('[data-rnd-back]')) { show('kind'); return; }
+        if (t.closest && t.closest('[data-rnd-again]')) { toSpin(); return; }
+        if (t.closest && t.closest('[data-rnd-open]')) {
+          var it = landed;
+          close();
+          if (!it) return;
+          if (kind === 'film') openFilm(it.i); else openCollection(it.s);
+        }
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !ov.hidden) close();
+      });
+    })();
+  })();
+
+  // Canon Progress — collapsible groups. All three ship closed, so the section
+  // opens as a short index you expand into.
   document.addEventListener('click', function (e) {
-    var btn = e.target.closest && e.target.closest('[data-watch-more]');
+    var btn = e.target.closest && e.target.closest('[data-cgroup]');
     if (!btn) return;
-    var expanded = btn.classList.toggle('is-expanded');
-    btn.closest('.watchgroup')
-      .querySelectorAll('.allfilm--extra')
-      .forEach(function (el) { el.classList.toggle('hp-hidden', !expanded); });
-    btn.textContent = expanded ? 'Collapse' : btn.getAttribute('data-show-label');
+    var sec = btn.closest('.cgroup');
+    var open = sec.classList.toggle('is-open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
+
+  // Tracks — everything is edited in place on the page (no modal). Each action
+  // posts to its own endpoint and updates the DOM locally, so expanding a long
+  // track or typing a note is never interrupted by a full re-render.
+  (function () {
+    var CHECK_NOTE_DEBOUNCE = 500;
+
+    function csrf() {
+      var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+      return m ? m[1] : '';
+    }
+
+    // Title inputs size to their text, so the pencil sits right beside the name
+    // rather than at the end of a fixed-width box.
+    function fitTitle(el) { el.size = Math.max(6, Math.min(el.value.length + 1, 26)); }
+    function fitAll() { document.querySelectorAll('[data-trk-title]').forEach(fitTitle); }
+    document.addEventListener('input', function (e) {
+      if (e.target.matches && e.target.matches('[data-trk-title]')) fitTitle(e.target);
+    });
+    document.addEventListener('cb:tracks-rendered', fitAll);
+    fitAll();
+
+    // --- custom confirm (never the browser's window.confirm) ---------------
+    var cdlg = document.querySelector('[data-confirm]'), onYes = null;
+    function confirmDialog(title, body, cb) {
+      if (!cdlg) { cb(); return; }
+      cdlg.querySelector('[data-confirm-title]').textContent = title;
+      cdlg.querySelector('[data-confirm-body]').textContent = body;
+      onYes = cb;
+      cdlg.hidden = false;
+    }
+    function closeConfirm() { if (cdlg) cdlg.hidden = true; onYes = null; }
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-confirm-no]')) return closeConfirm();
+      if (e.target.closest && e.target.closest('[data-confirm-yes]')) {
+        var cb = onYes; closeConfirm(); if (cb) cb();
+      }
+    });
+
+    // --- options modal -----------------------------------------------------
+    var omdl = document.querySelector('[data-trk-modal]'), modalSlug = null;
+    var OPTS = ['is_ranked', 'is_public', 'hide_description', 'hide_notes'];
+    var ATTR = { is_ranked: 'ranked', is_public: 'public',
+                 hide_description: 'hide-desc', hide_notes: 'hide-notes' };
+    function openOptions(sec) {
+      if (!omdl || !sec) return;
+      modalSlug = sec.getAttribute('data-track');
+      OPTS.forEach(function (k) {
+        omdl.querySelector('[data-opt="' + k + '"]').checked = sec.getAttribute('data-' + ATTR[k]) === '1';
+      });
+      omdl.hidden = false;
+    }
+    function closeOptions() { if (omdl) omdl.hidden = true; modalSlug = null; }
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-trk-modal-close]')) closeOptions();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (cdlg && !cdlg.hidden) return closeConfirm();
+      if (omdl && !omdl.hidden) closeOptions();
+    });
+    // Option toggles write straight through and re-render the affected bits.
+    document.addEventListener('change', function (e) {
+      var box = e.target.closest && e.target.closest('[data-opt]');
+      if (!box || !modalSlug) return;
+      var key = box.getAttribute('data-opt');
+      var sec = document.querySelector('[data-track="' + modalSlug + '"]');
+      var body = {}; body[key] = box.checked;
+      post('/tracks/' + modalSlug + '/save/', body);
+      if (!sec) return;
+      sec.setAttribute('data-' + ATTR[key], box.checked ? '1' : '0');
+      if (key === 'hide_description') {
+        sec.querySelector('[data-trk-desc]').hidden = box.checked;
+      } else if (key === 'is_ranked') {
+        restripe(sec);
+      }
+    });
+    function post(url, body) {
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
+        body: JSON.stringify(body || {})
+      }).then(function (r) { return r.json().catch(function () { return {}; }); });
+    }
+    function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
+    function sectionOf(el) { return el.closest('[data-track]'); }
+    function slugOf(el) { return sectionOf(el).getAttribute('data-track'); }
+    function reload() { if (window.CBHomeRefresh) window.CBHomeRefresh(); }
+
+    // ---- ranks + counts, recomputed locally after any row change ----------
+    function restripe(sec) {
+      var ranked = sec.getAttribute('data-ranked') === '1';
+      var rows = Array.prototype.slice.call(sec.querySelectorAll('.trk__row'));
+      rows.forEach(function (tr, i) {
+        tr.querySelector('[data-trk-rank]').textContent = ranked ? (i + 1) : '';
+      });
+      var count = sec.querySelector('[data-trk-count]');
+      if (count) count.textContent = rows.length;
+      var checked = sec.querySelector('[data-trk-checked]');
+      if (checked) checked.textContent = sec.querySelectorAll('.trk__row.is-checked').length;
+      sec.querySelector('.trk__table').hidden = rows.length === 0;
+      sec.classList.toggle('is-empty', rows.length === 0);
+    }
+
+    // ---- track fields: autosave on change/blur ---------------------------
+    function saveTrack(sec, body) { return post('/tracks/' + sec.getAttribute('data-track') + '/save/', body); }
+    document.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t.matches('[data-trk-check]')) {
+        // Ticking a film NEVER removes it — it only marks the row.
+        var row = t.closest('.trk__row'), sec = sectionOf(t);
+        row.classList.toggle('is-checked', t.checked);
+        post('/tracks/' + slugOf(t) + '/films/check/',
+             { film_id: row.getAttribute('data-film-id'), checked: t.checked });
+        restripe(sec);
+      }
+    });
+    document.addEventListener('blur', function (e) {
+      var t = e.target;
+      if (t.matches && t.matches('[data-trk-title]')) {
+        var v = t.value.trim();
+        if (!v) { t.value = t.defaultValue; return; }
+        saveTrack(sectionOf(t), { title: v });
+      } else if (t.matches && t.matches('[data-trk-desc]')) {
+        saveTrack(sectionOf(t), { description: t.value.trim() });
+      }
+    }, true);
+
+    // ---- per-film note: debounced autosave --------------------------------
+    var noteTimers = new WeakMap();
+    document.addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t.matches || !t.matches('[data-trk-note]')) return;
+      clearTimeout(noteTimers.get(t));
+      var row = t.closest('.trk__row'), slug = slugOf(t);
+      noteTimers.set(t, setTimeout(function () {
+        post('/tracks/' + slug + '/films/note/',
+             { film_id: row.getAttribute('data-film-id'), note: t.value });
+      }, CHECK_NOTE_DEBOUNCE));
+    });
+
+    // ---- row actions: move / remove ---------------------------------------
+    document.addEventListener('click', function (e) {
+      var mv = e.target.closest && e.target.closest('[data-trk-move]');
+      if (mv) {
+        var row = mv.closest('.trk__row'), sec = sectionOf(mv);
+        var delta = parseInt(mv.getAttribute('data-trk-move'), 10);
+        var sibling = delta < 0 ? row.previousElementSibling : row.nextElementSibling;
+        if (!sibling) return;
+        if (delta < 0) row.parentNode.insertBefore(row, sibling);
+        else row.parentNode.insertBefore(sibling, row);
+        restripe(sec);
+        post('/tracks/' + slugOf(mv) + '/films/move/',
+             { film_id: row.getAttribute('data-film-id'), delta: delta });
+        return;
+      }
+      var rm = e.target.closest && e.target.closest('[data-trk-remove]');
+      if (rm) {
+        var r2 = rm.closest('.trk__row'), s2 = sectionOf(rm);
+        post('/tracks/' + slugOf(rm) + '/films/remove/',
+             { film_id: r2.getAttribute('data-film-id') })
+          .then(function () { r2.remove(); restripe(s2); });
+        return;
+      }
+      var del = e.target.closest && e.target.closest('[data-trk-delete]');
+      if (del) {
+        var slug = modalSlug || (sectionOf(del) && slugOf(del));
+        if (!slug) return;
+        confirmDialog(
+          'Delete this track?',
+          "It's never coming back.",
+          function () { closeOptions(); post('/tracks/' + slug + '/delete/').then(reload); }
+        );
+        return;
+      }
+      // Options modal
+      var gear = e.target.closest && e.target.closest('[data-trk-settings]');
+      if (gear) { openOptions(sectionOf(gear)); return; }
+      var add = e.target.closest && e.target.closest('[data-track-new]');
+      if (add) { post('/tracks/create/', { title: 'New track' }).then(reload); return; }
+      // "Show all N films" — same expander behaviour as the All Films bands.
+      var more = e.target.closest && e.target.closest('[data-trk-more]');
+      if (more) {
+        var expanded = more.classList.toggle('is-expanded');
+        sectionOf(more).querySelectorAll('.trk__row--extra').forEach(function (tr) {
+          tr.classList.toggle('hp-hidden', !expanded);
+        });
+        more.textContent = expanded ? 'Collapse' : more.getAttribute('data-show-label');
+      }
+    });
+
+    // ---- add-a-film autocomplete (live TMDB) ------------------------------
+    var acState = new WeakMap();
+    function closeAc(sec) {
+      var ac = sec.querySelector('[data-trk-ac]');
+      ac.hidden = true; ac.innerHTML = '';
+      acState.set(sec, { hits: [], i: -1 });
+      sec.querySelector('[data-trk-find]').setAttribute('aria-expanded', 'false');
+    }
+    function renderAc(sec) {
+      var st = acState.get(sec) || { hits: [], i: -1 };
+      var ac = sec.querySelector('[data-trk-ac]');
+      ac.innerHTML = '';
+      st.hits.forEach(function (h, i) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'trk__hit' + (i === st.i ? ' is-on' : '');
+        b.innerHTML = (h.poster ? '<img src="' + h.poster + '" alt="">' : '<span class="trk__nop"></span>') +
+          '<span>' + esc(h.title) + '</span>' + (h.year ? '<em>' + h.year + '</em>' : '');
+        b.addEventListener('mousedown', function (ev) { ev.preventDefault(); addFilm(sec, h); });
+        ac.appendChild(b);
+      });
+      ac.hidden = st.hits.length === 0;
+      sec.querySelector('[data-trk-find]').setAttribute('aria-expanded', st.hits.length ? 'true' : 'false');
+    }
+    function rowHtml(f, ranked, n) {
+      return '<td class="trk__c-rank" data-trk-rank>' + (ranked ? n : '') + '</td>' +
+        '<td class="trk__c-poster">' + (f.poster ? '<img src="' + f.poster + '" alt="">' : '<span class="trk__nop"></span>') + '</td>' +
+        '<td class="trk__c-film"><span class="trk__name">' + esc(f.title) + '</span>' +
+        '<span class="trk__meta">' + esc(f.director || '') + (f.director && f.year ? ' · ' : '') + (f.year || '') + '</span></td>' +
+        '<td class="trk__c-note"><input class="trk__note" data-trk-note value="" maxlength="280" placeholder="Add a note…"></td>' +
+        '<td class="trk__c-acts">' +
+        '<button type="button" class="trk__mv" data-trk-move="-1" aria-label="Move up">&#9650;</button>' +
+        '<button type="button" class="trk__mv" data-trk-move="1" aria-label="Move down">&#9660;</button>' +
+        '<button type="button" class="trk__rm" data-trk-remove aria-label="Remove from track">&times;</button></td>' +
+        '<td class="trk__c-chk"><input type="checkbox" data-trk-check aria-label="Mark ' + esc(f.title) + '"></td>';
+    }
+    function addFilm(sec, hit) {
+      var find = sec.querySelector('[data-trk-find]');
+      find.value = ''; closeAc(sec);
+      post('/tracks/' + sec.getAttribute('data-track') + '/films/add/', { tmdb_id: hit.tmdb_id })
+        .then(function (d) {
+          if (!d.ok) { if (window.CBToast) CBToast(d.error || 'Could not add that film.', 'error'); return; }
+          if (sec.querySelector('.trk__row[data-film-id="' + d.film.film_id + '"]')) return;  // already there
+          var tr = document.createElement('tr');
+          tr.className = 'trk__row';
+          tr.setAttribute('data-film-id', d.film.film_id);
+          tr.innerHTML = rowHtml(d.film, sec.getAttribute('data-ranked') === '1', 0);
+          sec.querySelector('[data-trk-rows]').appendChild(tr);
+          restripe(sec);
+        });
+      find.focus();
+    }
+    document.addEventListener('input', function (e) {
+      var find = e.target;
+      if (!find.matches || !find.matches('[data-trk-find]')) return;
+      var sec = sectionOf(find), q = find.value.trim();
+      clearTimeout(acState.get(sec) && acState.get(sec).timer);
+      if (q.length < 2) return closeAc(sec);
+      var timer = setTimeout(function () {
+        fetch('/tracks/search/?q=' + encodeURIComponent(q))
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (find.value.trim() !== q) return;  // a newer keystroke won
+            acState.set(sec, { hits: (d && d.results) || [], i: -1 });
+            renderAc(sec);
+          })
+          .catch(function () { closeAc(sec); });
+      }, 220);
+      var st = acState.get(sec) || { hits: [], i: -1 };
+      st.timer = timer; acState.set(sec, st);
+    });
+    document.addEventListener('keydown', function (e) {
+      var find = e.target;
+      if (!find.matches || !find.matches('[data-trk-find]')) return;
+      var sec = sectionOf(find), st = acState.get(sec);
+      if (!st || !st.hits.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); st.i = Math.min(st.i + 1, st.hits.length - 1); renderAc(sec); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); st.i = Math.max(st.i - 1, 0); renderAc(sec); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (st.hits[st.i]) addFilm(sec, st.hits[st.i]); }
+      else if (e.key === 'Escape') { closeAc(sec); }
+    });
+    document.addEventListener('blur', function (e) {
+      if (e.target.matches && e.target.matches('[data-trk-find]')) {
+        var sec = sectionOf(e.target);
+        setTimeout(function () { closeAc(sec); }, 140);
+      }
+    }, true);
+  })();
 
   // Badges — download or share a badge as a PNG. The badge is an inline SVG, so
   // it's rasterised in-browser via a canvas (no server round-trip, no library).
@@ -879,7 +2656,7 @@
     // A badge's art lives either on its card or, for the preview modal's own
     // buttons, in the modal — resolve whichever container the click came from.
     function containerFor(btn) {
-      return btn.closest('.bmodal__box') || btn.closest('.badgecard');
+      return btn.closest('.bmodal__box') || btn.closest('[data-badge-card]');
     }
     document.addEventListener('click', function (e) {
       var dl = e.target.closest && e.target.closest('[data-badge-download]');
@@ -922,14 +2699,14 @@
     function open(card) {
       if (!modal) return;
       var svg = card.querySelector('[data-badge-art] svg');
-      var dl = card.querySelector('[data-badge-download]');
-      var sh = card.querySelector('[data-badge-share]');
+      // The card is just art now — its name/labels ride on data attributes and
+      // are only surfaced here, in the preview.
       modal.querySelector('[data-badge-modal-art]').innerHTML = svg ? svg.outerHTML : '';
       modal.querySelector('[data-badge-modal-name]').textContent =
-        card.querySelector('.badgecard__name').textContent;
+        card.getAttribute('data-label') || '';
       modal.querySelectorAll('[data-modal-act]').forEach(function (b) {
-        b.setAttribute('data-name', dl ? dl.getAttribute('data-name') : 'cinebrats-badge');
-        if (sh) b.setAttribute('data-title', sh.getAttribute('data-title') || '');
+        b.setAttribute('data-name', card.getAttribute('data-name') || 'cinebrats-badge');
+        b.setAttribute('data-title', card.getAttribute('data-title') || '');
       });
       modal.hidden = false;
       document.body.style.overflow = 'hidden';
@@ -937,14 +2714,14 @@
     document.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('[data-badge-close]')) return close();
       var art = e.target.closest && e.target.closest('[data-badge-art]');
-      if (art) open(art.closest('.badgecard'));
+      if (art) open(art.closest('[data-badge-card]'));
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && modal && !modal.hidden) return close();
       var art = e.target.closest && e.target.closest('[data-badge-art]');
       if (art && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
-        open(art.closest('.badgecard'));
+        open(art.closest('[data-badge-card]'));
       }
     });
   })();
@@ -988,6 +2765,93 @@
       var head = table.querySelector('[data-log-sec="' + btn.getAttribute('data-log-more') + '"]');
       head.setAttribute('data-showall', head.getAttribute('data-showall') === '1' ? '0' : '1');
       applySection(head);
+    });
+    window.CBApplyLogSection = applySection;
+  })();
+
+  // Activity log — lazy-loaded groups. Only the first (already-expanded)
+  // group ships rows from the server; every other group is just a header
+  // until opened, at which point its rows are fetched once from
+  // /<slug>/activity-log-group/?group=<key> and built here to match the
+  // server-rendered markup exactly, so the existing collapse/CAP/"show all"
+  // logic above and the shared film modal's delegated click handling both
+  // keep working on them without any special-casing.
+  (function () {
+    var view = document.querySelector('.act-view[data-view="films"]');
+    if (!view) return;
+    var slug = view.getAttribute('data-profile-slug');
+    var loading = Object.create(null);
+
+    function fmtMonthDay(iso) {
+      var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      var d = new Date(iso);
+      return MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate();
+    }
+    function esc(s) { return (s || '').replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' }[ch]; }); }
+    function ptsOrZero(p) { return p === '0.00' ? '0' : p; }
+
+    function rowHtml(f, groupKey, idx, isBackdated) {
+      var tip = f.title + ' — ' + (f.rating ? 'rated ' + f.rating : 'not yet rated');
+      var meta = (f.director || f.year)
+        ? esc(f.director) + (f.director && f.year ? ' · ' : '') + f.year + ' · '
+        : '';
+      var rate = '<span class="log__rating log__rating--' + f.rating_band + '">' + (f.rating || '') + '</span>'
+        + (isBackdated ? '' : '<span class="log__when">Watched ' + fmtMonthDay(f.logged_dt) + '</span>');
+      return '<tr class="log__row' + (idx > 50 ? ' hp-hidden' : '') + '" data-log-group="' + groupKey + '" data-idx="' + idx
+        + '" data-film role="button" tabindex="0" data-tip="' + esc(tip) + '" data-film-id="' + f.film_id
+        + '" data-seen="1" data-rating="' + (f.rating || '') + '" data-title="' + esc(f.title) + '" data-alt="' + esc(f.alt)
+        + '" data-dir="' + esc(f.director) + '" data-country="' + esc(f.country) + '" data-year="' + f.year
+        + '" data-cent="' + f.centrality + '" data-desc="' + esc(f.desc) + '" data-points="' + f.points
+        + '" data-poster="' + esc(f.poster) + '" data-tmdb="' + esc(f.tmdb_url) + '" data-reviews="' + esc(f.reviews_url)
+        + '" data-trailer="' + esc(f.trailer_url) + '" data-analysis="' + esc(f.analysis_url) + '" data-watch="' + esc(f.watch_url)
+        + '" data-collections="' + esc(f.collections_json) + '">'
+        + '<td class="log__poster">' + (f.poster ? '<img src="' + esc(f.poster) + '" alt="' + esc(f.title) + '" loading="lazy">' : '') + '</td>'
+        + '<td class="log__film"><span class="log__title">' + esc(f.title) + '</span><span class="log__meta">' + meta + '+' + ptsOrZero(f.points) + ' Points</span></td>'
+        + '<td class="log__rate">' + rate + '</td>'
+        + '</tr>';
+    }
+
+    function loadGroup(head) {
+      var key = head.getAttribute('data-log-sec');
+      var table = head.closest('table');
+      if (table.querySelector('[data-log-group="' + key + '"]') || loading[key]) return;
+      loading[key] = true;
+      var countEl = head.querySelector('[data-mcount]');
+      var prevCount = countEl ? countEl.textContent : '';
+      if (countEl) countEl.textContent = 'Loading…';
+
+      fetch('/' + slug + '/activity-log-group/?group=' + encodeURIComponent(key))
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (!data.ok) throw new Error(data.error || 'failed to load');
+          var isBackdated = key === 'bd';
+          var html = data.rows.map(function (f, i) { return rowHtml(f, key, i + 1, isBackdated); }).join('');
+          if (data.rows.length > 50) {
+            html += '<tr class="log__morerow" data-log-morerow="' + key + '"><td colspan="3">'
+              + '<button type="button" class="watch-more" data-log-more="' + key
+              + '" data-show-label="Show all ' + data.rows.length + ' films">Show all ' + data.rows.length + ' films</button></td></tr>';
+          }
+          head.insertAdjacentHTML('afterend', html);
+        })
+        .catch(function () {
+          if (countEl) countEl.textContent = prevCount;
+          if (window.CBToast) CBToast('Could not load that section.', 'error');
+        })
+        .finally(function () {
+          loading[key] = false;
+          if (countEl && countEl.textContent === 'Loading…') countEl.textContent = prevCount;
+          if (window.CBApplyLogSection) window.CBApplyLogSection(head);
+        });
+    }
+
+    document.addEventListener('click', function (e) {
+      var head = e.target.closest && e.target.closest('[data-log-sec]');
+      if (!head || !view.contains(head)) return;
+      // The generic collapse handler above already flipped is-collapsed by
+      // the time this listener runs (both are plain bubbling handlers,
+      // registered in source order) — expanding is exactly when a not-yet-
+      // loaded section needs its rows.
+      if (!head.classList.contains('is-collapsed')) loadGroup(head);
     });
   })();
 
@@ -1033,17 +2897,20 @@
         .then(function (r) { return r.text(); })
         .then(function (html) {
           var doc = new DOMParser().parseFromString(html, 'text/html');
-          ['live-top', 'live-allfilms', 'live-activity'].forEach(function (id) {
+          ['live-top', 'live-allfilms', 'live-activity', 'live-tracks'].forEach(function (id) {
             var fresh = doc.getElementById(id), live = document.getElementById(id);
             if (fresh && live) live.innerHTML = fresh.innerHTML;
           });
           if (window.CBTip) window.CBTip.refresh();
+          document.dispatchEvent(new CustomEvent('cb:tracks-rendered'));
         })
         .catch(function () {})
         .then(function () { pending = false; });
     }
     document.addEventListener('cb:film-logged', refresh);
     document.addEventListener('cb:film-unlogged', refresh);
+    // Other panels (Tracks) re-render through the same path after a save.
+    window.CBHomeRefresh = refresh;
   })();
 </script>
 
@@ -1056,7 +2923,6 @@
   var btn = box.querySelector('[data-share-toggle]');
   var menu = box.querySelector('[data-share-menu]');
   var url = box.getAttribute('data-share-url');
-  var msg = box.getAttribute('data-share-msg');
   var nativeBtn = box.querySelector('[data-share-native]');
   var copyBtn = box.querySelector('[data-share-copy]');
   var dlBtn = box.querySelector('[data-share-download]');
@@ -1101,7 +2967,7 @@
   }
   copyBtn.addEventListener('click', function(){ copyText(shareTextCopy(), 'Copied to clipboard.'); open(false); });
   if (nativeBtn) nativeBtn.addEventListener('click', function(){
-    if (navigator.share) navigator.share({ title: 'CineBrats', text: msg, url: url }).catch(function(){});
+    if (navigator.share) navigator.share({ title: 'CineBrats', text: shareTextCopy() }).catch(function(){});
     open(false);
   });
   if (dlBtn) dlBtn.addEventListener('click', function(){ open(false); });
@@ -1126,7 +2992,7 @@
     a.href = igCard; a.download = igFileName;
     document.body.appendChild(a); a.click(); a.remove();
     copyText(igCaption, null);
-    toast('Card saved. Post it from your phone — caption copied.');
+    toast('Card saved. Post it from a phone — caption copied.');
   }
   function igShare(file){
     if (canShareFiles(file)){
@@ -1145,4 +3011,7 @@
   });
 })();
 </script>
+
+{% if is_owner %}<script>window.cbTrack && cbTrack('reached_profile');</script>{% endif %}
+{% include 'partials/_back_to_top.html' %}
 {% endblock %}

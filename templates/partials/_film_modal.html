@@ -17,8 +17,11 @@
             <p class="film__points" id="fm-points" hidden></p>
             <p class="film__just" id="fm-just"></p>
             <div class="actions">
+              {% comment %}Logging is member-only — a logged-out visitor gets a browse-only modal (no "Log it"), same as /canon.{% endcomment %}
+              {% if user.is_authenticated %}
               <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
+              {% endif %}
               {# On phones (CSS) the buttons below collapse into this "More" dropdown; on desktop it's hidden and they render inline. #}
               <button type="button" class="act act--more" data-actions-more aria-haspopup="true" aria-expanded="false">
                 <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>

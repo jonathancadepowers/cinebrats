@@ -37,11 +37,13 @@ class TestWelcomeToast:
         u = get_user_model().objects.create_user(email="w@x.test", password="x")
         assert u.onboarding_state == 2  # fresh
         client.force_login(u)
-        body = client.get("/canon/").content.decode()
+        body = client.get("/canon/browse/").content.decode()
         assert "data-onb-toast" in body  # the toast renders
         assert "Welcome to CineBrats!" in body
-        # Canon + Logger are links in the toast copy
-        assert 'href="/canon/"' in body
+        # Canon + Logger are links in the toast copy. Match the toast's OWN
+        # hrefs — the bare /canon/ this used to assert was the top nav, which no
+        # longer carries a Canon link.
+        assert 'href="/canon/browse/#goals"' in body
         assert 'href="/logger/"' in body
 
     def test_state_3_member_sees_no_toast(self, client):
@@ -49,12 +51,12 @@ class TestWelcomeToast:
         u.onboarding_state = 3
         u.save(update_fields=["onboarding_state"])
         client.force_login(u)
-        body = client.get("/canon/").content.decode()
+        body = client.get("/canon/browse/").content.decode()
         assert "data-onb-toast" not in body  # dismissed → never again
 
     def test_anon_visitor_sees_no_welcome_toast(self, client):
         # states 0/1 are anonymous (cookie) — the member welcome toast is authed-only
-        body = client.get("/canon/").content.decode()
+        body = client.get("/canon/browse/").content.decode()
         assert "data-onb-toast" not in body
 
 
@@ -74,5 +76,5 @@ class TestDismiss:
 class TestGuestCookieMarkup:
     def test_guest_mode_script_manages_the_onb_cookie(self, client):
         # the anon guest-mode script writes the cb_onb cookie (0/1) client-side
-        body = client.get("/canon/").content.decode()
+        body = client.get("/canon/browse/").content.decode()
         assert "cb_onb=" in body  # the cookie writer is present for guests

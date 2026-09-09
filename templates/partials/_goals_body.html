@@ -1,0 +1,85 @@
+{% comment %}
+  The My Goals box — shared by /canon and the Canon Progress tab on
+  /home-preview, so both render the same component from one source.
+{% endcomment %}
+  {{ goal_recs|json_script:"goal-recs" }}
+  {{ goal_slots|json_script:"goal-slots" }}
+  <details class="goals" id="goals" data-goals-box data-goal-max="{{ goal_max }}" open>
+    <summary class="goals__bar">
+      <h2 class="goals__chip"><span class="goals__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg></span>My Goals</h2>
+      <span class="goals__desc" data-goals-desc>{{ goals_desc }}</span>
+      <svg class="lensdef__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </summary>
+    <p class="gtab__tip" data-goals-tip{% if goals_full %} hidden{% endif %}><b>Tip:</b> To set a goal, browse the canon below, find a collection, and <span class="gtab__star" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg></span> it. Or, <button type="button" class="gtab__reclink" data-open-goalrec>get an AI recommended goal.</button></p>
+    <table class="gtab" data-goals-cols>
+      <thead>
+        <tr>
+          <th class="gtab__h gtab__c-n">#</th>
+          <th class="gtab__h gtab__c-lens">Lens</th>
+          <th class="gtab__h gtab__c-name">Collection</th>
+          <th class="gtab__h gtab__c-num">Films</th>
+          <th class="gtab__h gtab__c-num">% Complete</th>
+          <th class="gtab__h gtab__c-strip"><span class="cb-sr">Films</span></th>
+          <th class="gtab__h gtab__c-x"><span class="cb-sr">Remove</span></th>
+        </tr>
+      </thead>
+      <tbody data-goals-rows>
+        {% for col in goal_columns %}
+        {% if col.filled %}
+        <tr class="gtab__row{% if not col.has_film %} gtab__row--done{% endif %}">
+          <td class="gtab__n">{{ col.num }}</td>
+          <td class="gtab__lens">{{ col.coll_lens }}</td>
+          <td class="gtab__name">
+            <a class="gtab__link" href="#{{ col.coll_slug }}">{{ col.coll_name }}</a>
+          </td>
+          <td class="gtab__num">{{ col.coll_size }}</td>
+          <td class="gtab__num">{% if col.has_film %}{{ col.coll_pct }}%{% else %}<span class="gtab__done">Complete</span>{% endif %}</td>
+          <td class="gtab__strip"><span class="gstrip">{% for p in col.coll_posters %}<img class="gstrip__p{% if not p.seen %} is-unseen{% endif %}" src="{{ p.poster }}" alt="{{ p.title }}" loading="lazy" data-cf="{{ p.film_id }}" role="button" tabindex="0" data-tip="{{ p.title }}">{% endfor %}</span></td>
+          <td class="gtab__x"><button type="button" class="gtab__drop" data-goal-remove="{{ col.id }}" data-tip="Remove this goal" aria-label="Remove {{ col.coll_name }} from my goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></td>
+        </tr>
+        {% else %}
+        <tr class="gtab__row gtab__row--empty">
+          <td class="gtab__n">{{ col.num }}</td>
+          <td class="gtab__slot" colspan="6"><span class="gtab__dash" aria-label="No collection set">&mdash;</span></td>
+        </tr>
+        {% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+
+  <div class="grec" data-goalrec data-grec-next="{% if ai_next_available %}{{ ai_next_available|date:'c' }}{% endif %}" hidden role="dialog" aria-modal="true" aria-label="Recommend a goal">
+    <div class="grec__scrim" data-grec-close></div>
+    <div class="grec__card" data-grec-stage="intro">
+      <button type="button" class="grec__x" data-grec-close aria-label="Close">&times;</button>
+      <div class="grec__pane grec__pane--intro">
+        <h2 class="grec__title">Recommend My Next Goal</h2>
+        <p class="grec__lead">You&rsquo;ve rated <b data-grec-films>{{ films_rated_count }}</b> film{{ films_rated_count|pluralize }}. The <a href="/logger/">more you rate</a>, the sharper your recommendations.</p>
+        <div class="grec__cta">
+          <button type="button" class="grec__btn grec__btn--primary" data-grec-go>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V5"/><circle cx="12" cy="3.4" r="1.1"/><path d="M2 13v2M22 13v2"/><circle cx="9.6" cy="13.2" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.4" cy="13.2" r="1.15" fill="currentColor" stroke="none"/></svg>
+            Recommend My Next List, Movement, or Auteur Collection
+          </button>
+          <span class="grec__note">You get <b>{{ ai_uses_per_day }}</b> AI recommendation{{ ai_uses_per_day|pluralize }} per 24 hours. Edit your recommendation preferences on <a href="{% url 'account_settings' %}#goal-recommendation-preferences">Settings</a>.</span>
+        </div>
+      </div>
+      <div class="grec__pane grec__pane--limited">
+        <h2 class="grec__title grec__title--tight">Your Recommendations Budget is Spent</h2>
+        <p class="grec__lead">You can get another recommended goal in <b data-grec-countdown>&mdash;</b>. In the meantime, you can always set a goal yourself by clicking a Collection&rsquo;s <b>Add to Goals</b> button.</p>
+      </div>
+      <div class="grec__pane grec__pane--waiting">
+        <div class="grec__spinner" aria-hidden="true"></div>
+        <p class="grec__lead" style="text-align:center">Reading your taste and searching the canon&hellip;</p>
+      </div>
+      <div class="grec__pane grec__pane--result">
+        <h2 class="grec__title grec__title--tight">Your New Recommended Goal</h2>
+        <p class="grec__lead">Based on your ratings, we&rsquo;ve selected this Collection for you to explore.</p>
+        <div class="grec__pick" data-grec-pick></div>
+      </div>
+      <div class="grec__pane grec__pane--error">
+        <h2 class="grec__title">Hmm &mdash; that didn&rsquo;t work.</h2>
+        <p class="grec__lead" data-grec-err>We couldn&rsquo;t get a recommendation just now. Try again in a moment.</p>
+        <button type="button" class="grec__btn grec__btn--ghost" data-grec-close>Close</button>
+      </div>
+    </div>
+  </div>

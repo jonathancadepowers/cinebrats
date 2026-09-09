@@ -14,13 +14,22 @@ class TestReturningMemberRedirect:
         client.cookies["cb_member"] = "true"
         r = client.get("/", **HTML)
         assert r.status_code == 302
-        assert r["Location"] == reverse("welcome")
+        # ?next= carries the original destination through, so signing back in
+        # from /welcome can return the member to where they were headed.
+        assert r["Location"] == f"{reverse('welcome')}?next=%2F"
 
-    def test_anon_with_cookie_on_canon_is_sent_to_welcome(self, client):
+    def test_anon_with_cookie_on_the_browse_tool_is_sent_to_welcome(self, client):
+        """The member browse tool still nudges a returning member to sign in."""
         client.cookies["cb_member"] = "true"
-        r = client.get("/canon/", **HTML)
+        r = client.get("/canon/browse/", **HTML)
         assert r.status_code == 302
-        assert r["Location"] == reverse("welcome")
+        assert r["Location"] == f"{reverse('welcome')}?next=%2Fcanon%2Fbrowse%2F"
+
+    def test_the_public_canon_page_is_exempt(self, client):
+        """It's the breadcrumb target from every collection page and a search
+        landing spot, so a logged-out member must get the page, not a bounce."""
+        client.cookies["cb_member"] = "true"
+        assert client.get("/canon/", **HTML).status_code == 200
 
     def test_welcome_itself_is_not_redirected(self, client):
         client.cookies["cb_member"] = "true"
@@ -57,6 +66,25 @@ class TestReturningMemberRedirect:
         # Logged in → the Logger routes them to /canon, never to /welcome.
         assert r.status_code == 302
         assert "welcome" not in r["Location"]
+
+
+@pytest.mark.django_db
+class TestWelcomeNextCarriesThrough:
+    """The destination a returning member was bounced away from rides along
+    as ?next= on /welcome, so signing back in from there returns them to it
+    instead of the generic post-login default."""
+
+    def test_an_unsafe_next_falls_back_to_canon(self, client):
+        body = client.get("/welcome/?next=https://evil.example/").content.decode()
+        assert "evil.example" not in body
+
+    def test_google_login_link_carries_next(self, client):
+        body = client.get("/welcome/?next=/logger/").content.decode()
+        assert "next=%2Flogger%2F" in body
+
+    def test_with_no_next_falls_back_to_canon(self, client):
+        body = client.get("/welcome/").content.decode()
+        assert "next=%2Fcanon%2F" in body
 
 
 @pytest.mark.django_db

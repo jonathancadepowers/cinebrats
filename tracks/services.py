@@ -73,11 +73,18 @@ def create_track(user, title, description="", is_ranked=False, is_public=True):
 def resolve_film(tmdb_id):
     """The Film row for a TMDB id, creating it if this is the first time anyone
     has referenced it. Uses the same ``sync_film`` path as campaign enactment, so
-    a film keeps ONE stable PK whether it arrived via the canon or via a Track."""
+    a film keeps ONE stable PK whether it arrived via the canon or via a Track.
+
+    Always returns a ``Film`` (never the ``(film, created)`` tuple ``sync_film``
+    hands back) so callers get one consistent type.
+    """
     from catalog.tmdb import sync_film
 
     existing = Film.objects.filter(tmdb_id=tmdb_id).first()
-    return existing or sync_film(tmdb_id)
+    if existing:
+        return existing
+    film, _created = sync_film(tmdb_id)
+    return film
 
 
 @transaction.atomic

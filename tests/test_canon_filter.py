@@ -26,7 +26,7 @@ class TestCanonCollectionFilter:
         lens = LensFactory(slug="auteurs", name="Auteurs")
         for i in range(4):
             _auteur_collection(lens, f"Person {i}")
-        body = member_client.get(reverse("canon")).content.decode()
+        body = member_client.get(reverse("canon_browse")).content.decode()
         # (the JS always references [data-cfilter]; the control markup does not
         # appear — assert on the rendered element, not the script.)
         assert 'class="cfilter"' not in body  # no funnel under the threshold
@@ -35,7 +35,7 @@ class TestCanonCollectionFilter:
         lens = LensFactory(slug="auteurs", name="Auteurs")
         for i in range(5):  # threshold is 5+
             _auteur_collection(lens, f"Person {i}")
-        body = member_client.get(reverse("canon")).content.decode()
+        body = member_client.get(reverse("canon_browse")).content.decode()
         assert 'class="cfilter"' in body  # the funnel control renders
         assert "1960s" in body  # decade chip from the films' release years
         # per-collection filter/sort data is stamped on each card
@@ -52,7 +52,7 @@ class TestCanonCollectionFilter:
         lens = LensFactory(slug="auteurs", name="Auteurs")
         for i in range(5):
             _auteur_collection(lens, f"Person {i}")
-        body = member_client.get(reverse("canon")).content.decode()
+        body = member_client.get(reverse("canon_browse")).content.decode()
         assert 'data-val="release"' in body  # Release Date sort option
         assert 'data-val="added"' in body  # Add Date sort option
         assert "data-cf-almostdone" in body  # Almost-completed filter toggle
@@ -62,7 +62,7 @@ class TestCanonCollectionFilter:
         lens = LensFactory(slug="auteurs", name="Auteurs")
         for i in range(5):
             _auteur_collection(lens, f"Person {i}")
-        body = member_client.get(reverse("canon")).content.decode()
+        body = member_client.get(reverse("canon_browse")).content.decode()
         assert 'data-lens="auteurs"' in body
 
     def test_empty_state_markup_present_per_lens(self, member_client):
@@ -70,6 +70,6 @@ class TestCanonCollectionFilter:
         # filter leaves no collections) with a link that reopens the filter.
         lens = LensFactory(slug="auteurs", name="Auteurs")
         _auteur_collection(lens, "Person 0")
-        body = member_client.get(reverse("canon")).content.decode()
+        body = member_client.get(reverse("canon_browse")).content.decode()
         assert "data-colls-empty" in body  # the per-lens empty-state element
         assert "data-cf-reopen" in body  # its reopen-the-filter link

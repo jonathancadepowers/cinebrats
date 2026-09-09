@@ -11,7 +11,9 @@ from tests.factories import CollectionFactory
 def test_token_expands_to_live_named_link():
     CollectionFactory(name="Greatest Films of All Time", slug="gfoat")
     out = coll_links("See [[coll:gfoat]] for more.")
-    assert out == 'See <a href="/c/gfoat/">Greatest Films of All Time</a> for more.'
+    assert (
+        out == 'See <a href="/canon/#/c/gfoat">Greatest Films of All Time</a> for more.'
+    )
 
 
 @pytest.mark.django_db

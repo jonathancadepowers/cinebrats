@@ -90,7 +90,7 @@ class TestProfileOG:
 class TestShareControl:
     # Assert on the button's visible label — it appears only in the gated markup,
     # not in the always-rendered share <script> (which references the selectors).
-    LABEL = "Share my profile"
+    LABEL = "Share this profile"  # wording is person-neutral now (the page is public)
 
     def test_owner_public_sees_share(self, client):
         u = UserFactory(profile_slug="sharer", profile_private=False)

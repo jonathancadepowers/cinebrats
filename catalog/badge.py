@@ -67,6 +67,9 @@ EM_REG = 0.60
 # The member's name is per-VIEWER, not per-collection, so the stored art keeps a
 # placeholder that ``render`` swaps for whoever is looking at it.
 MEMBER_PLACEHOLDER = "{MEMBER}"
+# Likewise the member's own profile URL — the badge is a share artefact, so it
+# points back at whoever is holding it.
+PROFILE_PLACEHOLDER = "{PROFILE}"
 
 
 def palette_for(slug):
@@ -156,12 +159,19 @@ def _plate(
     body_anchor="bottom",
     chip_segments=None,
     show_wordmark=True,
+    foot_right="CINE·BRATS",
+    foot_right_same_line=False,
 ):
     """Draw the shared album-plate: masthead chip, display title, sub-rule line,
     a body block and the foot. Used by both badge kinds so they stay visually
     identical. ``body_anchor`` puts the body hard under the subline ("top") or
-    resting on the foot ("bottom"). ``foot_lines`` may be one or two rows; the
-    wordmark always sits on the last one."""
+    resting on the foot ("bottom"). ``foot_lines`` may be one or two rows.
+
+    ``foot_right_same_line`` puts the profile URL on the same baseline as the
+    LAST foot line instead of its own row below them — safe only when that
+    combined row stays short (the per-collection plate's single short "FILMS N"
+    line). The master plate's foot line can run long (a full score fraction),
+    so it keeps the URL on its own row to avoid the two overlapping."""
     # The chip is either a single lens word or, on the master plate, the
     # CineBrats wordmark rendered as coloured segments.
     segs = chip_segments or [(word, bg)]
@@ -177,7 +187,32 @@ def _plate(
     )
     name_bottom = 206 + (len(name_lines) - 1) * (name_size + 6) + 26
 
-    foot_h = 26 * len(foot_lines)
+    # ``subline`` is either a single string, stretched via textLength to fill
+    # the row exactly (the master plate's short "CERTIFIED EXPERT IN N…" line),
+    # or a list of pre-wrapped lines, rendered naturally left-aligned (the
+    # per-collection plate's longer certificate sentence).
+    if isinstance(subline, (list, tuple)):
+        subline_svg = "".join(
+            f'<text x="{PAD}" y="{name_bottom + 26 + i * 19}" font-family="Helvetica,'
+            f'Arial,sans-serif" font-size="12.5" font-weight="700" letter-spacing="1.1" '
+            f'fill="{ink}">{escape(ln)}</text>'
+            for i, ln in enumerate(subline)
+        )
+    else:
+        subline_svg = (
+            f'<text x="{PAD}" y="{name_bottom + 26}" font-family="Helvetica,Arial,'
+            f'sans-serif" font-size="12.5" font-weight="700" letter-spacing="1.1" '
+            f'fill="{ink}" textLength="{AVAIL}" lengthAdjust="spacingAndGlyphs">'
+            f"{subline}</text>"
+        )
+
+    # The profile URL gets its own row: sharing the last tally row's baseline
+    # only worked while both strings were short, and a long score line plus a
+    # long profile URL overlapped in the middle.
+    if foot_right_same_line and foot_lines:
+        foot_h = 26 * len(foot_lines)
+    else:
+        foot_h = 26 * (len(foot_lines) + (1 if show_wordmark else 0))
     rule_y = H - 66 - foot_h
     line_h = 21
     if body_anchor == "top":
@@ -229,9 +264,7 @@ def _plate(
         f'<rect x="{PAD}" y="112" width="{AVAIL}" height="4" fill="{ink}"/>'
         f"{name_svg}"
         f'<rect x="{PAD}" y="{name_bottom}" width="{AVAIL}" height="4" fill="{ink}"/>'
-        f'<text x="{PAD}" y="{name_bottom + 26}" font-family="Helvetica,Arial,sans-serif" '
-        f'font-size="12.5" font-weight="700" letter-spacing="1.1" fill="{ink}" '
-        f'textLength="{AVAIL}" lengthAdjust="spacingAndGlyphs">{subline}</text>'
+        f"{subline_svg}"
         f"{body_svg}"
         # foot: rule, then the tally rows with the wordmark on the last one
         f'<rect x="{PAD}" y="{rule_y}" width="{AVAIL}" height="3" fill="{ink}"/>'
@@ -239,9 +272,9 @@ def _plate(
         + (
             # The master plate carries the logo in the masthead instead, so the
             # foot wordmark would just repeat it.
-            f'<text x="{W - PAD}" y="{rule_y + 26 * len(foot_lines)}" text-anchor="end" '
+            f'<text x="{W - PAD}" y="{rule_y + 26 + (26 * (len(foot_lines) - 1) if foot_right_same_line and foot_lines else 26 * len(foot_lines))}" text-anchor="end" '
             f'font-family="Helvetica,Arial,sans-serif" font-size="14" font-weight="700" '
-            f'letter-spacing="1.2" fill="{ink}">CINE·BRATS</text>'
+            f'letter-spacing="1.2" fill="{ink}">{foot_right}</text>'
             if show_wordmark
             else ""
         )
@@ -273,9 +306,16 @@ def generate_badge(collection, film_titles=None, film_count=None):
         ink=plate["ink"],
         word=word,
         title=collection.name.upper(),
-        subline=f"{MEMBER_PLACEHOLDER} IS A CERTIFIED EXPERT IN THIS {word}",
+        subline=_wrap(
+            f"THIS CERTIFICATE HEREBY ASSERTS THAT {MEMBER_PLACEHOLDER} IS A "
+            f"CERTIFIED EXPERT IN THIS {word}, HAVING SEEN ALL OF THEIR "
+            f"ESSENTIAL FILMS.",
+            54,
+        ),
         body_lines=body_lines,
         foot_lines=[f"FILMS &#160;{total}"],
+        foot_right=PROFILE_PLACEHOLDER,
+        foot_right_same_line=True,
         label=f"CineBrats expert badge — {collection.name}",
     )
 
@@ -288,6 +328,7 @@ def generate_summary_badge(
     films_total=None,
     score=None,
     score_max=None,
+    profile_url="",
 ):
     """One plate that sums up EVERYTHING a member has completed — the shareable
     "here's my whole record" badge. Not stored: it's per-member and changes as
@@ -320,8 +361,7 @@ def generate_summary_badge(
         body_lines = [*body_lines[: max_lines - 1], f"…AND {total} IN ALL"]
 
     noun = "COLLECTION" if total == 1 else "COLLECTIONS"
-    val = f"{films_seen} OF {films_total}" if films_total else str(films_seen)
-    foot_lines = [f"FILMS WATCHED &#160;{val}"]
+    foot_lines = []
     if score:
         sval = f"{score} OF {score_max}" if score_max else str(score)
         foot_lines.append(f"CINEPHILIA SCORE &#160;{sval}")
@@ -336,13 +376,14 @@ def generate_summary_badge(
             ("·", MASTER_PLATE["bg"]),
             ("BRATS", BRAND_ACCENT),
         ],
-        show_wordmark=False,
         title=(member_name or "A CineBrat").upper(),
         subline=f"CERTIFIED EXPERT IN {total} {noun} ON CINEBRATS.COM",
         body_lines=body_lines,
         foot_lines=foot_lines,
         label=f"CineBrats record — {member_name}",
         body_anchor="top",
+        show_wordmark=True,
+        foot_right=profile_url.upper() if profile_url else "CINE·BRATS",
     )
 
 
@@ -362,13 +403,15 @@ def mint(collection, save=True):
     return collection.badge_svg
 
 
-def render(collection, member_name=""):
+def render(collection, member_name="", profile_url=""):
     """The collection's badge art with ``member_name`` struck into the plate.
 
-    The stored art is per-collection; the certified-expert line names whoever is
-    looking at it, so the name is substituted here rather than baked in.
+    The stored art is per-collection; the certified-expert line and the profile
+    URL both name whoever is looking at it, so they are substituted here rather
+    than baked into the stored SVG.
     """
     svg = collection.badge_svg or generate_badge(collection)
+    svg = svg.replace(MEMBER_PLACEHOLDER, escape((member_name or "A CINEBRAT").upper()))
     return svg.replace(
-        MEMBER_PLACEHOLDER, escape((member_name or "A CINEBRAT").upper())
+        PROFILE_PLACEHOLDER, escape((profile_url or "CINEBRATS.COM").upper())
     )

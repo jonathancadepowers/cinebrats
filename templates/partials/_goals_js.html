@@ -1,0 +1,421 @@
+{% comment %}
+  The My Goals box — shared by /canon and the Canon Progress tab on
+  /home-preview, so both render the same component from one source.
+{% endcomment %}
+<script>
+// Goal add/remove — fully live, no page reload and no section expand/collapse.
+// A toggle from anywhere (a Collection card's "Add to Goals" chip, or a column's
+// "Remove Goal" link) POSTs, then re-renders the My Goals columns + summary from
+// a per-Collection data island, flips the card chip, and shows a corner toast.
+(function(){
+  var box = document.querySelector('[data-goals-box]');
+  var colsWrap = document.querySelector('[data-goals-cols]');
+  var rowsWrap = document.querySelector('[data-goals-rows]');
+  var descEl = document.querySelector('[data-goals-desc]');
+  var toastEl = document.querySelector('[data-toast]');
+  var cardButtons = Array.prototype.slice.call(document.querySelectorAll('[data-goal]'));
+  if (!colsWrap) return;
+  var MAX = parseInt(box && box.getAttribute('data-goal-max'), 10) || 3;
+  var recs = {};
+  try { recs = JSON.parse(document.getElementById('goal-recs').textContent); } catch (e) {}
+  // Fixed slots: slots[i] holds a collection id for Goal #(i+1), or null if that
+  // slot is empty. A removed goal clears its own slot (leaving a hole); a new
+  // goal fills the lowest empty slot — matching the server, so nothing shifts.
+  var slots = [];
+  try { slots = JSON.parse(document.getElementById('goal-slots').textContent)
+                  .map(function(x){ return x == null ? null : String(x); }); } catch (e) {}
+  var busy = false;
+  // GUEST: goals live in localStorage (CBGuest), not on the server — mirror them
+  // into the fixed slots and re-render whenever guest state changes.
+  var GUEST = !!window.CBGuest;
+  function syncGuestSlots(){
+    var g = CBGuest.goals();
+    slots = [];
+    for (var i = 0; i < MAX; i++) slots.push(g[i] != null ? String(g[i]) : null);
+  }
+  if (GUEST) syncGuestSlots();
+
+  function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
+  function nameOf(id){ return recs[id] && recs[id].name ? recs[id].name : 'Collection'; }
+  var REMOVE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  var CHECK_SVG = '<svg class="goalcol__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  var DONE_SVG = '<svg viewBox="0 0 60 90" role="img" aria-label="Collection complete"><rect x="1.5" y="1.5" width="57" height="87" rx="4" fill="#eaf1ee" stroke="#1c6e62" stroke-width="1.5"/><path d="M18 46l9 9 16-19" fill="none" stroke="#1c6e62" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // On /canon the box sits above the collection grid, so each film's seen state
+  // and modal payload are read live off its .coll__tile. A page that embeds the
+  // box without that grid has no tiles, so the server ships the same facts in
+  // goal_recs (rich_recs) and we fall back to those.
+  var HAS_TILES = !!document.querySelector('.coll__tile');
+  var seenSet = {};
+  if (!HAS_TILES) Object.keys(recs).forEach(function(k){
+    (recs[k].seen || []).forEach(function(fid){ seenSet[fid] = true; });
+  });
+  // A detached stand-in for a .coll__tile, built from a shipped film payload so
+  // the code below can read it exactly like a real tile. Cached per film.
+  var synths = {};
+  function synthTile(film){
+    if (!film) return null;
+    var id = film.film_id;
+    if (synths[id]) return synths[id];
+    var e = document.createElement('span');
+    e.setAttribute('data-film', '');
+    e.setAttribute('data-film-id', id);
+    e.setAttribute('data-seen', film.seen ? '1' : '');
+    var map = { 'data-rating': 'rating', 'data-title': 'title', 'data-alt': 'alt',
+                'data-dir': 'director', 'data-country': 'country', 'data-year': 'year',
+                'data-cent': 'centrality', 'data-desc': 'desc', 'data-points': 'points',
+                'data-poster': 'poster', 'data-tmdb': 'tmdb_url', 'data-reviews': 'reviews_url',
+                'data-trailer': 'trailer_url', 'data-analysis': 'analysis_url',
+                'data-watch': 'watch_url', 'data-collections': 'collections_json' };
+    Object.keys(map).forEach(function(a){
+      var v = film[map[a]];
+      e.setAttribute(a, v == null ? '' : String(v));
+    });
+    synths[id] = e;
+    return e;
+  }
+  // A film is "seen" iff any of its tiles is marked seen (kept live on log).
+  function tileFor(fid){
+    var t = document.querySelector('.coll__tile[data-film-id="' + fid + '"]');
+    return t || null;
+  }
+  function isSeen(fid){
+    if (!HAS_TILES) return !!seenSet[fid];
+    var t = tileFor(fid); return !!(t && t.getAttribute('data-seen') === '1');
+  }
+  // The recommendation for a Collection = its oldest UNSEEN film, recomputed live
+  // from the tiles' current seen state. Returns {name, pct, filmId|null}.
+  function pickRec(id){
+    var rec = recs[id] || {}, films = rec.films || [], seenCt = 0, recId = null, earned = 0;
+    if (!HAS_TILES){
+      // No tiles to derive from — use the server-computed recommendation.
+      return { name: rec.name || 'Collection', slug: rec.slug || '', pct: rec.pct || 0,
+               filmId: rec.film ? rec.film.film_id : null, earned: rec.earned || '0.00',
+               film: rec.film || null };
+    }
+    films.forEach(function(fid){
+      if (isSeen(fid)) seenCt++; else if (recId === null) recId = fid;
+      var t = tileFor(fid), c = t ? parseFloat(t.dataset.cent) : NaN;
+      earned += Math.sqrt(c > 0 ? c : 1);
+    });
+    return { name: rec.name || 'Collection', slug: rec.slug || '', pct: films.length ? Math.round(100 * seenCt / films.length) : 0,
+             filmId: recId, earned: earned.toFixed(2) };
+  }
+  // The set goals (non-empty slots), for counting.
+  function goalIds(){ return slots.filter(function(x){ return x != null; }); }
+  var NUM = ['zero','one','two','three','four','five'];
+  function numWord(n){ return NUM[n] != null ? NUM[n] : String(n); }
+
+  function el(tag, cls){ var e = document.createElement(tag); if (cls) e.className = cls; return e; }
+  // One <tr> per goal slot, mirroring the server-rendered table exactly so a
+  // re-render after add/remove is indistinguishable from a fresh page.
+  function td(cls, txt){ var c = el('td', cls); if (txt != null) c.textContent = txt; return c; }
+
+  function filledColumn(num, id){
+    var pr = pickRec(id);
+    var rec = recs[id] || {};
+    var done = !pr.filmId;
+    var row = el('tr', 'gtab__row' + (done ? ' gtab__row--done' : ''));
+
+    row.appendChild(td('gtab__n', String(num)));
+    row.appendChild(td('gtab__lens', rec.lens || ''));
+
+    var nameCell = el('td', 'gtab__name');
+    var link = el('a', 'gtab__link');
+    link.textContent = pr.name;
+    if (pr.slug) link.setAttribute('href', '#' + pr.slug);
+    nameCell.appendChild(link);
+    row.appendChild(nameCell);
+
+    row.appendChild(td('gtab__num', rec.size != null ? String(rec.size) : ''));
+
+    var pct = el('td', 'gtab__num');
+    if (done){ var d = el('span', 'gtab__done'); d.textContent = 'Complete'; pct.appendChild(d); }
+    else pct.textContent = pr.pct + '%';
+    row.appendChild(pct);
+
+    var stripCell = el('td', 'gtab__strip');
+    var strip = el('span', 'gstrip');
+    (rec.posters || []).forEach(function(p){
+      if (!p.poster) return;
+      var img = el('img', 'gstrip__p' + (p.seen ? '' : ' is-unseen'));
+      img.src = p.poster; img.alt = p.title || ''; img.loading = 'lazy';
+      // Only the id travels; the first click hydrates it into a modal trigger.
+      if (p.film_id != null) {
+        img.setAttribute('data-cf', p.film_id);
+        img.setAttribute('role', 'button');
+        img.setAttribute('tabindex', '0');
+        img.setAttribute('data-tip', p.title || '');
+      }
+      strip.appendChild(img);
+    });
+    stripCell.appendChild(strip);
+    row.appendChild(stripCell);
+
+    var xCell = el('td', 'gtab__x');
+    var drop = el('button', 'gtab__drop');
+    drop.type = 'button';
+    drop.setAttribute('data-goal-remove', id);
+    drop.setAttribute('data-tip', 'Remove this goal');
+    drop.setAttribute('aria-label', 'Remove ' + pr.name + ' from my goals');
+    drop.innerHTML = REMOVE_SVG;
+    xCell.appendChild(drop);
+    row.appendChild(xCell);
+    return row;
+  }
+
+  function emptyColumn(num){
+    var row = el('tr', 'gtab__row gtab__row--empty');
+    row.appendChild(td('gtab__n', String(num)));
+    var cell = el('td', 'gtab__slot');
+    cell.setAttribute('colspan', '6');
+    var dash = el('span', 'gtab__dash');
+    dash.textContent = '\u2014';
+    cell.appendChild(dash);
+    row.appendChild(cell);
+    return row;
+  }
+
+  // Every goal change is announced, so anything else on the page that reflects
+  // goal state (the Canon Progress stars, the collection-page toolbar) re-reads
+  // it instead of keeping a copy.
+  function announce(){
+    document.dispatchEvent(new CustomEvent('cb:goals-change'));
+  }
+
+  function render(){
+    var into = rowsWrap || colsWrap;
+    into.innerHTML = '';
+    for (var i = 0; i < MAX; i++){
+      if (slots[i]) { into.appendChild(filledColumn(i + 1, slots[i])); continue; }
+      into.appendChild(emptyColumn(i + 1));
+    }
+    var set = goalIds().length, rem = MAX - set;
+    if (descEl){
+      if (set === 0){
+        descEl.innerHTML = 'I have not yet set any goals. A goal declares my intention to complete a Collection.';
+      } else {
+        // Films watched across the set goals (union; recs films already exclude
+        // honorable mentions). Recomputed live off tile seen-state.
+        var union = {}, gSeen = 0, gTotal = 0;
+        goalIds().forEach(function(id){
+          (((recs[id] && recs[id].films)) || []).forEach(function(fid){ union[fid] = true; });
+        });
+        Object.keys(union).forEach(function(fid){ gTotal++; if (isSeen(fid)) gSeen++; });
+        var scope = (set === 1) ? 'within my goal' : 'across my goals';
+        var progress = " I've watched <strong>" + gSeen + '</strong> of <strong>' + gTotal + '</strong> films ' + scope + '.';
+        var base;
+        if (set >= MAX){
+          base = "I've set <span class=\"goals__num\">" + numWord(set) + '</span> goals.';
+        } else {
+          base = "I've set <span class=\"goals__num\">" + numWord(set) + '</span> goal'
+            + (set === 1 ? '' : 's') + ". I can set <span class=\"goals__num\">" + numWord(rem) + '</span> more.';
+        }
+        descEl.innerHTML = base + progress;
+      }
+    }
+    var full = set >= MAX;
+    // Nothing left to fill, so the how-to has nothing to tell you. Toggled
+    // rather than removed, so it comes back the moment a slot frees up.
+    var tip = document.querySelector('[data-goals-tip]');
+    if (tip) tip.hidden = full;
+    cardButtons.forEach(function(bn){
+      var on = bn.classList.contains('is-on');
+      bn.hidden = full && !on;   // no spots left -> hide "Add to Goals" entirely
+      var t = bn.querySelector('.coll__goal__txt'); if (t) t.textContent = on ? 'Goal' : 'Add to Goals';
+    });
+    announce();
+  }
+
+  var toastTimer;
+  function toast(prefix, name, suffix, kind){
+    if (!toastEl) return;
+    toastEl.className = 'toast' + (kind === 'remove' ? ' toast--remove' : '');
+    toastEl.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>';
+    var msg = toastEl.lastChild;
+    msg.appendChild(document.createTextNode(prefix));
+    if (name){ var b = document.createElement('b'); b.textContent = name; msg.appendChild(b); }
+    if (suffix) msg.appendChild(document.createTextNode(suffix));
+    // reflow so the transition replays, then show
+    void toastEl.offsetWidth; toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('is-on'); }, 5600);
+  }
+
+  function cardFor(id){ return cardButtons.filter(function(b){ return b.dataset.goal === String(id); })[0]; }
+  function post(id){
+    if (GUEST){
+      id = String(id);
+      var res = CBGuest.toggleGoal(id);   // persists + fires cb:guest-change -> re-render
+      if (res.full){ toast('I can hold ' + MAX + ' goals at once. Remove one first.', '', '', 'remove'); return; }
+      toast(res.on ? 'Added ' : 'Removed ', nameOf(id), res.on ? ' to my goals. Sign in to save it.' : ' from my goals.', res.on ? 'add' : 'remove');
+      return;
+    }
+    if (busy) return;
+    id = String(id); busy = true;
+    fetch('/goals/' + id + '/toggle/', { method: 'POST', headers: { 'X-CSRFToken': csrf() } })
+      .then(function(r){ return r.json().catch(function(){ return {}; }); })
+      .then(function(j){
+        busy = false;
+        if (!j || !j.ok){
+          if (j && j.error === 'limit') toast('I can hold ' + MAX + ' goals at once. Remove one first.', '', '', 'remove');
+          return;
+        }
+        var b = cardFor(id);
+        if (b){ b.classList.toggle('is-on', j.in_goals); b.setAttribute('aria-pressed', j.in_goals ? 'true' : 'false'); }
+        // Update the fixed slots using the slot the server assigned/freed, so
+        // client and server agree and slots never shift.
+        if (j.slot){ slots[j.slot - 1] = j.in_goals ? id : null; }
+        else if (!j.in_goals){ slots = slots.map(function(x){ return x === id ? null : x; }); }
+        render();
+        // live-update the "Progress towards goals" statbox
+        var gp = document.querySelector('[data-num="goal_progress"]');
+        if (gp && j.goal_progress != null) gp.textContent = j.goal_progress;
+        // funnel: reached the goal cap (fire once per page view)
+        if (j.in_goals && j.goal_count >= MAX && !window.__cbGoals3){
+          window.__cbGoals3 = true; window.cbTrack && cbTrack('reached_3_goals');
+        }
+        toast(j.in_goals ? 'Added ' : 'Removed ', nameOf(id),
+              j.in_goals ? ' to my goals.' : ' from my goals.', j.in_goals ? 'add' : 'remove');
+      })
+      .catch(function(){ busy = false; });
+  }
+
+  // Collection cards (inside a <summary>): don't let the click collapse the card.
+  cardButtons.forEach(function(b){
+    b.addEventListener('click', function(e){
+      e.preventDefault(); e.stopPropagation();
+      if (b.disabled) return;
+      post(b.dataset.goal);
+    });
+  });
+  // "Remove Goal" links live in re-rendered columns — delegate.
+  colsWrap.addEventListener('click', function(e){
+    var rm = e.target.closest('[data-goal-remove]');
+    if (rm){ e.preventDefault(); e.stopPropagation(); post(rm.getAttribute('data-goal-remove')); }
+  });
+  // Re-evaluate every goal recommendation (e.g. after a film is logged seen, so
+  // the just-seen film stops being recommended). Reads live tile seen-state.
+  window.CBrefreshGoals = render;
+  // The box owns goal state and is the single write path for it, so anything
+  // else on the page that shows or sets a goal goes through here rather than
+  // keeping its own copy. Listen for 'cb:goals-change' to stay in sync.
+  window.CBGoals = {
+    max: MAX,
+    has: function(id){ return slots.indexOf(String(id)) !== -1; },
+    count: function(){ return goalIds().length; },
+    full: function(){ return goalIds().length >= MAX; },
+    toggle: post,
+    // Collections are addressed by slug elsewhere on the page; goal_recs is
+    // keyed by id and carries the slug, so resolve here rather than shipping a
+    // second lookup table.
+    idForSlug: function(slug){
+      var ids = Object.keys(recs);
+      for (var i = 0; i < ids.length; i++) if (recs[ids[i]].slug === slug) return ids[i];
+      return null;
+    }
+  };
+  // GUEST: render the box from local goals on load, and re-render on any guest
+  // change (rate/unrate updates progress; toggle updates the columns).
+  if (GUEST){
+    render();
+    document.addEventListener('cb:guest-change', function(){ syncGuestSlots(); render(); });
+  }
+})();
+</script>
+
+<script>
+  // "Recommend me a goal": member-only AI goal recommendation (rate-limited server-side).
+  (function(){
+    var modal = document.querySelector('[data-goalrec]');
+    if (!modal) return;
+    var card = modal.querySelector('.grec__card'),
+        pickEl = modal.querySelector('[data-grec-pick]'),
+        errEl = modal.querySelector('[data-grec-err]'),
+        cdEl = modal.querySelector('[data-grec-countdown]');
+    var didSet = false, cdTimer = null;
+    function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
+    function stage(s){ card.setAttribute('data-grec-stage', s); }
+    function esc(s){ var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+
+    function fmtLeft(ms){
+      if (ms <= 0) return 'a moment';
+      var h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
+      if (h > 0) return h + 'h ' + m + 'm';
+      var s = Math.floor((ms % 60000) / 1000);
+      return m > 0 ? (m + 'm ' + s + 's') : (s + 's');
+    }
+    function startCountdown(nextIso){
+      if (cdTimer){ clearInterval(cdTimer); cdTimer = null; }
+      var next = nextIso ? new Date(nextIso) : null;
+      if (!next || isNaN(next)) return;
+      function tick(){
+        var left = next - new Date();
+        if (cdEl) cdEl.textContent = fmtLeft(left);
+        if (left <= 0){ clearInterval(cdTimer); cdTimer = null; stage('intro'); }
+      }
+      tick(); cdTimer = setInterval(tick, 1000);
+    }
+    function open(){
+      modal.hidden = false; document.body.style.overflow = 'hidden';
+      var nextIso = modal.getAttribute('data-grec-next') || '';
+      if (nextIso && new Date(nextIso) > new Date()){ stage('limited'); startCountdown(nextIso); }
+      else stage('intro');
+    }
+    function close(){
+      modal.hidden = true; document.body.style.overflow = '';
+      if (cdTimer){ clearInterval(cdTimer); cdTimer = null; }
+      if (didSet) window.location.reload();   // show the freshly-set goal in My Goals
+    }
+    function renderPick(p){
+      if (!pickEl) return;
+      var meta = (p.films != null)
+        ? '<div class="grec__pick__meta"><b>' + esc(String(p.films)) + '</b> film' + (p.films === 1 ? '' : 's') +
+          (p.points ? ' · worth <b>+' + esc(p.points) + '</b> pts' : '') + '</div>' : '';
+      var name = (p.lens === 'Auteurs') ? 'Essential ' + p.name : p.name;
+      pickEl.innerHTML = '<div class="grec__pick__lens">' + esc(p.lens) + '</div>' +
+        '<div class="grec__pick__name">' + esc(name) + '</div>' +
+        '<div class="grec__pick__reason">' + (p.reason || '') + '</div>' + meta +
+        '<div class="coll__mosaic grec__mosaic"></div>';
+      // render the collection's films as /canon-style mosaic tiles (safe attrs via DOM)
+      var mos = pickEl.querySelector('.grec__mosaic');
+      (p.tiles || []).forEach(function(t){
+        var el = document.createElement('span');
+        el.className = 'coll__tile' + (t.seen ? ' coll__tile--seen' : '');
+        var a = { 'data-film-id': t.film_id, 'data-seen': t.seen ? '1' : '', 'data-rating': t.rating || '',
+          'data-title': t.title || '', 'data-alt': t.alt || '', 'data-dir': t.director || '',
+          'data-country': t.country || '', 'data-year': t.year || '', 'data-cent': t.centrality || '',
+          'data-desc': t.desc || '', 'data-points': t.points || '', 'data-poster': t.poster_url || '',
+          'data-tmdb': t.tmdb_url || '', 'data-reviews': t.reviews_url || '', 'data-trailer': t.trailer_url || '',
+          'data-analysis': t.analysis_url || '', 'data-watch': t.watch_url || '', 'data-collections': t.collections_json || '[]' };
+        el.setAttribute('data-film', ''); el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0');
+        Object.keys(a).forEach(function(k){ el.setAttribute(k, a[k]); });
+        el.innerHTML = '<span class="coll__tile__t">' + esc(t.title) + '</span>' +
+          (t.poster ? '<img class="coll__tile__p" src="' + esc(t.poster) + '" alt="" loading="lazy">' : '') +
+          '<span class="coll__tile__chk" aria-hidden="true">✓</span>';
+        mos.appendChild(el);
+      });
+    }
+    function run(){
+      stage('waiting');
+      fetch('{% url "recommend_goal" %}', { method: 'POST',
+        headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/json' } })
+        .then(function(r){ return r.json().then(function(j){ return { status: r.status, j: j }; }); })
+        .then(function(res){
+          var j = res.j || {};
+          if (res.status === 200 && j.ok && j.pick){ didSet = true; renderPick(j.pick); stage('result'); return; }
+          if (res.status === 429 && j.next){ modal.setAttribute('data-grec-next', j.next); stage('limited'); startCountdown(j.next); return; }
+          if (errEl && j.error === 'no_slots') errEl.textContent = 'Your goal slots are full — remove one first.';
+          else if (errEl) errEl.textContent = "We couldn't get a recommendation just now. Try again in a moment.";
+          stage('error');
+        })
+        .catch(function(){ stage('error'); });
+    }
+
+    document.addEventListener('click', function(e){
+      if (e.target.closest('[data-open-goalrec]')){ e.preventDefault(); open(); return; }
+      if (e.target.closest('[data-grec-close]')){ close(); return; }
+      if (e.target.closest('[data-grec-go]')){ run(); return; }
+    });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !modal.hidden) close(); });
+  })();
+</script>
