@@ -36,36 +36,9 @@ class TestFunnelEventsWired:
         assert 'data-signup="google"' in body and 'data-signup="apple"' in body
         assert "signup_click" in body and "pitch_opened" in body
 
-    def test_logger_reached_10_films(self, client):
-        # The logger's 10-film milestone is now the guest pairing onboarding, so
-        # the funnel event lives in the anon-only block (fired when a guest crosses
-        # 10 rated films — the moment the recommendations unlock).
-        body = client.get(reverse("logger")).content.decode()
-        assert "reached_10_films" in body
-        assert "same_session" in body  # the "before leaving the logger" flag
-
     def test_canon_reached_3_goals(self, member_client):
         body = member_client.get(reverse("canon_browse")).content.decode()
         assert "reached_3_goals" in body
-
-    def test_logger_visitor_flow_events_wired(self, client):
-        # the per-session "Visitors" checklist events, all in the anon logger JS
-        body = client.get("/logger/").content.decode()
-        for ev in (
-            "film_rated",  # (also in guest-mode script)
-            "logger_filter",
-            "pairing_answered",
-            "pairing_submit",
-            "pairing_more_films",
-            "pairing_results",
-            "signup_google",
-            "signup_apple",
-        ):
-            assert ev in body, ev
-        # per-question tracking (event names built as 'q_' + question → feeds the
-        # "Questions Answered" count); assert the wiring since names are dynamic
-        for q in ("foreign", "decade", "focus"):
-            assert f"fireQ('{q}')" in body, q
 
     def test_film_rated_in_guest_mode_script(self, client):
         # every guest rating emits film_rated (guest-mode module, on /canon too)

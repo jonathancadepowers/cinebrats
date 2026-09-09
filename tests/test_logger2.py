@@ -28,29 +28,17 @@ from tests.factories import (
 
 @pytest.mark.django_db
 class TestLoggerPage:
-    def test_renders_for_guest_with_pairing_ui(self, client):
-        body = client.get("/logger/").content.decode()
+    def test_renders_for_member(self, member_client):
+        body = member_client.get("/logger/").content.decode()
         assert body.count("</html>")  # rendered
-        assert "deep corners of essential cinema" in body  # the value prop
-        assert "data-l2-modal" in body  # the pairing modal
-        assert "data-l2-prog" in body  # the progress bar
-        assert "/logger/pair/" in body  # wired to the endpoint
+        assert "data-l2-grid" in body  # the rating grid
         # regression: no leaked Django comment (a multi-line {# #} renders as
         # literal text — must stay single-line)
         assert "{#" not in body
-        # the persistent guest toast is suppressed here (the hero does that job)
-        assert "data-guest-toast" not in body
 
-    def test_pairing_is_the_front_door(self, client):
-        # the pairing onboarding is now BOTH the homepage / and /logger/
-        for path in ("/", "/logger/"):
-            body = client.get(path).content.decode()
-            assert "data-l2-modal" in body
-            assert "deep corners of essential cinema" in body
-
-    def test_defaults_to_21st_century_with_filter_and_refresh(self, client):
+    def test_defaults_to_21st_century_with_filter_and_refresh(self, member_client):
         col = CollectionFactory(name="Greatest Films of the 21st Century")
-        body = client.get("/logger/").content.decode()
+        body = member_client.get("/logger/").content.decode()
         assert "data-lg-filter" in body  # the custom "Show films from" dropdown
         assert "data-l2-refresh" in body  # the swap-all-10 refresh button
         # the 21st-century list is the pre-selected default (always):
@@ -62,172 +50,6 @@ class TestLoggerPage:
         r = client.get("/logger2/")
         assert r.status_code == 301
         assert r["Location"] == "/logger/"
-
-
-@pytest.mark.django_db
-class TestLogger2PairEndpoint:
-    URL = "/logger/pair/"
-
-    def _post(self, client, payload):
-        import json
-
-        return client.post(
-            self.URL, data=json.dumps(payload), content_type="application/json"
-        )
-
-    def test_needs_ten_ratings(self, client):
-        r = self._post(client, {"ratings": {"1": 0.8}, "answers": {}})
-        assert r.status_code == 400
-        assert r.json()["error"] == "need_more"
-
-    def test_bad_body_400(self, client):
-        r = client.post(self.URL, data="not json", content_type="application/json")
-        assert r.status_code == 400
-
-    def test_success_returns_picks(self, client):
-        ratings = {str(i): 0.7 for i in range(1, 11)}
-        picks = [
-            {
-                "name": "French New Wave",
-                "slug": "fnw",
-                "lens": "Movements",
-                "reason": "x",
-            }
-        ]
-        rich = {"headline": "You like X films.", "summary": "S.", "picks": picks}
-        with patch("ai.pairing.pair_collections_rich", return_value=rich):
-            r = self._post(
-                client, {"ratings": ratings, "answers": {"foreign": "Love them"}}
-            )
-        assert r.status_code == 200
-        j = r.json()
-        assert j["ok"] is True
-        assert j["headline"] == "You like X films."
-        assert j["picks"][0]["name"] == "French New Wave"
-        assert (
-            j["picks"][0]["film_chips"] == []
-        )  # unknown collection → no chips, no error
-
-    def test_enriches_picks_with_film_chips(self, client):
-        # a real collection → the pick is decorated with /canon-style film chips
-        # (title · poster · seen), and "seen" reflects the films the guest rated.
-        from datetime import date
-
-        lens = LensFactory(slug="auteurs", name="Auteurs")
-        col = CollectionFactory(lens=lens, name="Malick")
-        seen_film = FilmFactory(
-            title="The Tree of Life",
-            poster_path="/tol.jpg",
-            release_date=date(2011, 5, 1),
-        )
-        other = FilmFactory(
-            title="Days of Heaven", poster_path="", release_date=date(1978, 9, 1)
-        )
-        CollectionFilmFactory(collection=col, film=seen_film)
-        CollectionFilmFactory(collection=col, film=other)
-        pick = {
-            "id": col.id,
-            "name": col.name,
-            "slug": col.slug,
-            "lens": "Auteurs",
-            "reason": "r",
-            "match": 94,
-            "films": 2,
-            "points": "5.00",
-        }
-        rich = {"headline": "H", "summary": "S", "picks": [pick]}
-        ratings = {str(seen_film.id): 0.9}
-        ratings.update({str(90000 + i): 0.5 for i in range(9)})
-        with patch("ai.pairing.pair_collections_rich", return_value=rich):
-            r = self._post(client, {"ratings": ratings, "answers": {}})
-        chips = r.json()["picks"][0]["film_chips"]
-        # chronological order (release_date, then title), like the /canon mosaic
-        assert [c["title"] for c in chips] == ["Days of Heaven", "The Tree of Life"]
-        assert chips[0]["seen"] is False and chips[1]["seen"] is True
-        assert chips[1]["poster"].endswith("/tol.jpg") and chips[0]["poster"] == ""
-        assert r.json()["picks"][0]["seen_count"] == 1
-
-    def test_mock_pairing_skips_the_llm(self, client, settings):
-        # DEV mock: canned picks from real collections, no LLM call, no throttle
-        settings.PAIRING_MOCK = True
-        lens = LensFactory(slug="movements", name="Movements")
-        for i in range(6):
-            col = CollectionFactory(lens=lens, name=f"Mock Coll {i}")
-            CollectionFilmFactory(collection=col, film=FilmFactory())
-        ratings = {str(i): 0.7 for i in range(1, 11)}
-        import json
-
-        with patch("ai.pairing.pair_collections_rich") as m:
-            r = client.post(
-                "/logger/pair/",
-                data=json.dumps({"ratings": ratings, "answers": {}}),
-                content_type="application/json",
-            )
-        assert not m.called  # the billable LLM path was skipped
-        j = r.json()
-        assert j["ok"] and j["headline"] and len(j["picks"]) == 6
-        assert "*bold, dreamlike*" in j["headline"]  # the emphasis marker for the pop
-
-    def test_collection_card_endpoint(self, client):
-        # the picker fetches any collection's card (films + worth), no LLM/match
-        from datetime import date
-
-        lens = LensFactory(slug="movements", name="Movements")
-        col = CollectionFactory(
-            lens=lens, name="Film Noir", short_description="Shadows."
-        )
-        seen = FilmFactory(title="Double Indemnity", release_date=date(1944, 4, 1))
-        unseen = FilmFactory(title="Detour", release_date=date(1945, 11, 1))
-        CollectionFilmFactory(collection=col, film=seen)
-        CollectionFilmFactory(collection=col, film=unseen)
-        import json
-
-        r = client.post(
-            "/logger/collection-card/",
-            data=json.dumps({"collection_id": col.id, "ratings": {str(seen.id): 0.9}}),
-            content_type="application/json",
-        )
-        assert r.status_code == 200
-        pick = r.json()["pick"]
-        assert pick["match"] is None  # manual pick — no taste score
-        assert pick["lens"] == "Movements"
-        assert pick["seen_count"] == 1
-        assert [c["title"] for c in pick["film_chips"]] == [
-            "Double Indemnity",
-            "Detour",
-        ]
-
-    def test_collection_card_unknown_404(self, client):
-        import json
-
-        r = client.post(
-            "/logger/collection-card/",
-            data=json.dumps({"collection_id": 999999, "ratings": {}}),
-            content_type="application/json",
-        )
-        assert r.status_code == 404
-
-    def test_pairing_failure_degrades_to_503(self, client):
-        ratings = {str(i): 0.7 for i in range(1, 11)}
-        with patch(
-            "ai.pairing.pair_collections_rich", side_effect=PairingError("no key")
-        ):
-            r = self._post(client, {"ratings": ratings, "answers": {}})
-        assert r.status_code == 503
-        assert r.json()["error"] == "pairing_failed"
-
-    def test_throttled_after_the_window_cap(self, client):
-        ratings = {str(i): 0.7 for i in range(1, 11)}
-        with patch(
-            "ai.pairing.pair_collections_rich",
-            return_value={"headline": "h", "summary": "s", "picks": []},
-        ):
-            codes = [
-                self._post(client, {"ratings": ratings, "answers": {}}).status_code
-                for _ in range(7)
-            ]
-        assert codes[:6] == [200] * 6  # first six allowed
-        assert codes[6] == 429  # seventh throttled (cap is 6/window)
 
 
 @pytest.mark.django_db

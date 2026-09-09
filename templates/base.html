@@ -205,7 +205,9 @@
         {% block topnav %}
           {% comment %}Same three items everywhere. Home is a member's own page; a signed-out visitor has none, so it points at the front door.{% endcomment %}
           <a href="{% if user.is_authenticated %}{% url 'my_profile' %}{% else %}/{% endif %}" data-umami-event="nav-home"{% if user.is_authenticated and request.path == '/'|add:user.profile_slug|add:'/' %} class="nav-active"{% endif %}>Home</a>
-          <a href="/logger/" data-umami-event="nav-logger"{% if request.path == '/logger/' or request.path == '/' %} class="nav-active"{% endif %}>Logger</a>
+          {% if user.is_authenticated %}
+          <a href="/logger/" data-umami-event="nav-logger"{% if request.path == '/logger/' %} class="nav-active"{% endif %}>Logger</a>
+          {% endif %}
           <a href="/guide/" data-umami-event="nav-guide"{% if request.path == '/guide/' %} class="nav-active"{% endif %}>Guide</a>
         {% endblock %}
       </nav>

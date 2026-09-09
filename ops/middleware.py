@@ -56,16 +56,13 @@ class LoginRequiredMiddleware:
     # and the Guide — which carries the privacy policy / terms / legal notices
     # that must be publicly reachable, e.g. for Google/Apple sign-in compliance).
     PUBLIC_URL_NAMES = {
+        # The onboarding wizard's opening letter is the public front door (also
+        # at "/"); the Canon is publicly browsable, guest-mode goal-setting on
+        # both, saved on sign-in. /logger/ itself is now a signed-in-only tool
+        # (not listed here) — the old anonymous rate-10-films/AI-pairing flow
+        # that used to live there is retired.
         "home",
-        # The Logger is the public taste-pairing front door (also at "/"); the Canon
-        # is publicly browsable. Guests rate films locally (guest mode) on both, saved
-        # on sign-in. logger_films is the pool-replenish JSON endpoint; logger_pair is
-        # the public one-shot pairing endpoint (guests use it before signing in).
-        "logger",
-        "logger2",  # legacy path → 301 redirect to /logger/ (must reach anon)
-        "logger_films",
-        "logger_pair",
-        "logger_collection_card",
+        "logger2",  # legacy /logger2 path → 301 redirect to /logger/ (must reach anon)
         "canon",
         "canon_browse",
         # Film-name half of the Search tool on /canon/ — collections are

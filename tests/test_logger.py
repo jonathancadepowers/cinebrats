@@ -1,4 +1,4 @@
-"""The /logger page — the drag-to-rate onboarding surface."""
+"""The /logger page — the signed-in-only drag-to-rate batch-logging tool."""
 
 import pytest
 
@@ -28,27 +28,21 @@ class TestLoggerPage:
         assert "Get 10 New Films" in body  # its label
         assert "data-lg-filter" in body  # filter dropdown present
 
-    def test_count_dropdown_present(self, client):
-        # the "# of films" dropdown (10/25/50/75/100) renders for everyone
-        body = client.get("/logger/").content.decode()
+    def test_count_dropdown_present(self, member_client):
+        # the "# of films" dropdown (10/25/50/75/100) renders for members
+        body = member_client.get("/logger/").content.decode()
         assert "data-lg-count" in body
         assert 'data-cnt-opt="100"' in body
         assert "# of films:" in body
 
-    def test_logger_films_honors_large_n(self, client):
+    def test_logger_films_honors_large_n(self, member_client):
         # regression: /logger/films used to cap n at 12, so the 25/50/75/100 count
         # options silently returned only 12 films. It now honors up to 100.
         for _ in range(20):
             CollectionFilmFactory(film__poster_path="/p.jpg")
-        r = client.get("/logger/films/?n=50", HTTP_X_REQUESTED_WITH="fetch")
+        r = member_client.get("/logger/films/?n=50", HTTP_X_REQUESTED_WITH="fetch")
         assert r.status_code == 200
         assert len(r.json()["films"]) == 20  # all available, not capped at 12
-
-    def test_hero_default_for_guest(self, client):
-        body = client.get("/logger/").content.decode()
-        assert "New here?" in body
-        assert "Quit watching movies. Start devouring film." in body
-        assert "More Ratings = Higher Score" not in body
 
     def test_hero_default_for_member_under_10_ratings(self, member, member_client):
         body = member_client.get("/logger/").content.decode()
@@ -77,12 +71,12 @@ class TestLoggerPage:
         assert ".modal{position:fixed" in body  # overlay styles present
         assert 'id="film-modal"' in body  # modal markup present
 
-    def test_mobile_rating_slider_has_enlarged_touch_target(self, client):
+    def test_mobile_rating_slider_has_enlarged_touch_target(self, member_client):
         # Regression: the native range input was only 6px tall, so its draggable
         # hit area was near-impossible on touch. The mobile block grows the input
         # box to 40px (collapsed by negative margins so the visible track stays 6px)
         # and sets touch-action:none so a drag rates instead of scrolling.
-        body = client.get("/logger/").content.decode()
+        body = member_client.get("/logger/").content.decode()
         assert ".l2-slider{display:block;height:40px" in body  # enlarged hit box
         assert "touch-action:none" in body  # drag sets rating, doesn't scroll
 

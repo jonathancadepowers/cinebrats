@@ -6,8 +6,8 @@ from django.urls import reverse
 
 
 @pytest.mark.django_db
-def test_logger_has_back_to_top(client):
-    body = client.get("/logger/").content.decode()  # public
+def test_logger_has_back_to_top(member_client):
+    body = member_client.get("/logger/").content.decode()  # signed-in-only
     assert "data-back-to-top" in body
 
 

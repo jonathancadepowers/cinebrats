@@ -245,7 +245,7 @@ class TestVerifyView:
 # UI surfaces                                                                  #
 # --------------------------------------------------------------------------- #
 @pytest.mark.django_db
-@pytest.mark.parametrize("path", ["/welcome/", "/logger/", "/canon/"])
+@pytest.mark.parametrize("path", ["/welcome/", "/canon/"])
 def test_email_button_renders_on_all_signin_surfaces(anon_client, path):
     html = anon_client.get(path).content.decode()
     assert "Continue with email" in html

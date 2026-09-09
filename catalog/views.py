@@ -1976,10 +1976,8 @@ def _pick_unseen(user, n, collection_id=None, exclude_ids=()):
         Film.objects.filter(id__in=member_ids)
         .exclude(poster_path__isnull=True)
         .exclude(poster_path="")
+        .exclude(seen_by__user=user)
     )
-    # A guest (AnonymousUser) has no seen records — everything is "unseen".
-    if user.is_authenticated:
-        qs = qs.exclude(seen_by__user=user)
     # "Haven't seen" skips are client-side only (in-memory, reset on refresh); the
     # Logger passes them here as exclude_ids. Nothing is persisted per-user.
     if exclude_ids:
@@ -1989,24 +1987,15 @@ def _pick_unseen(user, n, collection_id=None, exclude_ids=()):
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 class LoggerView(TemplateView):
-    """The PUBLIC front door (also at ``/``): a taste-pairing onboarding. A guest
-    rates a 10-film grid (kept in the browser via guest mode), answers three quick
-    questions, and an LLM pairs them with the canon Collections that fit — saved to
-    their account on sign-in. Uses the same rating machinery as before."""
+    """The signed-in batch-logging tool (``/logger/``): a grid of unseen films to
+    rate quickly, filterable to any Collection. Login is enforced by
+    ops.middleware.LoginRequiredMiddleware, same as every other member-only page."""
 
     template_name = "logger.html"
-    POOL = 10  # a 10-film grid drives the "rate 10 → get paired" onboarding
+    POOL = 10
     # The dropdown always pre-selects a focused, recognizable list (the 21st-century
-    # greats); the visitor can switch to any Collection or "All films".
+    # greats); the member can switch to any Collection or "All films".
     FIRST_DEFAULT_COLLECTION = "Greatest Films of the 21st Century"
-
-    def get(self, request, *args, **kwargs):
-        # The homepage ("/") is the guest front door. A signed-in member hitting
-        # the root lands on their own page — only anonymous visitors get the
-        # Logger there. (Explicit /logger/ still serves the Logger to everyone.)
-        if request.user.is_authenticated and request.path == "/":
-            return redirect("my_profile")
-        return super().get(request, *args, **kwargs)
 
     def _first_default_collection(self):
         """Always pre-select the 21st-century list (the dropdown lets you change it)."""
@@ -2050,15 +2039,11 @@ class LoggerView(TemplateView):
         ctx["default_filter_id"] = default_filter_id or ""
         ctx["default_filter_name"] = default_coll.name if default_coll else "All films"
         # every film the user has logged, most-recently-logged first (full modal
-        # payload). A guest has none server-side (their ratings live in the browser).
-        logged = (
-            list(
-                UserFilm.objects.filter(user=user)
-                .select_related("film")
-                .order_by("-created_at")
-            )
-            if user.is_authenticated
-            else []
+        # payload).
+        logged = list(
+            UserFilm.objects.filter(user=user)
+            .select_related("film")
+            .order_by("-created_at")
         )
         seen_ids = {uf.film_id for uf in logged}
         lcoll, lcoll_ids = _logger_collections([uf.film_id for uf in logged])
@@ -2079,35 +2064,18 @@ class LoggerView(TemplateView):
         # every collection in the dropdown gets an entry (0 if fully seen)
         ctx["collection_remaining"] = {c.id: remaining.get(c.id, 0) for c in colls}
         # the film modal's rating slider needs the user's overall average
-        agg = (
-            UserFilm.objects.filter(user=user).aggregate(n=Count("id"), a=Avg("rating"))
-            if user.is_authenticated
-            else {"n": 0, "a": None}
+        agg = UserFilm.objects.filter(user=user).aggregate(
+            n=Count("id"), a=Avg("rating")
         )
         ctx["rating_count"] = agg["n"]
         ctx["rating_avg"] = round(float(agg["a"]), 2) if agg["a"] is not None else None
-        # Guest mode: the scoring payload so a logged-out visitor's browser can
-        # compute a live Cinephilia Score as they rate the pooled films.
-        if not user.is_authenticated:
-            from scoring.scoring import guest_scoring_payload
-
-            ctx["guest_canon"] = guest_scoring_payload()
-        # "Oldest decade you're up for" slider (see catalog.taste.decade_labels).
-        from catalog.taste import decade_labels
-
-        labels, default_idx = decade_labels()
-        ctx["decade_labels"] = labels
-        ctx["decade_default_idx"] = default_idx
-        ctx["decade_default_label"] = labels[default_idx] if labels else "1930s"
-        ctx["decade_max_idx"] = max(len(labels) - 1, 0)
         return ctx
 
 
 def logger_films(request):
     """JSON: a fresh batch of random unseen films (poster + info). Used to refill
-    the pool after a rating and to repopulate it when the filter changes. Public
-    so guests can replenish the Logger pool as they rate (auth-safe via
-    ``_pick_unseen``)."""
+    the pool after a rating and to repopulate it when the filter changes.
+    Signed-in only, same as /logger/ itself."""
     try:
         # Cap matches the largest "# of films" option on the Logger (100).
         n = max(1, min(int(request.GET.get("n", 1)), 100))
@@ -2122,201 +2090,16 @@ def logger_films(request):
     return JsonResponse({"films": _logger_payload(films, idx, coll_map, coll_ids)})
 
 
-# --- Taste → Collection pairing endpoint (the /logger front door) ---------------
-# Server-side backstop against LLM-cost abuse (the client also gates re-runs to
-# +5 new ratings). Max pairing calls per session per rolling window.
-_PAIR_MAX_PER_WINDOW = 6
-_PAIR_WINDOW_SECS = 3600
-
-
-@require_POST
-def logger_pair(request):
-    """Public endpoint: given a guest's ``{ratings, answers}``, run the one-shot
-    LLM pairing and return the picked Collections + reasons. Never 500s — a
-    misconfig / provider error degrades to a JSON error the client can show."""
-    import time
-
-    from django.conf import settings
-
-    from ai.pairing import PairingError, pair_collections_rich
-
-    try:
-        data = json.loads(request.body.decode() or "{}")
-    except (ValueError, UnicodeDecodeError):
-        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
-    ratings = data.get("ratings") if isinstance(data.get("ratings"), dict) else {}
-    answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
-    if len(ratings) < 10:
-        return JsonResponse({"ok": False, "error": "need_more", "min": 10}, status=400)
-    # bound the prompt size regardless of how many they've rated
-    if len(ratings) > 60:
-        ratings = dict(list(ratings.items())[:60])
-
-    # DEV MOCK: skip the (billable) LLM call entirely and return canned picks built
-    # from real collections — lets the modal UI be tuned for free. Gated on DEBUG so
-    # it can never fire in production (see settings.PAIRING_MOCK / CB_PAIR_MOCK).
-    if getattr(settings, "PAIRING_MOCK", False):
-        result = _mock_pairing_result(ratings)
-    else:
-        now = time.time()
-        hist = [
-            t
-            for t in request.session.get("pair_calls", [])
-            if now - t < _PAIR_WINDOW_SECS
-        ]
-        if len(hist) >= _PAIR_MAX_PER_WINDOW:
-            return JsonResponse({"ok": False, "error": "throttled"}, status=429)
-        hist.append(now)
-        request.session["pair_calls"] = hist  # count the attempt (bounds LLM spend)
-        try:
-            # Six picks: the modal shows three and keeps the rest as swap candidates
-            # so "not for me" needs no extra LLM call. Also carries the taste read.
-            result = pair_collections_rich(ratings, answers, limit=6)
-        except PairingError:
-            return JsonResponse({"ok": False, "error": "pairing_failed"}, status=503)
-    picks = result.get("picks") or []
-    # a guest's "seen" set = the films they rated (localStorage, not the DB); attach
-    # each pick's films as full /canon mosaic tiles so the chips open the film modal.
-    rated = {int(k): v for k, v in ratings.items() if str(k).isdigit()}
-    _attach_pairing_film_chips(picks, rated)
-    # ship the whole canon (id · name · lens) so the picker can swap in ANY
-    # collection, not just the AI's reserves (the broad best-of Lists stay out).
-    from ai.pairing import _EXCLUDED_REC_SLUGS
-
-    catalog = [
-        {"id": c.id, "name": c.name, "lens": c.lens.name, "slug": c.slug}
-        for c in Collection.objects.select_related("lens").order_by(
-            "lens__name", "name"
-        )
-        if c.slug not in _EXCLUDED_REC_SLUGS
-    ]
-    from scoring.scoring import catalog_index
-
-    canon_count = len(catalog_index()["film_ids"])
-    return JsonResponse(
-        {
-            "ok": True,
-            "headline": result.get("headline"),
-            "summary": result.get("summary"),
-            "picks": picks,
-            "catalog": catalog,
-            "canon_count": canon_count,
-        }
-    )
-
-
-@require_POST
-def logger_collection_card(request):
-    """One collection as a pairing-card payload (films + worth) so the /logger
-    picker can swap in ANY collection the user chooses. No LLM — a manual pick,
-    so there's no taste-match/reason; the client renders it as 'your pick' and
-    uses the collection's own blurb. Public, cheap (a DB read), never 500s."""
-    import json
-
-    from django.utils.html import escape
-
-    from scoring.scoring import catalog_index, fmt_points, points_to_finish
-
-    try:
-        data = json.loads(request.body.decode() or "{}")
-        cid = int(data.get("collection_id"))
-    except (ValueError, TypeError, UnicodeDecodeError):
-        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
-    col = Collection.objects.filter(id=cid).select_related("lens").first()
-    if not col:
-        return JsonResponse({"ok": False, "error": "not_found"}, status=404)
-    ratings = data.get("ratings") if isinstance(data.get("ratings"), dict) else {}
-    rated = {int(k): v for k, v in ratings.items() if str(k).isdigit()}
-    tiles = _collection_tiles(col, None, ratings_override=rated)
-    blurb = (col.short_description or (col.description or "").strip().split("\n")[0])[
-        :200
-    ]
-    idx = catalog_index()
-    return JsonResponse(
-        {
-            "ok": True,
-            "pick": {
-                "id": col.id,
-                "name": col.name,
-                "slug": col.slug,
-                "lens": col.lens.name,
-                "reason": escape(blurb),  # plain blurb → safe as innerHTML client-side
-                "match": None,  # manual pick, no taste score
-                "films": len(tiles),
-                "points": fmt_points(points_to_finish(idx, cid, set(rated))),
-                "film_chips": tiles,
-                "seen_count": sum(1 for t in tiles if t.get("seen")),
-            },
-        }
-    )
-
-
-def _mock_pairing_result(ratings):
-    """DEV-only canned pairing (NO LLM call). Builds six picks from real collections
-    with fabricated match %/reasons + a taste read, so the /logger modal can be
-    styled/tested for free. Only reached when settings.PAIRING_MOCK is on (DEBUG)."""
-    from django.utils.html import escape
-
-    from ai.pairing import _EXCLUDED_REC_SLUGS
-    from scoring.scoring import catalog_index, fmt_points, points_to_finish
-
-    idx = catalog_index()
-    seen = {int(k) for k in ratings if str(k).isdigit()}
-    cols = [
-        c
-        for c in Collection.objects.select_related("lens").order_by("id")
-        if c.slug not in _EXCLUDED_REC_SLUGS
-    ][:6]
-    picks = [
-        {
-            "id": c.id,
-            "name": c.name,
-            "slug": c.slug,
-            "lens": c.lens.name,
-            "reason": f"Your ratings point straight here — you'll love <b>{escape(c.name)}</b>.",
-            "match": max(70, 96 - i * 4),
-            "points": fmt_points(points_to_finish(idx, c.id, seen)),
-        }
-        for i, c in enumerate(cols)
-    ]
-    return {
-        "headline": "You like *bold, dreamlike* films.",
-        "summary": "Mock analysis — visually daring, emotionally charged cinema like "
-        "**Persona** that trusts mood over plot; tidy resolution leaves you cold.",
-        "picks": picks,
-    }
-
-
-def _attach_pairing_film_chips(picks, rated):
-    """Decorate each pick with ``film_chips`` — the full /canon mosaic tile payload
-    (so a chip opens the shared film modal and can be logged) — plus ``seen_count``.
-    ``rated`` is the guest's ``{film_id: rating}`` (localStorage, not the DB); it marks
-    which films read as 'seen'."""
-    ids = [p.get("id") for p in picks if p.get("id")]
-    cols = {
-        c.id: c for c in Collection.objects.filter(id__in=ids).select_related("lens")
-    }
-    for p in picks:
-        col = cols.get(p.get("id"))
-        tiles = _collection_tiles(col, None, ratings_override=rated) if col else []
-        p["film_chips"] = tiles
-        p["seen_count"] = sum(1 for t in tiles if t.get("seen"))
-
-
-def _collection_tiles(collection, user, ratings_override=None):
+def _collection_tiles(collection, user):
     """The /canon mosaic tile dicts for one collection's films (tiny poster + full
     film-modal payload), chronological — same shape DiscoverView builds for c.tiles.
-    ``ratings_override`` ({film_id: rating}) supplies the seen set directly (used by
-    the /logger pairing flow, where 'seen' = the guest's localStorage ratings, not
-    the DB); otherwise seen comes from the signed-in user's UserFilm rows."""
+    Seen state comes from the signed-in user's UserFilm rows."""
     from scoring.scoring import catalog_index
 
     idx = catalog_index()
     cent_map = idx["centrality"]
     value = idx["value"]
-    if ratings_override is not None:
-        seen_ratings = ratings_override
-    elif getattr(user, "is_authenticated", False):
+    if getattr(user, "is_authenticated", False):
         seen_ratings = dict(
             UserFilm.objects.filter(user=user).values_list("film_id", "rating")
         )

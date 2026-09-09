@@ -29,7 +29,7 @@ import time
 
 from django.core.cache import cache
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_GET, require_POST
@@ -51,9 +51,8 @@ from catalog.tmdb import movie_basics, search_movie, search_person
 # equivalent authenticated endpoints (accounts.views.favorites_search/person_search).
 _SEARCH_MIN_QUERY = 2
 
-# Step 5's pairing call, keyed to the session (same shape as
-# catalog.views.logger_pair's throttle) — the LLM-cost backstop for a public
-# endpoint that also does up to 10 TMDB resolutions per call.
+# Step 5's pairing call, keyed to the session — the LLM-cost backstop for a
+# public endpoint that also does up to 10 TMDB resolutions per call.
 _PAIR_WINDOW_SECS = 3600
 _PAIR_MAX_PER_WINDOW = 6
 
@@ -141,8 +140,15 @@ def _annotate_taste_groups(rows):
 
 
 def onboarding(request):
-    """The wizard shell. One template, five steps, entirely JS-driven."""
+    """The wizard shell. One template, five steps, entirely JS-driven.
+
+    Also the PUBLIC front door at ``/`` — a signed-in member hitting the root
+    lands on their own page instead (mirroring the old Logger-as-homepage
+    behavior); explicit ``/onboarding/`` still serves everyone, since a member
+    who never finished the wizard should be able to resume it."""
     user = request.user
+    if user.is_authenticated and request.path == "/":
+        return redirect("my_profile")
     if user.is_authenticated:
         taste_rows = _annotate_taste_groups(_taste_rows(user))
         top_ten_slots = []
@@ -403,10 +409,9 @@ def onboarding_pair(request):
     """Public: given the wizard's Top Ten (TMDB ids) + the 3-question survey,
     resolve each film to a local ``Film`` row (creating it via TMDB sync if it's
     new — the same path Tracks/campaigns use, ``tracks.services.resolve_film``)
-    and run the exact one-shot AI pairing ``/logger`` uses, returning up to 3
-    recommended Collections. A trimmed sibling of ``catalog.views.logger_pair``:
-    same guardrails (minimum films, session-scoped throttle), minus the modal-
-    specific extras (swap reserves, film-chip mosaics) this simpler step skips.
+    and run the one-shot AI pairing (``ai.pairing.pair_collections_rich``),
+    returning up to 3 recommended Collections. Guardrails: a minimum film count
+    and a session-scoped throttle (below).
 
     If the visitor is already signed in and reached this step after importing
     their Letterboxd data (step 4), that full watch history is folded in as

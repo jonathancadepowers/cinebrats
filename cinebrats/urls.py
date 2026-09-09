@@ -72,9 +72,7 @@ from catalog.views import (
     collection_poster_sample,
     guest_import,
     log_film,
-    logger_collection_card,
     logger_films,
-    logger_pair,
     recommend_goal,
     toggle_goal,
     unlog_film,
@@ -94,11 +92,14 @@ from webhooks.views import (
 _border_demo = "border_demo/page.html"
 
 urlpatterns = [
-    # The Logger IS the front door: root renders the (public) drag-to-rate Logger
-    # so a logged-out visitor can start rating films (guest mode, saved on sign-in)
-    # immediately. The Canon stays publicly browsable at /canon/. The old marketing
-    # landing is preserved (not deleted) at /welcome/, used for "learn more".
-    path("", LoggerView.as_view(), name="home"),
+    # The onboarding wizard's opening letter IS the front door: root renders it
+    # for a logged-out visitor (see accounts.onboarding.onboarding, which
+    # redirects a signed-in visitor straight to their own page). The old guest
+    # rate-10-films/AI-pairing Logger homepage is retired — /logger/ is now a
+    # signed-in-only tool (below). The Canon stays publicly browsable at
+    # /canon/. The old marketing landing is preserved (not deleted) at
+    # /welcome/, used for a returning-but-signed-out visitor.
+    path("", onboarding, name="home"),
     path("welcome/", HomeView.as_view(), name="welcome"),
     # The five-step sign-up wizard (Taste, Top Ten, Profile, Letterboxd, Canon
     # goals) — public, entirely guest-mode until the account-creation moment.
@@ -149,12 +150,13 @@ urlpatterns = [
         collection_poster_sample,
         name="collection_poster_sample",
     ),
+    # /logger/ is now a signed-in-only batch-logging tool — the old anonymous
+    # rate-10-films/AI-pairing homepage flow lived here and is retired (see the
+    # "" route above). Login is enforced by ops.middleware.LoginRequiredMiddleware
+    # (these names were dropped from its PUBLIC_URL_NAMES), same as every other
+    # member-only page — not a per-view decorator here.
     path("logger/", LoggerView.as_view(), name="logger"),
     path("logger/films/", logger_films, name="logger_films"),
-    path("logger/pair/", logger_pair, name="logger_pair"),
-    path(
-        "logger/collection-card/", logger_collection_card, name="logger_collection_card"
-    ),
     # /logger2 moved to /logger — redirect any lingering links (public so a
     # logged-out visitor's bookmark still lands on the new page)
     path(
