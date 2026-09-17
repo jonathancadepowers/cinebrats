@@ -1,7 +1,7 @@
 """/onboarding — the five-step sign-up wizard.
 
-A brand-new visitor lands here logged out and works through five steps (Taste,
-Top Ten, Profile, Letterboxd import, Canon goals) entirely in the browser —
+A brand-new visitor lands here logged out and works through four steps (Taste,
+Top Ten, Letterboxd import, Sign up) entirely in the browser —
 each step's picks are held in ``localStorage`` (mirroring the guest-mode
 Logger's ``CBGuest`` pattern, but under its own key so the two never collide),
 and nothing touches the database until the account-creation moment at the very
@@ -15,15 +15,17 @@ starting blank, and each step's "Continue" writes straight to the account via
 the same ``guest_import`` endpoint rather than queuing in ``localStorage``,
 since ``apply_guest_import`` is safe/additive either way.
 
-The Letterboxd-import step is the one exception: it writes to the database via
-a background job keyed to a real user id, and both OAuth and the magic-link
-email flow leave the page, so a picked ``.zip`` can't ride along in memory or
-``localStorage``. For a logged-out visitor it's presented as an explainer +
-skip (pointing at the Logger as the fast way to log films already seen); the
-real upload UI only appears once the account exists — reusing the exact same
-endpoints ``/settings`` uses (``accounts.views.letterboxd_import_*``).
+The Letterboxd-import step works before the account exists: the export is
+parsed and parked server-side (``onboarding_letterboxd_stash`` →
+``accounts.PendingLetterboxdImport``), scored against the canon on the spot,
+and claimed at sign-up by ``apply_guest_import`` — the same import path
+``/settings`` uses (``accounts.views.letterboxd_import_*``). The final step
+is the account itself (Google / Apple / magic-link email); every route returns
+to ``/onboarding/`` so the flush can hand the wizard's state to the new
+account, after which the member is sent to their homepage.
 """
 
+import contextlib
 import json
 import time
 
@@ -44,12 +46,19 @@ from accounts.views import (
     _fav_slots,
     _taste_rows,
 )
+from catalog.models import Collection, Film
 from catalog.taste import COLLECTION_TYPES, FOREIGN_CHOICES, decade_labels
 from catalog.tmdb import movie_basics, search_movie, search_person
+from scoring.scoring import fmt_points, get_canon_index
 
 # Minimum query length before either search endpoint hits TMDB — matches the
 # equivalent authenticated endpoints (accounts.views.favorites_search/person_search).
 _SEARCH_MIN_QUERY = 2
+
+# The badge band on the landing page is a showcase, not a record: the plates are
+# struck with an invented member so no real profile is ever on display there.
+DEMO_BADGE_MEMBER = "Sam Okonkwo"
+DEMO_BADGE_PROFILE = "cinebrats.com/samo"
 
 # Step 5's pairing call, keyed to the session — the LLM-cost backstop for a
 # public endpoint that also does up to 10 TMDB resolutions per call.
@@ -137,6 +146,111 @@ def _annotate_taste_groups(rows):
             _TASTE_ICONS.get(row["question"], _DEFAULT_TASTE_ICON)
         )
     return rows
+
+
+def _score_faq_url():
+    """The /guide anchor for the Cinephilia Score entry, looked up rather than
+    hardcoded — the slug is minted from the question text. Falls back to the
+    guide itself if that entry is missing or hidden."""
+    from django.urls import reverse
+
+    from ops.models import Faq
+
+    guide = reverse("guide")
+    try:
+        faq = (
+            Faq.objects.filter(hidden=False, question__icontains="Cinephilia Score")
+            .exclude(slug="")
+            .first()
+        )
+    except Exception:  # pragma: no cover - a link must never 500 the page
+        faq = None
+    return f"{guide}#{faq.slug}" if faq and faq.slug else guide
+
+
+def _demo_badges(limit=14):
+    """Collection badges for the homepage's scrolling band, struck with an
+    invented member so the plates read as a real member's — nobody's actual
+    record is shown here. The art is the stored plate (``Collection.badge_svg``),
+    the same one a member earns."""
+    from catalog.badge import render as render_badge
+
+    rows = (
+        Collection.objects.select_related("lens")
+        .exclude(badge_svg="")
+        .order_by("?")[:limit]
+    )
+    return [
+        {
+            "name": c.name,
+            "lens": c.lens.singular,
+            # fixed, generated badge markup (no user input reaches it)
+            "svg": mark_safe(  # noqa: S308
+                render_badge(c, DEMO_BADGE_MEMBER, DEMO_BADGE_PROFILE)
+            ),
+        }
+        for c in rows
+    ]
+
+
+def _canon_cards(limit=24):
+    """The /canon cards, ready for the homepage's scrolling shelf: lens, name,
+    film count, year span, a few poster thumbnails and the card's own colour.
+    Shuffled per request and capped, since this is a decorative band."""
+    from collections import defaultdict
+
+    from catalog.models import CollectionFilm
+    from catalog.views import CANON_CARD_COLORS, _readable_text
+
+    years, posters = defaultdict(list), defaultdict(list)
+    rows = CollectionFilm.objects.filter(film__orphaned_via_campaign=False).values_list(
+        "collection_id", "film__release_date__year", "film__poster_path"
+    )
+    for cid, year, poster in rows:
+        if year:
+            years[cid].append(year)
+        if poster and len(posters[cid]) < 3:
+            posters[cid].append(f"https://image.tmdb.org/t/p/w92{poster}")
+    sizes = get_canon_index()["coll_size"]
+
+    cards = []
+    for c in Collection.objects.select_related("lens").order_by("?")[:limit]:
+        yrs = years.get(c.id, [])
+        lo, hi = (min(yrs), max(yrs)) if yrs else (None, None)
+        first, _, rest = c.name.partition(" ")
+        bg = CANON_CARD_COLORS.get(c.lens.slug, "#736e64")
+        cards.append(
+            {
+                "name_first": first,
+                "name_rest": rest,
+                "slug": c.slug,
+                "lens_name": c.lens.singular,
+                "films": sizes.get(c.id, 0),
+                "span": ""
+                if lo is None
+                else str(lo)
+                if lo == hi
+                else f"{lo}\u2013{hi}",
+                "posters": posters.get(c.id, []),
+                "bg": bg,
+                "ink": _readable_text(bg),
+            }
+        )
+    return cards
+
+
+def _canon_span():
+    """The canon's reach, earliest release year to latest, as one label."""
+    from catalog.models import CollectionFilm
+
+    rows = CollectionFilm.objects.filter(
+        film__orphaned_via_campaign=False, film__release_date__isnull=False
+    ).values_list("film__release_date__year", flat=True)
+    years = [y for y in rows if y]
+    if not years:
+        return ""
+    lo, hi = min(years), max(years)
+    return str(lo) if lo == hi else f"{lo}\u2013{hi}"
 
 
 def onboarding(request):
@@ -244,6 +358,33 @@ def onboarding(request):
             # "Welcome! Things to do" toast (partials/_onboarding.html) would
             # otherwise pop up over it the moment a fresh signup lands here.
             "hide_welcome_toast": True,
+            # The homepage's hero mosaic + canon "shelf" (see templates/onboarding.html)
+            # — only ever shown when this view is serving "/", but harmless to always
+            # compute (cheap, cached). Fresh random samples each load, so both look
+            # a little different every visit. The mosaic shows film TITLES ONLY, no
+            # poster art — TMDB imagery is barred on marketing surfaces by its
+            # license (see catalog.views.pitch_modal_context for the same rule).
+            # thousands separator, like every other figure on the site
+            "canon_film_count": f"{len(get_canon_index()['film_ids']):,}",
+            "canon_collection_count": f"{Collection.objects.count():,}",
+            "canon_cards": _canon_cards(),
+            "canon_span": _canon_span(),
+            "demo_badges": _demo_badges(),
+            "canon_max_points": fmt_points(get_canon_index()["max_score"]),
+            # the ceiling the Letterboxd step teases before any upload happens
+            "canon_max_score": fmt_points(get_canon_index()["max_score"]),
+            "score_faq_url": _score_faq_url(),
+            "shelf_collections": list(
+                Collection.objects.order_by("?").values_list("name", flat=True)[:18]
+            ),
+            "mosaic_titles": list(
+                Film.objects.filter(
+                    orphaned_via_campaign=False, memberships__isnull=False
+                )
+                .distinct()
+                .order_by("?")
+                .values_list("title", flat=True)[:30]
+            ),
         },
     )
 
@@ -347,7 +488,88 @@ def onboarding_pick_meta(request):
     )
 
 
-def _director_film_titles(person_id, limit=5):
+_STASH_PER_IP_PER_HOUR = 10
+
+
+@require_POST
+def onboarding_letterboxd_discard(request):
+    """Public: drop a parked export (the guest hit Reset on the Letterboxd step).
+    Deletes the stashed payload so it can never be claimed at sign-up. Takes the
+    opaque token the browser holds; unknown or already-claimed tokens are a
+    no-op, and the response is always OK so a stale token can't wedge the UI."""
+    from accounts.letterboxd import discard_pending
+
+    try:
+        data = json.loads(request.body.decode() or "{}")
+    except (ValueError, UnicodeDecodeError):
+        data = {}
+    discarded = discard_pending(str(data.get("token", "")))
+    return JsonResponse({"ok": True, "discarded": discarded})
+
+
+@require_POST
+def onboarding_letterboxd_stash(request):
+    """Public: a guest's Letterboxd export, parsed and parked as a
+    ``PendingLetterboxdImport`` until they have an account (see that model).
+    Same size cap as the ``/settings`` upload, plus a per-IP hourly cap as the
+    abuse backstop — this is an unauthenticated upload endpoint. Returns the
+    row's opaque ``token`` (the browser keeps it in the wizard's state) and the
+    counts, so the wizard can say what's waiting. Never 500s on a bad zip."""
+    from accounts.letterboxd import (
+        LetterboxdImportError,
+        normalize_rating_map,
+        projected_score,
+        stash_pending,
+    )
+    from accounts.magiclink import _client_ip
+    from accounts.views import MAX_LETTERBOXD_UPLOAD_BYTES
+
+    ip_key = f"lb_stash_ip_{_client_ip(request)}"
+    if (cache.get(ip_key) or 0) >= _STASH_PER_IP_PER_HOUR:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "Too many uploads from this connection — try again later.",
+            },
+            status=429,
+        )
+
+    upload = request.FILES.get("file")
+    if not upload:
+        return JsonResponse({"ok": False, "error": "No file was uploaded."}, status=400)
+    if upload.size > MAX_LETTERBOXD_UPLOAD_BYTES:
+        return JsonResponse(
+            {"ok": False, "error": "That file is too large."}, status=400
+        )
+
+    try:
+        row = stash_pending(
+            upload.read(), normalize_rating_map(request.POST.get("rating_map"))
+        )
+    except LetterboxdImportError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+
+    # a cache hiccup must not fail a good upload
+    with contextlib.suppress(Exception):
+        cache.set(ip_key, (cache.get(ip_key) or 0) + 1, 60 * 60)
+    # Where this history stands against the canon, computed from the stashed
+    # JSON right now — the payoff of importing, shown before the account exists.
+    standing = projected_score(row.payload)
+    return JsonResponse(
+        {
+            "ok": True,
+            "token": row.token,
+            "films": row.film_count,
+            "lists": row.list_count,
+            "canon_films": standing["matched"],
+            "score": standing["score"],
+            "pct": f"{standing['pct']}%",
+            "standing": standing,
+        }
+    )
+
+
+def _director_film_titles(person_id, limit=3):
     """Comma-joined titles of a TMDB person's directed films, by popularity —
     mirrors accounts.views._director_collage (same TMDB call), cached a day."""
     key = f"onboard_dir_films_{person_id}_{limit}"

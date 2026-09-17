@@ -113,3 +113,14 @@ def top_bar(request):
         }
     )
     return ctx
+
+
+def feature_flags(request):
+    """Front-end feature switches. ``show_community_features`` gates every visible
+    surface of campaigns + the monthly editorial poll; the backend (models, views,
+    jobs, /admin) is untouched, so this is a display switch, not a teardown."""
+    from django.conf import settings as dj_settings
+
+    return {
+        "show_community_features": dj_settings.SHOW_COMMUNITY_FEATURES,
+    }

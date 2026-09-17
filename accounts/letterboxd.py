@@ -37,13 +37,13 @@ import zipfile
 from datetime import datetime
 from datetime import timezone as dt_timezone
 
-from django.db import close_old_connections
+from django.db import close_old_connections, transaction
 from django.utils import timezone
 
 from catalog.models import Film
 from catalog.tmdb import TMDBError, search_movie, sync_film
 
-from .models import LetterboxdImport, UserFilm
+from .models import LetterboxdImport, PendingLetterboxdImport, UserFilm
 
 # The three export CSVs that carry what we need. ``diary.csv`` is the richest
 # (rating + an actual watched date, and can hold rewatches); ``ratings.csv``
@@ -242,6 +242,55 @@ def parse_lists(zip_bytes):
         return []
 
 
+def serialize_parsed(films, lists):
+    """The output of ``parse_export`` + ``parse_lists`` as one JSON-safe dict —
+    what a ``PendingLetterboxdImport`` stores. Only ``watched_date`` needs
+    converting (a ``date`` → ISO string); everything else is already plain."""
+    return {
+        "films": [
+            {
+                "title": f["title"],
+                "year": f["year"],
+                "rating": f["rating"],
+                "watched_date": f["watched_date"].isoformat()
+                if f["watched_date"]
+                else None,
+            }
+            for f in films
+        ],
+        "lists": lists,
+    }
+
+
+def deserialize_parsed(payload):
+    """Inverse of ``serialize_parsed``: ``(films, lists)`` in the exact shape
+    ``run_import`` consumes. Tolerant of a malformed row (skipped) so a stored
+    payload can never crash the import that claims it."""
+    films = []
+    for f in (payload or {}).get("films") or []:
+        if not isinstance(f, dict) or not f.get("title"):
+            continue
+        wd = f.get("watched_date")
+        try:
+            wd = datetime.fromisoformat(wd).date() if wd else None
+        except (TypeError, ValueError):
+            wd = None
+        films.append(
+            {
+                "title": str(f["title"]),
+                "year": f.get("year"),
+                "rating": f.get("rating"),
+                "watched_date": wd,
+            }
+        )
+    lists = [
+        lst
+        for lst in ((payload or {}).get("lists") or [])
+        if isinstance(lst, dict) and lst.get("title")
+    ]
+    return films, lists
+
+
 def _norm_title(s):
     """Casefolded, accent- and punctuation-free title, for comparing candidates."""
     s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode()
@@ -365,11 +414,15 @@ def _import_lists(import_id, user, lists):
     return lists_imported
 
 
-def run_import(import_id, zip_bytes, rating_map=None):
+def run_import(import_id, zip_bytes=None, rating_map=None, parsed=None):
     """Do the import. Callable directly (tests do this) or via ``_run_import``,
     its daemon-thread wrapper, which manages the connection lifecycle.
     ``rating_map`` should already be normalized (``normalize_rating_map``);
-    the built-in default is used if omitted."""
+    the built-in default is used if omitted.
+
+    Fed either by ``zip_bytes`` (the ``/settings`` upload) or by ``parsed`` —
+    a ``serialize_parsed`` payload from a ``PendingLetterboxdImport`` a guest
+    stashed before they had an account. Everything after parsing is identical."""
     from scoring.mutations import log_film as _log_film
 
     rating_map = rating_map or DEFAULT_RATING_MAP
@@ -381,8 +434,11 @@ def run_import(import_id, zip_bytes, rating_map=None):
             started_at=timezone.now(),
             step="Reading your export…",
         )
-        films = parse_export(zip_bytes)
-        lists = parse_lists(zip_bytes)
+        if parsed is not None:
+            films, lists = deserialize_parsed(parsed)
+        else:
+            films = parse_export(zip_bytes)
+            lists = parse_lists(zip_bytes)
         _set_progress(
             import_id, total=len(films), lists_total=len(lists), step="Matching films…"
         )
@@ -459,26 +515,122 @@ def run_import(import_id, zip_bytes, rating_map=None):
         )
 
 
-def _run_import(import_id, zip_bytes, rating_map):
+def _run_import(import_id, zip_bytes, rating_map, parsed=None):
     """Thread body: manage the connection lifecycle around ``run_import``."""
     close_old_connections()
     try:
-        run_import(import_id, zip_bytes, rating_map)
+        run_import(import_id, zip_bytes, rating_map, parsed=parsed)
     finally:
         close_old_connections()
 
 
-def start_import(user, zip_bytes, rating_map=None):
+def start_import(user, zip_bytes=None, rating_map=None, parsed=None):
     """Create the progress row and kick off the worker thread. Returns the
     ``LetterboxdImport`` row (caller reports its pk for polling). ``rating_map``
-    should already be normalized (``normalize_rating_map``)."""
+    should already be normalized (``normalize_rating_map``). Takes either the
+    raw ``zip_bytes`` or a stashed ``parsed`` payload — see ``run_import``."""
     row = LetterboxdImport.objects.create(user=user)
     threading.Thread(
         target=_run_import,
-        args=(row.pk, zip_bytes, rating_map or DEFAULT_RATING_MAP),
+        args=(row.pk, zip_bytes, rating_map or DEFAULT_RATING_MAP, parsed),
         daemon=True,
     ).start()
     return row
+
+
+# --- Guest path: stash now, import at sign-up ---------------------------------
+
+
+def stash_pending(zip_bytes, rating_map=None):
+    """Parse a guest's export and hold the result as a ``PendingLetterboxdImport``
+    until they have an account to import it into. Parsing happens here, so a
+    bad zip fails right away (``LetterboxdImportError``) and the archive itself
+    is never stored — only the parsed JSON. Returns the new row; the caller
+    hands its ``token`` to the browser and nothing else."""
+    films = parse_export(zip_bytes)  # raises on an unusable zip
+    lists = parse_lists(zip_bytes)
+    return PendingLetterboxdImport.objects.create(
+        token=PendingLetterboxdImport.new_token(),
+        payload=serialize_parsed(films, lists),
+        rating_map=rating_map or DEFAULT_RATING_MAP,
+        film_count=len(films),
+        list_count=len(lists),
+    )
+
+
+def projected_score(payload):
+    """The standing a stashed export is worth, computed right now with no
+    account and no TMDB call — see ``scoring.scoring.canon_standing`` for the
+    shape. Points come only from the canon (``base_z = 0``), so a film we can't
+    match locally is worth exactly what an unresolved film would be worth after
+    a real import: 0.00. Titles are matched against the canon by case-
+    insensitive title, preferring an exact year, then a year-less title match.
+    ``matched`` is how many of the export's films landed in the canon."""
+    from scoring.scoring import canon_standing, get_canon_index
+
+    films, _lists = deserialize_parsed(payload)
+    idx = get_canon_index()
+    by_title_year, by_title = {}, {}
+    rows = Film.objects.filter(id__in=idx["canon_film_ids"]).values_list(
+        "id", "title", "release_date__year"
+    )
+    for fid, title, year in rows:
+        key = (title or "").strip().lower()
+        by_title_year[(key, year)] = fid
+        by_title.setdefault(key, fid)
+    seen = set()
+    for f in films:
+        key = (f["title"] or "").strip().lower()
+        fid = by_title_year.get((key, f.get("year"))) or by_title.get(key)
+        if fid is not None:
+            seen.add(fid)
+    standing = canon_standing(seen, idx=idx)
+    standing["matched"] = len(seen)
+    return standing
+
+
+def discard_pending(token):
+    """Throw away a parked export. Used when a guest resets the Letterboxd step
+    to upload a different file: the parsed payload is deleted outright, so the
+    old data can never be claimed at sign-up. An unknown or already-claimed
+    token is left alone (claimed rows belong to a real import run). Returns
+    True when a row was deleted."""
+    if not token or not isinstance(token, str) or len(token) > 64:
+        return False
+    deleted, _ = PendingLetterboxdImport.objects.filter(
+        token=token, claimed_by__isnull=True
+    ).delete()
+    return bool(deleted)
+
+
+def claim_pending(user, token, *, start=True):
+    """Hand a stashed export to the account that now exists. Single-use and
+    idempotent: the row is locked, claimed by ``user`` and — when ``start`` —
+    fed to ``start_import`` exactly as an upload would be; a repeat call with
+    the same token (the same-browser flush re-running after a magic-link verify
+    already did it) returns the run it created and starts nothing. A token
+    claimed by a *different* user, or unknown, yields ``None``. Returns the
+    ``LetterboxdImport`` row or ``None``."""
+    if not token or not isinstance(token, str) or len(token) > 64:
+        return None
+    with transaction.atomic():
+        row = (
+            PendingLetterboxdImport.objects.select_for_update()
+            .filter(token=token)
+            .first()
+        )
+        if row is None:
+            return None
+        if row.claimed_by_id is not None:
+            return row.import_row if row.claimed_by_id == user.pk else None
+        row.claimed_by = user
+        row.claimed_at = timezone.now()
+        run = None
+        if start:
+            run = start_import(user, rating_map=row.rating_map, parsed=row.payload)
+            row.import_row = run
+        row.save(update_fields=["claimed_by", "claimed_at", "import_row"])
+    return run
 
 
 def report_csv(row):

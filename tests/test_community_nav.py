@@ -24,7 +24,7 @@ class TestNavAndGuideFab:
         # ...and remains absent on the guide page and member home
         guide = member_client.get(reverse("guide")).content.decode()
         assert 'class="guidefab"' not in guide
-        home = member_client.get(reverse("member_home")).content.decode()
+        home = member_client.get(reverse("my_profile"), follow=True).content.decode()
         assert 'class="guidefab"' not in home
 
     def test_community_page_still_reachable(self, member_client):

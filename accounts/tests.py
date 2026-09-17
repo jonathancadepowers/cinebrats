@@ -42,7 +42,8 @@ class AccessControlTests(TestCase):
         # matrix in tests/test_access_matrix.py.
         # NB: /canon/ and /logger/ are now PUBLIC (the Logger is the front door) —
         # covered by the anon 200 tests, not here.
-        for path in ("/settings/", "/home/"):
+        # (/home/ was a signed-in page with no content; the route is gone.)
+        for path in ("/settings/", "/logger/"):
             r = self.client.get(path)
             self.assertEqual(r.status_code, 302, path)
             self.assertEqual(r.headers["Location"], "/", path)

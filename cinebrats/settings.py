@@ -63,6 +63,19 @@ ALLOWED_HOSTS += [
     h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()
 ]
 
+# Community features — campaigns (member-driven collection changes) and the
+# monthly editorial poll — are BUILT but not exposed yet. This hides every
+# front-end surface of them (the /community boxes, the per-collection panel, the
+# notification toasts, the /settings tracking groups); the models, endpoints,
+# jobs and admin console are untouched, so flipping this to "1" brings the whole
+# feature back with no data migration.
+SHOW_COMMUNITY_FEATURES = os.environ.get("SHOW_COMMUNITY_FEATURES", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+
 # Origin lockdown: Cloudflare injects this secret as an X-Origin-Verify request
 # header (a Transform Rule); OriginVerifyMiddleware 403s any request missing it,
 # so the Heroku origin can't be reached directly (bypassing the edge WAF/bot/DDoS
@@ -192,6 +205,7 @@ TEMPLATES = [
                 "campaigns.context_processors.campaigns_badge",
                 "catalog.context_processors.analytics",
                 "catalog.context_processors.site_notice",
+                "catalog.context_processors.feature_flags",
             ],
         },
     },

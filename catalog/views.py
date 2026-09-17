@@ -588,6 +588,8 @@ def goals_context(
     goal_columns = []
     goals_desc = ""
     goals_full = False
+    # Whether the member holds ANY goal — the empty box gets its own CTA.
+    goals_any = False
     goal_recs = {}
     held = []
     if user.is_authenticated:
@@ -679,6 +681,7 @@ def goals_context(
         set_n = len(goal_col_ids)
         rem_n = MAX_GOALS - set_n
         goals_full = set_n >= MAX_GOALS
+        goals_any = set_n > 0
 
         # Spelled-out counts wrapped in an accent chip so they pop. Values
         # come from the fixed _num_word list, so marking this safe is fine.
@@ -724,6 +727,7 @@ def goals_context(
         "goal_columns": goal_columns,
         "goals_desc": goals_desc,
         "goals_full": goals_full,
+        "goals_any": goals_any,
         "goal_recs": goal_recs,
         "goal_slots": held,
         "goal_max": MAX_GOALS,
@@ -857,6 +861,7 @@ class DiscoverView(TemplateView):
         goal_columns = ctx_goals["goal_columns"]
         goals_desc = ctx_goals["goals_desc"]
         goals_full = ctx_goals["goals_full"]
+        goals_any = ctx_goals["goals_any"]
         goal_recs = ctx_goals["goal_recs"]
         held = ctx_goals["goal_slots"]
 
@@ -1220,6 +1225,7 @@ class DiscoverView(TemplateView):
                 "goal_columns": goal_columns,
                 "goals_desc": goals_desc,
                 "goals_full": goals_full,
+                "goals_any": goals_any,
                 "rating_count": rating_count,
                 "rating_avg": rating_avg,
                 "goal_recs": goal_recs,
@@ -1639,9 +1645,14 @@ def apply_guest_import(
     taste_answers=None,
     fav_films=None,
     profile=None,
+    lb_token=None,
 ):
     """Idempotently import a guest's locally-saved ratings + goals (and, for a
     taste-pairing sign-up, their three taste answers) into ``user``'s account.
+
+    ``lb_token`` names a ``PendingLetterboxdImport`` the guest stashed before
+    signing up (``/onboarding`` step 4); it's claimed here — single-use,
+    idempotent — and its import started on the usual background thread.
 
     The single source of truth for the guest→account save, shared by the
     client-side flush (``guest_import``) and the passwordless magic-link verify.
@@ -1850,6 +1861,21 @@ def apply_guest_import(
         if update_fields:
             user.save(update_fields=update_fields)
 
+    # A Letterboxd export stashed before sign-up: claim it and start the import
+    # (same worker as the /settings upload). Best-effort — a hiccup here must
+    # never fail the sign-up that everything above just completed.
+    if lb_token:
+        try:
+            from accounts.letterboxd import claim_pending
+
+            claim_pending(user, lb_token)
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).exception(
+                "pending Letterboxd import claim failed for user %s", user.pk
+            )
+
     return imported_films, imported_goals
 
 
@@ -1879,6 +1905,7 @@ def guest_import(request):
     )
     fav_films = data.get("fav_films") if isinstance(data.get("fav_films"), list) else []
     profile = data.get("profile") if isinstance(data.get("profile"), dict) else {}
+    lb_token = data.get("lb_token") if isinstance(data.get("lb_token"), str) else None
     user = request.user
 
     imported_films, imported_goals = apply_guest_import(
@@ -1890,7 +1917,20 @@ def guest_import(request):
         taste_answers=taste_answers,
         fav_films=fav_films,
         profile=profile,
+        lb_token=lb_token,
     )
+
+    # If a stashed Letterboxd export was just claimed, hand back the run it
+    # became so the wizard can open its progress modal and poll it.
+    lb_import_id = None
+    if lb_token:
+        from accounts.models import PendingLetterboxdImport
+
+        lb_import_id = (
+            PendingLetterboxdImport.objects.filter(token=lb_token, claimed_by=user)
+            .values_list("import_row_id", flat=True)
+            .first()
+        )
 
     # The page was server-rendered BEFORE this flush ran, so its top-bar score
     # still shows the pre-import (zero) value. Return the fresh score/% so the
@@ -1903,6 +1943,7 @@ def guest_import(request):
             "ok": True,
             "films": imported_films,
             "goals": imported_goals,
+            "lb_import_id": lb_import_id,
             "score": fmt_points(score),
             "pct": f"{pct}%",
         }

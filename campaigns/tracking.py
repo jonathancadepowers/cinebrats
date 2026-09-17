@@ -151,9 +151,23 @@ register_group(
     "Your Campaigns",
     icon="flag",
     sources=(SRC.CAMPAIGN_CREATED, SRC.CAMPAIGN_RESULT),
+    empty=(
+        "You have not started a campaign yet. Propose adding, removing or "
+        "swapping a film in any collection and its progress shows up here."
+    ),
+    empty_url="/canon/",
+    empty_label="Find a collection",
+    feature="community",
 )
 register_group(
     "Campaigns You've Voted On",
     icon="vote",
     sources=(SRC.CAMPAIGN_VOTED, SRC.CAMPAIGN_VOTE_RESULT),
+    empty=(
+        "No votes cast yet. Back another member's proposed change to the canon "
+        "and you will be told how it turns out."
+    ),
+    empty_url="/community/",
+    empty_label="See active campaigns",
+    feature="community",
 )

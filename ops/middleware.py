@@ -80,6 +80,8 @@ class LoginRequiredMiddleware:
         "onboarding_person_search",
         "onboarding_pair",
         "onboarding_pick_meta",
+        "onboarding_letterboxd_stash",
+        "onboarding_letterboxd_discard",
         "profile",
         "profile_timeline",
         # Activity log's lazy-loaded groups — a public profile page ships only

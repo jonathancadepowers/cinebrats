@@ -128,8 +128,13 @@ file_patterns = ["catalog/tmdb.py", "catalog/wikidata.py", "siteadmin/umami.py",
 
 [[ignore]]
 # mark_safe only on internally-built strings / rendered Markdown — ruff S308.
+# accounts/views.py + accounts/onboarding.py: the taste-card icons and track
+# icons are hand-authored SVG constants looked up by name (tracks.icons.body is
+# a dict lookup with a safe fallback, so a member-set icon name can only ever
+# select a bundled path), and the badge plates come from catalog.badge, which
+# escapes every value it substitutes.
 rules = ["bandit:B308", "bandit:B703"]
-file_patterns = ["catalog/views.py", "ops/templatetags/cb_markdown.py", "accounts/templatetags/cb_avatars.py", "campaigns/views.py"]
+file_patterns = ["catalog/views.py", "ops/templatetags/cb_markdown.py", "accounts/templatetags/cb_avatars.py", "campaigns/views.py", "accounts/views.py", "accounts/onboarding.py"]
 
 [[ignore]]
 # SELECT ... FOR SHARE/UPDATE lock: table from _meta, mode is an internal literal — ruff S608.

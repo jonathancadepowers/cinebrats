@@ -107,6 +107,11 @@ def _clean_guest(payload):
     fav_films = payload.get("fav_films")
     if isinstance(fav_films, list):
         out["fav_films"] = fav_films[:MAX_FAV_FILMS]
+    # A Letterboxd export parked before sign-up (PendingLetterboxdImport) — an
+    # opaque token, claimed and imported on verify by apply_guest_import.
+    lb_token = payload.get("lb_token")
+    if isinstance(lb_token, str) and 0 < len(lb_token) <= 64:
+        out["lb_token"] = lb_token
     profile = payload.get("profile")
     if isinstance(profile, dict):
         out["profile"] = {
@@ -287,7 +292,8 @@ def magic_link_verify(request, token):
     # idempotent, so the same-browser client flush re-running it later is a no-op.
     gp = obj.guest_payload or {}
     if any(
-        gp.get(k) for k in ("films", "goals", "taste_answers", "fav_films", "profile")
+        gp.get(k)
+        for k in ("films", "goals", "taste_answers", "fav_films", "profile", "lb_token")
     ):
         try:
             from catalog.views import apply_guest_import
@@ -301,6 +307,7 @@ def magic_link_verify(request, token):
                 taste_answers=gp.get("taste_answers") or {},
                 fav_films=gp.get("fav_films") or [],
                 profile=gp.get("profile") or {},
+                lb_token=gp.get("lb_token") or None,
             )
         except Exception:
             log.exception("magic-link guest import failed for user %s", user.pk)

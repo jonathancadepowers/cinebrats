@@ -772,6 +772,12 @@
       </div>
       {% endif %}
     </div>
+    {% comment %}A member whose numbers are all zero: say where the numbers come from.{% endcomment %}
+    {% if show_progress and not seen_count %}
+    {% url 'logger' as logger_url %}
+    {% url 'account_settings' as settings_url %}
+    {% include 'partials/_empty_state.html' with text="Your numbers are all zero because nothing is logged yet. Rate the canon films you have already seen and this fills in as you go." action_url=logger_url action_label="Open the Logger" action2_url=settings_url|add:"#data-import" action2_label="Import from Letterboxd" %}
+    {% endif %}
   </div>
   {% endif %}
 

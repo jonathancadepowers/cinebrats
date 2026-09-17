@@ -34,4 +34,15 @@ def on_revoke(user_id, type_id, month_start):
     TrackerEvent.drop(user_id, _key(user_id, type_id, month_start))
 
 
-register_group("Your Editorial Votes", icon="check", sources=(SRC.EDITORIAL_VOTE,))
+register_group(
+    "Your Editorial Votes",
+    icon="check",
+    sources=(SRC.EDITORIAL_VOTE,),
+    empty=(
+        "No editorial votes yet. Each month you get one vote per Lens on which "
+        "collection gets built next."
+    ),
+    empty_url="/community/",
+    empty_label="Vote in this month's poll",
+    feature="community",
+)

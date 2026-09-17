@@ -255,7 +255,21 @@ large, and the film list at the foot.
 - **Stored on the row** (`Collection.badge_svg`, `catalog/0041`) so an editor can
   hand-tune one in `/admin` — it is never regenerated on read. Colour is one of
   **eight** plates picked deterministically from the slug, so a badge never
-  changes colour.
+  changes colour. **Every plate inks its type in the one rich black
+  `badge.PLATE_INK`** — the inks used to be a deeper shade of each plate's own
+  field, which read as faded on the darker stocks.
+- **The film list sizes itself to the plate.** `MAX_FILMS` is the ceiling (25),
+  but `badge._film_body` measures the space actually left between the certificate
+  line and the foot rule — a three-line collection name or unusually long titles
+  leave room for fewer — and summarizes whatever it dropped as "AND N MORE". Its
+  geometry mirrors `_plate`'s; change one and change the other. The foot prints
+  `FILMS N` and the profile URL on a **single row** under the rule
+  (`foot_right_same_line=True`). Covered by `tests/test_badge_plate.py`, which
+  asserts the list never collides with the foot.
+- **A design change is not live until the art is re-minted.** The stored SVG is
+  never regenerated on read, so after touching anything in `catalog/badge.py` run
+  **`python manage.py mint_badges --all`** — locally AND on prod (`heroku run …`)
+  as a post-deploy step. Without it the old art keeps serving.
 - **The badge prints the film list, so it must be re-minted whenever membership
   changes.** `catalog.badge.mint(collection)` is the single entry point, called
   from `Collection.save` (on create), from **`scoring.mutations.add_membership` /
@@ -299,6 +313,59 @@ Per-user outbound webhooks: when a member logs a **new** film, CineBrats POSTs a
 
 ## Conventions established so far
 
+- **A member's username (`profile_slug`) is auto-minted but member-editable.** It
+  is still derived from the email local-part at sign-up (`base_profile_slug`,
+  unique suffix, never re-derived), and nothing asks for it during onboarding —
+  but the **/settings → CineBrats Profile → "My username"** field now lets a
+  member change it. **`accounts.models.validate_profile_slug(raw, *, user=None) →
+  (slug, error)`** is the single rule (slugify + 3–30 chars + `RESERVED_SLUGS` +
+  uniqueness, excluding the member's own row) and is used by BOTH the live check
+  endpoint **`/settings/username-check/`** (`accounts.views.username_check`, JSON)
+  and the `form=profile` save path — the client blocks the submit on a known-bad
+  username, the server re-validates and, on a conflict, keeps the old username and
+  flashes why instead of silently rewriting it. The field echoes the NORMALIZED
+  slug back ("Jon Powers!" → jon-powers) so the member sees the address they will
+  get, and warns that changing it breaks already-shared links. Tested in
+  `tests/test_profile_username.py`.
+
+- **There is no `/home/` route.** `MemberHomeView` / `member_home.html` rendered a
+  signed-in page with an empty content block; it was unlinked and is deleted. A
+  member's home IS their own page at `/<profile_slug>/` (`accounts.views.member_page`),
+  which `/profile/` redirects to.
+
+- **Campaigns + editorial voting are HIDDEN behind `settings.SHOW_COMMUNITY_FEATURES`
+  (default off).** Both features stay fully built — models, endpoints, background
+  jobs, `/admin` console and the tracking hooks all still run and still record
+  events; only the front-end surfaces are gated: the `/community` Campaigns
+  directory + Editorial Voting panel, the site-wide `_campaign_toasts.html` poll,
+  and the "Your Campaigns" / "Campaigns You've Voted On" / "Your Editorial Votes"
+  boxes on `/settings` (a tracking group declares `feature="community"` in its
+  `register_group` call and the template skips it). The per-collection campaigns
+  panel was already behind the separate `show_campaigns` template flag. The flag
+  reaches templates as **`show_community_features`** via
+  `catalog.context_processors.feature_flags`; set the `SHOW_COMMUNITY_FEATURES`
+  env var to `1` to expose the whole feature again — no data migration. When you
+  add a surface for either feature, gate it the same way. Tested in
+  `tests/test_empty_states.py::TestCommunityFeatureFlag`.
+
+- **Every member-only section that can be empty MUST have an empty state, and it
+  must drive the member somewhere.** A brand-new account is the first impression
+  of the product, so a section with no data says what goes there and links to
+  where it is made — never a blank panel, and never a dead-end line. The single
+  component is **`partials/_empty_state.html`** (`.cb-empty` styles live in
+  `base.html`, so any page can just include it): pass `text=` (a statement) or
+  `task=` (the "Task:" phrasing, used where the nudge IS the instruction), plus
+  up to two `action_url`/`action_label` pairs. Gate every one on `is_owner` — the
+  nudges are the owner's chores; a visitor gets the plain line. Rules learned
+  building these: keep the About Me box to ONE task line (it is a fixed slab —
+  stacking one nudge per blank field overflows it); a **tracking group** carries
+  its own empty copy via `register_group(..., empty=, empty_url=, empty_label=)`
+  rather than repeating one generic line down the card; and a summary artifact
+  that would certify nothing (the master badge plate at zero collections) is not
+  rendered at all. Also gate **share controls on there being something to share**
+  (`films_count`). Covered by `tests/test_empty_states.py` — add a case there
+  whenever you add a section that can be empty.
+
 - **A /settings section that rewrites its rows wholesale MUST submit a sentinel.**
   Taste answers, My Top Ten and Moments each delete-and-recreate on save, deriving
   "the member emptied this" from "no fields arrived" — so a POST to the profile
@@ -310,6 +377,7 @@ Per-user outbound webhooks: when a member logs a **new** film, CineBrats POSTs a
   sentinel arrive together. **Any new wholesale-replace section must do the same.**
   Regression tests: `tests/test_settings_sections.py`.
 
+- **A guest can import Letterboxd BEFORE having an account — `accounts.PendingLetterboxdImport`** (`accounts/0051`). `/onboarding` step 3 posts the export to the public **`onboarding_letterboxd_stash`** endpoint (size-capped like the `/settings` upload + 10/IP/hour via cache), which **parses it immediately** (`parse_export`/`parse_lists`) and stores the result as one JSON `payload` (`serialize_parsed`) plus the chosen `rating_map` — **the zip itself is never kept**. The browser holds only the opaque `token` (in the wizard's localStorage `state.lbPending`). At sign-up the client flush passes `lb_token` and **`apply_guest_import` claims it** via `accounts.letterboxd.claim_pending` — row-locked, single-use, idempotent (a repeat claim by the same user returns the same run; another user or an unknown token gets `None`) — which starts **the same `run_import`** the `/settings` upload uses, fed by `parsed=` instead of `zip_bytes`. `guest_import` returns `lb_import_id` so the wizard opens the usual progress modal and polls. `purge_pending_letterboxd_imports` (Heroku Scheduler, daily; idempotent) sweeps unclaimed rows after 14 days and spent ones after 1. Tested in `tests/test_letterboxd_pending.py`. The magic-link path carries `lb_token` in its `guest_payload` too (the wizard's email option posts it), so a sign-up that finishes in another browser still claims the parked export. The wizard is four steps — Taste, Top Ten, Letterboxd, Sign up (Google / Apple / email) — and after the post-signup flush it sends the member to their homepage.
 - **`accounts.UserFilm.backdated`** (`accounts/0043`) marks "I've seen this, but not recently" — the member is logging a film from long before they kept records, so `created_at` is when they *told* us, not when they watched it. Backdated films are kept out of the chronological Activity diary and grouped separately; they do NOT affect scoring or collection completion.
 - **User presence — `accounts.User.last_seen_at` + `ops.LastSeenMiddleware`.** The middleware (last in `MIDDLEWARE`, after auth) stamps `last_seen_at` on each authenticated request, **throttled to ≤1 write/user/60s** (a single cheap `UPDATE`, no save signals, best-effort). The `/admin` **Users** list uses it for an **"online now"** indicator (green dot + badge for anyone seen within `ONLINE_WINDOW_MINUTES = 5`, in `siteadmin.views`) plus a **Last seen** column — distinct from `last_login` (sign-in time only). Note: site-wide background polling (e.g. campaign toasts) keeps an *open-but-idle* tab "online", so it means "has the site open", not "actively clicking".
 - Register every new model in the Django admin by default (in the app's `admin.py`).
@@ -355,7 +423,7 @@ Per-user outbound webhooks: when a member logs a **new** film, CineBrats POSTs a
   Applies on `/canon` and `/profile`. (The modal markup/JS still lives in two copies — `discover.html` inline and `templates/partials/_film_modal*.html`; keep the two in sync until they're consolidated.) The shared modal opens via a **document-level delegated `[data-film]` click handler** — any element carrying the `data-film` + `data-*` payload opens it. The **profile score-timeline** uses this: a film subject is a `data-film` trigger (payload attached server-side by `accounts.views._enrich_timeline_films`, on both the first render and the "load more" endpoint), so **clicking a timeline film opens the modal, not TMDB**; collection subjects stay `#slug` links. TMDB now lives only *inside* the modal (the poster link).
 
 - **TMDB attribution is REQUIRED and must stay** (TMDB API Terms of Use). The official TMDB logo + the exact disclaimer ("This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB") render via `templates/partials/_tmdb_attribution.html` (TMDB's "Alt short (blue)" mark) — a subtle footer included by `base.html` (all app pages), paired on **one row** (`.footbar`) with the site legal footer (`templates/partials/_site_footer.html`, a non-commercial/non-affiliation line linking to `/guide/`). It is **not** on the marketing `home.html` (whose reel + posters are local static demo assets, not live TMDB content, so attribution isn't required there). Keep it wherever TMDB content/images show; the logo must stay less prominent than CineBrats branding. **Compliance guardrails:** cached TMDB data must not exceed **6 months** (the `refresh_tmdb` job enforces this); the free license is **non-commercial only** — adding ads, a paid tier, or funding donations would require a separate TMDB commercial agreement first; and **no TMDB content is ever fed into the AI pipeline's LLMs** (TMDB is queried only *after* the models pick films, to resolve them — keep that direction one-way).
-- **Navigation:** the top nav is Logger · Canon · **Guide**. The top-right **avatar dropdown** has Profile · Settings · Log out, plus an **Admin** link (→ `/admin/`) shown only to `is_staff` users. (The **Guide** link replaced **Community** in the nav, and the old fixed **`?` guide fab was removed entirely**; the Community page is still built at `/community/` — member-only — but is no longer linked from the nav, part of the friends/family soft-launch de-emphasis of social features.) **The Guide *page* is now PUBLIC** (listed in `PUBLIC_URL_NAMES`, `ops/middleware.py`): it carries the site's **privacy policy, terms of use, IP/trademark & non-affiliation disclaimer, DMCA/takedown, account-deletion, and children's-data notices** (seeded FAQ entries, `ops/0061_faq_legal`; contact `hello@cinebrats.com`), which must be reachable without an account (Google/Apple sign-in review, pre-signup visitors). `home.html` surfaces them via a consent line under the sign-in buttons ("By continuing, you agree to our Terms & Privacy"). **Community (`/community/`) is built** (`community.html`, member-only): a leaderboard (rank by score/films/collections; `.lb__row` capped at `max-height` so rows don't balloon with few members), a recent-activity feed, the site-wide campaigns directory, and the editorial-voting panel.
+- **Navigation:** the top nav is Logger · Canon · **Guide**. The top-right **avatar dropdown** has Profile · Settings · Log out, plus an **Admin** link (→ `/admin/`) shown only to `is_staff` users. (The **Guide** link replaced **Community** in the nav, and the old fixed **`?` guide fab was removed entirely**; the Community page is still built at `/community/` — member-only — but is no longer linked from the nav, part of the friends/family soft-launch de-emphasis of social features.) **The Guide *page* is now PUBLIC** (listed in `PUBLIC_URL_NAMES`, `ops/middleware.py`): it carries the site's **privacy policy, terms of use, IP/trademark & non-affiliation disclaimer, DMCA/takedown, account-deletion, and children's-data notices** (seeded FAQ entries, `ops/0061_faq_legal`; contact `hi@cinebrats.com`), which must be reachable without an account (Google/Apple sign-in review, pre-signup visitors). `home.html` surfaces them via a consent line under the sign-in buttons ("By continuing, you agree to our Terms & Privacy"). **Community (`/community/`) is built** (`community.html`, member-only): a leaderboard (rank by score/films/collections; `.lb__row` capped at `max-height` so rows don't balloon with few members), a recent-activity feed, the site-wide campaigns directory, and the editorial-voting panel.
 - **PUBLIC FRONT DOOR + GUEST MODE — logged-out visitors can use the app before signing in.** The old login wall is gone: the **Logger is the public homepage** (`path("", LoggerView.as_view(), name="home")`; also at `/logger/`) and the **Canon is publicly browsable** (`/canon/`). The marketing landing lives at **`/welcome/`** (`HomeView`; `home.html`) — now the **returning-member re-entry page** (logged-out members with the `cb_member` cookie land here; `HomeView` redirects *signed-in* users to `/canon`). Its copy is member-facing ("Welcome back. You CineBrat." · "Log In with Google/Apple" · no "already a member" line), and the right-panel **scrolling film reel** flexes to fill the freed space. The homepage does **not** link/trigger the pitch modal (the old score-word trigger is gone; only a manual `?pitch=1` deep-link opens it there).
   - **"What is CineBrats?" pitch modal — reusable partial `partials/_pitch_modal.html`** (extracted from `home.html`: markup + scoped CSS + the two-phase animation JS). Opened by any **`[data-open-pitch]`** trigger or a `?pitch=1` deep-link. Its CTA is **not** sign-in buttons — it's a framed box ("To get started, rate 10 films you've already seen…") with a **"Let's Go!"** button routing to **`/logger/`**. Needs `pitch_films` + `pitch_collections` in context via **`catalog.views.pitch_modal_context()`** (used by `HomeView`, and by `DiscoverView`/`FaqListView` for anon).
   - **Learn-more CTA toast — `partials/_learn_more_toast.html`** (persistent, **non-dismissable** bottom-left pill; ranked at the base of the `base.html` toast stack, which now matches `.learn-toast`). Copy: "CineBrats measures your film literacy, and charts a path to go deeper. **Learn more**" — where "Learn more" is a `[data-open-pitch]` trigger opening the pitch modal. Shown on **`/canon` and `/guide`** to logged-out visitors **only when the `cb_member` cookie is absent** (a returning member never sees it). Both partials are included together (toast needs the modal) in `discover.html` + `faq.html` under `{% if not user.is_authenticated and request.COOKIES.cb_member != 'true' %}`. **`/guide` is exempt from the `ReturningMemberMiddleware` `/welcome` redirect** (added to its `EXEMPT_PREFIXES`) so a logged-out member can still read the legal pages. Tested in `tests/test_public_canon.py::TestLearnMoreToast` + `tests/test_returning_member.py`. `PUBLIC_URL_NAMES` now includes `home`/`logger`/`logger_films`/`canon`/`welcome` (plus `guide` + the profile routes). `LoggerView`/`_pick_unseen`/`logger_films` were made anon-safe (guard every `request.user` query with `is_authenticated`).

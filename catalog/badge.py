@@ -28,17 +28,19 @@ import zlib
 from html import escape  # escapes & < > " ' — safe for SVG text and attributes
 from random import Random
 
-# Eight plates. Each carries its own ink so type stays tonal with the field
-# (dark backgrounds take a deeper shade of themselves, light ones take near-black).
+# Eight plates, every one printed in the same rich black. The inks used to be a
+# deeper shade of each field, which read as faded on the darker stocks — one true
+# black keeps the type solid on all eight.
+PLATE_INK = "#0b0b0a"
 PALETTE = [
-    {"bg": "#d9a520", "ink": "#191408"},  # mustard
-    {"bg": "#8c2b16", "ink": "#4a1409"},  # brick
-    {"bg": "#4c6577", "ink": "#22303a"},  # slate blue
-    {"bg": "#cbcbc9", "ink": "#1b1b19"},  # newsprint grey
-    {"bg": "#de3226", "ink": "#7a1710"},  # red
-    {"bg": "#23543f", "ink": "#0f2a1f"},  # green
-    {"bg": "#dd8c22", "ink": "#1d1206"},  # orange
-    {"bg": "#6d5c2c", "ink": "#332b13"},  # olive
+    {"bg": "#d9a520", "ink": PLATE_INK},  # mustard
+    {"bg": "#8c2b16", "ink": PLATE_INK},  # brick
+    {"bg": "#4c6577", "ink": PLATE_INK},  # slate blue
+    {"bg": "#cbcbc9", "ink": PLATE_INK},  # newsprint grey
+    {"bg": "#de3226", "ink": PLATE_INK},  # red
+    {"bg": "#23543f", "ink": PLATE_INK},  # green
+    {"bg": "#dd8c22", "ink": PLATE_INK},  # orange
+    {"bg": "#6d5c2c", "ink": PLATE_INK},  # olive
 ]
 
 # The master/summary badge gets its own stock — charcoal with cream ink — so it
@@ -56,7 +58,8 @@ MASTER_LENS_INK = {
 W, H = 620, 880  # portrait plate
 PAD = 52
 AVAIL = W - 2 * PAD  # printable width inside the margins
-MAX_FILMS = 10  # films printed before the "and N more" line
+MAX_FILMS = 25  # films printed before the "and N more" line
+BODY_LINE_H = 21  # baseline step of a body line, matched in _plate
 LENS_WORD = {"movements": "MOVEMENT", "auteurs": "AUTEUR", "lists": "LIST"}
 
 # Rough advance width per character, as a fraction of font-size, for Helvetica
@@ -282,6 +285,32 @@ def _plate(
     )
 
 
+def _film_body(titles, total, title_upper, subline_lines):
+    """The film list, printed as long as it fits between the certificate line
+    and the foot rule.
+
+    The plate has room for a couple of dozen titles, so it prints up to
+    ``MAX_FILMS`` — but a three-line collection name or unusually long titles
+    eat into that space, so the list is trimmed to however many lines actually
+    clear the subline above it, with the remainder summarized as "AND N MORE".
+    The geometry here mirrors ``_plate``'s, which is what places the block.
+    """
+    name_lines, name_size = _fit_title(title_upper)
+    name_bottom = 206 + (len(name_lines) - 1) * (name_size + 6) + 26
+    subline_bottom = name_bottom + 26 + (max(subline_lines, 1) - 1) * 19
+    rule_y = H - 66 - 26  # one foot row, with the profile URL sharing its line
+    room = rule_y - 24 - (subline_bottom + 24)
+    max_lines = max(1, room // BODY_LINE_H + 1)
+
+    for n in range(min(MAX_FILMS, len(titles)), 0, -1):
+        lines = _wrap(" / ".join(t.upper() for t in titles[:n]), 44)
+        if total > n:
+            lines.append(f"AND {total - n} MORE…")
+        if len(lines) <= max_lines:
+            return lines
+    return []
+
+
 def generate_badge(collection, film_titles=None, film_count=None):
     """Return a complete standalone SVG badge for one completed Collection.
 
@@ -296,22 +325,20 @@ def generate_badge(collection, film_titles=None, film_count=None):
     plate = palette_for(collection.slug or "collection")
     word = LENS_WORD.get(lens_slug, "COLLECTION")
 
-    shown = titles[:MAX_FILMS]
-    body_lines = _wrap(" / ".join(t.upper() for t in shown), 44)
-    if total > len(shown):
-        body_lines.append(f"AND {total - len(shown)} MORE…")
+    subline = _wrap(
+        f"THIS CERTIFICATE ASSERTS THAT {MEMBER_PLACEHOLDER} IS A "
+        f"CERTIFIED EXPERT IN THIS {word}, HAVING SEEN ALL OF THEIR "
+        f"ESSENTIAL FILMS.",
+        54,
+    )
+    body_lines = _film_body(titles, total, collection.name.upper(), len(subline))
 
     return _plate(
         bg=plate["bg"],
         ink=plate["ink"],
         word=word,
         title=collection.name.upper(),
-        subline=_wrap(
-            f"THIS CERTIFICATE HEREBY ASSERTS THAT {MEMBER_PLACEHOLDER} IS A "
-            f"CERTIFIED EXPERT IN THIS {word}, HAVING SEEN ALL OF THEIR "
-            f"ESSENTIAL FILMS.",
-            54,
-        ),
+        subline=subline,
         body_lines=body_lines,
         foot_lines=[f"FILMS &#160;{total}"],
         foot_right=PROFILE_PLACEHOLDER,

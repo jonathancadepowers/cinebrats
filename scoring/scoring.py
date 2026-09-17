@@ -342,6 +342,43 @@ def fmt_points(x):
     return f"{float(x):,.2f}"
 
 
+def canon_standing(seen, idx=None):
+    """Where a set of seen films stands against the canon, shaped for display:
+    canon films seen (of how many), the Cinephilia Score (of the max), and the
+    Collections fully completed, named. The same ``user_totals`` arithmetic the
+    profile uses, plus the completed list — for any ``seen`` set, so it serves
+    a member (``user_standing``) and a guest's stashed Letterboxd history
+    (``accounts.letterboxd.projected_score``) identically."""
+    idx = idx if idx is not None else get_canon_index()
+    seen = set(seen)
+    t = user_totals(None, idx=idx, seen=seen)
+    done_ids = [
+        cid
+        for cid, size in idx["coll_size"].items()
+        if size and idx["coll_films"][cid] <= seen
+    ]
+    completed = [
+        {"name": name, "lens": lens}
+        for name, lens in Collection.objects.filter(id__in=done_ids)
+        .order_by("lens__name", "name")
+        .values_list("name", "lens__name")
+    ]
+    return {
+        "seen": t["seen_count"],
+        "canon_total": t["film_count"],
+        "score": fmt_points(t["score"]),
+        "max_score": fmt_points(t["max_score"]),
+        "pct": t["pct"],
+        "completed": completed,
+        "collections_total": len(idx["coll_size"]),
+    }
+
+
+def user_standing(user):
+    """``canon_standing`` for a member's real logs."""
+    return canon_standing(_seen_ids(user))
+
+
 def user_score(user):
     """(score_float, pct_int) — the live Cinephilia Score and its share of max."""
     t = user_totals(user)

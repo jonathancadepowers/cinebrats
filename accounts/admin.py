@@ -6,6 +6,7 @@ from .models import (
     LetterboxdImport,
     MagicLinkToken,
     Moment,
+    PendingLetterboxdImport,
     TasteAnswer,
     TasteQuestion,
     User,
@@ -89,6 +90,21 @@ class LetterboxdImportAdmin(admin.ModelAdmin):
     list_filter = ("status",)
     search_fields = ("user__email",)
     autocomplete_fields = ("user",)
+
+
+@admin.register(PendingLetterboxdImport)
+class PendingLetterboxdImportAdmin(admin.ModelAdmin):
+    list_display = (
+        "created_at",
+        "film_count",
+        "list_count",
+        "claimed_by",
+        "claimed_at",
+    )
+    list_filter = (("claimed_by", admin.EmptyFieldListFilter),)
+    search_fields = ("claimed_by__email", "token")
+    autocomplete_fields = ("claimed_by",)
+    readonly_fields = ("token", "created_at", "claimed_at", "import_row")
 
 
 @admin.register(Goal)

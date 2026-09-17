@@ -24,13 +24,14 @@ from django.views.generic import RedirectView, TemplateView
 from accounts.magiclink import magic_link_request, magic_link_verify
 from accounts.onboarding import (
     onboarding,
+    onboarding_letterboxd_discard,
+    onboarding_letterboxd_stash,
     onboarding_movie_search,
     onboarding_pair,
     onboarding_person_search,
     onboarding_pick_meta,
 )
 from accounts.views import (
-    MemberHomeView,
     account_settings,
     activity_log_group,
     activity_watched_group,
@@ -53,6 +54,7 @@ from accounts.views import (
     profile_card_instagram,
     profile_timeline,
     tracking_group_feed,
+    username_check,
     viz_dots,
     viz_dubois,
     viz_timeline,
@@ -116,6 +118,16 @@ urlpatterns = [
     ),
     path("onboarding/pair/", onboarding_pair, name="onboarding_pair"),
     path("onboarding/pick-meta/", onboarding_pick_meta, name="onboarding_pick_meta"),
+    path(
+        "onboarding/letterboxd/stash/",
+        onboarding_letterboxd_stash,
+        name="onboarding_letterboxd_stash",
+    ),
+    path(
+        "onboarding/letterboxd/discard/",
+        onboarding_letterboxd_discard,
+        name="onboarding_letterboxd_discard",
+    ),
     # Discovery: crawlers find the collection pages through the sitemap (see ops/seo.py).
     path("robots.txt", robots_txt, name="robots"),
     path("sitemap.xml", sitemap_xml, name="sitemap"),
@@ -125,7 +137,6 @@ urlpatterns = [
         apple_domain_association,
         name="apple_domain_association",
     ),
-    path("home/", MemberHomeView.as_view(), name="member_home"),
     # The public, no-account introduction to the canon. Owns /canon/ because
     # it is the page meant to be found, linked and indexed.
     path("canon/", CanonView.as_view(), name="canon"),
@@ -168,6 +179,7 @@ urlpatterns = [
     path("favorites/search/", favorites_search, name="favorites_search"),
     path("favorites/set/", favorites_set, name="favorites_set"),
     path("favorites/clear/", favorites_clear, name="favorites_clear"),
+    path("settings/username-check/", username_check, name="username_check"),
     path("settings/person-search/", person_search, name="person_search"),
     path("settings/person-imdb/", person_imdb, name="person_imdb"),
     path("goals/<int:collection_id>/toggle/", toggle_goal, name="toggle_goal"),

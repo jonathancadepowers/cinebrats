@@ -19,7 +19,6 @@ PUBLIC_ROUTES = ["/", "/canon/", "/welcome/", "/guide/"]
 # flow is retired (the onboarding wizard's Taste/Top Ten steps cover it now),
 # so /logger/ is a signed-in-only batch-logging tool.
 MEMBER_ROUTES = [
-    "/home/",
     "/settings/",
     "/community/",
     "/logger/",

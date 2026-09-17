@@ -16,8 +16,10 @@ def test_anon_can_load_onboarding(client):
     resp = client.get("/onboarding/")
     assert resp.status_code == 200
     body = resp.content.decode()
-    assert "Describe Your Cinematic Taste." in body
-    assert "Build Your All-Time Top Ten" in body
+    assert (
+        "Your answers below are used to construct your public CineBrats profile" in body
+    )
+    assert "Give us your all-time Top Ten films." in body
 
 
 @pytest.mark.django_db
@@ -118,7 +120,7 @@ def test_pick_meta_for_a_director_lists_films(client, monkeypatch):
 
 
 @pytest.mark.django_db
-def test_director_film_titles_caps_at_five_and_directing_only(monkeypatch):
+def test_director_film_titles_caps_at_three_and_directing_only(monkeypatch):
     from accounts.onboarding import _director_film_titles
 
     cache.clear()
@@ -131,15 +133,10 @@ def test_director_film_titles_caps_at_five_and_directing_only(monkeypatch):
     )
     result = _director_film_titles(person_id=1)
     titles = result.split(", ")
-    assert len(titles) == 5
+    # Three, not five: that's what fits beside the portrait on a Taste card.
+    assert len(titles) == 3
     assert "Written Only" not in titles
-    assert titles == [
-        "Directed 0",
-        "Directed 1",
-        "Directed 2",
-        "Directed 3",
-        "Directed 4",
-    ]
+    assert titles == ["Directed 0", "Directed 1", "Directed 2"]
 
 
 @pytest.mark.django_db

@@ -86,6 +86,38 @@ def base_profile_slug(email):
     return slugify(local) or "cinephile"
 
 
+# A member-chosen username is stricter than the auto-minted one: no leading or
+# trailing dashes, a floor on length so /a/ isn't claimable, and the same
+# reserved-route + uniqueness rules the auto-mint obeys.
+PROFILE_SLUG_MIN = 3
+PROFILE_SLUG_MAX = 30
+
+
+def validate_profile_slug(raw, *, user=None):
+    """Check a member-supplied username. Returns ``(slug, error)`` — ``error`` is
+    None when the username is free and usable, otherwise a sentence to show them.
+
+    The returned ``slug`` is the normalized form (what would actually be saved),
+    so a caller can echo it back: the UI shows the member exactly the address
+    they are about to get rather than silently rewriting it after the fact.
+    """
+    from django.contrib.auth import get_user_model
+
+    slug = slugify((raw or "").strip())[:PROFILE_SLUG_MAX].strip("-")
+    if not slug:
+        return "", "Enter a username — letters, numbers and dashes."
+    if len(slug) < PROFILE_SLUG_MIN:
+        return slug, f"Too short — use at least {PROFILE_SLUG_MIN} characters."
+    if slug in RESERVED_SLUGS:
+        return slug, "That one is reserved for a CineBrats page."
+    taken = get_user_model().objects.filter(profile_slug=slug)
+    if user is not None and user.pk:
+        taken = taken.exclude(pk=user.pk)
+    if taken.exists():
+        return slug, "Someone already has that one."
+    return slug, None
+
+
 class UserManager(BaseUserManager):
     """Email-keyed manager. Replaces Django's username-based ``UserManager``
     since CineBrats identifies users by email (no ``username`` field)."""
@@ -708,3 +740,58 @@ class LetterboxdImport(models.Model):
 
     def __str__(self):
         return f"{self.user} Letterboxd import ({self.status})"
+
+
+class PendingLetterboxdImport(models.Model):
+    """A guest's Letterboxd export, parsed and held until they have an account.
+
+    The ``/onboarding`` wizard lets a visitor upload their export BEFORE signing
+    up. The zip is parsed on the spot (``accounts.letterboxd.parse_export`` /
+    ``parse_lists``) and the result — every film record and every list, plus
+    the rating mapping they chose — is stored here as one JSON ``payload``.
+    The archive itself is never kept. The visitor's browser holds only the
+    opaque ``token``; when their account is created, ``apply_guest_import``
+    claims the row (``accounts.letterboxd.claim_pending``) and feeds the payload
+    into the exact same ``run_import`` the ``/settings`` upload uses, so the
+    write path is identical either way.
+
+    A row is claimed at most once (row-locked, ``claimed_by`` set), then points
+    at the ``LetterboxdImport`` run it became. Unclaimed rows are swept by
+    ``purge_pending_letterboxd_imports`` after ``UNCLAIMED_TTL_DAYS``.
+    """
+
+    UNCLAIMED_TTL_DAYS = 14
+
+    token = models.CharField(max_length=64, unique=True, editable=False)
+    payload = models.JSONField()
+    rating_map = models.JSONField(default=dict, blank=True)
+    film_count = models.PositiveIntegerField(default=0)
+    list_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    claimed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="claimed_letterboxd_imports",
+    )
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    import_row = models.ForeignKey(
+        LetterboxdImport,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        state = f"claimed by {self.claimed_by}" if self.claimed_by_id else "unclaimed"
+        return f"Pending Letterboxd import ({self.film_count} films, {state})"
+
+    @staticmethod
+    def new_token():
+        return secrets.token_urlsafe(32)

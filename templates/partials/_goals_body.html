@@ -11,6 +11,10 @@
       <svg class="lensdef__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </summary>
     <p class="gtab__tip" data-goals-tip{% if goals_full %} hidden{% endif %}><b>Tip:</b> To set a goal, browse the canon below, find a collection, and <span class="gtab__star" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg></span> it. Or, <button type="button" class="gtab__reclink" data-open-goalrec>get an AI recommended goal.</button></p>
+    {% comment %}No goals at all — the tip alone reads as fine print, so give the first goal a real control.{% endcomment %}
+    {% if not goals_any %}
+    <p class="gtab__cta"><button type="button" class="gtab__ctabtn" data-open-goalrec>Recommend my first goal</button></p>
+    {% endif %}
     <table class="gtab" data-goals-cols>
       <thead>
         <tr>

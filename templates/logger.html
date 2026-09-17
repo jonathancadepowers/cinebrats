@@ -669,6 +669,10 @@
     if (grid.querySelectorAll('.l2-row').length >= SHOW_N) return;
     replenish(function(nf){ if (nf){ grid.appendChild(makeRow(nf)); topUp(); } });
   })();
+  // Nothing came back at all — every film in this filter is already logged.
+  if (!grid.querySelectorAll('.l2-row').length) {
+    grid.innerHTML = '<p class="l2-grid__empty">You\'ve rated everything here. Pick another collection in <b>Show films from</b> above.</p>';
+  }
   // refresh: swap all 10
   if (refreshBtn) refreshBtn.addEventListener('click', function(){ loadBatch(false); });
 

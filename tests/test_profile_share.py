@@ -4,7 +4,21 @@ the /settings privacy toggle."""
 import pytest
 from django.urls import reverse
 
-from tests.factories import UserFactory
+from tests.factories import (
+    CollectionFilmFactory,
+    FilmFactory,
+    UserFactory,
+    UserFilmFactory,
+)
+
+
+def _with_a_logged_film(user):
+    """The share control only renders once there is something worth sharing, so
+    every share test needs the owner to have logged at least one film."""
+    film = FilmFactory()
+    CollectionFilmFactory(film=film)
+    UserFilmFactory(user=user, film=film)
+    return user
 
 
 @pytest.mark.django_db
@@ -93,7 +107,9 @@ class TestShareControl:
     LABEL = "Share this profile"  # wording is person-neutral now (the page is public)
 
     def test_owner_public_sees_share(self, client):
-        u = UserFactory(profile_slug="sharer", profile_private=False)
+        u = _with_a_logged_film(
+            UserFactory(profile_slug="sharer", profile_private=False)
+        )
         client.force_login(u)
         body = client.get(f"/{u.profile_slug}/").content.decode()
         assert self.LABEL in body
@@ -102,7 +118,9 @@ class TestShareControl:
         assert "/sharer/card-instagram.png" in body
 
     def test_owner_public_sees_instagram_share(self, client):
-        u = UserFactory(profile_slug="igsharer", profile_private=False)
+        u = _with_a_logged_film(
+            UserFactory(profile_slug="igsharer", profile_private=False)
+        )
         client.force_login(u)
         body = client.get(f"/{u.profile_slug}/").content.decode()
         assert "Share to Instagram" in body
@@ -112,7 +130,9 @@ class TestShareControl:
         assert "data-ig-caption=" in body
 
     def test_owner_public_sees_x_share(self, client):
-        u = UserFactory(profile_slug="xsharer", profile_private=False)
+        u = _with_a_logged_film(
+            UserFactory(profile_slug="xsharer", profile_private=False)
+        )
         client.force_login(u)
         body = client.get(f"/{u.profile_slug}/").content.decode()
         assert "Share to X" in body

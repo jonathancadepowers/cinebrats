@@ -1,6 +1,8 @@
 """Tests for the generic tracking feed — the emit/drop API, the group registry,
 and that the campaign/editorial hooks record events into the right groups."""
 
+from django.test import override_settings
+
 from tests.factories import CollectionFilmFactory, LensFactory, UserFactory
 from tracking.models import TrackerEvent
 from tracking.registry import groups, groups_for
@@ -274,7 +276,9 @@ def test_editorial_vote_emits_bold_and_month_then_revoke_drops(db):
     assert not TrackerEvent.objects.filter(user=u, source=SRC.EDITORIAL_VOTE).exists()
 
 
+@override_settings(SHOW_COMMUNITY_FEATURES=True)
 def test_settings_renders_tracking_sub_boxes(db):
+    """With the community features exposed, every registered group has a box."""
     u = UserFactory()
     TrackerEvent.emit(u, SRC.CAMPAIGN_CREATED, "you started a campaign", "/c/x/")
     page = _client(u).get("/settings/")
@@ -283,3 +287,16 @@ def test_settings_renders_tracking_sub_boxes(db):
     assert "Things You" in body
     assert body.count("trk-sub__h") >= 3  # the three collapsible sub-boxes
     assert "you started a campaign" in body  # the event, inside its group
+
+
+def test_community_tracking_groups_are_hidden_while_the_feature_is(db):
+    """Campaigns and the editorial poll are not exposed yet, so their groups show
+    no box — but their events are still recorded (nothing backend changed)."""
+    u = UserFactory()
+    TrackerEvent.emit(u, SRC.CAMPAIGN_CREATED, "you started a campaign", "/c/x/")
+    body = _client(u).get("/settings/").content.decode()
+    assert "Your Campaigns" not in body
+    assert "Your Editorial Votes" not in body
+    assert "you started a campaign" not in body
+    assert "Your Tracks" in body  # the groups that are exposed still render
+    assert TrackerEvent.objects.filter(user=u, source=SRC.CAMPAIGN_CREATED).exists()

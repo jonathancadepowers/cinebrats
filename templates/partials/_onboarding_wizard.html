@@ -1,0 +1,337 @@
+{% load socialaccount %}
+{% load cb_avatars %}
+{% comment %}The five-step wizard body, included inside onboarding.html's
+.obd-letter box so the whole flow renders in place — see the "Stage
+navigation" JS there for how it's shown/hidden.{% endcomment %}
+  <div class="ob-top" data-ob-top>
+    <div class="ob-dots" data-ob-dots>
+      <button type="button" class="ob-dotstep" data-ob-dotstep="1"><span class="ob-dot" data-ob-dot="1" aria-label="Step 1: Taste">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+      </span><span class="ob-dotlabel">Taste</span></button>
+      <span class="ob-dotline"></span>
+      <button type="button" class="ob-dotstep" data-ob-dotstep="2"><span class="ob-dot" data-ob-dot="2" aria-label="Step 2: Favorites">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21 12 16l-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      </span><span class="ob-dotlabel">Top 10</span></button>
+      <span class="ob-dotline"></span>
+      <button type="button" class="ob-dotstep" data-ob-dotstep="3"><span class="ob-dot" data-ob-dot="3" aria-label="Step 3: Letterboxd">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </span><span class="ob-dotlabel">Letterboxd</span></button>
+      <span class="ob-dotline"></span>
+      <button type="button" class="ob-dotstep" data-ob-dotstep="4"><span class="ob-dot" data-ob-dot="4" aria-label="Step 4: Sign up">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+      </span><span class="ob-dotlabel">Sign up</span></button>
+    </div>
+  </div>
+
+  {# ====================== STEP 0 — THE THRESHOLD =============================== #}
+  {% comment %}A held beat between the letter and the first question: one line, and an
+  arrow to go on when the reader is ready.{% endcomment %}
+  <section class="ob-stage ob-stage--thresh" data-ob-stage="0" hidden>
+    <div class="ob-thresh">
+      <svg class="ob-thresh__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M7 4v16M17 4v16M2.5 12h19"/><path d="M2.5 8h4.5M2.5 16h4.5M17 8h4.5M17 16h4.5"/></svg>
+      <p class="ob-thresh__t">In four simple steps, let&rsquo;s build your CineBrats profile.</p>
+      <p class="ob-thresh__t ob-thresh__t--2">Ready?</p>
+      <button type="button" class="ob-thresh__go" data-ob-thresh-go aria-label="Continue">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+  </section>
+
+  {# ============================== STEP 1 — TASTE ============================== #}
+  <section class="ob-stage" data-ob-stage="1">
+    <h1 class="ob-h1"><svg class="ob-h1__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Your answers below are used to construct your public CineBrats profile</span></h1>
+
+    <div class="ob-tqwrap">
+      {% for group in taste_groups %}{% for r in group %}
+      <div class="ob-tqcol{% if r.poster_url %} has-poster{% endif %}" data-ob-tq data-ob-tq-type="{{ r.type }}" data-ob-tq-id="{{ r.id }}" data-ob-tq-index="{{ r.index }}">
+        <div class="ob-tqveil" data-ob-tq-veil aria-hidden="true"></div>
+        <label class="ob-tqcol__q">{{ r.question }}:</label>
+        <div class="ob-tqanswer" data-ob-tq-answer{% if not r.poster_url %} hidden{% endif %}>
+          <div class="ob-tqposter">
+            <img data-ob-tq-poster-img alt="" {% if r.poster_url %}src="{{ r.poster_url }}"{% endif %}>
+            <button type="button" class="ob-tqposter__clear" data-ob-tq-poster-clear aria-label="Clear answer">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
+          <div class="ob-tqplate">
+            <p class="ob-tqtitle" data-ob-tq-title>{{ r.label }}</p>
+            <div class="ob-tqmeta" data-ob-tq-meta></div>
+          </div>
+        </div>
+        <div class="ob-ac" data-ob-tq-ac>
+          <input class="ob-input" type="text" autocomplete="off"
+                 placeholder="{% if r.type == 'director' %}Search a director…{% else %}Search a film…{% endif %}"
+                 value="{{ r.label }}" data-ob-tq-input>
+          <input type="hidden" value="{{ r.tmdb_id }}" data-ob-tq-value>
+          <button type="button" class="ob-tq__clear" data-ob-tq-clear aria-label="Clear answer">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+          <div class="ob-ac__menu" data-ob-tq-menu hidden></div>
+        </div>
+      </div>
+      {% endfor %}{% endfor %}
+    </div>
+
+    <div class="ob-actions ob-actions--full">
+      {% comment %}Two marks, one per state: a checklist while questions remain, the letter CTA's own arrow once none do. CSS swaps them off .is-ready; sync() writes only the label span.{% endcomment %}
+      <button type="button" class="ob-btn ob-btn--primary" data-ob-tq-continue disabled>
+        <svg class="ob-btn__ico ob-btn__ico--todo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+        <svg class="ob-btn__ico ob-btn__ico--done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        <span data-ob-tq-label>Answer the Questions Above</span>
+      </button>
+      <button type="button" class="ob-prev" data-ob-prev="0"><span aria-hidden="true">&larr;</span> Previous step</button>
+      <button type="button" class="ob-skip" data-ob-skip="2">Skip this step <span aria-hidden="true">&rarr;</span></button>
+    </div>
+  </section>
+
+  {# ============================== STEP 2 — TOP TEN ============================= #}
+  <section class="ob-stage" data-ob-stage="2" hidden>
+    <h1 class="ob-h1"><svg class="ob-h1__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21 12 16l-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Give us your all-time Top Ten films. Drag/drop the numbers to move films around.</span></h1>
+
+    <div class="ob-topten" data-ob-topten>
+      {% for slot in top_ten_slots %}
+      <div class="ob-tt" data-ob-fav data-ob-fav-rank="{{ slot.rank }}">
+        <span class="ob-tt__rank">{{ slot.rank|stringformat:"02d" }}</span>
+        <div class="ob-ac">
+          <input class="ob-input" type="text" autocomplete="off" placeholder="Search a film…"
+                 value="{{ slot.label }}" data-ob-fav-input>
+          <input type="hidden" value="{{ slot.tmdb_id }}" data-ob-fav-value>
+          <img class="ob-fav-poster" data-ob-fav-poster alt=""
+               src="{{ slot.poster_url }}" {% if not slot.poster_url %}hidden{% endif %}>
+          <div class="ob-ac__menu" data-ob-fav-menu hidden></div>
+        </div>
+        <button type="button" class="ob-tq__clear" data-ob-fav-clear aria-label="Clear rank {{ slot.rank }}">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="ob-actions ob-actions--full">
+      {% comment %}Same pattern as Taste: a countdown while slots remain, the arrow once all ten are in. sync() writes only the label span.{% endcomment %}
+      <button type="button" class="ob-btn ob-btn--primary" data-ob-next="3" disabled>
+        <svg class="ob-btn__ico ob-btn__ico--todo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+        <svg class="ob-btn__ico ob-btn__ico--done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        <span data-ob-tt-label>Pick Your Ten Films Above</span>
+      </button>
+      <button type="button" class="ob-prev" data-ob-prev="1"><span aria-hidden="true">&larr;</span> Previous step</button>
+      <button type="button" class="ob-skip" data-ob-skip="3">Skip this step <span aria-hidden="true">&rarr;</span></button>
+    </div>
+  </section>
+
+  {# ============================== STEP 3 — LETTERBOXD ========================== #}
+  <section class="ob-stage" data-ob-stage="3" hidden>
+    <h1 class="ob-h1"><svg class="ob-h1__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Import all of your films, ratings, and lists from Letterboxd</span></h1>
+
+    <div data-ob-lb-import>
+      {% comment %}One action — drop or choose the export — and it imports on the spot: a
+      member's runs straight away (same endpoint /settings uses); a guest's is parsed
+      and parked server-side (onboarding_letterboxd_stash) until the account exists.
+      The rating mapping is a row beneath, adjustable before the file goes up.{% endcomment %}
+      {% comment %}Two Taste cards stacked to fill the frame: the dropzone grows, the
+      standing card sits beneath at its own height. State is told the way Taste
+      tells it — the dropzone carries the dotted red border while it's the thing
+      to do, green once the file is in. (The rating mapping is default-only on
+      the front end for now; the modal and JS remain, unreferenced.){% endcomment %}
+      <div class="lbgrid" data-ob-lb-real>
+        <div class="lbgrid__left">
+          <form id="ob-lbimport-form" class="lbcard lbcard--drop is-current" data-ob-lb-drop>
+            <p class="lbcard__eyebrow"><svg class="lbcard__eyeico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 9 12 4 17 9"/><line x1="12" y1="4" x2="12" y2="16"/></svg><span>#1: Upload Letterboxd data</span></p>
+            <div class="lbdrop__body">
+              {% comment %}The two halves of the job, left to right, with the arrow saying which order they go in.{% endcomment %}
+              <div class="lbdrop__pair">
+                <a class="ob-btn ob-btn--primary lbdrop__get" data-step="1" href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Export Your Letterboxd Data</span></a>
+                <span class="lbdrop__arrow" aria-hidden="true">
+                  <svg viewBox="0 0 64 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8h56"/><path d="M50 2.5 56.5 8 50 13.5"/></svg>
+                </span>
+                <label class="lbdrop__choose ob-btn ob-btn--primary" data-step="2">
+                  <input type="file" name="file" accept=".zip" id="ob-lbimport-file" class="lbstep__fileinput" required>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 9 12 4 17 9"/><line x1="12" y1="4" x2="12" y2="16"/></svg>
+                  <span data-ob-lbimport-filelabel>Upload the .zip</span>
+                </label>
+              </div>
+              {% comment %}Only once a file is in: throws the parsed export away so a different one can be uploaded.{% endcomment %}
+              <button type="button" class="lbdrop__reset" data-ob-lb-reset hidden>Start over with a different file</button>
+            </div>
+          </form>
+          <p class="lbimport__err" id="ob-lbimport-err" hidden></p>
+        </div>
+
+        {% comment %}Section two: three ring gauges, stacked. Before an upload each is a solid
+        faint track around a "?", with the real canon-wide ceiling beside it — the
+        tease. On parse (or when a real import completes) renderStanding() writes the
+        numbers into the centres and the red arcs sweep to their share, staggered.
+        Nothing is added or removed on parse, so the step's layout never shifts.{% endcomment %}
+        <section class="lbcard lbcard--stand ob-lbstand" data-ob-lb-stand data-state="teaser" aria-live="polite">
+          <p class="lbcard__eyebrow" data-stand-eyebrow><svg class="lbcard__eyeico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6" fill="currentColor" stroke="none"/></svg><span>#2: See your CineBrats Stats</span></p>
+          {% comment %}Everything under the eyebrow shares the card's slack evenly (see .ob-lbstand__body).{% endcomment %}
+          <div class="ob-lbstand__body">
+          {% comment %}The explainer the tooltip used to hide: three lines, always on show.{% endcomment %}
+          <p class="ob-lbstand__note">We&rsquo;ve curated a selection of films widely considered essential to cinema called the <a class="ob-term" href="{% url 'canon' %}" target="_blank" rel="noopener">CineBrats Canon</a>. It&rsquo;s organized into <span class="ob-term ob-term--tip" data-tip="A Collection is a set of films that belong together — a film movement, a director's body of work, or a landmark list. Finishing one earns a badge.">Collections</span> and is the basis for your <a class="ob-term" href="{{ score_faq_url }}" target="_blank" rel="noopener">Cinephilia Score</a>.</p>
+          <div class="ob-lbstand__rows">
+            <div class="ob-ring ob-ring--row">
+              <div class="ob-ring__wrap">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="ob-ring__track" cx="50" cy="50" r="44"/>
+                  <circle class="ob-ring__fill" cx="50" cy="50" r="44" data-ring-fill="score"/>
+                </svg>
+                <span class="ob-ring__val" data-stand-score>?</span>
+              </div>
+              <div class="ob-ring__text">
+                <span class="ob-ring__k">Your<br>Cinephilia Score</span>
+                <span class="ob-ring__s">out of <b>{{ canon_max_score }}</b></span>
+              </div>
+            </div>
+            <div class="ob-ring ob-ring--row">
+              <div class="ob-ring__wrap">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="ob-ring__track" cx="50" cy="50" r="44"/>
+                  <circle class="ob-ring__fill" cx="50" cy="50" r="44" data-ring-fill="seen"/>
+                </svg>
+                <span class="ob-ring__val" data-stand-seen>?</span>
+              </div>
+              <div class="ob-ring__text">
+                <span class="ob-ring__k">Canon Films<br>You&rsquo;ve Seen</span>
+                <span class="ob-ring__s">out of <b>{{ canon_film_count }}</b></span>
+              </div>
+            </div>
+            <div class="ob-ring ob-ring--row">
+              <div class="ob-ring__wrap">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="ob-ring__track" cx="50" cy="50" r="44"/>
+                  <circle class="ob-ring__fill" cx="50" cy="50" r="44" data-ring-fill="done"/>
+                </svg>
+                <span class="ob-ring__val" data-stand-done>?</span>
+              </div>
+              <div class="ob-ring__text">
+                <span class="ob-ring__k">Collections<br>You&rsquo;ve Completed</span>
+                <span class="ob-ring__s">out of <b>{{ canon_collection_count }}</b></span>
+              </div>
+            </div>
+          </div>
+          {% comment %}Only once the dials hold real numbers — data-state flips to "live" on parse/import.{% endcomment %}
+          {% comment %}A quiet closing line, not a box — shown only once the dials hold real numbers.{% endcomment %}
+          <p class="ob-lbstand__after">Your CineBrats dashboard will provide a detailed report of your canon metrics.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="ob-actions ob-actions--full">
+        {% comment %}Same bar as the other steps: muted until an export is in, then the arrow and Continue.{% endcomment %}
+        <button type="button" class="ob-prev" data-ob-prev="2"><span aria-hidden="true">&larr;</span> Previous step</button>
+        <button type="button" class="ob-btn ob-btn--primary" data-ob-next="4" disabled>
+          <svg class="ob-btn__ico ob-btn__ico--todo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <svg class="ob-btn__ico ob-btn__ico--done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <span data-ob-lb-label>Upload Your Letterboxd Export</span>
+        </button>
+        <button type="button" class="ob-skip" data-ob-skip="4">Skip this step <span aria-hidden="true">&rarr;</span></button>
+      </div>
+    </div>
+  </section>
+
+  {# ============================== STEP 4 — SIGN UP ============================= #}
+  <section class="ob-stage" data-ob-stage="4" hidden>
+    <h1 class="ob-h1"><svg class="ob-h1__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg><span>Sign up to save your work &amp; get started</span></h1>
+    {% comment %}The last step is the account itself: three ways in, nothing else. Every
+    provider returns to /onboarding/ so the post-signup flush can hand the wizard's
+    state (taste, Top Ten, a parked Letterboxd export) to the new account, then send
+    the member on to their homepage. A visitor who is already signed in just gets the
+    door.{% endcomment %}
+    <div class="ob-signin" data-ob-signin>
+      {% if user.is_authenticated %}
+      <p class="ob-signin__lead">You&rsquo;re already signed in.</p>
+      <div class="ob-actions ob-actions--full">
+        <a class="ob-btn ob-btn--primary" href="/">Go to My Homepage</a>
+      </div>
+      {% else %}
+      <p class="ob-signin__hero">Ready to jump in?</p>
+      <div class="ob-signup">
+          <a class="ob-sgn" href="{% provider_login_url 'google' next='/onboarding/' %}" data-ob-signup-link>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+            Continue with Google
+          </a>
+          <a class="ob-sgn" href="{% provider_login_url 'apple' next='/onboarding/' %}" data-ob-signup-link>
+            <svg viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
+            Continue with Apple
+          </a>
+          <button type="button" class="ob-sgn" data-ob-email-open>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+            Continue with Email
+          </button>
+        </div>
+        <p class="ob-legal">By continuing, you agree to our <a href="/guide/" target="_blank" rel="noopener">Terms &amp; Privacy</a>.</p>
+      {% comment %}A second, self-contained area beneath the doors: 15px of air under the
+      legal line, then a hairline rule across the full width of the card, then a
+      differently-toned band that runs to the card's bottom edge holding a 3×3 grid
+      of feature tiles (icon + one heading each).{% endcomment %}
+      <div class="ob-feat" aria-label="What you get">
+        <p class="ob-feat__eyebrow"><span>What&rsquo;s waiting for you inside</span></p>
+        <div class="ob-feat__grid">
+          <div class="ob-tile">
+            <span class="ob-tile__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+            <span class="ob-tile__t">Beautiful Dashboards<br>&amp; Metrics</span>
+          </div>
+          <div class="ob-tile">
+            <span class="ob-tile__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11.5l2 2 4.5-4.5"/><rect x="3" y="4" width="18" height="16" rx="2"/></svg></span>
+            <span class="ob-tile__t">Simple, Easy Film<br>Logging &amp; Rating</span>
+          </div>
+          <div class="ob-tile">
+            <span class="ob-tile__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg></span>
+            <span class="ob-tile__t">Super Fast Batch<br>Film Logging Tool</span>
+          </div>
+          <div class="ob-tile">
+            <span class="ob-tile__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span>
+            <span class="ob-tile__t">Shareable Public Profile That<br>Shows Off Your Film IQ</span>
+          </div>
+          <div class="ob-tile">
+            <span class="ob-tile__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7.5" ry="2.6"/><path d="M4.5 6v5c0 1.4 3.4 2.6 7.5 2.6s7.5-1.2 7.5-2.6V6"/><path d="M4.5 11v5c0 1.4 3.4 2.6 7.5 2.6s7.5-1.2 7.5-2.6v-5"/></svg></span>
+            <span class="ob-tile__t">CineBrats Canon<br>{{ canon_film_count }} Films, {{ canon_collection_count }} Collections</span>
+          </div>
+          <div class="ob-tile">
+            <span class="ob-tile__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6" fill="currentColor" stroke="none"/></svg></span>
+            <span class="ob-tile__t">Set Your Watch Goals to<br>Navigate Film History</span>
+          </div>
+          <div class="ob-tile">
+            <span class="ob-tile__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 14.2 9l5.8.3-4.5 3.7 1.5 5.6L12 15.6 6.9 18.6l1.5-5.6L4 9.3 9.8 9z"/></svg></span>
+            <span class="ob-tile__t">Recommendations on Which Film<br>Collections to Watch Next</span>
+          </div>
+          <div class="ob-tile">
+            <span class="ob-tile__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M6.5 19V9.5M12 19V4.5M17.5 19v-6"/></svg></span>
+            <span class="ob-tile__t">A Personal Cinephilia Score<br>That Quantifies Film Literacy</span>
+          </div>
+          <div class="ob-tile">
+            <span class="ob-tile__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5 7 21l5-2.5L17 21l-1.5-7.5"/></svg></span>
+            <span class="ob-tile__t">Gorgeous Badges for<br>Every Collection You Finish</span>
+          </div>
+        </div>
+      </div>
+      {% comment %}Email sign-in asks for one thing, so it asks for it in a dialog rather than
+      unfolding the panel and shifting everything under it.{% endcomment %}
+      <div class="lbimp" id="ob-email-modal" data-ob-email-panel hidden>
+        <div class="lbimp__back" data-ob-email-close></div>
+        <div class="lbimp__panel" role="dialog" aria-modal="true" aria-labelledby="ob-email-title">
+          <button type="button" class="lbimp__x" data-ob-email-close aria-label="Close">&times;</button>
+          <h3 class="lbimp__title" id="ob-email-title">Continue with Email</h3>
+          <p class="ob-hint">We&rsquo;ll send a one-time sign-in link &mdash; no password needed. It expires in an hour.</p>
+          <div class="ob-emlsi__row">
+            <input class="ob-input" type="email" placeholder="you@example.com" data-ob-email-input>
+            <button type="button" class="ob-btn ob-btn--primary" data-ob-email-send>Send link</button>
+          </div>
+          <p class="ob-emlsi__msg" data-ob-email-msg hidden></p>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  {# ============================== FINAL ======================================== #}
+  <section class="ob-stage" data-ob-final hidden>
+    <div class="ob-final" data-ob-final-body>
+      <div class="ob-final__check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+      <h1 class="ob-h1">You're All Set</h1>
+      <p class="ob-lead" style="margin-left:auto;margin-right:auto">Welcome to CineBrats. Everything you entered is saved to your account.</p>
+      <div class="ob-actions" style="justify-content:center">
+        <a class="ob-btn ob-btn--primary" href="/canon/">Go to my Canon</a>
+      </div>
+    </div>
+  </section>

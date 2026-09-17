@@ -203,6 +203,9 @@
   .toprow__num{flex:0 0 auto;margin-right:.85rem;font-family:var(--mono);font-size:.78rem;
     font-weight:500;letter-spacing:.06em;line-height:1;color:var(--ink-2)}
   .topitem:first-child .toprow__num{color:var(--accent)}
+  /* an unfilled rank: the row still reads as a slot waiting for a film */
+  .toprow--empty .toprow__num{color:rgba(26,23,18,.3)}
+  .toprow__dash{color:rgba(26,23,18,.25)}
   .toprow__title{font-size:1.05rem;font-weight:700;letter-spacing:-.01em;
     color:var(--ink);line-height:1;transition:color .15s ease}
   .toprow__meta{flex:0 0 auto;margin-left:auto;padding-left:.85rem;font-family:var(--mono);
@@ -953,10 +956,16 @@
 {% endblock %}
 
 {% block content %}
+{% comment %}Resolved once — the owner's empty states all point at these few places.{% endcomment %}
+{% url 'logger' as logger_url %}
+{% url 'canon_browse' as canon_url %}
+{% url 'account_settings' as settings_url %}
 <section class="prof{% if not is_owner %} prof--visitor{% endif %}">
   <div class="prof__toprow">
     <span class="pagetag">{{ display_name }}</span>
-    {% if is_owner and not profile_user.profile_private %}
+    {% comment %}Sharing a profile with nothing on it sells nothing — the control
+    appears once there is at least one logged film to show.{% endcomment %}
+    {% if is_owner and not profile_user.profile_private and films_count %}
     <div class="prof-share" data-share
        data-share-url="{{ request.scheme }}://{{ request.get_host }}{% url 'profile' handle %}"
        data-ig-card="{% url 'profile_card_instagram' handle %}"
@@ -1051,11 +1060,32 @@
 
         {% if about_bio %}
         <div class="about__bio">{{ about_bio }}</div>
-        {% elif is_owner %}
+        {% endif %}
+        {% comment %}One Task line at a time — the box is a fixed slab, so stacking a
+        nudge per blank field overflows it. Several pieces missing collapses to a
+        single "finish your profile"; one missing piece names that piece.{% endcomment %}
+        {% if is_owner %}
+        {% if not about_bio and not about_socials or not about_bio and not about_age and not about_location %}
         <div class="about__empty">
           <svg class="about__emptyicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
-          <p class="about__emptytext"><strong>Task:</strong> <a class="about__emptylink" href="{% url 'account_settings' %}#about-me-subbox">Set up your bio</a></p>
+          <p class="about__emptytext"><strong>Task:</strong> <a class="about__emptylink" href="{{ settings_url }}#profile">Finish your profile &mdash; bio, where you are, and your links</a></p>
         </div>
+        {% elif not about_bio %}
+        <div class="about__empty">
+          <svg class="about__emptyicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
+          <p class="about__emptytext"><strong>Task:</strong> <a class="about__emptylink" href="{{ settings_url }}#about-me-subbox">Set up your bio</a></p>
+        </div>
+        {% elif not about_age and not about_location %}
+        <div class="about__empty">
+          <svg class="about__emptyicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
+          <p class="about__emptytext"><strong>Task:</strong> <a class="about__emptylink" href="{{ settings_url }}#profile">Add where you are and the year you were born</a></p>
+        </div>
+        {% elif not about_socials %}
+        <div class="about__empty">
+          <svg class="about__emptyicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
+          <p class="about__emptytext"><strong>Task:</strong> <a class="about__emptylink" href="{{ settings_url }}#profile">Link your Letterboxd, IMDb or site</a></p>
+        </div>
+        {% endif %}
         {% endif %}
       </div>
     </div>
@@ -1088,6 +1118,9 @@
       </article>
       {% endfor %}
     </div>
+    {% if not taste and is_owner %}
+    {% include 'partials/_empty_state.html' with task="Answer the taste questions — a dozen one-line answers that become the top of your profile." action_url=settings_url|add:"#taste-subbox" action_label="Answer them now" %}
+    {% endif %}
   </section>
 
   <section class="favs">
@@ -1103,8 +1136,16 @@
             <span class="toprow__meta">{{ s.director_last }}, {{ s.year }}</span>
           </a>
         </li>
+        {% empty %}
+        {% comment %}Ten dashed slots, so the shape of what is missing is visible.{% endcomment %}
+        {% for i in "0123456789" %}
+        <li class="topitem"><span class="toprow toprow--empty"><span class="toprow__num">{{ forloop.counter|stringformat:"02d" }}</span><span class="toprow__dash" aria-hidden="true">&mdash;</span></span></li>
+        {% endfor %}
         {% endfor %}
       </ol>
+      {% if not top_ten and is_owner %}
+      {% include 'partials/_empty_state.html' with task="Pick your ten favorite films of all time." action_url=settings_url|add:"#top-ten-subbox" action_label="Build my Top 10" %}
+      {% endif %}
     </div>
 
     {% if moments %}
@@ -1128,13 +1169,30 @@
         {% endfor %}
       </div>
     </div>
+    {% elif is_owner %}
+    <div class="favbox">
+      <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="M6.271 5.055a.5.5 0 0 1 .52.038l3.5 2.5a.5.5 0 0 1 0 .814l-3.5 2.5A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445"/></svg>Moments</p>
+      {% include 'partials/_empty_state.html' with task="Pin the scenes you can watch on their own." action_url=settings_url|add:"#moments-subbox" action_label="Add a moment" %}
+    </div>
     {% endif %}
   </section>
   </div>
 
   <div class="hp-panel" data-panel="film-log" hidden>
     <section class="favs" id="live-allfilms">
-      {% if decades %}
+      {% if not films_count %}
+      {% comment %}Both boxes below need films — with none, this panel rendered empty. (The
+      decade chart always returns rows, so gate on the film count, not on the rows.){% endcomment %}
+      <div class="favbox">
+        <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/></svg>Films Watched</p>
+        {% if is_owner %}
+        {% include 'partials/_empty_state.html' with text="Nothing logged yet. Rate the films you have already seen and they stack up here, by decade and by how much each one landed." action_url=logger_url action_label="Open the Logger" action2_url=settings_url|add:"#data-import" action2_label="Import from Letterboxd" %}
+        {% else %}
+        <p class="hp-stub">No films logged yet.</p>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if decades and films_count %}
       <div class="favbox">
         <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 11a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1zm5-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zm5-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z"/></svg>By Decade</p>
         <span class="box-info" data-tip="Every film seen, counted by the decade it came out." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
@@ -1223,6 +1281,8 @@
           </tbody>
         </table>
         {% endif %}
+        {% elif is_owner %}
+        {% include 'partials/_empty_state.html' with text="No films logged yet. Every film you rate lands here, newest first, as a diary of what you have watched." action_url=logger_url action_label="Open the Logger" action2_url=settings_url|add:"#data-import" action2_label="Import from Letterboxd" %}
         {% else %}
         <p class="hp-stub">No films logged yet.</p>
         {% endif %}
@@ -1242,6 +1302,8 @@
             {% endfor %}
           </tbody>
         </table>
+        {% elif is_owner %}
+        {% include 'partials/_empty_state.html' with text="No collections completed yet. Set a goal, work through its films, and it lands here the day you finish it." action_url=canon_url action_label="Browse the canon" action2_url=canon_url|add:"#goals" action2_label="Set a goal" %}
         {% else %}
         <p class="hp-stub">No collections completed yet.</p>
         {% endif %}
@@ -1271,7 +1333,11 @@
           {% endfor %}
         </div>
         {% if not badges %}
+        {% if is_owner %}
+        {% include 'partials/_empty_state.html' with text="No badges yet. Finish every film in a collection and its plate is struck with your name, ready to download or post." action_url=canon_url action_label="Find a collection to finish" action2_url=canon_url|add:"#goals" action2_label="Set a goal" %}
+        {% else %}
         <p class="hp-stub badgesec__empty">No collection badges yet — finish every film in a collection to earn its plate.</p>
+        {% endif %}
         {% endif %}
       </div>
     </section>
@@ -1593,6 +1659,14 @@
       {% if timeline_has_more %}
       <button type="button" class="tl__more" data-tl-more data-page="1">Load more</button>
       {% endif %}
+    </div>
+  </section>
+  {% elif is_owner %}
+  {% comment %}Nothing has moved the score yet — say so rather than dropping the section.{% endcomment %}
+  <section class="favs">
+    <div class="favbox">
+      <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0"/></svg>Scoring Timeline</p>
+      {% include 'partials/_empty_state.html' with text="Nothing has moved your score yet. Log a canon film and this becomes the running record of every point you have earned." action_url=logger_url action_label="Open the Logger" %}
     </div>
   </section>
   {% endif %}

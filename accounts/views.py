@@ -8,7 +8,6 @@ from allauth.socialaccount.models import SocialAccount
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
@@ -18,9 +17,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.safestring import mark_safe
+from django.utils.text import slugify
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
-from django.views.generic import TemplateView
 from django_countries import countries
 
 from accounts import avatars
@@ -29,6 +28,8 @@ from accounts.models import (
     IMDB_NAME_ID_RE,
     LETTERBOXD_USERNAME_RE,
     MIN_BIRTH_YEAR,
+    PROFILE_SLUG_MAX,
+    PROFILE_SLUG_MIN,
     TWITTER_HANDLE_RE,
     Goal,
     LetterboxdImport,
@@ -36,6 +37,7 @@ from accounts.models import (
     TasteAnswer,
     TasteQuestion,
     UserFilm,
+    validate_profile_slug,
 )
 from catalog.models import Collection, CollectionFilm, Film
 from catalog.tmdb import (
@@ -135,10 +137,21 @@ def letterboxd_import_start(request):
 def letterboxd_import_status(request, pk):
     """Polled by the progress modal."""
     row = get_object_or_404(LetterboxdImport, pk=pk, user=request.user)
+    # Once the run is done, hand back the live Cinephilia Score it produced —
+    # only then, so the poll stays cheap while it's running.
+    score = pct = standing = None
+    if row.status == LetterboxdImport.Status.COMPLETED:
+        from scoring.scoring import user_standing
+
+        standing = user_standing(request.user)
+        score, pct = standing["score"], f"{standing['pct']}%"
     return JsonResponse(
         {
             "ok": True,
             "status": row.status,
+            "score": score,
+            "pct": pct,
+            "standing": standing,
             "step": row.step,
             "total": row.total,
             "processed": row.processed,
@@ -338,14 +351,6 @@ def person_imdb(request):
 
 
 PROFILE_HEADER_DEFAULT = "A Record of My Cinephilia"
-
-
-class MemberHomeView(LoginRequiredMixin, TemplateView):
-    """The signed-in home at /home. Anonymous visitors are bounced to the
-    marketing landing (/) to sign in."""
-
-    template_name = "member_home.html"
-    login_url = "/"
 
 
 # "All films watched" grouped into resonance bands (high → low). Each band has
@@ -843,6 +848,31 @@ def _save_about(request, user, silent=False):
     return True
 
 
+def _apply_username(request, user, fields):
+    """Stage a username change onto ``user`` (the caller saves).
+
+    The username IS the address of the member's public page, so it is only
+    touched when it actually changed, and an invalid or already-taken one leaves
+    the current address alone and flashes why — a member never silently loses
+    their address, and never silently gets a different one than they typed. The
+    /settings field checks this live as you type; this is the authoritative pass.
+
+    Appends ``profile_slug`` to ``fields`` (the caller's ``update_fields`` list)
+    when it changed. Returns False when the request asked for a username that
+    could not be granted, so the caller can suppress its success flash.
+    """
+    wanted = (request.POST.get("profile_slug") or "").strip()
+    if not wanted or slugify(wanted) == user.profile_slug:
+        return True
+    slug, err = validate_profile_slug(wanted, user=user)
+    if err:
+        messages.error(request, f"Username not changed — {err[0].lower()}{err[1:]}")
+        return False
+    user.profile_slug = slug
+    fields.append("profile_slug")
+    return True
+
+
 def tracking_group_feed(request, key):
     """The "Load more" endpoint for one tracking sub-box: the next page (10) of
     that group's activity, rendered, to append client-side."""
@@ -854,6 +884,28 @@ def tracking_group_feed(request, key):
         "partials/_tracker_events.html", {"tracker_events": rows}, request=request
     )
     return JsonResponse({"html": html, "has_more": has_more})
+
+
+@login_required(login_url="/")
+@require_GET
+def username_check(request):
+    """Is this username free? JSON for the /settings username field's live check.
+
+    Returns the NORMALIZED slug alongside the verdict, so the field can show the
+    member the address they would actually get ("Jon Powers!" → jon-powers) rather
+    than rewriting their typing after they save.
+    """
+    slug, err = validate_profile_slug(
+        request.GET.get("username", ""), user=request.user
+    )
+    return JsonResponse(
+        {
+            "ok": err is None,
+            "slug": slug,
+            "error": err or "",
+            "current": slug == request.user.profile_slug,
+        }
+    )
 
 
 @login_required(login_url="/")
@@ -885,16 +937,16 @@ def account_settings(request):
                 user.avatar = chosen_avatar
             # Privacy: a checkbox; present in POST → private, absent → public.
             user.profile_private = bool(request.POST.get("profile_private"))
-            user.save(
-                update_fields=[
-                    "first_name",
-                    "last_name",
-                    "profile_header",
-                    "bio",
-                    "avatar",
-                    "profile_private",
-                ]
-            )
+            fields = [
+                "first_name",
+                "last_name",
+                "profile_header",
+                "bio",
+                "avatar",
+                "profile_private",
+            ]
+            slug_ok = _apply_username(request, user, fields)
+            user.save(update_fields=fields)
             about_ok = _save_about(request, user, silent=True)
             # Everything the page's single Save button submits is written here —
             # the sections have no save buttons of their own.
@@ -902,7 +954,7 @@ def account_settings(request):
             _save_taste_prefs(request, user, silent=True)
             top_ok = _save_top_ten(request, user, silent=True)
             moments_ok = _save_moments(request, user, silent=True)
-            if about_ok and taste_ok and top_ok and moments_ok:
+            if about_ok and taste_ok and top_ok and moments_ok and slug_ok:
                 messages.success(request, "Settings saved.")
         elif which == "goals":
             user.goals_enabled = request.POST.get("goals_enabled") == "on"
@@ -979,6 +1031,8 @@ def account_settings(request):
         {
             "profile_header_default": PROFILE_HEADER_DEFAULT,
             "profile_header_max": user._meta.get_field("profile_header").max_length,
+            "username_min": PROFILE_SLUG_MIN,
+            "username_max": PROFILE_SLUG_MAX,
             "bio_max": user._meta.get_field("bio").max_length,
             # The Taste menu: all 12, each with the member's current answer.
             "taste_rows": taste_rows,
@@ -2143,6 +2197,10 @@ def _home_badges(profile, seen_ids):
         )
         for s in ("movements", "auteurs", "lists")
     ]
+    # No collections finished yet → no master plate. A summary badge certifying
+    # "expert in 0 collections" is worse than showing none at all.
+    if not rows:
+        return None, rows
     score, _pct = user_score(profile)
     stats = catalog_stats()
     summary = {

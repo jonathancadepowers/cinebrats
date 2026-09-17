@@ -19,14 +19,36 @@ _GROUPS = []  # ordered: {"key", "label", "icon", "sources": [source, …]}
 PER_PAGE = 10
 
 
-def register_group(label, *, icon, sources):
+def register_group(
+    label,
+    *,
+    icon,
+    sources,
+    empty="",
+    empty_url="",
+    empty_label="",
+    feature="",
+):
     """Register an activity group. ``key`` (a slug of the label) is its stable id
-    for the pagination endpoint. Idempotent on label (re-registering replaces)."""
+    for the pagination endpoint. Idempotent on label (re-registering replaces).
+
+    ``feature`` names the product feature the group belongs to, so a front-end
+    switch can hide its box while the events keep being recorded ("community" =
+    campaigns + the editorial poll; see settings.SHOW_COMMUNITY_FEATURES).
+
+    ``empty`` / ``empty_url`` / ``empty_label`` are the group's empty state: what
+    this box will hold once there is anything in it, and where the member goes to
+    put something there. Each group says its own thing — a generic line repeated
+    down the card tells a member nothing."""
     entry = {
         "key": slugify(label),
         "label": label,
         "icon": icon,
         "sources": [str(s) for s in sources],
+        "empty": empty,
+        "empty_url": empty_url,
+        "empty_label": empty_label,
+        "feature": feature,
     }
     for i, g in enumerate(_GROUPS):
         if g["label"] == label:

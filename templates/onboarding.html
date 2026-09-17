@@ -12,90 +12,478 @@ leave if they want to.{% endcomment %}
 
 {% block head %}
 <style>
-  .ob{max-width:832px;margin:0 auto;padding-bottom:3rem;position:relative}
+  /* base.html's .wrap reserves top/bottom clearance for the fixed topbar and
+     breathing room above the footer on normal pages — here the dark mosaic
+     hero/canon/features run as one continuous dark page, flush under the
+     topbar and flush into the footer rail, so this page kills both. */
+  .wrap{padding-top:0;padding-bottom:0}
+  /* the dark is this page's own ground, not a panel painted over the site canvas
+     — set it on html/body so overscroll at either end reveals the same dark
+     rather than a flash of the light canvas underneath. */
+  html:has(.ob),
+  body:has(.ob){background:#141310}
+  .ob{max-width:832px;margin:0 auto;position:relative}
+  .ob-preamble{margin-bottom:0}
+  /* No bottom rail on the opening letter — the dark page runs to the edge of the
+     viewport. Scoped via :has(.ob) so the shared footer is untouched everywhere
+     else. Legal reaches /guide from the top nav. */
+  body:has(.ob) .footbar{display:none}
+  /* the guest score/percent readout and the decorative barcode in the top rail
+     are noise on the opening letter itself — hidden here only (the wordmark +
+     Sign In stay). */
+  body:has(.ob) .scoreband,
+  body:has(.ob) .bar__bc{display:none!important}
+  /* No top rail here — the poster mosaic runs to the very top of the page and
+     the bar's chrome floats on it: the wordmark over the top-left poster, a
+     sign-in chip over the top-right one. */
+  body:has(.ob) .topbar{background:transparent}
+  body:has(.ob) .banner__signin{border-bottom:0;padding:.62rem .85rem;border-radius:3px;
+    background:rgba(20,19,16,.82);border:1px solid rgba(158,27,27,.6);
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    color:#ecebe6;font-size:.7rem;letter-spacing:.18em;line-height:1;
+    transition:background .15s,border-color .15s,color .15s}
+  body:has(.ob) .banner__signin:hover{background:rgba(158,27,27,.18);
+    border-color:#9e1b1b;color:#f0e9e3}
 
-  /* ---- The opening letter — a Criterion-style case, spine and all ---- */
+  /* ---- The opening letter — "After Dark": a poster mosaic behind a single
+     lit letter, floating on its own dark register. One continuous dark page
+     (hero → canon shelf → features), not a stack of SaaS cards. The wizard
+     itself lives inside the letter box (partials/_onboarding_wizard.html) —
+     starting it never navigates or swaps pages, it just hides the letter's
+     own intro copy (and the surrounding hero/canon chrome) in place. ---- */
   @keyframes ob-case-in{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
-  /* The "book gives way to the wizard" hand-off: the wizard underneath is
-     revealed first, then the book (pulled out of flow so it overlays that
-     content rather than pushing it down) lifts away on top of it. */
-  @keyframes ob-case-out{to{opacity:0;transform:translateY(-26px) scale(.97)}}
-  .ob-preamble{margin-bottom:2.2rem}
-  .ob-preamble.is-leaving{position:absolute;top:0;left:0;right:0;pointer-events:none;
-    animation:ob-case-out .6s cubic-bezier(.4,0,.2,1) forwards}
-  .ob-case{display:flex;flex-direction:column;background:var(--panel);
-    box-shadow:0 32px 70px -28px rgba(15,13,10,.45),0 2px 10px rgba(15,13,10,.08);
+  .ob-full{position:relative;left:50%;right:50%;margin-left:-50vw;margin-right:-50vw;width:100vw}
+
+  .obd{--obd-bg:#141310;--obd-hair:#2a2720;--obd-tile:#2f2a21;--obd-mono:#8c8980;
+    --obd-ink:#ecebe6;--obd-ink-2:#b9b5aa;
+    --obd-accent:#9e1b1b;--obd-accent-hover:#b52a2a;--obd-accent-deep:#6e1414;
+    background:var(--obd-bg);color:var(--obd-ink)}
+  .obd__inner{max-width:1200px;margin:0 auto;padding:0 clamp(1.2rem,4vw,3rem)}
+
+  /* -- Hero: poster-mosaic backdrop (real canon titles, no TMDB art) + a
+     centered headline, with the letter floating over it -- */
+  /* The page as a whole sits 25px higher; the fixed top bar (wordmark + Sign in)
+     is unaffected, since everything below it moves as one on this padding. */
+  .obd-hero{position:relative;padding:calc(5rem - 25px) 0 4.5rem;overflow:hidden}
+  .obd-mosaic{position:absolute;inset:0;display:grid;grid-template-columns:repeat(10,1fr);
+    gap:10px;padding:0 10px 10px;opacity:.45;
+    -webkit-mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.65) 65%,transparent 100%);
+    mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.65) 65%,transparent 100%)}
+  .obd-mosaic__tile{aspect-ratio:2/3;border:1px solid #221e18;display:flex;
+    align-items:flex-end;padding:.5rem;
+    background:repeating-linear-gradient(135deg,#1c1913 0 6px,#231f17 6px 12px)}
+  .obd-mosaic__tile span{font-family:var(--mono);font-size:9px;line-height:1.3;
+    color:rgba(158,27,27,.8)}
+  /* bottom margin matches the eyebrow's (1.25rem) so the gap under the
+     headline equals the gap under the eyebrow */
+  .obd-hero__head{position:relative;text-align:center;max-width:56rem;margin:0 auto calc(1.25rem + 5px)}
+  .obd-hero__eyebrow{margin:0 0 calc(1.25rem - 5px);padding-top:15px;font-family:var(--mono);font-size:.75rem;
+    letter-spacing:.14em;color:var(--obd-ink)}
+  /* The two words that name the reader, set in the page's own red on cream —
+     the same pairing the headline's underline uses, inverted. Square corners
+     and tight padding keep it a stamp rather than a badge. */
+  .obd-hero__chip{display:inline-block;padding:.18em .42em;margin-left:.1em;border-radius:0;
+    background:var(--obd-accent);color:#f4f1ea}
+  .obd-hero__h{margin:0;font-family:var(--serif);font-weight:400;
+    font-size:clamp(2.2rem,5.4vw,4.9rem);line-height:1.03;letter-spacing:-.015em}
+  /* "film site": the headline's own cream, carried on a red underline — a
+     real text-decoration (not a border), so it follows the words across a
+     wrap and skips the descenders. Thick enough to read as a mark at display
+     size, set low enough to clear the baseline. */
+  .obd-hero__h em{font-style:normal;color:var(--obd-ink);
+    text-decoration:underline;text-decoration-color:var(--obd-accent);
+    text-decoration-thickness:calc(.08em - 2px);text-underline-offset:.12em;
+    text-decoration-skip-ink:auto}
+
+  /* -- Letter: the paper card, floating over the mosaic -- */
+  .obd-letter{position:relative;max-width:57rem;margin:0 auto;background:var(--panel);
+    color:var(--ink);padding:.7rem 4rem 0;
+    box-shadow:0 40px 120px rgba(0,0,0,.7);
     animation:ob-case-in .8s cubic-bezier(.16,1,.3,1) both}
-  @media (prefers-reduced-motion:reduce){.ob-case{animation:none}}
-  .ob-case__spine{background:#15130f;color:#c7a765;display:flex;flex-direction:row;
-    align-items:center;justify-content:space-between;padding:.75rem 1.4rem;gap:1rem}
-  .ob-case__mark,.ob-case__vertical,.ob-case__est{font-family:var(--mono);font-size:12.42px;
-    letter-spacing:.06em;color:#c7a765;opacity:.85;white-space:nowrap}
-  .ob-case__vertical{text-transform:uppercase;flex:1;text-align:center}
-  .ob-case__page{padding:1.4rem 3.6rem;min-width:0}
-  .ob-case__epigraph{font-family:var(--serif);font-style:italic;font-size:1.05rem;line-height:1.6;
-    color:var(--ink-2);margin:0 0 21.6px}
-  .ob-case__h1{font-family:var(--serif);font-weight:600;font-size:clamp(1.9rem,3.6vw,2.4rem);
-    letter-spacing:-.01em;color:var(--ink);margin:0 0 1.6rem;line-height:1.15}
-  .ob-case__body{font-family:var(--serif);font-size:1.03rem;line-height:1.75;color:var(--ink)}
-  .ob-case__body p{margin:0 0 1.15rem}
-  .ob-case__body p:last-child{margin-bottom:0}
-  .ob-case__triptych{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:0 0 1.6rem}
-  .ob-case__col{padding:1.1rem 1.2rem;border:1px solid var(--faint);border-radius:8px}
-  .ob-case__pn{display:inline-flex;align-items:center;justify-content:center;flex:none;
+  /* The CTA's second half: the same line, set back so the invitation reads first
+     and the reassurance second. */
+  .obd-letter__ctasub{font-weight:500;font-size:.82em;opacity:.72}
+  @media (prefers-reduced-motion:reduce){.obd-letter{animation:none}}
+  /* The letter's own footprint is the constant: JS locks .obd-letter to the
+     height it has in its intro state, and every wizard step then fills exactly
+     that box instead of resizing it. A step with more content than fits scrolls
+     inside its own frame, so the card never grows, shrinks or shifts the page
+     between steps. Mobile opts out — vertical space is too scarce to spend on a
+     fixed frame — and the lock is released there. */
+  .obd-letter{display:flex;flex-direction:column}
+  /* The letter's top clearance equals the 2.2rem under "Founder, CineBrats"
+     (.obd-letter__signrole's bottom margin). The card's own top padding is
+     .7rem — shared with the wizard, whose map band cancels it — so the intro
+     adds the remaining 1.5rem itself rather than changing the card. */
+  .obd-letter > .obd-letter__intro{flex:1 1 auto;padding-top:1.5rem;
+    display:flex;flex-direction:column}
+  /* display:flex above would otherwise beat the [hidden] attribute — and a
+     visible intro in wizard mode eats the card's height and pushes the whole
+     step out the bottom of the card */
+  .obd-letter > .obd-letter__intro[hidden]{display:none}
+  /* the card's height is locked to a whole pixel and the letter's content is
+     not — whatever fraction is left over goes ABOVE the CTA, so the bar always
+     sits on the card's bottom edge with no sliver of paper under it */
+  .obd-letter > .obd-letter__intro > .obd-letter__cta{margin-top:auto}
+  /* The step map gets its own band, flush to the card's top and both sides:
+     negative margins cancel the card's padding so it reaches the edges, and the
+     band's own padding gives the dots that room back. The card's hairline ring
+     already draws its top and sides, so the band only needs a bottom rule. */
+  .obd-letter > .ob-top{flex:0 0 auto;margin:-.7rem -4rem 0;padding:.85rem 4rem;
+    background:var(--canvas);border-bottom:1px solid var(--faint)}
+  /* The step's heading is a second band, joined to the map's underside and
+     just as wide. Quieter than the map band — a whisper of tint rather than a
+     fill, and a plain sans line rather than a display heading — so it reads as
+     the instruction for the step, not a title competing with the map. Scoped
+     to the stage's direct child: a nested .ob-h1 (inside a sub-panel) stays a
+     plain heading. */
+  .ob-stage > .ob-h1{margin:0 -4rem 1rem;padding:.5rem 4rem;
+    display:flex;align-items:center;justify-content:center;gap:.6rem;
+    font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.16em;
+    text-transform:uppercase;line-height:1.3;color:rgba(244,239,230,.88);
+    background:var(--ink);border-bottom:0}
+  /* display:flex above would otherwise beat the [hidden] attribute */
+  .ob-stage > .ob-h1[hidden]{display:none}
+  /* the step's own mark, in the page's accent — the one colour on the dark bar */
+  .ob-stage > .ob-h1 .ob-h1__ico{flex:none;width:.85rem;height:.85rem;color:var(--obd-accent)}
+  /* Letterboxd import mode: the panel fills the frame so its Continue bar sits
+     on the bottom edge like every other step's, instead of floating mid-card. */
+  .ob-fit > [data-ob-lb-import]{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  .ob-fit > [data-ob-lb-import][hidden]{display:none}
+  /* matches the 1rem under the step band above, so the frame's top and bottom
+     clearances read as a pair; the room freed goes to the #2 card's dials */
+  .ob-fit > [data-ob-lb-import] > .ob-actions{margin-top:1rem}
+  .ob-fit > [data-ob-lb-import] > .lbgrid{flex:1 1 auto;min-height:0}
+  .obd-letter > .ob-stage{flex:1 1 auto;min-height:0}
+  /* The action row is a bar across the foot of the card — flush to its bottom
+     and both sides, mirroring the band the map sits in at the top and the
+     letter's own full-bleed CTA. Negative side margins cancel the card's
+     padding; the stage no longer reserves a gap under itself. */
+  /* The wrapper this sits in is scaled by JS, so a fixed -4rem would shrink with
+     it and stop short of the card's edge. JS publishes --ob-bleed as the card's
+     padding DIVIDED by that scale, so the bleed lands exactly on the edge at any
+     scale. Descendant selector: some steps nest their action row. */
+  /* The threshold: one line, centred in the locked frame, with nothing else in
+     it. The type is the letter's serif at display size so it reads as a title
+     card rather than a step. */
+  .ob-thresh{height:100%;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;text-align:center;gap:calc(.45rem + 4px);padding:2rem 1rem}
+  .ob-thresh__ico{width:2.8rem;height:2.8rem;color:var(--accent);flex:none;margin-bottom:.2rem}
+  .ob-thresh__t{margin:0;max-width:24ch;font-family:var(--serif);font-weight:400;
+    font-size:clamp(1.8rem,3.4vw,3rem);line-height:1.05;letter-spacing:-.01em;color:var(--ink)}
+  /* The only control on the screen, so it stays quiet: a hairline ring that
+     drifts down a few pixels on its own until it's used. */
+  .ob-thresh__t--2{margin-top:0}
+  /* margin matches the icon's own, so the air above the arrow equals the air
+     under the film strip and the two lines sit centred between them. */
+  .ob-thresh__go{margin-top:calc(.2rem + 7.5px);width:2.6rem;height:2.6rem;padding:0;display:flex;align-items:center;
+    justify-content:center;border:1px solid var(--faint);border-radius:50%;
+    background:none;color:var(--ink-2);cursor:pointer;animation:ob-thresh-drift 2.4s ease-in-out infinite;
+    transition:color .15s,border-color .15s}
+  .ob-thresh__go svg{width:1.15rem;height:1.15rem}
+  .ob-thresh__go:hover,.ob-thresh__go:focus-visible{color:var(--accent);border-color:var(--accent);outline:none}
+  @keyframes ob-thresh-drift{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}
+  @media (prefers-reduced-motion:reduce){.ob-thresh__go{animation:none}}
+  .ob-fit .ob-actions{position:relative;margin-left:calc(-1 * var(--ob-bleed,4rem));
+    margin-right:calc(-1 * var(--ob-bleed,4rem));margin-bottom:0;gap:0}
+  /* Skip: an annotation on the bar, not a second button. Small mono caps in
+     the bar's own white at low alpha, pinned to the right on the content
+     column behind a hairline. Shown only while the step is incomplete — once
+     the bar reads "Continue to the Next Step" there is nothing to skip. Sized
+     off --ob-barfs so it tracks the bar's scaled type. */
+  .ob-skip,.ob-prev{position:absolute;top:0;bottom:0;display:flex;align-items:center;gap:.4em;border:0;background:transparent;cursor:pointer;
+    font-family:var(--mono);font-size:calc(var(--ob-barfs,1rem) * .64);letter-spacing:.16em;text-transform:uppercase;
+    color:rgba(255,255,255,.72);transition:color .15s}
+  .ob-skip{right:var(--ob-bleed,4rem);padding:0 0 0 1.1em;border-left:1px solid rgba(255,255,255,.28)}
+  /* Previous: the same voice, mirrored to the left. Always present — every
+     step has somewhere to go back to, Taste's being the letter itself. */
+  .ob-prev{left:var(--ob-bleed,4rem);padding:0 1.1em 0 0;border-right:1px solid rgba(255,255,255,.28)}
+  .ob-skip:hover,.ob-skip:focus-visible,.ob-prev:hover,.ob-prev:focus-visible{color:#fff;outline:none}
+  .ob-skip span,.ob-prev span{transition:transform .15s}
+  .ob-skip:hover span{transform:translateX(2px)}
+  .ob-prev:hover span{transform:translateX(-2px)}
+  /* A finished step has nothing left to skip, but the control stays put — the
+     bar shouldn't change shape at the moment you complete it. It simply goes
+     quiet and stops responding. */
+  .ob-fit .ob-actions:has(.ob-btn--primary:not(:disabled)) .ob-skip,
+  .ob-skip:disabled{color:rgba(255,255,255,.3);pointer-events:none;cursor:default}
+  .ob-fit .ob-actions:has(.ob-btn--primary:not(:disabled)) .ob-skip span{transform:none}
+  /* The bar is always the full accent — the links on it are always live. Only
+     the button's own label and mark fade while the step is incomplete. */
+  .ob-fit .ob-actions .ob-btn--primary:disabled{opacity:1;background:var(--obd-accent);border-color:var(--obd-accent)}
+  .ob-fit .ob-actions .ob-btn--primary:disabled > *{opacity:.45}
+  /* Height and type match the letter's own "Become a CineBrat Now!" bar exactly.
+     Neither can be a fixed value: this wrapper is scaled, so JS publishes that
+     bar's measured height and font-size divided by the scale. Family and weight
+     already match — .ob-btn and .obd-letter__cta are both sans 600. */
+  .ob-fit .ob-actions .ob-btn{flex:1 1 auto;border-radius:0;
+    display:flex;align-items:center;justify-content:center;
+    height:var(--ob-barh,3.45rem);padding:0 1.5rem;gap:.6em;
+    font-family:var(--sans);font-weight:600;font-size:var(--ob-barfs,1rem)}
+  /* Two marks, one per state — a checklist while questions remain, the arrow
+     once none do. Sized in em so they track the bar's scaled type. */
+  .ob-btn__ico{flex:none;width:1.15em;height:1.15em}
+  .ob-btn__ico--done{display:none}
+  .ob-btn.is-ready .ob-btn__ico--todo{display:none}
+  .ob-btn.is-ready .ob-btn__ico--done{display:block}
+  /* A step is laid out at exactly the frame's size (set by JS) and fills it:
+     heading at the top, action row at the bottom, and the content blocks
+     between them absorbing whatever slack is left — so a short step spreads out
+     rather than stranding dead space under Continue. A step whose content still
+     will not fit is laid out proportionally larger and scaled back down. */
+  .ob-fit{display:flex;flex-direction:column;transform-origin:top left}
+  .ob-fit > .ob-field,
+  .ob-fit > .ob-grid,
+  .ob-fit > .ob-tqwrap,
+  .ob-fit > .ob-topten,
+  .ob-fit > .ob-q{flex:1 1 auto;min-height:0}
+  /* Taste is the exception: most of its cards are veiled at any moment, so
+     stretching rows would just make eleven big empty boxes. Rows still divide
+     the frame, but a card is capped and centred in its row — the slack becomes
+     even breathing room between rows instead of inflating the boxes. */
+  /* minmax(0,1fr), not 1fr: a bare 1fr is minmax(AUTO,1fr), whose auto minimum
+     refuses to shrink below the tallest card's content — so one tall card can
+     drive every row past its share and spill the grid under the action bar. */
+  .ob-fit > .ob-tqwrap{grid-auto-rows:minmax(0,1fr);align-items:center}
+  .ob-fit > .ob-topten{justify-content:space-between}
+  .ob-fit > .ob-final{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
+  .obd-letter__h2{margin:0 0 1.75rem;font-family:var(--serif);font-weight:700;
+    font-size:clamp(1.7rem,3.4vw,2.4rem);line-height:1.15;letter-spacing:-.01em}
+  .obd-letter__triptych{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:0 0 1.9rem}
+  .obd-letter__col{padding:1.1rem 1.2rem;border:1px solid var(--faint);border-radius:8px}
+  .obd-letter__col p{margin:0;font-family:var(--serif);font-size:.94rem;line-height:1.65}
+  .obd-letter__pn{display:inline-flex;align-items:center;justify-content:center;flex:none;
     width:1.5rem;height:1.5rem;color:var(--accent);background:rgba(158,27,27,.08);
     border:1px solid rgba(158,27,27,.25);border-radius:999px;margin-right:.4rem;vertical-align:middle}
-  .ob-case__pn svg{width:.8rem;height:.8rem}
-  .ob-case__triptych p{margin:0;font-size:.94rem;line-height:1.65}
-  .ob-case__tag{display:inline-flex;align-items:center;gap:.4rem;font-family:var(--sans);font-size:.82rem;
-    color:var(--ink);background:var(--canvas);border:1px solid var(--faint);border-radius:2px;
-    padding:.35rem .85rem;white-space:nowrap;cursor:default;
-    transition:border-color .15s ease,color .15s ease}
-  .ob-case__tag svg{width:.85rem;height:.85rem;flex:none}
-  .ob-case__tag:hover{border-color:var(--goal);color:var(--goal)}
-  .ob-case__tag--soon{color:var(--ink-2);background:none;border-style:dashed}
-  .ob-case__tag--soon:hover{border-color:var(--ink-2);color:var(--ink-2)}
-  /* The feature marquee sits below the letter, outside the case entirely —
-     a continuous right-to-left drift that pauses (via :hover on the whole
-     strip, which fires the instant the cursor lands on any one chip) so its
-     tooltip can actually be read instead of sliding out from under you. */
-  .ob-tagrow{display:flex;align-items:center;gap:1.1rem;margin-top:1.4rem}
-  .ob-tagrow__label{flex:none;font-family:var(--mono);font-size:.62rem;font-weight:600;
-    letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);opacity:.7;line-height:1.4}
-  .ob-tagmarquee{flex:1 1 auto;min-width:0;overflow:hidden;
-    -webkit-mask-image:linear-gradient(to right,transparent,#000 4%,#000 96%,transparent);
-    mask-image:linear-gradient(to right,transparent,#000 4%,#000 96%,transparent)}
-  .ob-tagmarquee__track{display:flex;gap:.5rem;width:max-content;
-    animation:ob-marquee 130s linear infinite}
-  .ob-tagmarquee:hover .ob-tagmarquee__track{animation-play-state:paused}
-  .ob-tagmarquee__set{display:flex;gap:.5rem}
-  @keyframes ob-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-  @media (prefers-reduced-motion:reduce){.ob-tagmarquee__track{animation:none}}
-  .ob-case__closer{margin:2.2rem 0 0}
-  .ob-case__sign{font-family:var(--serif);font-style:italic;font-size:1.15rem;color:var(--ink)}
-  .ob-case__signrole{display:block;font-family:var(--mono);font-style:normal;font-size:.68rem;
-    letter-spacing:.05em;color:var(--ink-2);margin-top:.3rem}
-  /* The CTA is a full-width bar flush with the case's own bottom edge — the
-     same green used for a completed step on the map below, so finishing the
-     letter reads as the first "step" of the same journey. */
-  .ob-case__begin{display:flex;align-items:center;justify-content:center;gap:.6rem;width:100%;
-    font-family:var(--sans);font-size:1rem;font-weight:700;color:#fff;background:var(--goal);
-    border:0;padding:1.1rem 1.5rem;cursor:pointer;transition:filter .15s ease}
-  .ob-case__begin:hover{filter:brightness(1.08)}
-  .ob-case__begin svg{width:1.05rem;height:1.05rem;flex:none;transition:transform .15s ease}
-  .ob-case__begin:hover svg{transform:translateX(3px)}
-  @media (max-width:640px){
-    .ob-case__spine{padding:.6rem 1.1rem;gap:.7rem}
-    .ob-case__page{padding:1.1rem 1.3rem}
-    .ob-case__triptych{grid-template-columns:1fr;gap:.9rem}
-    .ob-tagrow__label{display:none}
+  /* Numerals, not icons: these are a numbered set of three, and the number is
+     the information. Mono so the digits sit dead centre in the ring. */
+  .obd-letter__pn{font-family:var(--mono);font-size:.72rem;font-weight:600;line-height:1}
+  .obd-letter__p{margin:0 0 1.1rem;font-family:var(--serif);font-size:1.05rem;line-height:1.6}
+  .obd-letter__list{margin:0 0 1.9rem;padding-left:1.3rem;font-family:var(--serif);
+    font-size:1.05rem;line-height:1.6}
+  .obd-letter__list li{margin:0 0 .5rem}
+  .obd-letter__list li:last-child{margin-bottom:0}
+  .obd-letter__sign{margin:0;font-family:var(--serif);font-style:italic;font-size:1.3rem}
+  .obd-letter__signrole{margin:.1rem 0 2.2rem;font-family:var(--mono);font-size:.72rem;color:var(--ink-2)}
+  /* A fixed-width flex box only grows leftward from a negative left margin —
+     a negative right margin alone doesn't stretch it (nothing follows it to
+     reclaim the space) — so the width itself must account for both pulls. */
+  .obd-letter__cta{display:flex;align-items:center;justify-content:center;gap:.6rem;
+    width:calc(100% + 8rem);margin-left:-4rem;
+    background:var(--obd-accent);color:#fff;text-decoration:none;font-family:var(--sans);
+    font-weight:600;font-size:1rem;padding:1.1rem;border:0;cursor:pointer;transition:background .15s ease}
+  .obd-letter__cta:hover{background:var(--obd-accent-hover)}
+  .obd-letter__cta svg{width:1.05rem;height:1.05rem;flex:none}
+
+  /* -- Canon spines: real Collection names, a genuine shelf -- */
+  .obd-canon{padding:4rem 0 0;border-top:1px solid var(--obd-hair)}
+  .obd-canon__head{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:start;margin-bottom:2.5rem}
+  /* the figures' cap-height lines up with the heading's, not their boxes — the
+     serif heading sits lower inside its own line box than the metrics do */
+  .obd-metrics{margin-top:.35rem}
+  .obd-canon__h{margin:0;font-family:var(--serif);font-weight:700;font-size:clamp(1.8rem,3.6vw,2.75rem);line-height:1.05}
+  /* A red bar struck THROUGH the lower third of the words, drawn over the type
+     rather than under it — the cream letters knock back out of it, so the rule
+     reads as printed on top while the name stays legible. The bar is a ::after
+     in mix-blend-mode:screen: red over cream leaves the letters white and the
+     gaps red. It thickens on hover. */
+  .obd-canon__h a{position:relative;color:inherit;text-decoration:none;isolation:isolate}
+  .obd-canon__h a::after{content:"";position:absolute;left:0;right:0;bottom:.06em;
+    height:.18em;background:var(--obd-accent);mix-blend-mode:screen;pointer-events:none;
+    transition:height .22s ease,bottom .22s ease}
+  .obd-canon__h a:hover::after{height:.3em;bottom:.1em}
+  .obd-canon__d{margin:0;font-family:var(--sans);font-size:1rem;line-height:1.55;color:var(--obd-ink-2)}
+  /* Three figures instead of a paragraph: what the canon holds, stated plainly. */
+  /* The span is a wider figure than the two counts, so the columns are sized to
+     their contents rather than split in thirds — it keeps "1916–2026" on one
+     line at full size. */
+  .obd-metrics{display:grid;grid-template-columns:repeat(3,max-content);gap:1.5rem;
+    justify-content:start}
+  .obd-metric{display:flex;flex-direction:column;gap:.3rem;padding-left:1rem;
+    border-left:1px solid var(--obd-hair)}
+  .obd-metric b{font-family:var(--serif);font-weight:700;font-size:clamp(1.3rem,2.2vw,1.9rem);
+    line-height:1;color:var(--obd-ink);white-space:nowrap}
+  .obd-metric span{font-family:var(--mono);font-size:.62rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--obd-mono)}
+  /* The shelf: the canon's own cards, drifting. The track holds two copies of
+     the row and slides exactly half its width, so the loop never shows a seam. */
+  .obd-shelf{position:relative;overflow:hidden;
+    margin-left:calc(-1 * clamp(1.2rem,4vw,3rem));margin-right:calc(-1 * clamp(1.2rem,4vw,3rem));
+    -webkit-mask-image:linear-gradient(to right,transparent,#000 4rem,#000 calc(100% - 4rem),transparent);
+    mask-image:linear-gradient(to right,transparent,#000 4rem,#000 calc(100% - 4rem),transparent)}
+  .obd-shelf__track{display:flex;gap:.7rem;width:max-content;
+    animation:obd-shelf-drift 85s linear infinite}
+  .obd-shelf:hover .obd-shelf__track{animation-play-state:paused}
+  @keyframes obd-shelf-drift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  @media (prefers-reduced-motion:reduce){.obd-shelf__track{animation:none}}
+  .obd-cc{flex:0 0 13.5rem;height:11.5rem;display:flex;flex-direction:column;
+    padding:.85rem .95rem;text-decoration:none;transition:filter .15s}
+  .obd-cc:hover{filter:brightness(1.1)}
+  .obd-cc__lens{font-family:var(--mono);font-size:.55rem;letter-spacing:.16em;
+    text-transform:uppercase;opacity:.75}
+  .obd-cc__n{margin-top:.45rem;font-family:var(--sans);font-weight:700;font-size:1.15rem;
+    line-height:1.15;overflow:hidden}
+  .obd-cc__m{margin-top:.35rem;font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;
+    text-transform:uppercase;opacity:.75}
+  .obd-cc__p{display:flex;align-items:flex-end;gap:.25rem;margin-top:auto;overflow:hidden}
+  .obd-cc__p img{flex:0 0 auto;height:2.3rem;width:auto;aspect-ratio:2/3;object-fit:cover;
+    border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+
+  /* -- The page's closing rail ------------------------------------------- */
+  .obd-rail{margin-top:0;border-top:1px solid var(--obd-hair)}
+  .obd-rail__in{display:flex;align-items:center;gap:1.4rem;padding-top:1.15rem;padding-bottom:1.15rem}
+  .obd-rail__in > *{display:flex;align-items:center;line-height:1}
+  .obd-rail__mark{flex:none;font-family:var(--mono);font-size:.68rem;font-weight:700;
+    letter-spacing:.2em;color:var(--obd-ink)}
+  .obd-rail__mark span{color:var(--obd-accent)}
+  .obd-rail__line{flex:1 1 auto;min-width:0;font-family:var(--sans);font-size:.7rem;
+    line-height:1.4;color:var(--obd-mono)}
+  .obd-rail__nav{flex:none;display:flex;gap:1.1rem}
+  .obd-rail__nav a{display:flex;align-items:center;font-family:var(--mono);font-size:.62rem;
+    line-height:1;letter-spacing:.14em;text-transform:uppercase;color:var(--obd-ink-2);
+    text-decoration:none;border-bottom:1px solid transparent;padding-bottom:1px;
+    transition:color .15s,border-color .15s}
+  .obd-rail__nav a:hover{color:var(--obd-ink);border-bottom-color:var(--obd-accent)}
+  /* TMDB's mark, unmodified and never larger than the CineBrats wordmark beside it */
+  /* Centring the boxes is not the same as centring the type: the mono links
+     carry ascender and descender room the logo does not, so their caps sit
+     high in their box. The mark is nudged up onto the same optical line. */
+  .obd-rail__tmdb{flex:none;display:inline-flex;align-items:center;line-height:0;opacity:.85;
+    transform:translateY(-3px);transition:opacity .15s}
+  .obd-rail__tmdb:hover{opacity:1}
+  /* The mark is all caps, so its box IS its cap height — at 11px it stood taller
+     than the mono links beside it and read as misaligned even though the boxes
+     were centred. Matched to their cap height instead. */
+  .obd-rail__tmdb svg{height:8px;width:auto;display:block}
+  @media (max-width:760px){
+    .obd-rail__in{flex-wrap:wrap;gap:.8rem}
+    .obd-rail__line{flex:1 1 100%;order:3}
+  }
+
+  /* -- The closing pair: score on the left, a working logger on the right ---
+     One grid row, so the two panels are the same height whatever is in them. */
+  .obd-duo{scroll-margin-top:5.5rem;margin-top:4rem;padding:4rem 0 5rem;
+    border-top:1px solid var(--obd-hair);display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:2.5rem;align-items:stretch}
+  .obd-panel{display:flex;flex-direction:column;min-width:0;padding:2rem;
+    border:1px solid var(--obd-hair);background:rgba(255,255,255,.015)}
+  .obd-panel__eyebrow{margin:0 0 1.6rem;font-family:var(--mono);font-size:.62rem;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--obd-accent)}
+  .obd-panel__t{margin:0 0 .6rem;font-family:var(--serif);font-weight:700;font-size:1.3rem;
+    line-height:1.2;color:var(--obd-ink)}
+  .obd-panel__d{margin:0;font-family:var(--sans);font-size:.88rem;line-height:1.65;color:var(--obd-ink-2)}
+  .obd-panel__list{list-style:none;margin:1.2rem 0 0;padding:0;display:flex;flex-direction:column;gap:.55rem}
+  .obd-panel__list li{display:flex;align-items:baseline;gap:.7rem;font-family:var(--sans);
+    font-size:.82rem;line-height:1.4;color:var(--obd-ink-2)}
+  .obd-panel__list b{flex:none;width:1.1rem;font-family:var(--serif);font-size:1rem;
+    color:var(--obd-accent);text-align:center}
+  .obd-panel__d a{color:var(--obd-ink);text-decoration:none;
+    box-shadow:inset 0 -1px 0 var(--obd-accent);transition:background .15s}
+  .obd-panel__d a:hover{background:rgba(158,27,27,.16)}
+  /* the three Lenses the canon is built from — one icon each */
+  .obd-lens li{align-items:center;gap:.6rem}
+  .obd-lens svg{flex:none;width:1.05rem;height:1.05rem;color:var(--obd-accent)}
+  /* the label needs to out-specify .obd-panel__list li, which sets .82rem */
+  .obd-lens .obd-lens__head,
+  .obd-badgelist .obd-lens__head{display:block;margin-bottom:.15rem;font-family:var(--mono);
+    font-size:.56rem;letter-spacing:.14em;text-transform:uppercase;color:var(--obd-mono)}
+  /* the dial: one arc, swept from whatever the demo has earned */
+  .obd-dial{position:relative;width:13rem;height:13rem;margin:0 auto 1.8rem;flex:none}
+  .obd-dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .obd-dial circle{fill:none;stroke-width:6;stroke-linecap:round}
+  .obd-dial__track{stroke:rgba(255,255,255,.09)}
+  .obd-dial__fill{stroke:var(--obd-accent);stroke-dasharray:326.7;stroke-dashoffset:326.7;
+    transition:stroke-dashoffset .9s cubic-bezier(.22,.8,.28,1),stroke .9s ease}
+  .obd-dial__c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:.3rem}
+  .obd-dial__c b{font-family:var(--serif);font-weight:700;font-size:2.3rem;line-height:1;
+    color:var(--obd-ink);font-variant-numeric:tabular-nums}
+  .obd-dial__c span{font-family:var(--mono);font-size:.6rem;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--obd-mono)}
+  /* the badge band: a slow drift of plates, matched in height to the dial
+     opposite so both panels' headings start on the same line */
+  .obd-band{position:relative;width:100%;height:13rem;margin:0 0 1.8rem;flex:none;overflow:hidden;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+  .obd-band__track{display:flex;gap:.9rem;width:max-content;height:100%;
+    animation:obd-band-drift 60s linear infinite}
+  .obd-band.is-held .obd-band__track{animation-play-state:paused}
+  @keyframes obd-band-drift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .obd-badge{flex:none;height:100%;padding:0;border:0;background:none;cursor:pointer;
+    line-height:0;transition:transform .18s}
+  .obd-badge svg{width:auto;height:100%;display:block;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+  .obd-badge:hover,.obd-badge:focus-visible{transform:translateY(-3px)}
+  .obd-badgelist b{font-size:.7rem}
+  /* the blown-up plate */
+  .obd-bmodal{position:fixed;inset:0;z-index:400;display:flex;align-items:center;
+    justify-content:center;padding:4vh 5vw;background:rgba(8,8,8,.88);cursor:zoom-out;
+    animation:obd-bmodal-in .18s ease}
+  .obd-bmodal[hidden]{display:none}
+  @keyframes obd-bmodal-in{from{opacity:0}to{opacity:1}}
+  .obd-bmodal__art svg{width:auto;height:92vh;max-width:90vw;display:block;
+    box-shadow:0 18px 60px rgba(0,0,0,.6)}
+  .obd-panel--score .obd-panel__list,
+  .obd-panel--badges .obd-panel__list{margin-top:auto;padding-top:1.2rem}
+  @media (max-width:760px){
+    .obd-duo{grid-template-columns:1fr;gap:1.2rem;padding:2.5rem 0 3rem}
+    .obd-panel{padding:1.3rem}
+    .obd-dial{width:10rem;height:10rem}
+    .obd-band{height:10rem}
+  }
+
+  /* -- Features row: one artifact per column, not an icon-in-a-circle grid -- */
+  .obd-features{scroll-margin-top:5.5rem;margin-top:4rem;padding:4rem 0 5rem;border-top:1px solid var(--obd-hair);
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .obd-feature{padding:0 2rem;border-right:1px solid var(--obd-hair)}
+  .obd-feature:first-child{padding-left:0}
+  .obd-feature:last-child{padding-right:0;border-right:0}
+  .obd-feature__eyebrow{margin:0 0 .75rem;font-family:var(--mono);font-size:.68rem;
+    letter-spacing:.14em;color:var(--obd-accent)}
+  .obd-feature__t{margin:0 0 .6rem;font-family:var(--serif);font-weight:700;font-size:1.35rem}
+  .obd-feature__d{margin:0 0 1.5rem;font-family:var(--sans);font-size:.9rem;line-height:1.6;color:var(--obd-ink-2)}
+  .obd-slider__labels{display:flex;justify-content:space-between;font-family:var(--mono);
+    font-size:.62rem;color:var(--obd-mono);margin-bottom:.4rem}
+  .obd-slider__track{position:relative;height:2px;background:var(--obd-hair)}
+  .obd-slider__fill{position:absolute;left:0;top:0;height:2px;width:72%;background:var(--obd-accent)}
+  .obd-slider__thumb{position:absolute;left:72%;top:-6px;width:14px;height:14px;border-radius:50%;
+    background:var(--obd-accent);margin-left:-7px}
+  .obd-score{margin:0;font-family:var(--serif);font-size:4rem;line-height:1;
+    letter-spacing:-.02em;color:var(--obd-accent)}
+  .obd-tracklist{display:flex;flex-direction:column}
+  .obd-track-row{display:flex;gap:.6rem;padding:.35rem 0;border-bottom:1px solid var(--obd-hair);
+    font-family:var(--serif);font-size:.95rem}
+  .obd-track-row span:first-child{font-family:var(--mono);font-size:.62rem;color:var(--obd-mono)}
+
+  @media (max-width:760px){
+    .obd-hero{padding:3.5rem 0 3rem}
+    .obd-mosaic{grid-template-columns:repeat(4,1fr)}
+    .obd-letter{padding:1.2rem 1.5rem 0;display:block;height:auto}
+    .obd-letter > .obd-letter__intro{padding-top:1rem}  /* 1.2 + 1 = the same 2.2rem */
+    .obd-letter > .ob-top{margin:-1.2rem -1.5rem 0;padding:.8rem 1.5rem}
+    .ob-stage > .ob-h1{margin:0 -1.5rem .8rem;padding:.6rem 1.5rem}
+    .obd-letter > .ob-stage{margin-bottom:0}
+    /* no scaling at this width, so the bleed is just the card's own padding */
+    .ob-fit .ob-actions{margin:1.4rem -1.5rem 0}
+    .ob-fit .ob-actions .ob-btn{height:auto;padding:1.05rem 1.5rem}
+    .ob-fit{display:block;transform:none!important;width:auto!important;height:auto!important}
+    .obd-letter__triptych{grid-template-columns:1fr;gap:.9rem}
+    .obd-letter__cta{width:calc(100% + 3rem);margin-left:-1.5rem}
+    .obd-canon__head{grid-template-columns:1fr;gap:1rem}
+    .obd-metrics{gap:.8rem}
+    .obd-metric{padding-left:.7rem}
+    .obd-cc{flex-basis:11rem;height:10rem}
+    .obd-spines{overflow-x:auto;height:12rem}
+    .obd-spine{flex:none;width:2.4rem}
+    .obd-features{grid-template-columns:1fr}
+    .obd-feature{padding:1.75rem 0 0;border-right:0;border-top:1px solid var(--obd-hair)}
+    .obd-feature:first-child{padding-top:0;border-top:0}
   }
 
   /* ---- Progress + skip ---- */
-  .ob-top{display:flex;align-items:flex-start;justify-content:space-between;gap:1.5rem;margin-bottom:.72rem}
+  .ob-top{display:flex;align-items:flex-start;justify-content:space-between;gap:1.5rem;margin-bottom:0}
   .ob-top[hidden]{display:none}
   .ob-dots{display:flex;align-items:flex-start;flex:1 1 auto;min-width:0}
-  .ob-dotstep{display:flex;flex-direction:column;align-items:center;gap:.35rem;flex:none;cursor:default;
+  .ob-dotstep{display:flex;flex-direction:column;align-items:center;gap:.2rem;flex:none;cursor:default;
     background:none;border:0;padding:0;font:inherit}
   .ob-dotstep.is-clickable{cursor:pointer}
   .ob-dotstep.is-clickable:hover .ob-dot{border-color:var(--ink-2)}
@@ -111,20 +499,20 @@ leave if they want to.{% endcomment %}
   .ob-dotline{flex:1 1 auto;height:1.5px;background:var(--faint);margin-top:.8rem}
 
   /* ---- Stage shell ---- */
-  .ob-stage{position:relative;animation:ob-in .35s ease;border:1px solid var(--faint);border-radius:14px;
-    background:linear-gradient(to bottom,var(--panel) 0%,var(--panel) var(--ob-fade-start,100%),var(--canvas) 100%);
-    padding:2.4rem 2.6rem}
-  @keyframes ob-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-  /* A quiet way back to the letter — Step 1 only, sitting just outside the
-     card's own bottom-left corner rather than competing with its content. */
-  .ob-back-intro{position:absolute;bottom:-2.3rem;left:0;display:flex;align-items:center;
-    justify-content:center;width:1.8rem;height:1.8rem;border:0;background:none;color:var(--ink-2);
-    cursor:pointer;padding:0;opacity:.55;transition:opacity .15s ease,color .15s ease}
-  .ob-back-intro:hover{opacity:1;color:var(--ink)}
-  .ob-back-intro svg{width:1.15rem;height:1.15rem}
-  .ob-h1{font-family:var(--serif);font-size:clamp(1.7rem,4vw,2.15rem);font-weight:600;letter-spacing:-.01em;
-    color:var(--ink);margin:0 0 .5rem;line-height:1.15}
-  .ob-lead{font-family:var(--sans);font-size:.98rem;line-height:1.55;color:var(--ink-2);margin:0 0 12.65px}
+  /* No frame of its own: the letter card IS the frame, so a step gets the whole
+     box rather than a smaller panel drawn inside one. */
+  .ob-stage{position:relative}
+  /* These now render unscaled on every step (see fitWrap), so they're set to
+     the size Taste actually showed when it was scaled — not the pre-scale CSS
+     value, which was ~40% larger than anyone ever saw. */
+  .ob-h1{font-family:var(--serif);font-size:1.625rem;font-weight:600;letter-spacing:-.01em;
+    color:var(--ink);margin:-5px 0 .875rem;line-height:1.12}
+  /* The 2px the heading pulls up is given back here, so the heading and lead
+     move as a pair and everything below them stays put. Both are expressed in
+     --ob-px — one on-screen pixel, which inside this scaled wrapper is 1/scale
+     of a CSS pixel — so the shift is 2px as seen, not 2px before scaling. */
+  .ob-lead{font-family:var(--sans);font-size:.875rem;line-height:1.5;color:var(--ink-2);
+    margin:0 0 12px}
   .ob-actions{display:flex;align-items:center;gap:1rem;margin-top:2rem}
   .ob-actions--full .ob-btn{width:100%;text-align:center}
   /* The gap above Continue must read the same on every step — governed
@@ -142,6 +530,28 @@ leave if they want to.{% endcomment %}
   .ob-btn--primary{background:var(--accent);color:#fff;border-color:var(--accent)}
   .ob-btn--primary:hover:not(:disabled){filter:brightness(1.08)}
   .ob-btn--primary:disabled{opacity:.4;cursor:default}
+  /* Every question answered: the bar turns to the accent — the page's one accent fill,
+     the same one the letter's own CTA uses — so finishing a step reads as an
+     arrival rather than one more click. */
+  .ob-btn--primary.is-ready{background:var(--obd-accent);border-color:var(--obd-accent);color:#fff}
+  .ob-btn--primary.is-ready:hover:not(:disabled){background:var(--obd-accent-hover);filter:none}
+  /* Once the step is done the arrow turns over now and then — a slow single
+     revolution every twelve seconds, not a spinner. It stops while the pointer
+     is on the bar, so it never competes with a deliberate click. */
+  /* Two animations, in sequence: one turn the instant the step is finished,
+     then the resting cycle from that point on. */
+  .ob-btn--primary.is-ready .ob-btn__ico--done{
+    animation:ob-arrow-spin 1s cubic-bezier(.65,0,.35,1) 1,
+              ob-arrow-turn 4.5s cubic-bezier(.65,0,.35,1) 1s infinite}
+  @keyframes ob-arrow-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+  .ob-btn--primary.is-ready:hover .ob-btn__ico--done{animation:none}
+  @keyframes ob-arrow-turn{
+    0%,70%{transform:rotate(0)}
+    100%{transform:rotate(360deg)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .ob-btn--primary.is-ready .ob-btn__ico--done{animation:none}
+  }
   .ob-btn--ghost{background:none;color:var(--ink-2);border-color:var(--faint)}
   .ob-btn--ghost:hover{color:var(--ink);border-color:var(--ink-2)}
   .ob-hint{font-family:var(--sans);font-size:.82rem;color:var(--ink-2)}
@@ -149,10 +559,13 @@ leave if they want to.{% endcomment %}
   /* ---- Form basics ---- */
   .ob-field{margin-bottom:1.3rem}
   .ob-label{display:block;font-family:var(--sans);font-size:.88rem;font-weight:600;color:var(--ink);margin-bottom:.4rem}
-  .ob-label--row{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem}
-  .ob-label__link{font-family:var(--sans);font-size:.78rem;font-weight:400;color:var(--ink-2);
-    text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
-  .ob-label__link:hover{color:var(--ink)}
+  /* Where a label names an outside service, the label itself is the link —
+     no second "Open X" text beside it. Same weight and colour as its siblings;
+     the underline and the arrow are what say it goes somewhere. */
+  .ob-label__a{color:inherit;text-decoration:underline;text-underline-offset:3px;
+    text-decoration-color:rgba(158,27,27,.45);transition:text-decoration-color .15s}
+  .ob-label__a:hover{text-decoration-color:var(--accent)}
+  .ob-label__a span{font-weight:400;color:var(--ink-2)}
   .ob-input{width:100%;box-sizing:border-box;padding:.7rem .85rem;border-radius:8px;
     border:1.5px solid var(--faint);background:var(--panel);color:var(--ink);
     font-family:var(--sans);font-size:.95rem}
@@ -175,53 +588,118 @@ leave if they want to.{% endcomment %}
   .ob-ac__sub{font-size:.76rem;color:var(--ink-2)}
 
   /* ---- Step 1: Taste — all questions on one page, each its own contained box ---- */
-  .ob-tqwrap{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
-  .ob-tqcol{position:relative;min-width:0;padding:1.2rem 1.3rem .7rem;border:1.5px solid var(--faint);
-    border-radius:10px;background:var(--canvas);transition:border-color .15s ease}
+  .ob-tqwrap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px .8rem}
+  /* A card fills its cell: question pinned to the top, the answer (or the
+     search box, until it is answered) taking the rest, so the contents grow
+     with the card instead of huddling at the top of it. */
+  /* No max-height: the grid row already bounds the card, and a cap on top of
+     that just made a full card's contents spill past its own bottom padding. */
+  .ob-tqcol{position:relative;min-width:0;padding:.45rem .75rem .58rem;border:1.5px solid var(--faint);
+    border-radius:10px;background:var(--canvas);transition:border-color .15s ease;
+    display:flex;flex-direction:column;gap:.4rem;
+    /* A FIXED height, not a share of the row and not a minimum: an answered
+       card and an empty one must measure exactly the same, or the step grows
+       the moment the first poster lands and the whole frame follows it. The
+       contents fit inside this box (the answer block clips), and the grid
+       centres the cards in whatever room the frame has. */
+    height:8.9rem}
+  /* The open card stacks above its neighbours so its search results can fall
+     across them; the answer block below still clips, which is what keeps a
+     poster inside its own box. */
+  .ob-tqcol.is-current{z-index:5}
+  .ob-tqcol .ob-ac__menu{z-index:40}
   .ob-tqcol.is-set{border-color:var(--goal)}
-  .ob-tqcol.is-current{border-color:var(--ink-2)}
+  .ob-tqcol.is-current{border-color:var(--accent);border-style:dotted}
   /* Only one not-yet-answered card is open at a time — every other
      not-yet-reached card sits behind an icon veil. Answering it reveals the
      poster/answer permanently (never re-veiled) with its own reset control;
      after the brief "just answered" pulse, the next card in the randomized
      reveal order fades open. */
-  .ob-tqveil{position:absolute;inset:0;z-index:2;display:flex;align-items:center;
-    justify-content:center;border-radius:8.5px;background:var(--canvas);
-    color:var(--ink-2);opacity:0;pointer-events:none;
-    transition:opacity .35s ease .12s}
+  /* The shield is an opaque panel carrying a fine diagonal hatch — enough
+     texture to read as a deliberate surface rather than a blank patch, quiet
+     enough not to compete with the card that's actually open. */
+  .ob-tqveil{position:absolute;inset:0;z-index:2;border-radius:8.5px;
+    background-color:var(--canvas);
+    background-image:repeating-linear-gradient(135deg,
+      rgba(26,23,18,.055) 0 1px,transparent 1px 7px);
+    opacity:0;pointer-events:none;transition:opacity .35s ease .12s}
   .ob-tqcol.is-veiled .ob-tqveil{opacity:1;pointer-events:auto}
-  .ob-tqveil__icon{width:1.6rem;height:1.6rem;opacity:.55}
   @keyframes ob-tq-pop{0%{transform:scale(1)}45%{transform:scale(1.025)}100%{transform:scale(1)}}
   .ob-tqcol.is-justset{animation:ob-tq-pop .3s ease}
   @media (prefers-reduced-motion:reduce){
     .ob-tqveil{transition:none}
     .ob-tqcol.is-justset{animation:none}
   }
-  /* Reserve room for TWO lines always (not just when a given label happens to
-     wrap) — otherwise a column whose question fits on one line starts its
-     search box higher than a sibling column whose question wraps to two,
-     since each column's box only pushes down as far as its OWN label needs. */
-  .ob-tqcol__q{display:block;font-family:var(--sans);font-size:.86rem;font-weight:600;color:var(--ink);
-    margin-bottom:11.1px;min-height:2.6em;line-height:1.3}
-  .ob-tqanswer{display:flex;align-items:flex-start;gap:.7rem;margin-bottom:.7rem;
-    text-align:left;animation:ob-in .25s ease}
+  /* The label takes exactly the lines it needs — no two-line reservation — so
+     the search box always sits right under its own question rather than under
+     the tallest question in the row. */
+  .ob-tqcol__q{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
+    overflow:hidden;flex:0 1 auto;min-height:0;font-family:var(--sans);font-weight:600;
+    font-size:clamp(.84rem,1.05vw,1.02rem);color:var(--ink);line-height:1.3}
+  /* Once answered, the label always reserves two lines, so the rule, poster
+     and metadata land at the same height on every card whether its question
+     wrapped or not. Unanswered cards keep the search box tucked under the
+     question's real height (earlier decision), so this is scoped to answered. */
+  .ob-tqcol.has-poster .ob-tqcol__q{min-height:2.6em}
+  @media (max-width:900px){.ob-tqcol.has-poster .ob-tqcol__q{min-height:0}}
+  /* Everything below the question is tucked directly under it — the card's
+     spare room falls away beneath, rather than being split above and below the
+     content. Poster at a bounded share of the card's WIDTH (never its height,
+     which is unbounded once cards stretch); its plate top-aligns with it. */
+  /* A hairline separates the question from the answer it produced. It lives on
+     the answer, which only exists once a film is picked, so an unanswered card
+     never shows a rule under its question. */
+  .ob-tqanswer{display:flex;flex:1 1 auto;min-height:0;align-items:stretch;gap:.7rem;
+    margin-top:-4px;padding-top:.9125rem;border-top:1px solid var(--faint);
+    text-align:left;overflow:hidden}
   .ob-tqanswer[hidden]{display:none}
-  .ob-tqposter{position:relative;width:2.3rem;flex:none;overflow:visible}
-  .ob-tqposter img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;background:var(--faint);
-    border-radius:6px;box-shadow:0 2px 8px rgba(26,23,18,.15)}
+  /* The poster takes the height the row leaves it and derives its width from
+     that, rather than claiming a width and spilling out the bottom. */
+  .ob-tqposter{position:relative;flex:none;align-self:stretch;overflow:visible;
+    max-width:clamp(2.5rem,22%,3.4rem)}
+  .ob-tqposter img{display:block;height:100%;width:auto;max-width:100%;aspect-ratio:2/3;
+    object-fit:cover;background:var(--faint);border-radius:6px;box-shadow:0 2px 8px rgba(26,23,18,.15)}
+  /* Title, director, year and points share ONE line box height, so the spacing
+     from each line to the next is identical even though their type sizes are
+     not. That means no gap between the title and the meta block, and no extra
+     margin above the points line — both would break the rhythm. */
+  .ob-tqplate{min-width:0;min-height:0;display:flex;flex-direction:column;gap:0;overflow:hidden}
+  /* The pick itself — the one thing on the card that should read loudly. */
+  /* One line, always: a long title is truncated rather than wrapped, so an
+     answered card keeps the same height whatever film is in it. */
+  .ob-tqtitle{margin:0;font-family:var(--sans);font-size:clamp(.82rem,1.02vw,1rem);font-weight:600;
+    line-height:1.3;color:var(--ink);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ob-tqtitle:empty{display:none}
+  /* The search box sits directly under the question too — never floating in the
+     middle of the card's spare room. */
+  .ob-tqcol > .ob-ac{flex:0 0 auto}
   .ob-tqposter__clear{position:absolute;top:-.4rem;right:-.4rem;width:1.3rem;height:1.3rem;
     border-radius:50%;border:1.5px solid var(--panel);background:var(--ink);color:#fff;
     cursor:pointer;display:flex;align-items:center;justify-content:center;
     box-shadow:0 1px 4px rgba(0,0,0,.25);transition:background .15s}
   .ob-tqposter__clear:hover{background:var(--accent)}
-  .ob-tqmeta{flex:1 1 auto;min-width:0;padding-top:.15rem;font-family:var(--sans);
-    font-size:.76rem;line-height:1.6;color:var(--ink-2);overflow-wrap:anywhere}
-  .ob-tqmeta dt{display:inline;font-weight:600;color:var(--ink)}
-  .ob-tqmeta dd{display:inline;margin:0}
-  .ob-tqmeta .ob-tqmeta__row{display:block}
+  /* Supporting lines, unlabelled: a person's name and a four-digit year say
+     what they are. A line with nothing behind it is omitted, never dashed. */
+  .ob-tqmeta{min-width:0;font-family:var(--sans);font-size:clamp(.76rem,.92vw,.9rem);line-height:1.35;
+    color:var(--ink);overflow-wrap:anywhere}
+  /* One line each, like the title. A director card's "known for" list is five
+     film names, which otherwise wraps to five lines and makes that one card
+     tall enough to push the whole grid past the frame. */
+  .ob-tqmeta__row{display:block;margin:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* A director's filmography wraps to fill the room beside the portrait: three
+     lines, which with the title above puts the plate level with the portrait's
+     own height. More than that and the card grows taller than a film card and
+     starts driving the grid's row height. */
+  .ob-tqmeta__films{white-space:normal;overflow-wrap:anywhere;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+  .ob-tqmeta__year{font-size:clamp(.72rem,.86vw,.84rem);font-variant-numeric:tabular-nums}
   .ob-tqcol.has-poster .ob-ac{display:none}
   .ob-tqcol .ob-ac{position:relative}
-  .ob-tqcol .ob-input{padding-right:2.2rem}
+  .ob-tqcol .ob-input{padding-right:2.4rem;padding-top:.38rem;padding-bottom:.38rem;font-size:.95rem}
+  .ob-tqcol .ob-ac__main{font-size:.95rem}
+  .ob-tqcol .ob-ac__sub{font-size:.86rem}
   .ob-tq__clear{position:absolute;right:.5rem;top:50%;transform:translateY(-50%);width:1.3rem;height:1.3rem;
     border:0;background:none;color:var(--ink-2);cursor:pointer;display:flex;align-items:center;
     justify-content:center;border-radius:50%}
@@ -229,9 +707,38 @@ leave if they want to.{% endcomment %}
   .ob-tqcol.is-set .ob-input{border-color:var(--goal);background:rgba(28,110,98,.06)}
 
   /* ---- Step 2: Top Ten ---- */
-  .ob-topten{display:flex;flex-direction:column;gap:.6rem}
+  /* The rows sit in from the card's own edges — ten full-bleed fields read as a
+     form to fill in rather than a list to arrange. */
+  .ob-topten{display:flex;flex-direction:column;gap:.33rem;margin-top:4px;
+    padding-left:7rem;padding-right:7rem}
   .ob-tt{display:flex;align-items:center;gap:.7rem;position:relative}
-  .ob-tt__rank{flex:none;width:2.2rem;font-family:var(--serif);font-weight:600;font-size:1.15rem;color:var(--ink-2);text-align:center}
+  /* The rank number is the drag handle: grab it and drop it on another row to
+     reorder. touch-action:none so a finger drags the film, not the page. */
+  .ob-tt__rank{flex:none;width:2.2rem;font-family:var(--serif);font-weight:600;font-size:1.15rem;color:var(--ink-2);text-align:center;
+    cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:6px;
+    padding:.25rem 0;transition:background .15s}
+  .ob-tt__rank:hover{background:var(--faint)}
+  /* Dragging a row has to be visible from three angles: the row you picked up,
+     the row you are over, and the fact that a drag is happening at all. */
+  .ob-topten.is-reordering{cursor:grabbing}
+  .ob-topten.is-reordering .ob-tt:not(.is-dragging):not(.is-over){opacity:.55}
+  .ob-topten.is-reordering .ob-input{pointer-events:none}
+  /* The row in hand: out of the flow, under the pointer, tilted just enough to
+     read as picked up. */
+  .ob-tt.is-dragging{opacity:1;transform:rotate(-.6deg)}
+  .ob-tt.is-dragging .ob-input{border-color:var(--ink-2);background:var(--panel);
+    box-shadow:0 10px 26px rgba(0,0,0,.22)}
+  /* The hole it left behind. */
+  .ob-tt__slot{border:1.5px dashed rgba(26,23,18,.28);border-radius:10px;
+    background:rgba(26,23,18,.03)}
+  .ob-tt.is-dragging .ob-tt__rank{cursor:grabbing;color:#fff;background:var(--accent)}
+  /* The row it would land on: a solid accent rule at its leading edge, the
+     way an insertion point reads in a list. */
+  .ob-tt.is-over .ob-input{border-color:var(--accent);
+    box-shadow:inset 3px 0 0 var(--accent),0 0 0 2px rgba(158,27,27,.14)}
+  .ob-tt.is-over .ob-tt__rank{color:var(--accent)}
+  /* The handle says what it is before you touch it. */
+  .ob-tt__rank:active{cursor:grabbing}
   .ob-tt .ob-ac{flex:1 1 auto;min-width:0}
   .ob-tt .ob-tq__clear{position:static;transform:none}
   .ob-tt.is-set .ob-tt__rank{color:var(--accent)}
@@ -247,8 +754,10 @@ leave if they want to.{% endcomment %}
   /* ---- Step 3: Profile ---- */
   .ob-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
   .ob-grid--3{grid-template-columns:1fr 1fr 1fr}
-  .ob-avatars{display:flex;flex-wrap:wrap;gap:.35rem}
-  .ob-avopt{flex:1 1 2.6rem;min-width:2.6rem;max-width:3rem}
+  /* One row, always: the tiles share the width equally and shrink as needed
+     rather than wrapping a straggler onto a second line. */
+  .ob-avatars{display:flex;flex-wrap:nowrap;gap:.3rem}
+  .ob-avopt{flex:1 1 0;min-width:0;max-width:3rem}
   .ob-avopt input{position:absolute;opacity:0;pointer-events:none}
   .ob-avopt__tile{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1;border-radius:8px;
     border:1.5px solid var(--faint);color:var(--ink-2);cursor:pointer;transition:all .15s}
@@ -261,59 +770,136 @@ leave if they want to.{% endcomment %}
      both options to match the taller card's height, and each option lays out
      icon/title/desc as its own column so headers and descriptions land on
      the same baseline across both cards regardless of copy length. */
-  .ob-lbfork{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:stretch}
-  .ob-lbfork[hidden]{display:none}
-  .ob-lbfork__opt{display:flex;flex-direction:column;align-items:flex-start;height:100%;
-    box-sizing:border-box;text-align:left;font:inherit;cursor:pointer;border:1.5px solid var(--faint);
-    border-radius:12px;background:var(--canvas);padding:1.7rem 1.6rem;transition:all .15s ease}
-  .ob-lbfork__opt:hover{border-color:var(--ink-2);transform:translateY(-1px)}
-  .ob-lbfork__icon{display:flex;align-items:center;justify-content:center;flex:none;
-    width:2.6rem;height:2.6rem;border-radius:50%;border:1.5px solid var(--faint);
-    color:var(--ink-2);margin-bottom:1.1rem;transition:all .15s ease}
-  .ob-lbfork__icon svg{width:1.2rem;height:1.2rem}
-  .ob-lbfork__opt:hover .ob-lbfork__icon{border-color:var(--ink-2);color:var(--ink)}
-  .ob-lbfork__title{display:block;font-family:var(--sans);font-weight:700;font-size:1.02rem;
-    color:var(--ink);margin-bottom:.45rem}
-  .ob-lbfork__desc{display:block;font-family:var(--sans);font-size:.87rem;line-height:1.55;color:var(--ink-2)}
-  .ob-lb__steps{margin:0 0 1.4rem;padding-left:1.3rem;font-family:var(--sans);font-size:.92rem;
-    line-height:1.7;color:var(--ink)}
-  .ob-lb__steps a{color:inherit}
-  .ob-lb__note{font-family:var(--sans);font-size:.88rem;color:var(--ink-2);font-style:italic;margin:0}
+  .ob-lb__note{font-family:var(--sans);font-size:.88rem;color:var(--ink-2);font-style:italic;margin:1rem 0 0}
+  /* ---- Section two: three ring gauges, stacked ----
+     The right-hand card. At rest each ring is a solid faint track (the card-
+     border grey) around a "?" — a gauge with nothing on it yet — beside the
+     real ceiling it will be measured against. On parse the centre becomes the
+     number and a red arc sweeps to the reader's share, the three staggered. */
+  /* The eyebrow stays pinned at the top, level with #1's — everything BELOW it
+     shares the card's slack evenly, so the explainer and the closing line each
+     sit centred between their neighbours. */
+  .lbcard--stand{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+    margin-top:0;padding-bottom:1.1rem}
+  .lbcard--stand > .lbcard__eyebrow{flex:0 0 auto}
+  /* Before an upload the card is a promise, not a readout: everything under the
+     label is softened behind a veil, so the numbers read as waiting rather than
+     as a set of zeroes. The label itself stays sharp — it says what is coming.
+     Cleared the moment real figures arrive (data-state flips to "live"). */
+  .ob-lbstand__body{position:relative;transition:filter .35s ease}
+  .ob-lbstand[data-state="teaser"] .ob-lbstand__body{filter:blur(3.5px);opacity:.75;
+    -webkit-user-select:none;user-select:none;pointer-events:none}
+  @media (prefers-reduced-motion:reduce){.ob-lbstand__body{transition:none}}
+  /* Even thirds under the label: the same air between the eyebrow and the
+     explainer, between the explainer and the dials, and below the dials — so
+     the explainer sits centred between what is above and below it. */
+  .ob-lbstand__body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+    justify-content:space-evenly}
+  /* The explainer above the dials: quiet, bounded to three lines, and clipped
+     rather than allowed to push the dials down the card. */
+  /* A bordered passage: a hairline box on the card's paper, with the red rule
+     kept as its leading edge so the emphasis still reads. */
+  .ob-lbstand__note{margin:0 auto;flex:0 0 auto;max-width:45.6rem;padding:.7rem .95rem;
+    text-align:left;border:1px solid var(--faint);border-left:2px solid var(--accent);
+    border-radius:6px;background:var(--panel);
+    font-family:var(--sans);font-size:calc(.8rem + 2px);line-height:1.55;
+    color:var(--ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;
+    line-clamp:4;overflow:hidden}
+  /* The two names the paragraph turns on: the hero's own device — ink type on a
+     red underline — rather than a box inside a box. (A boxed chip also collided
+     with the existing .ob-chip pill further down this sheet.) */
+  .ob-term{color:var(--ink);font-weight:600;white-space:nowrap;
+    text-decoration:underline;text-decoration-color:var(--accent);
+    text-decoration-thickness:2px;text-underline-offset:.18em;text-decoration-skip-ink:none;
+    transition:text-decoration-color .15s}
+  a.ob-term:hover,a.ob-term:focus-visible{text-decoration-color:var(--obd-accent-hover,#b52a2a);color:var(--accent)}
+  /* the tooltip term is not a link, so it gets the dotted rule the site uses
+     for "there is more here" rather than a solid one */
+  .ob-term--tip{text-decoration-style:dotted;text-decoration-thickness:2px}
+  .ob-lbstand__rows{display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;
+    flex:0 0 auto;margin:0}
+  .ob-ring--row{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.5rem;min-width:0}
+  .ob-ring__wrap{position:relative;width:clamp(5.4rem,100%,9rem);aspect-ratio:1}
+  .ob-ring__wrap svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .ob-ring__track{fill:none;stroke:var(--faint);stroke-width:8}
+  .ob-ring__fill{fill:none;stroke:var(--accent);stroke-width:8;stroke-linecap:round;
+    stroke-dasharray:276.46;stroke-dashoffset:276.46;transform:rotate(-90deg);transform-origin:50% 50%;
+    transition:stroke-dashoffset 1.3s cubic-bezier(.16,1,.3,1)}
+  .ob-ring__val{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:var(--serif);font-weight:600;font-size:clamp(.95rem,1.9vw,1.35rem);letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums;color:var(--ink);padding:0 18%;overflow-wrap:anywhere;line-height:1}
+  /* The closing line: plain type in the muted ink, no border and no fill — it
+     is an aside under the numbers, not a third panel. Its space is held from
+     the start so filling the dials never moves the card. */
+  .ob-lbstand__after{margin:0 auto;flex:0 0 auto;max-width:34rem;text-align:center;
+    font-family:var(--sans);font-size:.78rem;line-height:1.45;color:var(--ink-2);
+    visibility:hidden}
+  .ob-lbstand[data-state="live"] .ob-lbstand__after{visibility:visible}
+  .ob-lbstand[data-state="teaser"] .ob-ring__val{color:var(--ink-2);font-size:1.7rem;font-weight:400}
+  .ob-ring__text{display:flex;flex-direction:column;align-items:center;gap:.15rem;min-width:0}
+  .ob-ring__k{font-family:var(--serif);font-size:1.12rem;font-weight:600;color:var(--ink);line-height:1.2}
+  .ob-ring__s{font-family:var(--sans);font-size:.85rem;color:var(--ink-2)}
+  .ob-ring__s b{color:var(--ink);font-weight:600}
+  @media (prefers-reduced-motion:reduce){.ob-ring__fill{transition:none}}
   /* Data Import: Letterboxd — the whole flow (incl. the file picker + submit
      button) rendered as one numbered sequence, since it genuinely is one.
      Every step is forced to the same height regardless of its content. */
-  .lbimport__steps{display:flex;flex-direction:column}
-  .lbstep{display:flex;gap:1rem;align-items:center;min-height:4.4rem;
-    padding:.6rem 0;border-bottom:1px solid var(--faint)}
-  .lbstep:first-child{padding-top:0}
-  .lbstep:last-child{padding-bottom:0;border-bottom:0}
-  .lbstep__n{flex:none;width:1.85rem;height:1.85rem;border-radius:50%;background:var(--canvas);
-    border:1px solid var(--faint);display:flex;align-items:center;justify-content:center;
-    font-family:var(--mono);font-size:.82rem;font-weight:700;color:var(--ink-2)}
-  .lbstep__n.is-done{background:var(--accent);border-color:var(--accent);color:#fff}
-  .lbstep__n.is-locked{opacity:.45}
-  .lbstep__body{flex:1;min-width:0}
-  .lbstep__body p{margin:0 0 .6rem;font-size:.9rem;line-height:1.55;color:var(--ink-2)}
-  .lbstep__body p:last-child{margin-bottom:0}
-  .lbstep__body a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
-  .lbstep__body code{font-family:var(--mono);font-size:.82rem;background:var(--canvas);
-    border:1px solid var(--faint);border-radius:4px;padding:.05rem .35rem}
-  .lbstep__file, .lbstep__cfg, .lbstep__go{flex:0 1 auto;max-width:100%;display:inline-flex;
-    align-items:center;justify-content:center;text-align:center;cursor:pointer;
-    border:1px dashed var(--ink-2);border-radius:8px;background:var(--canvas);
-    padding:.4rem 1.1rem;font-family:var(--sans);font-weight:400;font-size:.9rem;
-    line-height:1.4;color:var(--ink);transition:background .15s ease,border-color .15s ease,opacity .15s ease}
-  .lbstep__file:hover, .lbstep__cfg:hover, .lbstep__go:hover{background:var(--faint);border-style:solid}
+  /* ---- The Letterboxd step ----
+     Every block is a Taste card — same border, radius and fill — and state is
+     told the way Taste tells it: the dropzone wears the dotted red border
+     while it's the thing to do, green once the file is in. Two columns share
+     one grid row that stretches to the frame, so the right card is exactly as
+     tall as the left column, always. */
+  .lbgrid{display:flex;flex-direction:column;gap:1.1rem;height:100%;min-height:0}
+  /* The upload column hugs its card; the standing card below takes every
+     remaining pixel, so the two meet with just the grid's own gap between. */
+  .lbgrid__left{flex:0 0 auto;display:flex;flex-direction:column;gap:1rem;min-height:0;min-width:0}
+  .lbcard{border:1.5px solid var(--faint);border-radius:10px;background:var(--canvas);padding:1rem 1.25rem;min-width:0}
+  .lbcard__eyebrow{margin:0;flex:0 0 auto;display:flex;align-items:center;gap:.5rem;font-family:var(--mono);font-size:.6rem;
+    letter-spacing:.18em;text-transform:uppercase;color:var(--ink-2)}
+  .lbcard__eyeico{flex:none;width:.85rem;height:.85rem;opacity:.75}
+  /* dropzone: grows to fill the column; the card IS the drop target. Its border
+     never changes — the done state shows in the icon ring and the title only. */
+  /* The upload card holds only a button and a link, so it is sized to those
+     rather than sharing the column evenly — the room it gives up goes to the
+     standing card below, where the dials can breathe. */
+  .lbcard--drop{flex:0 0 auto;min-height:0;display:flex;flex-direction:column;transition:border-color .15s,background .15s}
+  .lbcard--drop.is-over{background:rgba(158,27,27,.05)}
+  .lbdrop__body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;text-align:center;gap:.55rem;
+    /* The card hugs its contents, so "centred" here is a matter of matching the
+       air above the group to the air below it — and the card's OWN bottom
+       padding already supplies that below, so this side carries the whole gap. */
+    padding:1rem 0 0}
+  /* Two buttons, one journey: fetch the export, then hand it over. The rule
+     between them carries the eye from the first to the second. */
+  .lbdrop__pair{display:flex;align-items:center;justify-content:center;gap:1.8rem;flex-wrap:wrap}
+  /* Identical footprints: the same fixed width and height whichever label is
+     longer, so the pair reads as two equal halves of one action. */
+  /* Both are the accent fill — they are two halves of the same action, so one
+     shouldn't read as secondary. The order is carried by a numbered pip in the
+     top-left corner of each. */
+  .lbdrop__get,.lbdrop__choose{position:relative;display:inline-flex;align-items:center;justify-content:center;
+    gap:.5rem;width:15.5rem;height:2.85rem;padding:0 .9rem;white-space:nowrap;
+    font-size:.92rem;text-decoration:none}
+  .lbdrop__get svg,.lbdrop__choose svg{flex:none;width:1.05rem;height:1.05rem}
+  .lbdrop__get::before,.lbdrop__choose::before{content:attr(data-step);position:absolute;
+    top:-.45rem;left:-.45rem;width:1.35rem;height:1.35rem;display:flex;align-items:center;
+    justify-content:center;border-radius:50%;background:var(--panel);color:var(--accent);
+    border:1.5px solid var(--accent);font-family:var(--mono);font-size:.66rem;font-weight:600;
+    line-height:1}
+  .lbdrop__arrow{flex:none;display:flex;align-items:center;color:var(--ink-2);opacity:.55}
+  .lbdrop__arrow svg{width:4.6rem;height:1rem}
+  .lbdrop__choose{position:relative;cursor:pointer;margin:0}
+  /* The way back out: quiet, and only there once there is something to undo. */
+  .lbdrop__reset{margin:0;padding:.2rem .3rem;border:0;background:none;cursor:pointer;
+    font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;
+    text-decoration-color:rgba(26,23,18,.3)}
+  .lbdrop__reset:hover,.lbdrop__reset:focus-visible{color:var(--accent);text-decoration-color:var(--accent);outline:none}
+  .lbdrop__reset[hidden]{display:none}
   .lbstep__fileinput{position:absolute;width:1px;height:1px;padding:0;margin:-1px;
     overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-  .lbstep__file.is-ready, .lbstep__cfg.is-ready, .lbstep__go.is-ready{
-    border:0;background:var(--accent);color:#fff}
-  .lbstep__file.is-ready:hover, .lbstep__cfg.is-ready:hover, .lbstep__go.is-ready:hover{
-    background:var(--accent);opacity:.92}
-  .lbstep__file.is-done::before, .lbstep__cfg.is-done::before, .lbstep__go.is-done::before{
-    content:"\2713";margin-right:.5rem;color:#2e7d32;font-weight:700}
-  .lbstep__file.is-locked, .lbstep__cfg.is-locked, .lbstep__go.is-locked{
-    opacity:.5;cursor:not-allowed;pointer-events:none}
   .lbimport__err{margin:.6rem 0 0;font-size:.85rem;color:#c0392b}
   .lbimp{position:fixed;inset:0;z-index:1300;display:flex;align-items:center;justify-content:center;padding:1rem}
   .lbimp[hidden]{display:none}
@@ -396,14 +982,53 @@ leave if they want to.{% endcomment %}
   .ob-pick__reason{font-family:var(--sans);font-size:.88rem;line-height:1.5;color:#413c34;margin:0}
   .ob-pick__reason b{color:var(--ink)}
 
-  .ob-signup{display:flex;flex-direction:column;gap:.7rem;margin-top:1.6rem}
+  /* ---- Sign up ----
+     One subject: the three doors, a narrow centred column so they read as a
+     choice rather than a list. Beneath, an index of what's inside — hairline
+     tiles on the bare panel, small type at --ink-2, no fill, no accent —
+     centred in whatever height remains. It fills the frame without gaining
+     mass; the eye lands on the doors and only then finds the index. */
+  .ob-signin{display:flex;flex-direction:column;align-items:center;flex:1 1 auto;min-height:0}
+  .ob-signin__lead{margin:.2rem auto 0;max-width:34rem;text-align:center;font-family:var(--sans);
+    font-size:.98rem;line-height:1.5;color:var(--ink-2)}
+  /* The three doors and the legal line centre as one group in the room between
+     the step's heading and the feature band. */
+  /* The line and the three doors are one group: the auto margin sits on the
+     first of them, so they centre together in the room above the band. */
+  .ob-signin > .ob-signin__hero{margin:auto auto 0;padding-top:1.4rem;text-align:center;
+    font-family:var(--serif);font-weight:400;letter-spacing:-.01em;line-height:1.15;
+    font-size:clamp(1.5rem,2.6vw,2.1rem);color:var(--ink)}
+  .ob-signin > .ob-signup{margin-top:.9rem}
+  .ob-signin > .ob-legal{margin-bottom:auto;padding-bottom:1.4rem}
+  .ob-signup{display:flex;flex-direction:column;gap:.6rem;width:100%;max-width:25rem;margin:.6rem auto 0}
   .ob-sgn{display:flex;align-items:center;justify-content:center;gap:.6em;width:100%;box-sizing:border-box;
-    padding:.85rem 1.2rem;border-radius:9px;font-family:var(--sans);font-weight:600;font-size:.92rem;
-    text-decoration:none;cursor:pointer;border:1.5px solid var(--faint);background:#fff;color:var(--ink)}
-  .ob-sgn svg{width:1.15rem;height:1.15rem;flex:none}
-  .ob-sgn:hover{border-color:var(--ink-2)}
-  .ob-legal{font-family:var(--sans);font-size:.76rem;color:var(--ink-2);text-align:center;margin:.4rem 0 0}
+    padding:.8rem 1.2rem;border-radius:9px;font-family:var(--sans);font-weight:600;font-size:.92rem;
+    text-decoration:none;cursor:pointer;border:1.5px solid var(--faint);background:#fff;color:var(--ink);
+    transition:border-color .15s,box-shadow .15s}
+  .ob-sgn svg{width:1.1rem;height:1.1rem;flex:none}
+  .ob-sgn:hover{border-color:var(--ink-2);box-shadow:0 1px 0 rgba(26,23,18,.06)}
+  .ob-legal{font-family:var(--sans);font-size:.74rem;color:var(--ink-2);text-align:center;margin:.55rem 0 0}
   .ob-legal a{color:inherit}
+  /* the feature band: 15px under the legal line, a rule across the card's full
+     width, then a differently-toned area that runs to the card's bottom edge. */
+  .ob-feat{flex:0 0 auto;align-self:stretch;display:flex;flex-direction:column;
+    margin:15px calc(-1 * var(--ob-bleed,4rem)) 0;
+    padding:1.1rem var(--ob-bleed,4rem) 1.1rem;
+    border-top:1px solid var(--faint);background:var(--canvas)}
+  /* the band's title: a mono line with a hairline running out of each side */
+  .ob-feat__eyebrow{display:flex;align-items:center;gap:.9rem;margin:0 0 .85rem;flex:none;
+    font-family:var(--mono);font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--ink-2);white-space:nowrap}
+  .ob-feat__eyebrow::before,.ob-feat__eyebrow::after{content:"";flex:1 1 auto;height:1px;background:var(--faint)}
+  /* Rows are as tall as a tile needs, not a third of whatever the band was
+     given — the space that frees up goes to the doors above. */
+  .ob-feat__grid{flex:none;display:grid;grid-template-columns:repeat(3,1fr);
+    grid-auto-rows:5.2rem;gap:.6rem}
+  .ob-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;min-height:0;
+    padding:.7rem .9rem;border:1px solid var(--faint);border-radius:8px;background:var(--panel);text-align:center}
+  .ob-tile__ico{display:flex;color:var(--ink-2)}
+  .ob-tile__ico svg{width:1.2rem;height:1.2rem}
+  .ob-tile__t{font-family:var(--serif);font-size:calc(.92rem - 1px);font-weight:500;line-height:1.22;color:var(--ink)}
   .ob-emlsi__panel{display:flex;flex-direction:column;gap:.5rem;margin-top:.2rem}
   .ob-emlsi__panel[hidden]{display:none}
   .ob-emlsi__row{display:flex;gap:.5rem}
@@ -419,18 +1044,39 @@ leave if they want to.{% endcomment %}
   .ob-final__check svg{width:1.7rem;height:1.7rem}
 
   @media (max-width:640px){
-    .ob-stage{padding:1.3rem 1.1rem;border-radius:12px}
     .ob-dotlabel{display:none}
     .ob-top{gap:.8rem}
     .ob-h1{font-size:1.5rem}
     .ob-actions{flex-direction:column;align-items:stretch}
+    .ob-skip,.ob-prev{position:static;justify-content:center;padding:.7rem 0;border-left:0;border-right:0;border-top:1px solid rgba(255,255,255,.25)}
+    .ob-prev{order:2}
     .ob-btn{width:100%;text-align:center}
     .ob-input,.ob-emlsi__input{font-size:16px}
     .ob-grid{grid-template-columns:1fr}
-    .ob-lbfork{grid-template-columns:1fr}
+    /* seventeen tiles in one row would be ~18px each on a phone — wrap there */
+    .ob-avatars{flex-wrap:wrap}
+    .ob-avopt{flex:1 1 2.4rem;min-width:2.4rem}
     .ob-tqwrap{grid-template-columns:1fr;gap:.9rem}
-    .ob-tqcol__q{min-height:0}
-    .lbstep{gap:.7rem}
+    .ob-topten{padding-left:0;padding-right:0}
+    .ob-tqcol{height:auto;min-height:0}
+    .ob-feat{margin-left:-1.5rem;margin-right:-1.5rem;padding-left:1.5rem;padding-right:1.5rem}
+    .ob-feat__grid{grid-template-columns:1fr 1fr;grid-template-rows:none;gap:.5rem}
+    .ob-feat__grid{grid-auto-rows:auto}
+    .ob-tile{min-height:4rem;padding:.6rem .6rem}
+    .ob-tile__t{font-size:.86rem}
+    .ob-signup{max-width:none}
+    /* cards are natural-height here, so the plate sits top-aligned on a fixed
+       poster width rather than centering in room it doesn't have. */
+    .ob-tqanswer{align-items:flex-start}
+    .ob-tqposter{width:4rem}
+    .ob-tqtitle{font-size:1.12rem}
+    .ob-tqmeta{font-size:.92rem}
+    .lbgrid{height:auto}
+    .lbcard--drop{flex:0 0 auto}
+    .lbdrop__body{padding:1.2rem 0 .6rem}
+    .ob-lbstand__rows{gap:.5rem}
+    .ob-ring__wrap{max-width:5.6rem}
+    .ob-ring__k{font-size:.95rem}
     .lbimp__panel{padding:1.2rem}
   }
 </style>
@@ -443,419 +1089,167 @@ leave if they want to.{% endcomment %}
   five-step map even appears. Not one of the five steps, so it carries no dot
   of its own and never touches state.stage/maxStage; state.began (set once,
   on "Begin") is the only thing gating it.{% endcomment %}
-  <section class="ob-preamble" data-ob-preamble>
-    <div class="ob-case">
-      <div class="ob-case__spine">
-        <span class="ob-case__mark">CB</span>
-        <span class="ob-case__vertical">CineBrats</span>
-        <span class="ob-case__est">Est.&nbsp;2026</span>
+  <section class="ob-preamble obd ob-full" data-ob-preamble>
+    <div class="obd-hero">
+      <div class="obd-mosaic" aria-hidden="true">
+        {% for title in mosaic_titles %}<div class="obd-mosaic__tile"><span>{{ title }}</span></div>{% endfor %}
       </div>
-      <div class="ob-case__page">
-        <p class="ob-case__epigraph">CineBrats is a passion project built by a solo developer. It's made for people who are serious about cinema. It's free, has no ads, and is obsessively maintained. I'd love for you to check it out!</p>
-        <h1 class="ob-case__h1">I created CineBrats to solve 3 problems:</h1>
-        <div class="ob-case__body">
-          <div class="ob-case__triptych">
-            <div class="ob-case__col">
-              <p><span class="ob-case__pn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></span> I love film, way out of proportion — and I love being organized about tracking what I've seen and what I want to see.</p>
+      <div class="obd__inner">
+        <div class="obd-hero__head" data-ob-hero-head>
+          <p class="obd-hero__eyebrow">FOR THE <span class="obd-hero__chip">SERIOUS CINEPHILE</span></p>
+          <h1 class="obd-hero__h">The <em>film site</em> I always<br>wish existed.</h1>
+        </div>
+
+        <div class="obd-letter">
+        <div class="obd-letter__intro" data-ob-letter-intro>
+          <h2 class="obd-letter__h2">I created CineBrats to solve 3 problems:</h2>
+          <div class="obd-letter__triptych">
+            <div class="obd-letter__col">
+              <p><span class="obd-letter__pn">1</span>I love movies&mdash;watching them, logging them, and talking about them. <a href="https://letterboxd.com" target="_blank" rel="noopener">Letterboxd</a> is great, but I wanted something quieter, simpler, and less focused on volume: an ad-free, not-for-profit space for people who care deeply about film.</p>
             </div>
-            <div class="ob-case__col">
-              <p><span class="ob-case__pn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span> I'm ambitious about seeing the essential canon of film history — but I find that hard to do without a framework.</p>
+            <div class="obd-letter__col">
+              <p><span class="obd-letter__pn">2</span>Listening to people like <a href="https://youtu.be/Zv0WlHbBhdc?si=z3t3V4N-pClp3JTp&amp;t=4" target="_blank" rel="noopener">Tarantino talk about</a> movies always makes me want to see everything they&rsquo;ve seen. But the path through film history gets confusing fast: What should I watch? Why does it matter? Where do I begin? I needed a framework.</p>
             </div>
-            <div class="ob-case__col">
-              <p><span class="ob-case__pn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span> I'm very visually oriented — a little obsessed with minimal, elegant design (with zero ads).</p>
+            <div class="obd-letter__col">
+              <p><span class="obd-letter__pn">3</span>I&rsquo;m obsessed with design and aesthetics. I wanted a site that feels as thoughtfully constructed as the movies it celebrates: minimal, elegant, and lovely to spend time in. No clutter, no noisy feeds, no ads.</p>
             </div>
           </div>
-          <p>I like to think of CineBrats as a mix between <a href="https://letterboxd.com" target="_blank" rel="noopener">Letterboxd</a> and the <a href="https://www.criterion.com" target="_blank" rel="noopener">Criterion Collection</a>, built by someone who cares way too much about design.</p>
-          <p>I'd love for you to check it out! Onboarding is fun, fast, and helps you articulate your film taste. If you have feedback, let me know.</p>
-        </div>
-        <div class="ob-case__closer">
-          <p class="ob-case__sign">Jonathan<br><span class="ob-case__signrole">Founder, CineBrats</span></p>
-        </div>
-      </div>
-      <button type="button" class="ob-case__begin" data-ob-begin>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        Start Onboarding!
-      </button>
-    </div>
-
-    <div class="ob-tagrow">
-      <span class="ob-tagrow__label">CineBrats<br>Gives You:</span>
-      <div class="ob-tagmarquee" data-ob-tagmarquee>
-      <div class="ob-tagmarquee__track" data-ob-tagmarquee-track>
-        <div class="ob-tagmarquee__set" data-ob-tagmarquee-set>
-          <span class="ob-case__tag" data-tip="A single score, out of everyone's max, based on the essential films you've seen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2.6 14.9 8.5 21.4 9.4 16.7 14 17.8 20.4 12 17.4 6.2 20.4 7.3 14 2.6 9.4 9.1 8.5 12 2.6"/></svg>Cinephilia Score</span>
-          <span class="ob-case__tag" data-tip="Stats about your own viewing habits — decades, and more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="20" x2="5" y2="12"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="19" y1="20" x2="19" y2="15"/></svg>Watch Metrics</span>
-          <span class="ob-case__tag" data-tip="A shareable page showing your score, taste, and film history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Public Profile Page</span>
-          <span class="ob-case__tag" data-tip="Earn a badge for completing a Collection, ready to download and share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5.5"/><path d="M8.5 13 7 21l5-2.5 5 2.5-1.5-8"/></svg>Shareable Badges</span>
-          <span class="ob-case__tag" data-tip="Answer a set of questions that capture your specific taste in film"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>Film Taste</span>
-          <span class="ob-case__tag" data-tip="A running record of every film you've rated"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Watch History</span>
-          <span class="ob-case__tag" data-tip="Build and share your own custom lists of films"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21 12 16l-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Personalized Tracks</span>
-          <span class="ob-case__tag" data-tip="Collections matched to your taste, powered by AI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg>Recommendations</span>
-          <span class="ob-case__tag" data-tip="Browse the canon of essential film, organized by movement, auteur, and list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Film History Map</span>
-          <span class="ob-case__tag" data-tip="Bring over your ratings, watch history, and lists in one go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Letterboxd Import</span>
-          <span class="ob-case__tag" data-tip="Quickly rate a big batch of films you've already seen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>Batch Logger</span>
-          <span class="ob-case__tag ob-case__tag--soon" data-tip="Coming Soon: Public lists you can share with friends and the community"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>Shareable Lists</span>
-          <span class="ob-case__tag ob-case__tag--soon" data-tip="Coming Soon: Discuss films and Collections with other members"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Commenting</span>
-          <span class="ob-case__tag ob-case__tag--soon" data-tip="Coming Soon: Keep up with what other film lovers are watching and rating"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>Following Other Users</span>
-          <span class="ob-case__tag ob-case__tag--soon" data-tip="Coming Soon: Propose changes to the canon and vote alongside other members"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h13l-3 4 3 4H5"/></svg>Campaigns</span>
-          <span class="ob-case__tag ob-case__tag--soon" data-tip="Coming Soon: A space to talk film with the CineBrats community"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 3z"/></svg>Message Board</span>
-        </div>
-      </div>
-      </div>
-    </div>
-  </section>
-
-  <div class="ob-top" data-ob-top>
-    <div class="ob-dots" data-ob-dots>
-      <button type="button" class="ob-dotstep" data-ob-dotstep="1"><span class="ob-dot" data-ob-dot="1" aria-label="Step 1: Taste">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
-      </span><span class="ob-dotlabel">Taste</span></button>
-      <span class="ob-dotline"></span>
-      <button type="button" class="ob-dotstep" data-ob-dotstep="2"><span class="ob-dot" data-ob-dot="2" aria-label="Step 2: Favorites">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21 12 16l-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-      </span><span class="ob-dotlabel">Favorites</span></button>
-      <span class="ob-dotline"></span>
-      <button type="button" class="ob-dotstep" data-ob-dotstep="3"><span class="ob-dot" data-ob-dot="3" aria-label="Step 3: Profile">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-      </span><span class="ob-dotlabel">Profile</span></button>
-      <span class="ob-dotline"></span>
-      <button type="button" class="ob-dotstep" data-ob-dotstep="4"><span class="ob-dot" data-ob-dot="4" aria-label="Step 4: Letterboxd">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      </span><span class="ob-dotlabel">Letterboxd</span></button>
-      <span class="ob-dotline"></span>
-      <button type="button" class="ob-dotstep" data-ob-dotstep="5"><span class="ob-dot" data-ob-dot="5" aria-label="Step 5: Goals">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6" fill="currentColor" stroke="none"/></svg>
-      </span><span class="ob-dotlabel">Goals</span></button>
-    </div>
-  </div>
-
-  {# ============================== STEP 1 — TASTE ============================== #}
-  <section class="ob-stage" data-ob-stage="1">
-    <button type="button" class="ob-back-intro" data-ob-back-intro data-tip="Back to Intro" aria-label="Back to Intro">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
-    </button>
-    <h1 class="ob-h1">Describe Your Cinematic Taste.</h1>
-    <p class="ob-lead">Answers to the questions below both build your CineBrats public profile and inform our recommendation engine.</p>
-
-    <div class="ob-tqwrap">
-      {% for group in taste_groups %}{% for r in group %}
-      <div class="ob-tqcol{% if r.poster_url %} has-poster{% endif %}" data-ob-tq data-ob-tq-type="{{ r.type }}" data-ob-tq-id="{{ r.id }}" data-ob-tq-index="{{ r.index }}">
-        <div class="ob-tqveil" data-ob-tq-veil data-tip="{{ r.question }}" aria-hidden="true">
-          <svg class="ob-tqveil__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{{ r.icon_svg }}</svg>
-        </div>
-        <label class="ob-tqcol__q">{{ r.question }}:</label>
-        <div class="ob-tqanswer" data-ob-tq-answer{% if not r.poster_url %} hidden{% endif %}>
-          <div class="ob-tqposter">
-            <img data-ob-tq-poster-img alt="" {% if r.poster_url %}src="{{ r.poster_url }}"{% endif %}>
-            <button type="button" class="ob-tqposter__clear" data-ob-tq-poster-clear aria-label="Clear answer">
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-            </button>
-          </div>
-          <div class="ob-tqmeta" data-ob-tq-meta></div>
-        </div>
-        <div class="ob-ac" data-ob-tq-ac>
-          <input class="ob-input" type="text" autocomplete="off"
-                 placeholder="{% if r.type == 'director' %}Search a director…{% else %}Search a film…{% endif %}"
-                 value="{{ r.label }}" data-ob-tq-input>
-          <input type="hidden" value="{{ r.tmdb_id }}" data-ob-tq-value>
-          <button type="button" class="ob-tq__clear" data-ob-tq-clear aria-label="Clear answer">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          <p class="obd-letter__p"><b>CineBrats</b> is like a mix between <a href="https://letterboxd.com" target="_blank" rel="noopener">Letterboxd</a> and the <a href="https://www.criterion.com" target="_blank" rel="noopener">Criterion Collection</a>. It&rsquo;s not for everyone &mdash; but if it sounds like your kind of thing, check it out.</p>
+          <p class="obd-letter__sign">Jonathan</p>
+          <p class="obd-letter__signrole"><a href="https://www.cinebrats.com/bigblackrobot" target="_blank" rel="noopener">cinebrats.com/bigblackrobot</a></p>
+          <button type="button" class="obd-letter__cta" data-ob-begin>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            Become a CineBrat Now! <span class="obd-letter__ctasub">100% Free &mdash; No Password Needed</span>
           </button>
-          <div class="ob-ac__menu" data-ob-tq-menu hidden></div>
+        </div>
+        {% include "partials/_onboarding_wizard.html" %}
         </div>
       </div>
-      {% endfor %}{% endfor %}
     </div>
 
-    <div class="ob-actions ob-actions--full">
-      <button type="button" class="ob-btn ob-btn--primary" data-ob-tq-continue disabled>Continue</button>
-    </div>
-  </section>
-
-  {# ============================== STEP 2 — TOP TEN ============================= #}
-  <section class="ob-stage" data-ob-stage="2" hidden>
-    <h1 class="ob-h1">Build Your All-Time Top Ten</h1>
-    <p class="ob-lead">The ten films that define your taste. Stack-ranked. No ties.</p>
-
-    <div class="ob-topten" data-ob-topten>
-      {% for slot in top_ten_slots %}
-      <div class="ob-tt" data-ob-fav data-ob-fav-rank="{{ slot.rank }}">
-        <span class="ob-tt__rank">{{ slot.rank|stringformat:"02d" }}</span>
-        <div class="ob-ac">
-          <input class="ob-input" type="text" autocomplete="off" placeholder="Search a film…"
-                 value="{{ slot.label }}" data-ob-fav-input>
-          <input type="hidden" value="{{ slot.tmdb_id }}" data-ob-fav-value>
-          <img class="ob-fav-poster" data-ob-fav-poster alt=""
-               src="{{ slot.poster_url }}" {% if not slot.poster_url %}hidden{% endif %}>
-          <div class="ob-ac__menu" data-ob-fav-menu hidden></div>
+    <div class="obd__inner" data-ob-canon-features>
+      <div class="obd-canon">
+        <div class="obd-canon__head">
+          <h2 class="obd-canon__h">The <a href="{% url 'canon' %}" target="_blank" rel="noopener">CineBrats Canon</a>: Obsessively Curated</h2>
+          <div class="obd-metrics">
+            <div class="obd-metric"><b>{{ canon_film_count }}</b><span>Films</span></div>
+            <div class="obd-metric"><b>{{ canon_collection_count }}</b><span>Collections</span></div>
+            <div class="obd-metric"><b>{{ canon_span }}</b><span>Years Covered</span></div>
+          </div>
         </div>
-        <button type="button" class="ob-tq__clear" data-ob-fav-clear aria-label="Clear rank {{ slot.rank }}">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
-      </div>
-      {% endfor %}
-    </div>
-
-    <div class="ob-actions ob-actions--full">
-      <button type="button" class="ob-btn ob-btn--primary" data-ob-next="3" disabled>Continue</button>
-    </div>
-  </section>
-
-  {# ============================== STEP 3 — PROFILE ============================= #}
-  <section class="ob-stage" data-ob-stage="3" hidden>
-    <h1 class="ob-h1">Introduce Yourself</h1>
-    <p class="ob-lead">Everything except your first name and avatar is optional.</p>
-
-    <div class="ob-grid">
-      <div class="ob-field">
-        <label class="ob-label" for="ob-name">First name</label>
-        <input class="ob-input" id="ob-name" type="text" maxlength="150"
-               value="{{ profile_prefill.first_name }}" placeholder="Jordan" data-ob-name>
-      </div>
-      <div class="ob-field">
-        <label class="ob-label" for="ob-lastname">Last name</label>
-        <input class="ob-input" id="ob-lastname" type="text" maxlength="150"
-               value="{{ profile_prefill.last_name }}" placeholder="Rivera" data-ob-lastname>
-      </div>
-    </div>
-    <div class="ob-field">
-      <label class="ob-label">Pick an avatar</label>
-      <div class="ob-avatars" data-ob-avatars>
-        {% for a in avatar_options %}
-        <label class="ob-avopt">
-          <input type="radio" name="ob_avatar" value="{{ a.slug }}" aria-label="{{ a.label }}"
-                 {% if a.slug == profile_prefill.avatar %}checked{% endif %}>
-          <span class="ob-avopt__tile">{% avatar_svg a.slug "ob-avopt__icon" %}</span>
-        </label>
-        {% endfor %}
-      </div>
-    </div>
-
-    <div class="ob-grid ob-grid--3">
-      <div class="ob-field">
-        <label class="ob-label" for="ob-birthyear">Birth year</label>
-        <input class="ob-input" id="ob-birthyear" type="number" inputmode="numeric"
-               min="{{ birth_year_min }}" max="{{ birth_year_max }}"
-               value="{{ profile_prefill.birth_year }}" placeholder="e.g. 1983" data-ob-birthyear>
-      </div>
-      <div class="ob-field">
-        <label class="ob-label" for="ob-country">Country</label>
-        <select class="ob-input" id="ob-country" data-ob-country>
-          <option value="">—</option>
-          {% for code, name in countries %}
-          <option value="{{ code }}" {% if code == profile_prefill.country %}selected{% endif %}>{{ name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="ob-field">
-        <label class="ob-label" for="ob-region">State / Province / Region</label>
-        <input class="ob-input" id="ob-region" type="text" maxlength="100"
-               value="{{ profile_prefill.region }}" placeholder="e.g. Texas" data-ob-region>
-      </div>
-    </div>
-    <div class="ob-grid ob-grid--3">
-      <div class="ob-field">
-        <label class="ob-label ob-label--row" for="ob-twitter">Twitter / X
-          <a class="ob-label__link" href="https://x.com" target="_blank" rel="noopener">Open X &#8599;</a>
-        </label>
-        <input class="ob-input" id="ob-twitter" type="text"
-               value="{{ profile_prefill.twitter }}" placeholder="Handle or profile URL" data-ob-twitter>
-      </div>
-      <div class="ob-field">
-        <label class="ob-label ob-label--row" for="ob-letterboxd">Letterboxd
-          <a class="ob-label__link" href="https://letterboxd.com" target="_blank" rel="noopener">Open Letterboxd &#8599;</a>
-        </label>
-        <input class="ob-input" id="ob-letterboxd" type="text"
-               value="{{ profile_prefill.letterboxd }}" placeholder="username or profile URL" data-ob-letterboxd>
-      </div>
-      <div class="ob-field">
-        <label class="ob-label" for="ob-website">Personal website</label>
-        <input class="ob-input" id="ob-website" type="text"
-               value="{{ profile_prefill.website }}" placeholder="https://my-site.com" data-ob-website>
-      </div>
-    </div>
-    <div class="ob-field">
-      <div class="ob-label-row">
-        <label class="ob-label" for="ob-bio">A short bio</label>
-        <span class="ob-count" data-ob-bio-count>0 / {{ bio_max }}</span>
-      </div>
-      <textarea class="ob-input ob-textarea" id="ob-bio" rows="3" maxlength="{{ bio_max }}"
-                placeholder="Creator of things. Passionate about film." data-ob-bio>{{ profile_prefill.bio }}</textarea>
-    </div>
-
-    <div class="ob-actions ob-actions--full">
-      <button type="button" class="ob-btn ob-btn--primary" data-ob-next="4">Continue</button>
-    </div>
-  </section>
-
-  {# ============================== STEP 4 — LETTERBOXD ========================== #}
-  <section class="ob-stage" data-ob-stage="4" hidden>
-    {% comment %}The fork: shown first, every time this step is (re)entered
-    without a prior choice remembered in state.lbChoice — just a short hero,
-    no lead paragraph, so the two options are basically the whole box.{% endcomment %}
-    <h1 class="ob-h1" data-ob-lb-fork-hero>Import or Skip?</h1>
-    <div class="ob-lbfork" data-ob-lb-fork>
-      <button type="button" class="ob-lbfork__opt" data-ob-lb-choose="import">
-        <span class="ob-lbfork__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        </span>
-        <span class="ob-lbfork__title">Import my Letterboxd data</span>
-        <span class="ob-lbfork__desc">Bring over your ratings, watch history, and lists.</span>
-      </button>
-      <button type="button" class="ob-lbfork__opt" data-ob-lb-choose="skip">
-        <span class="ob-lbfork__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
-        </span>
-        <span class="ob-lbfork__title">I'll do it myself</span>
-        <span class="ob-lbfork__desc">Skip for now. Later I'll log films manually in CineBrats.</span>
-      </button>
-    </div>
-
-    <div data-ob-lb-import hidden>
-      <h1 class="ob-h1">Import Your Letterboxd Data</h1>
-      <p class="ob-lead">Importing is dead simple. Your films, ratings, and lists are included.</p>
-
-      {# Shown while anonymous: the real upload happens right after account creation. #}
-      <div data-ob-lb-guest>
-        <ol class="ob-lb__steps">
-          <li>Sign in to Letterboxd and open your <a href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener">export page</a>.</li>
-          <li>Click <b>Export data</b> — Letterboxd emails you a <code>.zip</code> file.</li>
-        </ol>
-        <p class="ob-lb__note">Once you create your account at the end of this wizard, you'll upload your export right here to finish this step.</p>
+        {% if canon_cards %}
+        {% comment %}A shelf of the real canon cards, drifting slowly sideways. The row is
+        printed twice so the loop has no seam; each card opens its own drill-in on /canon
+        in a new tab. Paused on hover and for anyone who asked for less motion.{% endcomment %}
+        <div class="obd-shelf" data-ob-shelf>
+          <div class="obd-shelf__track" data-ob-shelf-track>
+            {% for c in canon_cards %}
+            <a class="obd-cc" href="{% url 'canon' %}#/c/{{ c.slug }}" target="_blank" rel="noopener"
+               style="background:{{ c.bg }};color:{{ c.ink }}">
+              <span class="obd-cc__lens">{{ c.lens_name }}</span>
+              <span class="obd-cc__n">{{ c.name_first }}{% if c.name_rest %}<br>{{ c.name_rest }}{% endif %}</span>
+              <span class="obd-cc__m">{{ c.films }} film{{ c.films|pluralize }}{% if c.span %} &middot; {{ c.span }}{% endif %}</span>
+              <span class="obd-cc__p">{% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}</span>
+            </a>
+            {% endfor %}
+            {% for c in canon_cards %}
+            <a class="obd-cc" href="{% url 'canon' %}#/c/{{ c.slug }}" target="_blank" rel="noopener"
+               style="background:{{ c.bg }};color:{{ c.ink }}">
+              <span class="obd-cc__lens">{{ c.lens_name }}</span>
+              <span class="obd-cc__n">{{ c.name_first }}{% if c.name_rest %}<br>{{ c.name_rest }}{% endif %}</span>
+              <span class="obd-cc__m">{{ c.films }} film{{ c.films|pluralize }}{% if c.span %} &middot; {{ c.span }}{% endif %}</span>
+              <span class="obd-cc__p">{% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}</span>
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
       </div>
 
-      {% comment %}Shown once authenticated (immediately if you're already signed in, or
-      the moment sign-up completes): the real upload — the exact same five-step flow
-      + modals /settings' Data Import card uses.{% endcomment %}
-      <div data-ob-lb-real hidden>
-        <form id="ob-lbimport-form" class="lbimport__steps">
-          <div class="lbstep">
-            <span class="lbstep__n">1</span>
-            <div class="lbstep__body">
-              <p>Sign in to Letterboxd and open your
-                <a href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener">export page</a>.</p>
+      {% comment %}Two panels, side by side and the same height by construction (one grid row,
+      stretched). Left explains the Cinephilia Score and shows it; right is a working
+      logger — rating a film there moves the dial here, because the points are the real
+      ones. Nothing is saved; it is a demonstration, not an account.{% endcomment %}
+      <div class="obd-duo" id="features">
+        <section class="obd-panel obd-panel--score">
+          <p class="obd-panel__eyebrow">01 &middot; The Cinephilia Score</p>
+          <div class="obd-dial" aria-hidden="true">
+            <svg viewBox="0 0 120 120">
+              <circle class="obd-dial__track" cx="60" cy="60" r="52"/>
+              <circle class="obd-dial__fill" cx="60" cy="60" r="52" data-ob-dial-fill/>
+            </svg>
+            <div class="obd-dial__c">
+              <b data-ob-dial-num>0.00</b>
+              <span data-ob-dial-sub>points of {{ canon_max_points }}</span>
             </div>
           </div>
-          <div class="lbstep">
-            <span class="lbstep__n">2</span>
-            <div class="lbstep__body">
-              <p>Click <strong>Export data</strong> &mdash; Letterboxd puts together a <code>.zip</code> file for you to download.</p>
+          <h3 class="obd-panel__t">Your Film IQ &mdash; Quantified</h3>
+          <p class="obd-panel__d">Your <a href="{{ score_faq_url }}" target="_blank" rel="noopener">Cinephilia Score</a> estimates how much of the <a href="{% url 'canon' %}" target="_blank" rel="noopener">CineBrats canon</a> you&rsquo;ve seen &mdash; and it&rsquo;s built to reward importance, not just volume. Two things move it: the films you log and the Collections you complete. A film that belongs to multiple Collections is worth more, and some Collections are weighted more than others.</p>
+          <ul class="obd-panel__list obd-lens">
+            <li class="obd-lens__head">Types of Collections</li>
+            {% comment %}Movements: a run of frames — the shared current a group of films moves in.{% endcomment %}
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2" y="5" width="16" height="10" rx="1"/><path d="M6.5 5v10M13.5 5v10M2 8.3h4.5M2 11.7h4.5M13.5 8.3H18M13.5 11.7H18"/></svg><span>Film Movements</span></li>
+            {% comment %}Auteurs: a director's chair — one person's signature across a body of work.{% endcomment %}
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M5 3.5v6M15 3.5v6M3.5 9.5h13M6 9.5l3.2 6.5M14 9.5l-3.2 6.5M8.2 13.6h3.6M5 5.8h10"/></svg><span>Auteurs</span></li>
+            {% comment %}Editorial Lists: an ordered selection, ranked by an editor.{% endcomment %}
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h1.6M3 10h1.6M3 14.5h1.6M7.5 5.5H17M7.5 10H17M7.5 14.5H17"/></svg><span>Editorial Lists</span></li>
+          </ul>
+        </section>
+
+        {% comment %}The badge band drifts on its own; clicking a plate halts the drift and
+        blows that badge up full size. The plates are struck with an invented member, so
+        nobody's real record is on show here.{% endcomment %}
+        <section class="obd-panel obd-panel--badges" data-ob-badges>
+          <p class="obd-panel__eyebrow">02 &middot; Shareable Badges</p>
+          {% if demo_badges %}
+          <div class="obd-band" data-ob-band>
+            <div class="obd-band__track" data-ob-band-track>
+              {% for b in demo_badges %}
+              <button type="button" class="obd-badge" data-ob-badge aria-label="{{ b.name }} badge, larger">{{ b.svg }}</button>
+              {% endfor %}
             </div>
           </div>
-          <div class="lbstep">
-            <span class="lbstep__n">3</span>
-            <button type="button" class="lbstep__cfg" id="ob-lbimport-configure-ratings">Configure Rating Mapping</button>
-          </div>
-          <div class="lbstep">
-            <span class="lbstep__n">4</span>
-            <label class="lbstep__file">
-              <input type="file" name="file" accept=".zip" id="ob-lbimport-file" class="lbstep__fileinput" required>
-              <span data-ob-lbimport-filelabel>Upload Letterboxd .zip File</span>
-            </label>
-          </div>
-          <div class="lbstep">
-            <span class="lbstep__n">5</span>
-            <button type="button" class="lbstep__go" id="ob-lbimport-submit">Start Importing Letterboxd Data!</button>
-          </div>
-        </form>
-        <p class="lbimport__err" id="ob-lbimport-err" hidden></p>
+          {% endif %}
+          <h3 class="obd-panel__t">A Badge for Every Collection You Complete</h3>
+          <p class="obd-panel__d">Once you&rsquo;ve seen every film in a Collection, you get its badge &mdash; printed with your name, the Collection, and the films it took. Download it, share it, or just leave it on your profile. There is one for every Collection in the canon, each with its own color and its own list of films, so the ones you have earned sit together as a set.</p>
+          <ul class="obd-panel__list obd-badgelist">
+            <li class="obd-lens__head">How Badges Work</li>
+            <li><b>&bull;</b><span>Earned by completing a Collection</span></li>
+            <li><b>&bull;</b><span>Printed with your name and films</span></li>
+            <li><b>&bull;</b><span>Yours to download or share</span></li>
+          </ul>
+        </section>
       </div>
 
-      <div class="ob-actions ob-actions--full">
-        <button type="button" class="ob-btn ob-btn--primary" data-ob-next="5">Continue</button>
+      {% comment %}The blown-up badge. Click anywhere (or Escape) to close and let the band drift on.{% endcomment %}
+      <div class="obd-bmodal" data-ob-badge-modal hidden>
+        <div class="obd-bmodal__art" data-ob-badge-art></div>
       </div>
     </div>
+
+    {% comment %}The page's own rail. The site-wide footer is hidden here (it is built for
+    the pale app chrome), so this dark one closes the page — and carries the TMDB
+    attribution, which is required wherever TMDB posters appear: the canon shelf above
+    shows them.{% endcomment %}
+    <footer class="obd-rail">
+      <div class="obd__inner obd-rail__in">
+        <span class="obd-rail__mark">CINE<span>&middot;</span>BRATS</span>
+        <span class="obd-rail__line">An independent, non-commercial project. Not affiliated with any studio, publication, or rights holder.</span>
+        <nav class="obd-rail__nav">
+          <a href="{% url 'canon' %}">Canon</a>
+          <a href="/guide/">Guide</a>
+          <a href="/guide/">Privacy &amp; terms</a>
+        </nav>
+        <a class="obd-rail__tmdb" href="https://www.themoviedb.org/" target="_blank" rel="noopener"
+           aria-label="The Movie Database (TMDB)" data-tip="This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.">
+          <svg viewBox="0 0 273.42 35.52" aria-hidden="true"><defs><linearGradient id="obd-tmdb-grad" y1="17.76" x2="273.42" y2="17.76" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#90cea1"/><stop offset=".56" stop-color="#3cbec9"/><stop offset="1" stop-color="#00b3e5"/></linearGradient></defs><path fill="url(#obd-tmdb-grad)" d="M191.85,35.37h63.9A17.67,17.67,0,0,0,273.42,17.7h0A17.67,17.67,0,0,0,255.75,0h-63.9A17.67,17.67,0,0,0,174.18,17.7h0A17.67,17.67,0,0,0,191.85,35.37ZM10.1,35.42h7.8V6.92H28V0H0v6.9H10.1Zm28.1,0H46V8.25h.1L55.05,35.4h6L70.3,8.25h.1V35.4h7.8V0H66.45l-8.2,23.1h-.1L50,0H38.2ZM89.14.12h11.7a33.56,33.56,0,0,1,8.08,1,18.52,18.52,0,0,1,6.67,3.08,15.09,15.09,0,0,1,4.53,5.52,18.5,18.5,0,0,1,1.67,8.25,16.91,16.91,0,0,1-1.62,7.58,16.3,16.3,0,0,1-4.38,5.5,19.24,19.24,0,0,1-6.35,3.37,24.53,24.53,0,0,1-7.55,1.15H89.14Zm7.8,28.2h4a21.66,21.66,0,0,0,5-.55A10.58,10.58,0,0,0,110,26a8.73,8.73,0,0,0,2.68-3.35,11.9,11.9,0,0,0,1-5.08,9.87,9.87,0,0,0-1-4.52,9.17,9.17,0,0,0-2.63-3.18A11.61,11.61,0,0,0,106.22,8a17.06,17.06,0,0,0-4.68-.63h-4.6ZM133.09.12h13.2a32.87,32.87,0,0,1,4.63.33,12.66,12.66,0,0,1,4.17,1.3,7.94,7.94,0,0,1,3,2.72,8.34,8.34,0,0,1,1.15,4.65,7.48,7.48,0,0,1-1.67,5,9.13,9.13,0,0,1-4.43,2.82V17a10.28,10.28,0,0,1,3.18,1,8.51,8.51,0,0,1,2.45,1.85,7.79,7.79,0,0,1,1.57,2.62,9.16,9.16,0,0,1,.55,3.2,8.52,8.52,0,0,1-1.2,4.68,9.32,9.32,0,0,1-3.1,3A13.38,13.38,0,0,1,152.32,35a22.5,22.5,0,0,1-4.73.5h-14.5Zm7.8,14.15h5.65a7.65,7.65,0,0,0,1.78-.2,4.78,4.78,0,0,0,1.57-.65,3.43,3.43,0,0,0,1.13-1.2,3.63,3.63,0,0,0,.42-1.8A3.3,3.3,0,0,0,151,8.6a3.42,3.42,0,0,0-1.23-1.13A6.07,6.07,0,0,0,148,6.9a9.9,9.9,0,0,0-1.85-.18h-5.3Zm0,14.65h7a8.27,8.27,0,0,0,1.83-.2,4.67,4.67,0,0,0,1.67-.7,3.93,3.93,0,0,0,1.23-1.3,3.8,3.8,0,0,0,.47-1.95,3.16,3.16,0,0,0-.62-2,4,4,0,0,0-1.58-1.18,8.23,8.23,0,0,0-2-.55,15.12,15.12,0,0,0-2.05-.15h-5.9Z"/></svg>
+        </a>
+      </div>
+    </footer>
   </section>
-
-  {# ============================== STEP 5 — CANON GOALS ========================= #}
-  <section class="ob-stage" data-ob-stage="5" hidden>
-    <h1 class="ob-h1">Your Recommended Collections</h1>
-    <p class="ob-lead">Answer three quick questions and we'll match your taste to the CineBrats canon.</p>
-
-    <div data-ob-g5-survey>
-      <div class="ob-q">
-        <label class="ob-q__lbl">Do you like non-English films?</label>
-        <div class="ob-chips" data-ob-q="foreign">
-          {% for c in foreign_choices %}<button type="button" class="ob-chip" data-val="{{ c }}">{{ c }}</button>{% endfor %}
-        </div>
-      </div>
-      <div class="ob-q">
-        <label class="ob-q__lbl">What's the oldest decade you're up for?</label>
-        <input type="range" class="ob-range" min="0" max="{{ decade_max_idx }}" step="1"
-               value="{{ decade_default_idx }}" data-ob-decade aria-label="Oldest decade you're up for">
-        <span class="ob-range__val" data-ob-decade-label>{{ decade_default_label }}</span>
-      </div>
-      <div class="ob-q">
-        <label class="ob-q__lbl">Which Collection types interest you?</label>
-        <div class="ob-chips" data-ob-q="focus" data-multi>
-          {% for c in collection_types %}<button type="button" class="ob-chip" data-val="{{ c }}">{{ c }}</button>{% endfor %}
-        </div>
-      </div>
-      <div class="ob-actions ob-actions--full">
-        <button type="button" class="ob-btn ob-btn--primary" data-ob-pair disabled>Get My Recommendations</button>
-      </div>
-    </div>
-
-    <div class="ob-ai" data-ob-g5-loading hidden>
-      <div class="ob-ai__ring" aria-hidden="true"></div>
-      <p class="ob-ai__status">Reading your taste…</p>
-    </div>
-
-    <div data-ob-g5-error hidden>
-      <p class="ob-lead" data-ob-g5-errmsg>We couldn't reach the recommender just now. Try again in a moment.</p>
-      <button type="button" class="ob-btn ob-btn--ghost" data-ob-pair-retry>Try again</button>
-    </div>
-
-    <div data-ob-g5-results hidden>
-      <p class="ob-lead">Uncheck anything that doesn't feel right — the rest become your first Goals.</p>
-      <div class="ob-picks" data-ob-picks></div>
-
-      <div data-ob-finish-anon>
-        <p class="ob-h1" style="font-size:1.3rem">Create Your Free Account to Save All of This</p>
-        <div class="ob-signup">
-          <a class="ob-sgn" href="{% provider_login_url 'google' next='/onboarding/' %}" data-ob-signup-link>
-            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-            Continue with Google
-          </a>
-          <a class="ob-sgn" href="{% provider_login_url 'apple' next='/onboarding/' %}" data-ob-signup-link>
-            <svg viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
-            Continue with Apple
-          </a>
-          <button type="button" class="ob-sgn" data-ob-email-open>
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
-            Continue with email
-          </button>
-          <div class="ob-emlsi__panel" data-ob-email-panel hidden>
-            <p class="ob-hint">We'll send a one-time sign-in link — no password needed. It expires in an hour.</p>
-            <div class="ob-emlsi__row">
-              <input class="ob-input" type="email" placeholder="you@example.com" data-ob-email-input>
-              <button type="button" class="ob-btn ob-btn--primary" data-ob-email-send>Send link</button>
-            </div>
-            <p class="ob-emlsi__msg" data-ob-email-msg hidden></p>
-          </div>
-        </div>
-        <p class="ob-legal">By continuing, you agree to our <a href="/guide/" target="_blank" rel="noopener">Terms &amp; Privacy</a>.</p>
-      </div>
-
-      <div data-ob-finish-authed hidden class="ob-actions ob-actions--full">
-        <button type="button" class="ob-btn ob-btn--primary" data-ob-save-authed>Save my goals</button>
-      </div>
-    </div>
-  </section>
-
-  {# ============================== FINAL ======================================== #}
-  <section class="ob-stage" data-ob-final hidden>
-    <div class="ob-final" data-ob-final-body>
-      <div class="ob-final__check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
-      <h1 class="ob-h1">You're All Set</h1>
-      <p class="ob-lead" style="margin-left:auto;margin-right:auto">Welcome to CineBrats. Your taste, Top Ten, profile and goals are saved.</p>
-      <div class="ob-actions" style="justify-content:center">
-        <a class="ob-btn ob-btn--primary" href="/canon/">Go to my Canon</a>
-      </div>
-    </div>
-  </section>
-
 </div>
+
+{% comment %}The only way back out of the wizard, sitting under Sign in in the top rail. Shown once the wizard has begun; its vertical position is set in JS from the rail's real height.{% endcomment %}
 
 <div class="lbimp" id="ob-lbimport-modal" hidden>
   <div class="lbimp__back"></div>
@@ -940,20 +1334,6 @@ leave if they want to.{% endcomment %}
   var AUTHED = root.getAttribute('data-authed') === '1';
   var LSKEY = 'cb_onboard_v1';
 
-  // ================= Feature marquee (below the letter) =================
-  // Duplicate the one authored set so the CSS animation can loop seamlessly
-  // (translateX(-50%) lands exactly on the start of the clone). The clone is
-  // hidden from assistive tech since it's a visual repeat, not new content.
-  (function(){
-    var track = document.querySelector('[data-ob-tagmarquee-track]');
-    var original = document.querySelector('[data-ob-tagmarquee-set]');
-    if (!track || !original) return;
-    var clone = original.cloneNode(true);
-    clone.removeAttribute('data-ob-tagmarquee-set');
-    clone.setAttribute('aria-hidden', 'true');
-    track.appendChild(clone);
-  })();
-
   function esc(s){ var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
   function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
   function getJSON(url){ return fetch(url, {headers:{'X-Requested-With':'XMLHttpRequest'}}).then(function(r){ return r.json(); }); }
@@ -972,17 +1352,22 @@ leave if they want to.{% endcomment %}
   function saveState(){ try { localStorage.setItem(LSKEY, JSON.stringify(state)); } catch (e) {} }
   var state = loadState();
   state.taste = state.taste || {};
+  // state.taste holds only the tmdb_id per question — that's the contract the
+  // flush endpoint expects. Rebuilding the card on a reload also needs the name
+  // and poster, so those are kept alongside it rather than changing its shape.
+  state.tasteMeta = state.tasteMeta || {};
   state.topten = state.topten || [];
-  state.profile = state.profile || {};
-  state.survey = state.survey || {};
-  state.accepted = state.accepted || [];
+  state.toptenMeta = state.toptenMeta || [];
   state.lbDone = !!state.lbDone;
-  state.lbChoice = state.lbChoice || '';
+  // A guest's Letterboxd export, already parsed and parked server-side:
+  // {token, films, lists}. The token is all the browser holds; sign-up's flush
+  // hands it over and the import runs into the new account.
+  state.lbPending = state.lbPending || null;
   state.flushed = !!state.flushed;
   state.maxStage = state.maxStage || state.stage || 1;
   // Anyone already mid-wizard from before this preamble existed has, by
   // definition, already "begun" — never show it retroactively.
-  state.began = !!(state.began || state.stage);
+  if (state.began === undefined) state.began = !!state.stage;
   saveState();
 
   function flush(partial){
@@ -1021,46 +1406,72 @@ leave if they want to.{% endcomment %}
   }
 
   // ================= Stage navigation =================
+  // The wizard renders INSIDE the letter box itself (see
+  // partials/_onboarding_wizard.html, included inside .obd-letter) — starting
+  // it never navigates anywhere or swaps out the page. ONLY the letter's own
+  // intro copy is swapped for the step map + stages; the hero headline above
+  // and the canon/features sections below stay put, so the wizard reads as one
+  // panel living in the homepage rather than a screen that replaced it.
   var stages = Array.prototype.slice.call(document.querySelectorAll('[data-ob-stage]'));
   var finalStage = document.querySelector('[data-ob-final]');
   var dots = Array.prototype.slice.call(document.querySelectorAll('[data-ob-dot]'));
-  var preamble = document.querySelector('[data-ob-preamble]');
   var topMap = document.querySelector('[data-ob-top]');
+  var letterBox = document.querySelector('.obd-letter');
+  var introChrome = [
+    document.querySelector('[data-ob-letter-intro]')
+  ].filter(Boolean);
+  function setIntroChromeVisible(visible){
+    introChrome.forEach(function(el){ el.hidden = !visible; });
+  }
+  // Starting the wizard and moving between steps swap content inside the card
+  // that's already under the reader's eye — moving the viewport on top of that
+  // reads as a page change, which is exactly what this page avoids. So nothing
+  // here scrolls; the reader stays wherever they are.
+  function scrollToLetter(){}
+  // Entering the wizard is the one moment the page does move: the card becomes
+  // the whole task, so it is brought fully into view — top clear of the fixed
+  // bar, bottom bar included. Once inside, nothing scrolls again.
+  function revealWizard(){
+    var box = document.querySelector('.obd-letter');
+    if (!box) return;
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      var bar = document.querySelector('.topbar');
+      var barH = bar ? bar.getBoundingClientRect().height : 0;
+      var r = box.getBoundingClientRect();
+      var gap = 14;
+      var top = r.top + window.pageYOffset - barH - gap;
+      // A card taller than the room left under the bar is pinned to its bottom
+      // edge instead, so the action bar is never the part left off screen.
+      var room = window.innerHeight - barH - gap * 2;
+      if (r.height > room) top = r.bottom + window.pageYOffset - window.innerHeight + gap;
+      var smooth = !window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+      window.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+    }); });
+  }
 
   // The opening letter — not one of the five steps, so it has no dot and
   // never touches state.stage. Shown once, before the map even appears.
   function showPreamble(){
     topMap.hidden = true;
+    if (window.__obLetterHeight) window.__obLetterHeight();
+    // Leaving the wizard undoes the scroll that entering it performed: the
+    // letter starts at the hero, so the page goes back to the top.
+    var smooth = !window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
     stages.forEach(function(s){ s.hidden = true; });
     finalStage.hidden = true;
-    preamble.classList.remove('is-leaving');
-    preamble.hidden = false;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setIntroChromeVisible(true);
   }
-  var beginBtn = document.querySelector('[data-ob-begin]');
-  if (beginBtn) beginBtn.addEventListener('click', function(){
+  var beginBtns = document.querySelectorAll('[data-ob-begin]');
+  beginBtns.forEach(function(beginBtn){ beginBtn.addEventListener('click', function(){
     state.began = true;
     saveState();
-    // Reveal the wizard underneath first, THEN let the book lift away on top
-    // of it — a hand-off, not a swap. Skips straight to the plain swap when
-    // motion is reduced (no animationend would otherwise fire to clean up).
+    setIntroChromeVisible(false);
     topMap.hidden = false;
-    showStage(state.stage && state.stage >= 1 && state.stage <= 5 ? state.stage : 1);
-    var reduceMotion = window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) {
-      preamble.hidden = true;
-      return;
-    }
-    preamble.classList.add('is-leaving');
-    preamble.addEventListener('animationend', function done(){
-      preamble.hidden = true;
-      preamble.classList.remove('is-leaving');
-      preamble.removeEventListener('animationend', done);
-    });
-  });
-  var backIntroBtn = document.querySelector('[data-ob-back-intro]');
-  if (backIntroBtn) backIntroBtn.addEventListener('click', showPreamble);
+    var resume = (state.stage && state.stage >= 1 && state.stage <= 4) ? state.stage : 1;
+    showThreshold(resume);
+    revealWizard();
+  }); });
 
   function showStage(n){
     stages.forEach(function(s){ s.hidden = (s.getAttribute('data-ob-stage') != n); });
@@ -1075,46 +1486,178 @@ leave if they want to.{% endcomment %}
     state.maxStage = Math.max(state.maxStage || 1, n);
     saveState();
     updateDotAccess();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToLetter();
   }
   function showFinal(){
     stages.forEach(function(s){ s.hidden = true; });
     finalStage.hidden = false;
     dots.forEach(function(d){ d.classList.add('is-done'); d.classList.remove('is-active'); });
     root.setAttribute('data-ob-active-stage', 'final');
-    state.maxStage = Math.max(state.maxStage || 1, 6);
+    state.maxStage = Math.max(state.maxStage || 1, 5);
     saveState();
     updateDotAccess();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToLetter();
   }
 
+  // The threshold passes on its own; a click or a key press passes it sooner.
+  // The threshold waits: the reader moves on with the arrow, and nothing else.
+  function showThreshold(next){
+    threshNext = next || 1;
+    showStage(0);
+  }
+  var threshNext = 1;
+  document.querySelectorAll('[data-ob-thresh-go]').forEach(function(b){
+    b.addEventListener('click', function(){ showStage(threshNext); revealWizard(); });
+  });
+
   var dotSteps = Array.prototype.slice.call(document.querySelectorAll('[data-ob-dotstep]'));
+  // TEMP (testing only — remove before launch): lets the map jump to any step
+  // without finishing the ones before it. Flip to false to restore the gate.
+  var OB_DEV_FREE_NAV = true;
+  function canReach(i){ return OB_DEV_FREE_NAV || i <= (state.maxStage || 1); }
   function updateDotAccess(){
     dotSteps.forEach(function(d){
       var i = +d.getAttribute('data-ob-dotstep');
-      d.classList.toggle('is-clickable', i <= (state.maxStage || 1));
+      d.classList.toggle('is-clickable', canReach(i));
     });
   }
   updateDotAccess();
   dotSteps.forEach(function(d){
     d.addEventListener('click', function(){
       var i = +d.getAttribute('data-ob-dotstep');
-      if (i > (state.maxStage || 1)) return;
+      if (!canReach(i)) return;
       showStage(i);
-      // Jumping to Letterboxd from the map always re-asks the fork question —
-      // even if a choice was already made — rather than resuming straight
-      // into whichever side was picked.
-      if (i === 4) {
-        state.lbChoice = '';
-        saveState();
-        if (window.__obRenderStage4) window.__obRenderStage4();
-      }
+      if (i === 3 && window.__obRenderStage4) window.__obRenderStage4();
     });
   });
 
   document.querySelectorAll('[data-ob-next]').forEach(function(btn){
     btn.addEventListener('click', function(){ showStage(+btn.getAttribute('data-ob-next')); });
   });
+  // Skip: move on without finishing. Nothing is lost — whatever was entered
+  // stays in state and flushes at sign-up like anything else.
+  document.querySelectorAll('[data-ob-skip]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      if (btn.disabled) return;
+      showStage(+btn.getAttribute('data-ob-skip'));
+    });
+    // A finished step has nothing to skip: the control stays in the bar but is
+    // genuinely disabled, not merely styled that way. Kept in step with the
+    // Continue button, which is the thing that knows whether the step is done.
+    var bar = btn.closest('.ob-actions');
+    var primary = bar ? bar.querySelector('.ob-btn--primary') : null;
+    if (!primary) return;
+    var sync = function(){ btn.disabled = !primary.disabled; };
+    sync();
+    if (window.MutationObserver) {
+      new MutationObserver(sync).observe(primary, {
+        attributes: true, attributeFilter: ['disabled', 'class']
+      });
+    }
+  });
+  // Previous: one step back. Zero is the letter — the wizard's only way back
+  // to it now that the Reset chip is gone. Nothing is cleared either way.
+  document.querySelectorAll('[data-ob-prev]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var n = +btn.getAttribute('data-ob-prev');
+      if (n < 1) { state.began = false; saveState(); showPreamble(); return; }
+      showStage(n);
+      if (n === 3 && window.__obRenderStage4) window.__obRenderStage4();
+    });
+  });
+  // The score dial is an illustration, not a readout: it has no account behind
+  // it and never shows anyone's real figures. It drifts through invented scores
+  // every few seconds so the zones — where a score sits against the canon — are
+  // visible at a glance. Still for anyone who asked for less motion.
+  (function(){
+    var fill = document.querySelector('[data-ob-dial-fill]');
+    var num = document.querySelector('[data-ob-dial-num]');
+    if (!fill || !num) return;
+    var MAX = 1189.65, CIRC = 326.7;
+    // where the ring changes colour, as a share of the canon
+    var ZONES = [
+      [0.08, '#9e1b1b'],   // red — barely begun
+      [0.22, '#c2561f'],   // persimmon
+      [0.42, '#c8912a'],   // amber
+      [0.68, '#d8b33a'],   // gold
+      [1.01, '#5f9e78']    // green — deep into the canon
+    ];
+    function colourFor(p){
+      for (var i = 0; i < ZONES.length; i++) if (p < ZONES[i][0]) return ZONES[i][1];
+      return ZONES[ZONES.length - 1][1];
+    }
+    function fmt(n){ return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+    // one invented figure per zone, so the cycle walks the whole range
+    var BANDS = [[0.03,0.07],[0.10,0.20],[0.25,0.40],[0.45,0.65],[0.72,0.94]];
+    var b = 0;
+    function beat(){
+      var band = BANDS[b % BANDS.length];
+      b++;
+      var p = band[0] + Math.random() * (band[1] - band[0]);
+      var score = p * MAX;
+      fill.style.stroke = colourFor(p);
+      fill.style.strokeDashoffset = (CIRC * (1 - p)).toFixed(1);
+      // count the figure up rather than snapping to it
+      var from = parseFloat(num.textContent.replace(/,/g, '')) || 0;
+      var t0 = performance.now(), DUR = 650;
+      (function tick(now){
+        var k = Math.min(1, ((now || performance.now()) - t0) / DUR);
+        var eased = 1 - Math.pow(1 - k, 3);
+        num.textContent = fmt(from + (score - from) * eased);
+        if (k < 1) requestAnimationFrame(tick);
+      })();
+      // frames can be withheld (a background tab, a throttled window) — the
+      // figure must still end up on the number it was counting to
+      setTimeout(function(){ num.textContent = fmt(score); }, DUR + 60);
+    }
+    if (window.matchMedia('(prefers-reduced-motion:reduce)').matches) { beat(); return; }
+    beat();
+    setInterval(beat, 5000);
+  })();
+
+  // ================= The badge band =========================================
+  // The plates drift left forever; the track is doubled so the loop is seamless
+  // (the keyframe travels exactly -50%, landing back on the copy). Clicking a
+  // plate holds the drift and opens that plate full size; closing lets it run on.
+  (function(){
+    var band = document.querySelector('[data-ob-band]');
+    var track = document.querySelector('[data-ob-band-track]');
+    var modal = document.querySelector('[data-ob-badge-modal]');
+    var art = document.querySelector('[data-ob-badge-art]');
+    if (!band || !track || !modal || !art || !track.children.length) return;
+
+    // the second pass, hidden from assistive tech -- it is the same art twice
+    var copy = track.cloneNode(true);
+    Array.prototype.slice.call(copy.children).forEach(function(el){
+      el.setAttribute('aria-hidden', 'true');
+      el.setAttribute('tabindex', '-1');
+      track.appendChild(el);
+    });
+
+    function close(){
+      modal.hidden = true;
+      art.innerHTML = '';
+      band.classList.remove('is-held');
+    }
+    function open(btn){
+      var svg = btn.querySelector('svg');
+      if (!svg) return;
+      art.innerHTML = '';
+      art.appendChild(svg.cloneNode(true));
+      modal.hidden = false;
+      band.classList.add('is-held');
+    }
+
+    track.addEventListener('click', function(e){
+      var btn = e.target.closest('[data-ob-badge]');
+      if (btn) open(btn);
+    });
+    modal.addEventListener('click', close);
+    document.addEventListener('keydown', function(e){
+      if (e.key === 'Escape' && !modal.hidden) close();
+    });
+  })();
+
   // ================= Step 1: Taste — one card unveils at a time =================
   (function(){
     var rows = Array.prototype.slice.call(document.querySelectorAll('[data-ob-tq]'));
@@ -1125,20 +1668,11 @@ leave if they want to.{% endcomment %}
 
     // A random reveal order, generated once and kept in state so a reload (or
     // resuming later) doesn't re-shuffle mid-flow. Falls back to a fresh
-    // shuffle if the saved order doesn't match this set of questions (e.g. an
-    // admin added/removed one since).
     var ids = rows.map(function(r){ return r.getAttribute('data-ob-tq-id'); });
-    function shuffled(arr){
-      var a = arr.slice();
-      for (var i = a.length - 1; i > 0; i--) {
-        var j = Math.floor(Math.random() * (i + 1));
-        var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
-      }
-      return a;
-    }
-    var order = (state.tasteOrder && state.tasteOrder.length === ids.length &&
-      state.tasteOrder.every(function(id){ return ids.indexOf(id) !== -1; }))
-      ? state.tasteOrder : shuffled(ids);
+    // The asking order follows the grid as you read it: left to right along
+    // each row, then down to the next. Fixed, never shuffled, so the first card
+    // asked is always the best-film question in the top-left cell.
+    var order = ids.slice();
     state.tasteOrder = order;
     saveState();
 
@@ -1186,7 +1720,17 @@ leave if they want to.{% endcomment %}
 
     function sync(){
       rows.forEach(function(r){ r.classList.toggle('is-set', isSet(r)); });
-      nextBtn.disabled = !allComplete();
+      // The button doubles as the step's progress readout: how many questions
+      // are still open, then the way forward once none are.
+      var left = rows.filter(function(r){ return !isSet(r); }).length;
+      nextBtn.disabled = left > 0;
+      // Only the label span is written — the button also holds the two state
+      // icons, which textContent would wipe out.
+      var label = nextBtn.querySelector('[data-ob-tq-label]') || nextBtn;
+      label.textContent = left
+        ? left + ' More Question' + (left === 1 ? '' : 's') + ' to Answer'
+        : 'Continue to the Next Step';
+      nextBtn.classList.toggle('is-ready', left === 0);
       state.taste = {};
       rows.forEach(function(r){
         var v = r.querySelector('[data-ob-tq-value]').value;
@@ -1216,12 +1760,23 @@ leave if they want to.{% endcomment %}
       var posterImg = row.querySelector('[data-ob-tq-poster-img]');
       var posterClear = row.querySelector('[data-ob-tq-poster-clear]');
       var metaEl = row.querySelector('[data-ob-tq-meta]');
+      var titleEl = row.querySelector('[data-ob-tq-title]');
       var isPerson = row.getAttribute('data-ob-tq-type') === 'director';
+      var rowId = row.getAttribute('data-ob-tq-id');
 
       function setPoster(url){
         row.classList.toggle('has-poster', !!url);
+        // The pick's own name lives in the search box, which is hidden once the
+        // card is answered — so the card has to say it itself.
+        if (titleEl) titleEl.textContent = url ? input.value : '';
         if (url) { posterImg.src = url; answer.hidden = false; }
         else { answer.hidden = true; posterImg.removeAttribute('src'); metaEl.innerHTML = ''; }
+      }
+      // One line per fact we actually have — a missing director or year drops
+      // its line rather than printing a dash.
+      function metaRow(text, cls){
+        return text ? '<p class="ob-tqmeta__row' + (cls ? ' ' + cls : '') + '">' +
+          esc(String(text)) + '</p>' : '';
       }
       function loadMeta(tmdbId){
         metaEl.innerHTML = '';
@@ -1229,18 +1784,15 @@ leave if they want to.{% endcomment %}
           '&type=' + (isPerson ? 'director' : 'film');
         getJSON(url).then(function(j){
           if (!j.ok) return;
-          if (isPerson) {
-            metaEl.textContent = j.films || '';
-          } else {
-            metaEl.innerHTML =
-              '<p class="ob-tqmeta__row"><dt>Year:</dt> <dd>' + esc(j.year || '—') + '</dd></p>' +
-              '<p class="ob-tqmeta__row"><dt>Director:</dt> <dd>' + esc(j.director || '—') + '</dd></p>';
-          }
+          metaEl.innerHTML = isPerson
+            ? metaRow(j.films, 'ob-tqmeta__films')
+            : metaRow(j.director) + metaRow(j.year, 'ob-tqmeta__year');
         }).catch(function(){});
       }
       function clearAnswer(){
         input.value = ''; hiddenEl.value = ''; setPoster('');
-        manualCurrentId = row.getAttribute('data-ob-tq-id');
+        delete state.tasteMeta[rowId];
+        manualCurrentId = rowId;
         sync();
         refreshCurrent(true);
       }
@@ -1259,6 +1811,7 @@ leave if they want to.{% endcomment %}
         function(it){
           input.value = isPerson ? it.name : it.title;
           hiddenEl.value = it.tmdb_id;
+          state.tasteMeta[rowId] = { label: input.value, poster: it.poster_url || '' };
           setPoster(it.poster_url || '');
           if (it.poster_url) loadMeta(it.tmdb_id);
           sync();
@@ -1268,6 +1821,16 @@ leave if they want to.{% endcomment %}
       clear.addEventListener('click', clearAnswer);
       if (posterClear) posterClear.addEventListener('click', clearAnswer);
 
+      // A guest's answers exist only in localStorage — the server renders
+      // nothing for them — so put them back into the row before anything reads
+      // it. Only ever fills an empty row, so a member's server-rendered answer
+      // is never overwritten.
+      if (!hiddenEl.value && state.taste[rowId]) {
+        var saved = state.tasteMeta[rowId] || {};
+        hiddenEl.value = state.taste[rowId];
+        if (saved.label) input.value = saved.label;
+        if (saved.poster) setPoster(saved.poster);
+      }
       // A returning member's already-answered row is server-rendered with its
       // poster in place (see accounts.views._taste_rows) — the year/director/
       // canon (or director filmography) text still needs the async fetch.
@@ -1295,11 +1858,24 @@ leave if they want to.{% endcomment %}
       var filled = vals.filter(Boolean).length;
       var complete = filled === rows.length;
       nextBtn.disabled = !complete;
+      // The button doubles as the step's progress readout, as on Taste: slots
+      // still empty, then the way forward once none are. Label span only —
+      // the button also holds the two state icons.
+      var left = rows.length - filled;
+      var label = nextBtn.querySelector('[data-ob-tt-label]') || nextBtn;
+      label.textContent = left
+        ? left + ' More Film' + (left === 1 ? '' : 's') + ' to Pick'
+        : 'Continue to the Next Step';
+      nextBtn.classList.toggle('is-ready', left === 0);
       state.topten = vals;
       saveState();
     }
 
-    rows.forEach(function(row){
+    // Per-row read/write of "what film is in this slot", so reordering can move
+    // films between fixed rows rather than moving the rows themselves — the rank
+    // numbers, inputs and their handlers all stay put.
+    var slots = [];
+    rows.forEach(function(row, idx){
       var input = row.querySelector('[data-ob-fav-input]');
       var hiddenEl = row.querySelector('[data-ob-fav-value]');
       var menu = row.querySelector('[data-ob-fav-menu]');
@@ -1309,78 +1885,157 @@ leave if they want to.{% endcomment %}
         if (url) { posterImg.src = url; posterImg.hidden = false; }
         else { posterImg.hidden = true; posterImg.removeAttribute('src'); }
       }
-      input.addEventListener('input', function(){ hiddenEl.value = ''; setPoster(''); sync(); });
+      slots.push({
+        read: function(){
+          return { label: input.value, tmdb: hiddenEl.value,
+                   poster: posterImg.hidden ? '' : (posterImg.getAttribute('src') || ''),
+                   meta: state.toptenMeta[idx] || null };
+        },
+        write: function(p){
+          input.value = p.label || '';
+          hiddenEl.value = p.tmdb || '';
+          setPoster(p.poster || '');
+          state.toptenMeta[idx] = p.meta || null;
+        }
+      });
+      input.addEventListener('input', function(){ hiddenEl.value = ''; setPoster(''); state.toptenMeta[idx] = null; sync(); });
       attachAC(input, menu,
         function(q){ return getJSON('{% url "onboarding_movie_search" %}?q=' + encodeURIComponent(q)).then(function(j){ return j.results || []; }); },
         function(it){ return '<span class="ob-ac__main">' + esc(it.title) + '</span>' + (it.year ? '<span class="ob-ac__sub">' + esc(String(it.year)) + '</span>' : ''); },
-        function(it){ input.value = it.title + (it.year ? ' (' + it.year + ')' : ''); hiddenEl.value = it.tmdb_id; setPoster(it.poster_url || ''); sync(); }
+        function(it){
+          input.value = it.title + (it.year ? ' (' + it.year + ')' : '');
+          hiddenEl.value = it.tmdb_id;
+          state.toptenMeta[idx] = { label: input.value, poster: it.poster_url || '' };
+          setPoster(it.poster_url || '');
+          sync();
+        }
       );
-      clear.addEventListener('click', function(){ input.value = ''; hiddenEl.value = ''; setPoster(''); sync(); input.focus(); });
+      clear.addEventListener('click', function(){
+        input.value = ''; hiddenEl.value = ''; setPoster('');
+        state.toptenMeta[idx] = null; sync(); input.focus();
+      });
+      // Same as Taste: a guest's picks live only in localStorage, so restore
+      // them into the row on load without ever overwriting a server-rendered one.
+      if (!hiddenEl.value && state.topten[idx]) {
+        var saved = state.toptenMeta[idx] || {};
+        hiddenEl.value = state.topten[idx];
+        if (saved.label) input.value = saved.label;
+        if (saved.poster) setPoster(saved.poster);
+      }
     });
+    // ---- Reorder by dragging a rank number onto another row ----------------
+    // Pointer events rather than HTML5 drag-and-drop so it works with a finger
+    // as well as a mouse. Dropping row A on row B moves A's film to position B
+    // and shifts the ones between (a real reorder, not a swap).
+    (function(){
+      var srcIdx = -1, overRow = null;
+      // The row you pick up leaves the flow and follows the pointer; a dashed
+      // slot of the same height holds its place in the list, so the gap reads
+      // as "this is where it came from" rather than the list collapsing.
+      var dragRow = null, slotEl = null, grabX = 0, grabY = 0;
+      function lift(row, e){
+        var r = row.getBoundingClientRect();
+        slotEl = document.createElement('div');
+        slotEl.className = 'ob-tt__slot';
+        slotEl.style.height = r.height + 'px';
+        row.parentNode.insertBefore(slotEl, row);
+        grabX = e.clientX - r.left;
+        grabY = e.clientY - r.top;
+        // Moved to the body for the duration: a transform, filter or contain on
+        // any ancestor would make position:fixed measure from that ancestor's
+        // box instead of the viewport, and the row would fly off to one side.
+        document.body.appendChild(row);
+        row.style.position = 'fixed';
+        row.style.left = r.left + 'px';
+        row.style.top = r.top + 'px';
+        row.style.width = r.width + 'px';
+        row.style.margin = '0';
+        row.style.zIndex = '60';
+        row.style.pointerEvents = 'none';
+        dragRow = row;
+      }
+      function moveTo(x, y){
+        if (!dragRow) return;
+        dragRow.style.left = (x - grabX) + 'px';
+        dragRow.style.top = (y - grabY) + 'px';
+      }
+      function drop(){
+        if (dragRow) {
+          if (slotEl && slotEl.parentNode) slotEl.parentNode.insertBefore(dragRow, slotEl);
+          ['position','left','top','width','margin','zIndex','pointerEvents']
+            .forEach(function(k){ dragRow.style[k] = ''; });
+        }
+        if (slotEl && slotEl.parentNode) slotEl.parentNode.removeChild(slotEl);
+        dragRow = null; slotEl = null;
+      }
+      function rowAt(x, y){
+        var el = document.elementFromPoint(x, y);
+        return el ? el.closest('[data-ob-fav]') : null;
+      }
+      function setOver(row){
+        if (overRow === row) return;
+        if (overRow) overRow.classList.remove('is-over');
+        overRow = row;
+        if (overRow) overRow.classList.add('is-over');
+      }
+      var listEl = document.querySelector('.ob-topten');
+      function finish(){
+        drop();
+        if (listEl) listEl.classList.remove('is-reordering');
+        rows.forEach(function(r){ r.classList.remove('is-dragging', 'is-over'); });
+        srcIdx = -1; overRow = null;
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', finish);
+      }
+      function onMove(e){
+        moveTo(e.clientX, e.clientY);
+        var r = rowAt(e.clientX, e.clientY);
+        setOver(r && rows.indexOf(r) !== srcIdx ? r : null);
+      }
+      function onUp(e){
+        var r = rowAt(e.clientX, e.clientY);
+        var dstIdx = r ? rows.indexOf(r) : -1;
+        if (srcIdx !== -1 && dstIdx !== -1 && dstIdx !== srcIdx) {
+          var films = slots.map(function(s){ return s.read(); });
+          var moved = films.splice(srcIdx, 1)[0];
+          films.splice(dstIdx, 0, moved);
+          films.forEach(function(p, i){ slots[i].write(p); });
+          sync();
+        }
+        finish();
+      }
+      rows.forEach(function(row, idx){
+        var handle = row.querySelector('.ob-tt__rank');
+        if (!handle) return;
+        handle.addEventListener('pointerdown', function(e){
+          if (e.button !== undefined && e.button !== 0) return;
+          e.preventDefault();
+          srcIdx = idx;
+          row.classList.add('is-dragging');
+          if (listEl) listEl.classList.add('is-reordering');
+          lift(row, e);
+          document.addEventListener('pointermove', onMove);
+          document.addEventListener('pointerup', onUp);
+          document.addEventListener('pointercancel', finish);
+        });
+      });
+    })();
+
     nextBtn.addEventListener('click', function(){ flush({ fav_films: state.topten }); });
     sync();
   })();
 
-  // ================= Step 3: Profile =================
+  // ================= Step 3: Letterboxd =================
   (function(){
-    var nameEl = document.querySelector('[data-ob-name]');
-    var lastNameEl = document.querySelector('[data-ob-lastname]');
-    var birthYearEl = document.querySelector('[data-ob-birthyear]');
-    var countryEl = document.querySelector('[data-ob-country]');
-    var regionEl = document.querySelector('[data-ob-region]');
-    var twitterEl = document.querySelector('[data-ob-twitter]');
-    var letterboxdEl = document.querySelector('[data-ob-letterboxd]');
-    var websiteEl = document.querySelector('[data-ob-website]');
-    var bioEl = document.querySelector('[data-ob-bio]');
-    var bioCount = document.querySelector('[data-ob-bio-count]');
-    var bioMax = bioEl ? (bioEl.getAttribute('maxlength') || 240) : 240;
-    var nextBtn = document.querySelector('[data-ob-stage="3"] [data-ob-next]');
-    if (!nameEl) return;
-
-    function currentAvatar(){
-      var el = document.querySelector('[name="ob_avatar"]:checked');
-      return el ? el.value : '';
-    }
-    function updateBioCount(){ if (bioCount) bioCount.textContent = bioEl.value.length + ' / ' + bioMax; }
-    function sync(){
-      state.profile = {
-        first_name: nameEl.value.trim(),
-        last_name: lastNameEl ? lastNameEl.value.trim() : '',
-        bio: bioEl ? bioEl.value.trim() : '',
-        avatar: currentAvatar(),
-        birth_year: birthYearEl ? birthYearEl.value.trim() : '',
-        country: countryEl ? countryEl.value : '',
-        region: regionEl ? regionEl.value.trim() : '',
-        twitter: twitterEl ? twitterEl.value.trim() : '',
-        letterboxd: letterboxdEl ? letterboxdEl.value.trim() : '',
-        website: websiteEl ? websiteEl.value.trim() : ''
-      };
-      saveState();
-    }
-    [nameEl, lastNameEl, birthYearEl, regionEl, twitterEl, letterboxdEl, websiteEl].forEach(function(el){
-      if (el) el.addEventListener('input', sync);
-    });
-    if (countryEl) countryEl.addEventListener('change', sync);
-    if (bioEl) bioEl.addEventListener('input', function(){ updateBioCount(); sync(); });
-    document.querySelectorAll('[name="ob_avatar"]').forEach(function(r){ r.addEventListener('change', sync); });
-    updateBioCount(); sync();
-    nextBtn.addEventListener('click', function(){ flush({ profile: state.profile }); });
-  })();
-
-  // ================= Step 4: Letterboxd — settings-parity flow + modals =================
-  (function(){
-    var forkEl = document.querySelector('[data-ob-lb-fork]');
     var importWrap = document.querySelector('[data-ob-lb-import]');
     var guestNote = document.querySelector('[data-ob-lb-guest]');
     var realPanel = document.querySelector('[data-ob-lb-real]');
-    var nextBtn = document.querySelector('[data-ob-stage="4"] [data-ob-next]');
+    var nextBtn = document.querySelector('[data-ob-stage="3"] [data-ob-next]');
     var form = document.getElementById('ob-lbimport-form');
     if (!realPanel || !form) return;
 
     var fileInput = document.getElementById('ob-lbimport-file');
-    var fileLabel = form.querySelector('[data-ob-lbimport-filelabel]');
-    var defaultFileLabel = fileLabel.textContent;
-    var submitBtn = document.getElementById('ob-lbimport-submit');
     var inlineErr = document.getElementById('ob-lbimport-err');
 
     var modal = document.getElementById('ob-lbimport-modal');
@@ -1402,35 +2057,95 @@ leave if they want to.{% endcomment %}
     var presetInputs = rateModal.querySelectorAll('[data-ob-lbrate-preset]');
     var configureBtn = document.getElementById('ob-lbimport-configure-ratings');
 
-    // --- Sequential step gating: step 4 unlocks once step 3 is done, step 5
-    // unlocks once step 4 is done. Only the current step is ever "ready";
-    // earlier steps show as done, later ones stay locked (disabled, unclickable).
-    var fileStepLabel = fileInput.closest('.lbstep__file');
-    var fileStepN = fileInput.closest('.lbstep').querySelector('.lbstep__n');
-    var cfgStepN = configureBtn.closest('.lbstep').querySelector('.lbstep__n');
-    var goStepN = submitBtn.closest('.lbstep').querySelector('.lbstep__n');
-    var ratingConfigured = false;
-    var fileChosen = false;
+    // --- Dropzone state: the field's own title/subline carry the status ------
+    var dropEl = document.querySelector('[data-ob-lb-drop]');
+    var mapCur = document.querySelector('[data-ob-lb-map-cur]');
+    var importStarted = false;
+    var PRESET_LABELS = { even: 'Even', generous: 'Generous', strict: 'Strict' };
 
-    function setStepState(el, s){
-      el.classList.remove('is-ready', 'is-done', 'is-locked');
-      el.classList.add('is-' + s);
-    }
-
+    var resetBtn = dropEl.querySelector('[data-ob-lb-reset]');
     function refreshStepStates(){
-      var cfgState = ratingConfigured ? 'done' : 'ready';
-      setStepState(configureBtn, cfgState);
-      setStepState(cfgStepN, cfgState === 'done' ? 'done' : 'ready');
+      var parked = !AUTHED && !!state.lbPending;
+      var done = importStarted || parked;
+      dropEl.classList.toggle('is-done', done);
+      dropEl.classList.toggle('is-current', !done);
+      if (resetBtn) resetBtn.hidden = !done;
+      // the mapping travels with the upload, so once it's up there's nothing to adjust
+      if (configureBtn) configureBtn.disabled = done;
+      // the bar's label says what Continue means right now
+      var lbLabel = nextBtn ? nextBtn.querySelector('[data-ob-lb-label]') : null;
+      if (lbLabel) lbLabel.textContent = done ? 'Continue to the Next Step' : 'Upload Your Letterboxd Export';
+      if (nextBtn) { nextBtn.classList.toggle('is-ready', done); nextBtn.disabled = !done; }
+      if (mapCur) mapCur.textContent = (PRESET_LABELS[selectedPreset] || 'Even') +
+        ' \u2014 one star = ' + Number(ratingMap['1.0']).toFixed(2);
+    }
+    // Section two of the step. Fills the standing plate from a `standing` dict
+    // (scoring.canon_standing's shape) — for a guest the moment their export is
+    // parked, and again, live, when a real import completes. Gauges animate in
+    // on the next frame so the transition actually runs.
+    var standEl = document.querySelector('[data-ob-lb-stand]');
+    var RING_C = 276.46;
+    function pctOf(a, b){ return b ? Math.max(0, Math.min(1, a / b)) : 0; }
+    function toNum(x){ return parseFloat(String(x || '0').replace(/,/g, '')) || 0; }
+    function sweep(key, p){
+      var el = standEl.querySelector('[data-ring-fill="' + key + '"]');
+      if (el) el.style.strokeDashoffset = (RING_C * (1 - p)).toFixed(2);
+    }
+    function renderStanding(st){
+      if (!standEl || !st) return;
+      standEl.setAttribute('data-state', 'live');
+      var done = st.completed || [];
+      standEl.querySelector('[data-stand-seen]').textContent = st.seen;
+      standEl.querySelector('[data-stand-score]').textContent = st.score;
+      standEl.querySelector('[data-stand-done]').textContent = done.length;
+      // next frame, so the dashoffset transition actually runs from empty
+      // the step's one animated moment: three arcs, staggered
+      var arcs = [['seen', pctOf(st.seen, st.canon_total)],
+                  ['score', pctOf(toNum(st.score), toNum(st.max_score))],
+                  ['done', pctOf(done.length, st.collections_total)]];
+      requestAnimationFrame(function(){
+        arcs.forEach(function(a, i){ setTimeout(function(){ sweep(a[0], a[1]); }, i * 120); });
+      });
+    }
+    // Start over: the parked export is deleted server-side (so it can never be
+    // claimed at sign-up), every local trace of it is dropped, and the dials go
+    // back to their question marks. A file already imported into a signed-in
+    // account is NOT unwritten — nothing here can undo that — so the reset is
+    // offered to a guest, whose data is still only parked.
+    function resetLetterboxd(){
+      var token = state.lbPending && state.lbPending.token;
+      if (token) {
+        fetch('{% url "onboarding_letterboxd_discard" %}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
+          body: JSON.stringify({ token: token })
+        }).catch(function(){});
+      }
+      state.lbPending = null;
+      state.lbDone = false;
+      saveState();
+      importStarted = false;
+      importCompleted = false;
+      if (fileInput) fileInput.value = '';
+      var fileLabel = dropEl.querySelector('[data-ob-lbimport-filelabel]');
+      if (fileLabel) fileLabel.textContent = 'Upload the .zip';
+      if (inlineErr) { inlineErr.hidden = true; inlineErr.textContent = ''; }
+      if (standEl) {
+        standEl.setAttribute('data-state', 'teaser');
+        ['seen', 'score', 'done'].forEach(function(k){
+          var v = standEl.querySelector('[data-stand-' + k + ']');
+          if (v) v.textContent = '?';
+          sweep(k, 0);
+        });
+      }
+      refreshStepStates();
+      if (window.__obRefit) window.__obRefit();
+    }
+    if (resetBtn) resetBtn.addEventListener('click', resetLetterboxd);
 
-      var fileState = !ratingConfigured ? 'locked' : (fileChosen ? 'done' : 'ready');
-      setStepState(fileStepLabel, fileState);
-      fileInput.disabled = fileState === 'locked';
-      setStepState(fileStepN, fileState);
-
-      var goState = fileChosen ? 'ready' : 'locked';
-      setStepState(submitBtn, goState);
-      submitBtn.disabled = goState === 'locked';
-      setStepState(goStepN, goState);
+    function showStashed(){
+      if (guestNote) guestNote.hidden = true;
+      if (state.lbPending && state.lbPending.standing) renderStanding(state.lbPending.standing);
     }
 
     // Three prebuilt mappings instead of 10 freely-editable numbers — see
@@ -1440,8 +2155,10 @@ leave if they want to.{% endcomment %}
       generous: {'0.5': 0.03, '1.0': 0.09, '1.5': 0.16, '2.0': 0.25, '2.5': 0.35, '3.0': 0.46, '3.5': 0.59, '4.0': 0.72, '4.5': 0.85, '5.0': 1.00},
       strict:   {'0.5': 0.15, '1.0': 0.28, '1.5': 0.41, '2.0': 0.54, '2.5': 0.65, '3.0': 0.75, '3.5': 0.84, '4.0': 0.91, '4.5': 0.97, '5.0': 1.00}
     };
-    var selectedPreset = 'even';
-    var ratingMap = RATING_PRESETS.even;
+    // Persisted: a guest can set this before they have an account, and sign-up
+    // reloads the page — so the choice has to survive in state, not memory.
+    var selectedPreset = RATING_PRESETS[state.lbPreset] ? state.lbPreset : 'even';
+    var ratingMap = RATING_PRESETS[selectedPreset];
 
     function fmtEta(startedAt, processed, total){
       if (!startedAt || !processed || !total || processed >= total) return '';
@@ -1452,17 +2169,32 @@ leave if they want to.{% endcomment %}
       return 'About ' + Math.ceil(remaining / 60) + ' min remaining';
     }
 
+    // Choosing or dropping the file IS the import. The mapping row above
+    // applies whatever is set at that moment.
     fileInput.addEventListener('change', function(){
-      fileLabel.textContent = fileInput.files[0] ? fileInput.files[0].name : defaultFileLabel;
-      fileChosen = !!fileInput.files[0];
-      refreshStepStates();
+      if (fileInput.files[0]) startImport();
+    });
+    ['dragenter', 'dragover'].forEach(function(ev){
+      dropEl.addEventListener(ev, function(e){ e.preventDefault(); dropEl.classList.add('is-over'); });
+    });
+    ['dragleave', 'drop'].forEach(function(ev){
+      dropEl.addEventListener(ev, function(e){ e.preventDefault(); dropEl.classList.remove('is-over'); });
+    });
+    dropEl.addEventListener('drop', function(e){
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      try {
+        var dt = new DataTransfer(); dt.items.add(f); fileInput.files = dt.files;
+      } catch (err) { return; }
+      startImport();
     });
 
-    // --- Step 3: rating-mapping modal ---------------------------------------
-    configureBtn.addEventListener('click', function(){
+    // --- Rating mapping modal: sets the mapping the next upload will carry ---
+    function openRatingModal(){
       presetInputs.forEach(function(input){ input.checked = (input.value === selectedPreset); });
       rateModal.hidden = false;
-    });
+    }
+    if (configureBtn) configureBtn.addEventListener('click', openRatingModal);
     rateModal.querySelectorAll('[data-ob-lbrate-close]').forEach(function(el){
       el.addEventListener('click', function(){ rateModal.hidden = true; });
     });
@@ -1471,7 +2203,8 @@ leave if they want to.{% endcomment %}
       selectedPreset = checked ? checked.value : 'even';
       ratingMap = RATING_PRESETS[selectedPreset];
       rateModal.hidden = true;
-      ratingConfigured = true;
+      state.lbPreset = selectedPreset;
+      saveState();
       refreshStepStates();
     });
 
@@ -1527,6 +2260,11 @@ leave if they want to.{% endcomment %}
               '<a href="/settings/letterboxd/import/' + id + '/report.csv">download the list</a>.';
           }
           stepEl.innerHTML = msg;
+          // The payoff: the score this import just produced, on the step itself
+          // and rolled into the top bar (CBScore is base.html's; guarded, since
+          // this page is also served logged-out where it isn't wired).
+          if (j.standing) renderStanding(j.standing);
+          if (j.score && window.CBScore && CBScore.roll) { try { CBScore.roll(j.score, j.pct); } catch (e) {} }
           return;
         }
         if (j.status === 'failed') {
@@ -1539,7 +2277,8 @@ leave if they want to.{% endcomment %}
       }).catch(function(){ pollTimer = setTimeout(function(){ poll(id); }, 2500); });
     }
 
-    submitBtn.addEventListener('click', function(){
+    // Runs from the rating modal's Start Import.
+    function startImport(){
       inlineErr.hidden = true;
       var file = fileInput.files[0];
       if (!file) {
@@ -1547,12 +2286,40 @@ leave if they want to.{% endcomment %}
         inlineErr.textContent = 'Choose your Letterboxd .zip file first.';
         return;
       }
-      submitBtn.disabled = true;
-      var prevLabel = submitBtn.textContent;
-      submitBtn.textContent = 'Uploading…';
+      if (configureBtn) configureBtn.disabled = true;
       var body = new FormData();
       body.append('file', file);
       body.append('rating_map', JSON.stringify(ratingMap));
+      // A guest can't import into an account that doesn't exist yet — but the
+      // export is parsed and parked server-side right now, and the token that
+      // names it rides along in sign-up's flush. The import then runs into the
+      // brand-new account with no second upload.
+      if (!AUTHED) {
+        fetch('{% url "onboarding_letterboxd_stash" %}', { method: 'POST', headers: { 'X-CSRFToken': csrf() }, body: body })
+          .then(function(r){ return r.json().then(function(j){ return {status:r.status, body:j}; }); })
+          .then(function(res){
+            if (res.status !== 200 || !res.body.ok) {
+              inlineErr.hidden = false;
+              inlineErr.textContent = res.body.error || 'That export could not be read.';
+              return;
+            }
+            state.lbPending = { token: res.body.token, films: res.body.films, lists: res.body.lists,
+                                score: res.body.score, pct: res.body.pct, standing: res.body.standing };
+            state.lbDone = true; saveState();
+            importStarted = true;
+            nextBtn.disabled = false;
+            showStashed();
+          })
+          .catch(function(){
+            inlineErr.hidden = false;
+            inlineErr.textContent = 'That upload could not be saved — check your connection and try again.';
+          })
+          .finally(function(){
+            fileInput.value = '';
+            refreshStepStates();
+          });
+        return;
+      }
       fetch('/settings/letterboxd/import/', { method: 'POST', headers: { 'X-CSRFToken': csrf() }, body: body })
         .then(function(r){ return r.json().then(function(j){ return { status: r.status, body: j }; }); })
         .then(function(res){
@@ -1561,6 +2328,7 @@ leave if they want to.{% endcomment %}
             inlineErr.textContent = res.body.error || 'That import could not be started.';
             return;
           }
+          importStarted = true;
           reset();
           modal.hidden = false;
           poll(res.body.import_id);
@@ -1570,151 +2338,62 @@ leave if they want to.{% endcomment %}
           inlineErr.textContent = 'That import could not be started — check your connection and try again.';
         })
         .finally(function(){
-          submitBtn.textContent = prevLabel;
           fileInput.value = '';
-          fileLabel.textContent = defaultFileLabel;
-          fileChosen = false;
           refreshStepStates();
         });
-    });
+    }
 
     closeBtn.addEventListener('click', function(){
       clearTimeout(pollTimer);
       modal.hidden = true;
     });
 
-    // --- The fork: import my data, or skip and self-log later ---------------
-    var forkHero = document.querySelector('[data-ob-lb-fork-hero]');
-    function applyChoice(){
-      if (state.lbChoice === 'import') {
-        if (forkHero) forkHero.hidden = true;
-        forkEl.hidden = true;
-        importWrap.hidden = false;
-        if (AUTHED) { guestNote.hidden = true; realPanel.hidden = false; }
-        else { guestNote.hidden = false; realPanel.hidden = true; }
-      } else {
-        if (forkHero) forkHero.hidden = false;
-        forkEl.hidden = false;
-        importWrap.hidden = true;
-      }
+    // --- Rendering the step: the import panel is the whole step now ----------
+    function renderStage4(){
+      importWrap.hidden = false;
+      realPanel.hidden = false;
+      if (guestNote) guestNote.hidden = AUTHED;
+      if (!AUTHED && state.lbPending) showStashed();
+      refreshStepStates();
     }
-    forkEl.querySelectorAll('[data-ob-lb-choose]').forEach(function(btn){
-      btn.addEventListener('click', function(){
-        var choice = btn.getAttribute('data-ob-lb-choose');
-        state.lbChoice = choice;
-        if (choice === 'skip') {
-          state.lbDone = true; saveState();
-          showStage(5);
-          return;
-        }
-        saveState();
-        applyChoice();
-      });
-    });
+    // Continue is also "skip": leaving the step, imported or not, settles it.
+    if (nextBtn) nextBtn.addEventListener('click', function(){ state.lbDone = true; saveState(); });
 
-    window.__obRenderStage4 = applyChoice;
-    applyChoice();
+    window.__obRenderStage4 = renderStage4;
+    renderStage4();
   })();
 
-  // ================= Step 5: Survey + pairing + goals =================
+  // ================= Step 4: Sign up =================
+  // Google and Apple are plain links back through allauth; email is the magic
+  // link, which carries the wizard's state in its payload so a sign-in that
+  // finishes in ANOTHER browser still lands everything on the new account.
   (function(){
-    var card = document.querySelector('[data-ob-stage="5"]');
-    if (!card) return;
-    var pairBtn = card.querySelector('[data-ob-pair]');
-    var decadeSlider = card.querySelector('[data-ob-decade]');
-    var decadeLabel = card.querySelector('[data-ob-decade-label]');
-    var surveyEl = card.querySelector('[data-ob-g5-survey]');
-    var loadingEl = card.querySelector('[data-ob-g5-loading]');
-    var errorEl = card.querySelector('[data-ob-g5-error]');
-    var resultsEl = card.querySelector('[data-ob-g5-results]');
-    var picksEl = card.querySelector('[data-ob-picks]');
-    var retryBtn = card.querySelector('[data-ob-pair-retry]');
-    var finishAnon = card.querySelector('[data-ob-finish-anon]');
-    var finishAuthed = card.querySelector('[data-ob-finish-authed]');
-    var DECADES = (function(){
-      try { var el = document.getElementById('ob-decades'); if (el) return JSON.parse(el.textContent) || []; } catch (e) {}
-      return [];
-    })();
+    var signinEl = document.querySelector('[data-ob-signin]');
+    if (!signinEl) return;
 
-    card.querySelectorAll('.ob-chips').forEach(function(group){
-      var multi = group.hasAttribute('data-multi');
-      group.querySelectorAll('.ob-chip').forEach(function(chip){
-        chip.addEventListener('click', function(){
-          if (!multi) group.querySelectorAll('.ob-chip').forEach(function(c){ c.classList.remove('is-on'); });
-          chip.classList.toggle('is-on');
-          syncSurvey();
-        });
+    var emailOpen = signinEl.querySelector('[data-ob-email-open]');
+    // the field is a dialog now, so it lives outside the sign-in block
+    var emailPanel = document.querySelector('[data-ob-email-panel]');
+    var emailInput = emailPanel ? emailPanel.querySelector('[data-ob-email-input]') : null;
+    var emailSend = emailPanel ? emailPanel.querySelector('[data-ob-email-send]') : null;
+    var emailMsg = emailPanel ? emailPanel.querySelector('[data-ob-email-msg]') : null;
+    function closeEmail(){ if (emailPanel) emailPanel.hidden = true; }
+    if (emailOpen && emailPanel) emailOpen.addEventListener('click', function(){
+      emailPanel.hidden = false;
+      if (emailInput) emailInput.focus();
+    });
+    if (emailPanel) {
+      emailPanel.querySelectorAll('[data-ob-email-close]').forEach(function(el){
+        el.addEventListener('click', closeEmail);
       });
-    });
-    if (decadeSlider) decadeSlider.addEventListener('input', function(){
-      decadeLabel.textContent = DECADES[+decadeSlider.value] || decadeLabel.textContent;
-      syncSurvey();
-    });
-
-    function chipVal(q){ var el = card.querySelector('[data-ob-q="' + q + '"] .ob-chip.is-on'); return el ? el.getAttribute('data-val') : ''; }
-    function chipVals(q){ return Array.prototype.slice.call(card.querySelectorAll('[data-ob-q="' + q + '"] .ob-chip.is-on')).map(function(c){ return c.getAttribute('data-val'); }); }
-
-    function syncSurvey(){
-      state.survey = {
-        foreign: chipVal('foreign'),
-        oldest_decade: decadeLabel ? decadeLabel.textContent : '',
-        focus: chipVals('focus')
-      };
-      saveState();
-      var ready = !!state.survey.foreign && state.survey.focus.length > 0;
-      var enoughFilms = state.topten.filter(Boolean).length >= 10;
-      pairBtn.disabled = !(ready && enoughFilms);
-    }
-    syncSurvey();
-
-    function renderPicks(picks){
-      picksEl.innerHTML = picks.map(function(p, i){
-        return '<label class="ob-pick is-accepted" data-i="' + i + '">' +
-          '<input type="checkbox" checked data-ob-pick-check>' +
-          '<span class="ob-pick__body">' +
-            '<p class="ob-pick__lens">' + esc(p.lens) + '</p>' +
-            '<h3 class="ob-pick__name">' + esc(p.name) + '</h3>' +
-            '<p class="ob-pick__reason">' + (p.reason || '') + '</p>' +
-          '</span>' +
-        '</label>';
-      }).join('');
-      function recompute(){
-        state.accepted = [];
-        picksEl.querySelectorAll('.ob-pick').forEach(function(wrap){
-          var cb = wrap.querySelector('[data-ob-pick-check]');
-          wrap.classList.toggle('is-accepted', cb.checked);
-          if (cb.checked) state.accepted.push(picks[+wrap.getAttribute('data-i')].id);
-        });
-        saveState();
-      }
-      picksEl.querySelectorAll('[data-ob-pick-check]').forEach(function(cb){
-        cb.addEventListener('change', recompute);
+      document.addEventListener('keydown', function(e){
+        if (e.key === 'Escape' && !emailPanel.hidden) closeEmail();
       });
-      recompute();
-      surveyEl.hidden = true; loadingEl.hidden = true; errorEl.hidden = true; resultsEl.hidden = false;
-      finishAnon.hidden = AUTHED; finishAuthed.hidden = !AUTHED;
+      // Enter sends, the way it would in any one-field form
+      if (emailInput) emailInput.addEventListener('keydown', function(e){
+        if (e.key === 'Enter' && emailSend && !emailSend.disabled) { e.preventDefault(); emailSend.click(); }
+      });
     }
-
-    function runPair(){
-      surveyEl.hidden = true; loadingEl.hidden = false; errorEl.hidden = true; resultsEl.hidden = true;
-      postJSON('{% url "onboarding_pair" %}', { topten: state.topten, answers: state.survey }).then(function(res){
-        if (res.body && res.body.ok) { renderPicks(res.body.picks || []); return; }
-        loadingEl.hidden = true; errorEl.hidden = false;
-      }).catch(function(){ loadingEl.hidden = true; errorEl.hidden = false; });
-    }
-    pairBtn.addEventListener('click', runPair);
-    if (retryBtn) retryBtn.addEventListener('click', runPair);
-
-    // ---- Email sign-up (bespoke — carries the full onboarding payload) ----
-    var emailOpen = card.querySelector('[data-ob-email-open]');
-    var emailPanel = card.querySelector('[data-ob-email-panel]');
-    var emailInput = card.querySelector('[data-ob-email-input]');
-    var emailSend = card.querySelector('[data-ob-email-send]');
-    var emailMsg = card.querySelector('[data-ob-email-msg]');
-    if (emailOpen) emailOpen.addEventListener('click', function(){
-      emailPanel.hidden = !emailPanel.hidden;
-      if (!emailPanel.hidden) emailInput.focus();
-    });
     if (emailSend) emailSend.addEventListener('click', function(){
       var email = (emailInput.value || '').trim();
       if (!email) { emailInput.focus(); return; }
@@ -1722,8 +2401,9 @@ leave if they want to.{% endcomment %}
       postJSON('{% url "magic_link_request" %}', {
         email: email,
         next: '/onboarding/',
-        films: {}, goals: state.accepted, paired: state.accepted.length > 0, answers: state.survey,
-        taste_answers: state.taste, fav_films: state.topten, profile: state.profile
+        films: {}, goals: [], paired: false, answers: {},
+        taste_answers: state.taste, fav_films: state.topten,
+        lb_token: state.lbPending ? state.lbPending.token : undefined
       }).then(function(res){
         emailMsg.hidden = false;
         if (res.body && res.body.ok) {
@@ -1740,94 +2420,332 @@ leave if they want to.{% endcomment %}
       });
     });
 
-    // ---- Authenticated: save goals directly, then finish ----
-    var saveAuthedBtn = card.querySelector('[data-ob-save-authed]');
-    if (saveAuthedBtn) saveAuthedBtn.addEventListener('click', function(){
-      saveAuthedBtn.disabled = true;
-      flush({ goals: state.accepted, paired: state.accepted.length > 0, answers: state.survey }).then(function(){
-        if (state.lbDone) { showFinal(); }
-        else { showStage(4); if (window.__obRenderStage4) window.__obRenderStage4(); }
-      });
-    });
   })();
 
   // ================= Post-signup: flush a completed guest wizard =================
   // Every path below except showPreamble() itself means "the letter is done" —
-  // hide it upfront so a returning visitor (state.began already true) never
-  // sees it stacked above the wizard.
-  if (state.began) preamble.hidden = true;
-  var hasGuestData = Object.keys(state.taste).length || state.topten.filter(Boolean).length || state.profile.first_name || state.accepted.length;
+  // hide its intro copy upfront so a returning visitor (state.began already
+  // true) never sees it behind the wizard.
+  if (state.began) setIntroChromeVisible(false);
+  var hasGuestData = Object.keys(state.taste).length || state.topten.filter(Boolean).length || !!state.lbPending;
   if (AUTHED && hasGuestData && !state.flushed) {
     showFinal();
     var body = document.querySelector('[data-ob-final-body]');
-    if (body) body.innerHTML = '<div class="ob-ai__ring" style="margin:0 auto 1.3rem" aria-hidden="true"></div><h1 class="ob-h1">Finishing Up…</h1><p class="ob-lead" style="margin-left:auto;margin-right:auto">Saving your taste, Top Ten, profile and goals.</p>';
+    if (body) body.innerHTML = '<div class="ob-ai__ring" style="margin:0 auto 1.3rem" aria-hidden="true"></div><h1 class="ob-h1">Finishing Up\u2026</h1><p class="ob-lead" style="margin-left:auto;margin-right:auto">Saving your taste, Top Ten and Letterboxd history.</p>';
     var topTenComplete = state.topten.filter(Boolean).length === {{ top_ten_size }};
     flush({
-      goals: state.accepted,
-      paired: state.accepted.length > 0,
-      answers: state.survey,
       taste_answers: state.taste,
       fav_films: topTenComplete ? state.topten : [],
-      profile: state.profile
+      lb_token: state.lbPending ? state.lbPending.token : undefined
     }).then(function(){
+      // The account has everything; a parked Letterboxd export is importing on
+      // the server in the background. The wizard's job is done — go home.
+      state.flushed = true; state.lbPending = null; saveState();
+      window.location.href = '/';
+    }).catch(function(){
       state.flushed = true; saveState();
-      if (state.lbDone) {
-        location.reload();  // simplest correct render of the true final screen
-      } else {
-        showStage(4);
-        if (window.__obRenderStage4) window.__obRenderStage4();
-      }
+      window.location.href = '/';
     });
   } else if (!state.began) {
     showPreamble();
   } else {
-    showStage(state.stage && state.stage >= 1 && state.stage <= 5 ? state.stage : 1);
+    showStage(state.stage && state.stage >= 1 && state.stage <= 4 ? state.stage : 1);
   }
 
-  // ================= Equal step footprint (desktop/tablet only) =================
-  // Every step already has its own subtle framing (.ob-stage's border) — rather
-  // than adding a new visual element, the tallest one's natural height becomes
-  // a shared min-height for the rest, so that existing framing simply stretches
-  // to match instead of each step having a different footprint. The letter
-  // (.ob-case) is deliberately NOT part of this — it's a one-off intro, not one
-  // of the five steps, and stretching it to match just left dead space under
-  // its own closing rule. Left alone on mobile, where vertical space is precious
-  // and steps already stay compact.
+  // ================= Fixed letter footprint (desktop/tablet only) =============
+  // The letter IS the frame. Its intro-state height is measured once and locked
+  // onto .obd-letter, and whichever step is showing fills exactly that box — so
+  // the card is the same size from the letter through all five steps and the
+  // final screen. A step with more content than fits is SCALED DOWN to fit
+  // (never scrolled): its contents are wrapped in .ob-fit and that wrapper gets
+  // a uniform scale, so the whole step just reads a little smaller. Skipped on
+  // mobile, where a fixed frame would waste scarce vertical space.
   (function(){
-    var targets = stages;
-    if (!targets.length) return;
+    var targets = stages.concat(finalStage ? [finalStage] : []);
+    if (!letterBox || !targets.length) return;
+    var introEl = document.querySelector('[data-ob-letter-intro]');
     var mq = window.matchMedia('(min-width: 641px)');
+    var busy = false;
 
-    function measure(el){
+    // Each step's own children move into a single wrapper so there is one thing
+    // to scale. Done in JS rather than the template because it is a purely
+    // presentational shim; every element keeps its identity, so the element
+    // references and delegated handlers held elsewhere are unaffected.
+    function fitWrap(el){
+      var w = el.querySelector(':scope > .ob-fit');
+      if (!w) {
+        w = document.createElement('div');
+        w.className = 'ob-fit';
+        // The step's heading and lead stay OUT of the wrapper. Each step scales
+        // to its own content, so anything inside renders at a different size on
+        // a heavy step than a light one — the heading must not. They stay ahead
+        // of the wrapper in normal flow; no layout change beyond that.
+        Array.prototype.slice.call(el.childNodes).forEach(function(n){
+          if (n.nodeType === 1 && (n.classList.contains('ob-h1') ||
+                                   n.classList.contains('ob-lead'))) return;
+          w.appendChild(n);
+        });
+        el.appendChild(w);
+      }
+      return w;
+    }
+    // A step's unscaled content height when laid out at `width` px. Reading it
+    // means briefly clearing the scale, which the browser would otherwise
+    // animate back in — so the transition is suppressed across the read and
+    // flushed before restoring it.
+    function measureFit(el, w, width){
       var prevEl = el.getAttribute('style');
+      var prevT = w.style.transform, prevW = w.style.width, prevH = w.style.height;
+      w.style.transition = 'none';
+      w.style.transform = 'none';
+      w.style.width = width + 'px';
+      w.style.height = 'auto';
       el.style.cssText = 'display:block;visibility:hidden;position:absolute;' +
-        'top:0;left:0;width:100%;min-height:0;pointer-events:none';
-      var h = el.offsetHeight;
+        'top:0;left:0;width:100%;height:auto;min-height:0;overflow:visible;pointer-events:none';
+      var h = w.offsetHeight;
       if (prevEl) el.setAttribute('style', prevEl);
       else el.removeAttribute('style');
+      w.style.transform = prevT;
+      w.style.width = prevW;
+      w.style.height = prevH;
+      void w.offsetHeight;
+      w.style.transition = '';
       return h;
     }
-    function apply(){
-      if (!mq.matches) {
-        targets.forEach(function(el){
-          el.style.minHeight = '';
-          el.style.removeProperty('--ob-fade-start');
-        });
-        return;
+    // The letter's natural height: show the intro and hide the wizard for the
+    // read, then put every hidden flag back. All synchronous, so the swap never
+    // reaches a paint.
+    // The letter's own CTA bar, whose height and type size the wizard's action
+    // bar matches. Only readable while the intro is on screen, so both are
+    // captured during the measurement below rather than looked up on demand.
+    var ctaH = 0, ctaFS = 0;
+    function measureLetter(){
+      if (!introEl) return 0;
+      var prevHeight = letterBox.style.height;
+      var wasIntro = introEl.hidden, wasMap = topMap.hidden;
+      var wasStage = targets.map(function(el){ return el.hidden; });
+      letterBox.style.height = '';
+      introEl.hidden = false;
+      topMap.hidden = true;
+      targets.forEach(function(el){ el.hidden = true; });
+      var h = letterBox.offsetHeight;
+      var cta = introEl.querySelector('.obd-letter__cta');
+      if (cta && cta.offsetHeight) {
+        ctaH = cta.offsetHeight;
+        ctaFS = parseFloat(getComputedStyle(cta).fontSize) || 0;
       }
-      var heights = targets.map(measure);
-      var max = Math.max.apply(null, heights);
-      targets.forEach(function(el, i){
-        el.style.minHeight = max + 'px';
-        // The filled-in area below a step's own real content fades toward the
-        // canvas color instead of staying a big flat panel — the fade starts
-        // exactly where that step's actual content ends (100% = the tallest
-        // step, which has no unused space at all, so no fade).
-        el.style.setProperty('--ob-fade-start', (heights[i] / max * 100) + '%');
+      introEl.hidden = wasIntro;
+      topMap.hidden = wasMap;
+      targets.forEach(function(el, i){ el.hidden = wasStage[i]; });
+      letterBox.style.height = prevHeight;
+      return h;
+    }
+    // The wizard's card height: the tallest step's natural height, measured the
+    // same way the letter's is. ONE height for every step — a per-step height
+    // would make the card jump between steps, and a per-step SCALE (the old
+    // behaviour) made the type size depend on how much a step held.
+    function measureStageCard(el){
+      var prevHeight = letterBox.style.height;
+      var wasIntro = introEl ? introEl.hidden : true, wasMap = topMap.hidden;
+      var wasStage = targets.map(function(t){ return t.hidden; });
+      var w = fitWrap(el);
+      var pt = w.style.transform, pw = w.style.width, ph = w.style.height;
+      w.style.transition = 'none';
+      w.style.transform = 'none'; w.style.width = ''; w.style.height = 'auto';
+      letterBox.style.height = '';
+      if (introEl) introEl.hidden = true;
+      topMap.hidden = false;
+      targets.forEach(function(t){ t.hidden = (t !== el); });
+      var h = letterBox.offsetHeight;
+      w.style.transform = pt; w.style.width = pw; w.style.height = ph;
+      void w.offsetHeight; w.style.transition = '';
+      if (introEl) introEl.hidden = wasIntro;
+      topMap.hidden = wasMap;
+      targets.forEach(function(t, i){ t.hidden = wasStage[i]; });
+      letterBox.style.height = prevHeight;
+      return h;
+    }
+
+    // Fitting toggles [hidden] to take its measurements, which the observer
+    // below would read back as a content change — so it is unhooked for the
+    // duration and re-attached with a clean queue.
+    var mo = null;
+    var MO_OPTS = { childList: true, subtree: true,
+                    attributes: true, attributeFilter: ['hidden', 'class'] };
+    var lockedH = 0, wizardH = 0;
+
+    // Fit ONLY the step that is on screen. A hidden step has no layout to
+    // measure against, and re-fitting all six on every keystroke was what made
+    // the panel twitch.
+    // Size the live step to the frame. The wrapper is laid out at availW/s by
+    // availH/s and then scaled by s, so it always occupies exactly the frame —
+    // the CSS above then spreads its content over that whole box. s is 1 for
+    // any step that fits (the common case; the content simply fills the frame),
+    // and below 1 only for one whose content will not, in which case it is laid
+    // out proportionally larger and scaled back down. Solving for s means
+    // finding height(availW/s) == availH/s, and changing the width reflows the
+    // content, hence the short fixed point iteration — two or three passes.
+    // The wizard's single height: the tallest step, never shorter than the
+    // letter, never taller than the viewport. Recomputed whenever a step's
+    // content changes as well as on load — answering a Taste card makes that
+    // step taller, and a height measured while the cards were empty is exactly
+    // how content ends up spilling out of them until the page is reloaded.
+    function computeWizardH(){
+      if (!mq.matches || !lockedH) return false;
+      var tallest = 0;
+      targets.forEach(function(el){
+        var sh = measureStageCard(el);
+        if (sh > tallest) tallest = sh;
+      });
+      var next = Math.min(Math.max(lockedH, Math.ceil(tallest)),
+                          Math.floor(window.innerHeight * 0.92));
+      if (Math.abs(next - wizardH) < 1) return false;
+      wizardH = next;
+      return true;
+    }
+    function fitLive(){
+      var live = null;
+      targets.forEach(function(el){ if (!el.hidden) live = el; });
+      if (!live) return;
+      // Two heights, ever: the letter's, and the wizard's.
+      var want = wizardH || lockedH;
+      if (want && Math.abs((parseFloat(letterBox.style.height) || 0) - want) > 0.5) {
+        letterBox.style.height = want + 'px';
+        live.removeAttribute('data-ob-scale');
+      }
+      var w = fitWrap(live);
+      // Measured via computed style, which is both fractional AND transform-
+      // free. offsetHeight rounds to whole pixels (left a hairline of card under
+      // the bar); getBoundingClientRect includes the card's entrance transform
+      // (mid-animation it read the card 1.5% small). The used value from
+      // getComputedStyle is neither: "612.4px", regardless of any transform.
+      // It's content-box, so padding/border are added back explicitly.
+      // Whether computed width/height already include padding+border depends
+      // on box-sizing (the site sets border-box globally), so both a content
+      // box and an outer box are derived from it explicitly — treating a
+      // border-box height as content-box double-counted the heading band's
+      // padding and left a strip of card under the action bar.
+      function usedBox(el){
+        var m = getComputedStyle(el);
+        var f = function(v){ return parseFloat(v) || 0; };
+        var padX = f(m.paddingLeft) + f(m.paddingRight), padY = f(m.paddingTop) + f(m.paddingBottom);
+        var bX = f(m.borderLeftWidth) + f(m.borderRightWidth), bY = f(m.borderTopWidth) + f(m.borderBottomWidth);
+        var border = m.boxSizing === 'border-box';
+        var contentW = f(m.width) - (border ? padX + bX : 0);
+        var contentH = f(m.height) - (border ? padY + bY : 0);
+        return {
+          contentW: contentW, contentH: contentH,
+          outerH: contentH + padY + bY + f(m.marginTop) + f(m.marginBottom)
+        };
+      }
+      var lb = usedBox(live);
+      var availH = lb.contentH, availW = lb.contentW;
+      // The heading and lead sit outside the wrapper (see fitWrap), unscaled, so
+      // the room left for the wrapper is the stage less their full footprint —
+      // padding, border and margins included (the heading carries a negative
+      // top margin).
+      Array.prototype.slice.call(live.children).forEach(function(c){
+        if (c === w) return;
+        availH -= usedBox(c).outerH;
+      });
+      if (!(availH > 0) || !(availW > 0)) return;
+      // NO SCALING, EVER. A step is laid out at its real size and fills the
+      // frame; the grids inside divide that frame between their rows. Scaling
+      // to fit is what made a card's type shrink the moment it was answered:
+      // the step's natural height grew, so the whole step was shrunk to match.
+      var scale = 1;
+      // Sub-pixel churn (a caret, a focus ring, a menu opening) must not move
+      // anything — only a real change in content height re-scales the step.
+      var prev = parseFloat(live.getAttribute('data-ob-scale') || '0');
+      if (Math.abs(prev - scale) < 0.005) return;
+      live.setAttribute('data-ob-scale', scale);
+      w.style.width = (availW / scale) + 'px';
+      w.style.height = (availH / scale) + 'px';
+      w.style.transform = scale < 1 ? 'scale(' + scale + ')' : '';
+      // Full-bleed children (the action bar) need a negative margin that comes
+      // out to the card's padding AFTER this scale is applied — see .ob-fit
+      // .ob-actions. Published here because only this code knows the scale.
+      var pad = parseFloat(getComputedStyle(letterBox).paddingLeft) || 0;
+      w.style.setProperty('--ob-bleed', (pad / scale) + 'px');
+      // One on-screen pixel, for rules inside this wrapper that need to nudge by
+      // a real pixel rather than one that the scale then shrinks.
+      w.style.setProperty('--ob-px', (1 / scale) + 'px');
+      if (ctaH) w.style.setProperty('--ob-barh', (ctaH / scale) + 'px');
+      if (ctaFS) w.style.setProperty('--ob-barfs', (ctaFS / scale) + 'px');
+    }
+    // The expensive half: re-read the letter's own height and re-lock the card.
+    // Only load, webfonts and resize can change it — never typing or clicking.
+    function relock(){
+      if (busy) return;
+      busy = true;
+      if (mo) mo.disconnect();
+      try {
+        if (!mq.matches) {
+          letterBox.style.height = '';
+          lockedH = 0;
+          targets.forEach(function(el){
+            var w = fitWrap(el);
+            w.style.transform = '';
+            w.style.width = '';
+            w.style.height = '';
+            // scale-derived values are meaningless unscaled — drop them so the
+            // CSS fallbacks apply rather than a stale desktop figure
+            w.style.removeProperty('--ob-bleed');
+            w.style.removeProperty('--ob-px');
+            w.style.removeProperty('--ob-barh');
+            w.style.removeProperty('--ob-barfs');
+            el.removeAttribute('data-ob-scale');
+          });
+          return;
+        }
+        letterBox.style.height = '';
+        var h = measureLetter();
+        if (!h) return;
+        lockedH = h;
+        computeWizardH();
+        letterBox.style.height = h + 'px';
+        targets.forEach(function(el){ el.removeAttribute('data-ob-scale'); });
+        fitLive();
+      } finally {
+        busy = false;
+        if (mo) mo.observe(letterBox, MO_OPTS);
+      }
+    }
+    // The cheap half: content inside a step changed (a taste card unveiled, the
+    // Letterboxd fork swapped sides, a different step was shown), so re-fit that
+    // one step against the already-locked frame.
+    var queued = false;
+    function refit(){
+      if (queued || busy || !mq.matches || !lockedH) return;
+      queued = true;
+      requestAnimationFrame(function(){
+        queued = false;
+        if (busy) return;
+        busy = true;
+        if (mo) mo.disconnect();
+        try {
+          if (computeWizardH()) {
+            targets.forEach(function(el){ el.removeAttribute('data-ob-scale'); });
+          }
+          fitLive();
+        }
+        finally { busy = false; if (mo) mo.observe(letterBox, MO_OPTS); }
       });
     }
-    apply();
-    window.addEventListener('resize', debounce(apply, 200));
+    window.__obRefit = refit;
+    // Back at the letter: the card returns to the letter's own height.
+    window.__obLetterHeight = function(){
+      if (mq.matches && lockedH) letterBox.style.height = lockedH + 'px';
+    };
+    relock();
+    if (window.MutationObserver) {
+      mo = new MutationObserver(refit);
+      mo.observe(letterBox, MO_OPTS);
+    }
+    // The letter is set in a webfont serif, so its height before those load is
+    // not the height it settles at — re-lock once they're in.
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(relock);
+    window.addEventListener('resize', debounce(relock, 200));
   })();
 })();
 </script>

@@ -26,7 +26,10 @@ class TestPublicHomepage:
 
     def test_root_is_onboarding_letter_for_anon(self, client):
         body = client.get("/").content.decode()
-        assert "Describe Your Cinematic Taste." in body
+        assert (
+            "Your answers below are used to construct your public CineBrats profile"
+            in body
+        )
 
     def test_authed_root_redirects_to_own_page(self, member_client):
         r = member_client.get("/")
@@ -132,7 +135,7 @@ class TestLearnMoreToast:
         assert "data-open-pitch" in body
         assert 'id="pitch"' in body
         assert 'class="pitch__go-btn" href="/"' in body
-        assert "Start Onboarding" in body  # the CTA copy
+        assert "Become a CineBrat Now!" in body  # the CTA copy
         assert 'class="pitch__go"' in body  # CTA box (replaced the sign-in buttons)
 
     def test_toast_and_modal_on_anon_guide(self, client):

@@ -193,6 +193,22 @@
       .topnav a{font-size:.6rem;letter-spacing:.06em}
       .chip{font-size:.6rem;letter-spacing:.08em}
     }
+
+    /* Empty state — the one component every "you have no data here yet" box
+       uses (partials/_empty_state.html). A tick icon, a line saying what goes
+       here, and the one or two places you go to make it happen. Site-wide so a
+       page only has to include the partial. */
+    .cb-empty{display:flex;align-items:flex-start;gap:.55rem;margin:1.2rem 0 0}
+    .cb-empty__ico{flex:none;width:1.15em;height:1.15em;margin-top:.1em;color:var(--accent)}
+    .cb-empty__body{min-width:0}
+    .cb-empty__text{margin:0;font-family:var(--sans);font-size:.875rem;line-height:1.5;
+      color:var(--ink-2);overflow-wrap:anywhere}
+    .cb-empty__task{color:var(--ink)}
+    .cb-empty__acts{display:flex;flex-wrap:wrap;gap:.9rem;margin-top:.5rem}
+    .cb-empty__act{font-family:var(--sans);font-size:.8125rem;color:var(--ink);
+      text-decoration:underline dotted;text-underline-offset:3px;
+      background:none;border:0;padding:0;cursor:pointer}
+    .cb-empty__act:hover,.cb-empty__act:focus-visible{color:var(--accent)}
   </style>
   {% block head %}{% endblock %}
   {% include 'partials/_analytics.html' %}
@@ -393,7 +409,8 @@
   {% include 'partials/_message_toasts.html' %}
   {% include 'partials/_tooltips.html' %}
   {% include 'partials/_localize_timestamps.html' %}
-  {% include 'partials/_campaign_toasts.html' %}
+  {% comment %}Campaign toasts ride with the campaigns feature (settings.SHOW_COMMUNITY_FEATURES).{% endcomment %}
+  {% if show_community_features %}{% include 'partials/_campaign_toasts.html' %}{% endif %}
   {% if not user.is_authenticated %}
     {% comment %}Guest mode: local rate/goal state + live score, and the site-wide sign-in modal (opened by any [data-open-signin]).{% endcomment %}
     {% include 'partials/_guest_mode.html' %}

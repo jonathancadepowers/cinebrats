@@ -29,4 +29,14 @@ def on_track_deleted(track):
     TrackerEvent.drop(track.user_id, _key(track.pk))
 
 
-register_group("Your Tracks", icon="list", sources=(SRC.TRACK_CREATED,))
+register_group(
+    "Your Tracks",
+    icon="list",
+    sources=(SRC.TRACK_CREATED,),
+    empty=(
+        "No tracks yet. A track is your own list of films — any film, canon or "
+        "not — grouped under a title."
+    ),
+    empty_url="/profile/",
+    empty_label="Start a track",
+)
