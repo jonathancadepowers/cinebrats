@@ -67,6 +67,17 @@ Tested in `scoring/tests.py::CanonOnlyScoringTests` / `CanonOnlyWeightsCommandTe
 - **`catalog.Film.orphaned_via_campaign`** flags a film a campaign orphaned. Flagged films are **excluded from the canon everywhere**: `catalog_index`/`value`/`max_score` (`scoring/scoring.py` filters `orphaned_via_campaign=False`, which cascades through scores + counts), the All Films grid, the homepage reel, `/canon` stats, the profile watched-grid/heatmap/counts/avg-rating, and the community leaderboard film count. When you add a new place that pulls from or counts the films table, exclude `orphaned_via_campaign=True`. Enact **flags the film before the membership fan-out** so the removal shows the full score drop on affected Timelines; a re-add clears the flag.
 - **Integrity check:** an orphan means a film in **no collection AND no member's Track** (a Track may hold any film at all, canon or not, so a film that's only in someone's Track is legitimately present — `scoring.mutations.unflagged_orphan_film_ids` filters `track_memberships__isnull=True`). A *flagged* orphan is a normal, expected state. An **unflagged** orphan (e.g. left by an admin `delete_collection`, or a mis-resolved film removed from its only collection) is an **alert** — `prune_orphan_films --check` exits non-zero if any exists (an admin resolves it by re-adding the film to a collection; never by deleting). `/deploy` runs `prune_orphan_films --check` against prod as an **advisory** post-deploy gate (Stage ⑧); `tests/test_prune_orphans.py` covers the flagged-vs-unflagged rule.
 
+**The cached canon index is shape-checked — read this before adding a key.**
+`get_canon_index()` caches `catalog_index()`'s dict under `canon_index:v{CanonVersion}`,
+and the cache is **DatabaseCache, so it SURVIVES A DEPLOY**. CanonVersion tracks
+*data* changes, not the dict's *shape*, so a release that adds a key used to read
+the previous release's dict and `KeyError` on the new key — this took `/guide`
+down in production (`canon_film_ids`). Every key is now declared in
+`scoring.scoring._INDEX_KEYS`, and an entry whose keys don't match exactly is
+treated as a miss and recomputed. **If you add, rename or remove a key in
+`catalog_index()`, update `_INDEX_KEYS`** — `scoring/tests.py::CanonIndexCacheShapeTests`
+fails if you don't, and also covers the stale-entry and junk-entry paths.
+
 **What's computed vs cached:**
 - **Individual profile page → computed on demand** (no storage). Cheap for one user even at large user counts (touches only that user's `user_films` + the bounded canon). Always real-time.
 - **Leaderboard / median / percentile → needs a cache**, because ranking needs every user's score at once; recomputing all users per page load doesn't scale.

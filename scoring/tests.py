@@ -1095,3 +1095,44 @@ class CanonOnlyWeightsCommandTests(CanonMixin, TestCase):
         call_command("apply_canon_only_weights", "--dry-run", stdout=out)
         self.assertEqual(ScoringWeightsVersion.current().base_z, 1.0)
         self.assertIn("Would insert", out.getvalue())
+
+
+class CanonIndexCacheShapeTests(TestCase):
+    """The cached canon index is keyed by CanonVersion, which tracks DATA changes.
+    It says nothing about the SHAPE of the cached dict — so a release that adds a
+    key to catalog_index() used to read the previous release's dict straight out
+    of the (database-backed, deploy-surviving) cache and KeyError on the new key.
+    That took /guide down in production. These lock the guard in.
+    """
+
+    def test_declared_keys_match_what_catalog_index_returns(self):
+        """If this fails you added or removed an index key — update _INDEX_KEYS,
+        or every cached entry from the previous release goes stale-shaped."""
+        from scoring.scoring import _INDEX_KEYS, catalog_index
+
+        assert set(catalog_index().keys()) == set(_INDEX_KEYS)
+
+    def test_a_stale_shaped_cache_entry_is_recomputed(self):
+        from django.core.cache import cache
+
+        from scoring.models import CanonVersion
+        from scoring.scoring import _INDEX_KEYS, get_canon_index
+
+        # what a previous release left behind: the same key, a smaller dict
+        key = f"canon_index:v{CanonVersion.get().version}"
+        cache.set(key, {"value": {}, "max_score": 0.0}, 60)
+
+        idx = get_canon_index()
+        assert set(idx.keys()) == set(_INDEX_KEYS)
+        assert "canon_film_ids" in idx  # the key that actually broke prod
+        # and the repaired entry is what's now cached
+        assert set(cache.get(key).keys()) == set(_INDEX_KEYS)
+
+    def test_a_junk_cache_entry_does_not_crash(self):
+        from django.core.cache import cache
+
+        from scoring.models import CanonVersion
+        from scoring.scoring import _INDEX_KEYS, get_canon_index
+
+        cache.set(f"canon_index:v{CanonVersion.get().version}", "not-a-dict", 60)
+        assert set(get_canon_index().keys()) == set(_INDEX_KEYS)

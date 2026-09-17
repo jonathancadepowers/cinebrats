@@ -55,6 +55,29 @@ def _completion_weight(w, lens_slug, is_spine):
     }.get(lens_slug, 0.0)
 
 
+# Every key ``catalog_index()`` returns. The cache key is versioned by
+# CanonVersion, which tracks DATA changes — it says nothing about the SHAPE of
+# the dict, so a release that adds a key would otherwise read a dict cached by
+# the previous release and KeyError on it (this took /guide down once, because
+# the cache is shared in the database and survives a deploy). A cached entry
+# whose keys don't match this set is from another release: treat it as a miss.
+# Keep in sync with catalog_index(); scoring/tests.py asserts that they match.
+_INDEX_KEYS = frozenset(
+    {
+        "weights",
+        "value",
+        "centrality",
+        "film_ids",
+        "canon_film_ids",
+        "coll_size",
+        "coll_lens",
+        "coll_spine",
+        "coll_films",
+        "max_score",
+    }
+)
+
+
 def get_canon_index():
     """The shared per-film value index, served from the cache and keyed by the
     current CanonVersion. Computed on a miss; reused by every score computation
@@ -63,7 +86,7 @@ def get_canon_index():
     version = CanonVersion.get().version
     key = f"canon_index:v{version}"
     idx = cache.get(key)
-    if idx is None:
+    if not isinstance(idx, dict) or idx.keys() != _INDEX_KEYS:
         idx = catalog_index()
         cache.set(key, idx, _CANON_INDEX_TTL)
     return idx
