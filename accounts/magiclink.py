@@ -22,6 +22,7 @@ import json
 import logging
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -308,8 +309,21 @@ def magic_link_verify(request, token):
                 fav_films=gp.get("fav_films") or [],
                 profile=gp.get("profile") or {},
                 lb_token=gp.get("lb_token") or None,
+                # An existing account signing back in is a LOG-IN: the wizard's
+                # answers are additive, and must not replace anything it holds
+                # (`created` is False for every account that already existed).
+                new_account=created,
             )
         except Exception:
             log.exception("magic-link guest import failed for user %s", user.pk)
 
+    if not created:
+        # Safe to say now: they've authenticated, so this reveals nothing to a
+        # stranger probing addresses (which is why the REQUEST step stays silent
+        # about whether an address is registered).
+        messages.info(
+            request,
+            "Welcome back — that email already had a CineBrats account, "
+            "so we signed you in and kept your profile as it was.",
+        )
     return redirect(obj.next_url or "/canon/browse/")

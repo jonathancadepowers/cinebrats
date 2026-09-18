@@ -76,6 +76,7 @@ from catalog.views import (
     log_film,
     logger_films,
     recommend_goal,
+    set_watch_date,
     toggle_goal,
     unlog_film,
 )
@@ -185,6 +186,11 @@ urlpatterns = [
     path("goals/<int:collection_id>/toggle/", toggle_goal, name="toggle_goal"),
     path("films/<int:film_id>/log/", log_film, name="log_film"),
     path("films/<int:film_id>/unlog/", unlog_film, name="unlog_film"),
+    path(
+        "films/<int:film_id>/watch-date/",
+        set_watch_date,
+        name="set_watch_date",
+    ),
     # Post-sign-in flush of a guest's browser-saved ratings/goals.
     path("guest/import/", guest_import, name="guest_import"),
     path("canon/recommend-goal/", recommend_goal, name="recommend_goal"),

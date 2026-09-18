@@ -11,11 +11,12 @@ from django.utils import timezone
 from tests.factories import FilmFactory, UserFactory, UserFilmFactory
 
 
-def _logged(owner, dt, backdated=False, title=None):
+def _logged(owner, dt, undated=False, title=None):
+    """``undated=True`` is the new "backdated": no watch date at all."""
     film = FilmFactory(title=title) if title else FilmFactory()
-    uf = UserFilmFactory(user=owner, film=film, backdated=backdated)
-    uf.created_at = dt
-    uf.save(update_fields=["created_at"])
+    uf = UserFilmFactory(user=owner, film=film)
+    uf.watch_date = None if undated else (dt.date() if hasattr(dt, "date") else dt)
+    uf.save(update_fields=["watch_date"])
     return uf
 
 
@@ -79,8 +80,8 @@ class TestActivityLazyLoad:
 
     def test_backdated_group_lazy_loads_alphabetically(self, client):
         owner = UserFactory(profile_slug="lazy-bd-owner", profile_private=False)
-        _logged(owner, timezone.now(), backdated=True, title="Zeta Film")
-        _logged(owner, timezone.now(), backdated=True, title="Alpha Film")
+        _logged(owner, timezone.now(), undated=True, title="Zeta Film")
+        _logged(owner, timezone.now(), undated=True, title="Alpha Film")
 
         body = client.get(f"/{owner.profile_slug}/").content.decode()
         assert "A Long Time Ago, Before Records Were Kept" in body

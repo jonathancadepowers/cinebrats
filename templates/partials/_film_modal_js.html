@@ -132,6 +132,77 @@ window.CBToast = (function(){
       saveBtn = fm.querySelector('[data-log-save]'),
       unlogBtn = fm.querySelector('[data-log-unlog]'),
       stops = slider ? Array.prototype.slice.call(slider.querySelectorAll('.rateslider__stop')) : [];
+  // ---- Watch date -----------------------------------------------------------
+  // pendingWatch holds one of three states: '' = today (what nearly everyone
+  // keeps), 'unknown' = seen but the day isn't known, or an ISO date. For a film
+  // that is ALREADY logged, choosing a date saves immediately (there is no other
+  // save to piggyback on); for a new log it rides along with the log POST.
+  var watchText = fm.querySelector('[data-watchd-text]'),
+      watchOpen = fm.querySelector('[data-watchd-open]'),
+      wdModal = document.querySelector('[data-wd-modal]'),
+      watchInput = wdModal && wdModal.querySelector('[data-watchd-input]'),
+      watchUnknown = wdModal && wdModal.querySelector('[data-watchd-unknown]'),
+      wdSave = wdModal && wdModal.querySelector('[data-wd-save]'),
+      pendingWatch = '';
+  function todayISO(){
+    var d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+  function watchLabel(v){
+    if (v === '') return 'Today';
+    if (v === 'unknown') return "on a day I don't remember";
+    var p = v.split('-');
+    return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined,
+      { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+  function paintWatch(){
+    if (watchText) watchText.textContent = watchLabel(pendingWatch);
+  }
+  function saveWatchIfLogged(){
+    if (!curSeen || !curFilmId || window.CBGuest) return;   // guests have no server row
+    fetch('/films/' + curFilmId + '/watch-date/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'watch_date=' + encodeURIComponent(pendingWatch === '' ? todayISO() : pendingWatch)
+    });
+  }
+  function wdOpen(){
+    if (!wdModal) return;
+    if (watchInput){
+      watchInput.max = todayISO();          // you cannot have watched it tomorrow
+      watchInput.value = (pendingWatch && pendingWatch !== 'unknown') ? pendingWatch : todayISO();
+    }
+    wdModal.hidden = false;
+    if (watchInput) watchInput.focus();
+  }
+  function wdClose(){ if (wdModal) wdModal.hidden = true; }
+  if (watchOpen) watchOpen.addEventListener('click', wdOpen);
+  if (wdModal){
+    // Stop every click inside the picker from reaching the film modal beneath —
+    // its backdrop sits ON TOP of the film modal's, so without this a click to
+    // dismiss the picker would close both.
+    wdModal.addEventListener('click', function(e){
+      e.stopPropagation();
+      if (e.target.closest('[data-wd-close]')) wdClose();
+    });
+    document.addEventListener('keydown', function(e){
+      if (e.key === 'Escape' && !wdModal.hidden){ e.stopPropagation(); wdClose(); }
+    }, true);
+  }
+  if (wdSave){
+    wdSave.addEventListener('click', function(){
+      pendingWatch = (watchInput && watchInput.value) || '';
+      if (pendingWatch === todayISO()) pendingWatch = '';
+      paintWatch(); saveWatchIfLogged(); wdClose();
+    });
+  }
+  if (watchUnknown){
+    watchUnknown.addEventListener('click', function(){
+      pendingWatch = 'unknown';
+      paintWatch(); saveWatchIfLogged(); wdClose();
+    });
+  }
+
   var val = 0.5;
   var avgVal = slider ? parseFloat(slider.dataset.avg) : NaN;
   var avgN = slider ? (parseInt(slider.dataset.avgN, 10) || 0) : 0;
@@ -161,6 +232,18 @@ window.CBToast = (function(){
   function openFold(){
     if (!fold) return;
     fold.classList.add('is-open');
+    // A logged film's stored watch date isn't on the tile (only a logged film
+    // has one) — fetch it the moment the panel that edits it opens.
+    if (curSeen && curFilmId && !window.CBGuest){
+      fetch('/film/' + curFilmId + '/data/')
+        .then(function(r){ return r.json().catch(function(){ return {}; }); })
+        .then(function(j){
+          if (!j || !j.ok || !j.film) return;
+          pendingWatch = j.film.watch_date || 'unknown';
+          paintWatch();
+        });
+    }
+
     if (logBtn) logBtn.classList.add('is-open');
     setValue(val);
     // once the reveal finishes, let tooltips/badge escape the fold's clip
@@ -190,6 +273,11 @@ window.CBToast = (function(){
     if (unlogBtn){ unlogBtn.disabled = false; unlogBtn.hidden = !curSeen; }   // only for logged films
     // preset the slider to the existing rating when the film is already logged
     setValue((curSeen && !isNaN(curRating)) ? curRating : 0.5);
+    // Watch date: an already-logged film shows what's stored (data-watch), a new
+    // one defaults to today. Editing controls always start closed.
+    pendingWatch = '';   // replaced by the stored value when the panel opens
+    if (wdModal) wdModal.hidden = true;   // never leave the picker open between films
+    paintWatch();
   }
   // A Collection is "complete" once every film is seen: swap its seen/unseen
   // pair for the single green "I've Completed this Collection" pill (and back).
@@ -329,7 +417,8 @@ window.CBToast = (function(){
         return;
       }
       saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
-      var body = 'rating=' + encodeURIComponent(rating.toFixed(2));
+      var body = 'rating=' + encodeURIComponent(rating.toFixed(2))
+        + '&watch_date=' + encodeURIComponent(pendingWatch);
       fetch('/films/' + curFilmId + '/log/', {
         method: 'POST',
         headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/x-www-form-urlencoded' },

@@ -389,7 +389,35 @@ Per-user outbound webhooks: when a member logs a **new** film, CineBrats POSTs a
   Regression tests: `tests/test_settings_sections.py`.
 
 - **A guest can import Letterboxd BEFORE having an account — `accounts.PendingLetterboxdImport`** (`accounts/0051`). `/onboarding` step 3 posts the export to the public **`onboarding_letterboxd_stash`** endpoint (size-capped like the `/settings` upload + 10/IP/hour via cache), which **parses it immediately** (`parse_export`/`parse_lists`) and stores the result as one JSON `payload` (`serialize_parsed`) plus the chosen `rating_map` — **the zip itself is never kept**. The browser holds only the opaque `token` (in the wizard's localStorage `state.lbPending`). At sign-up the client flush passes `lb_token` and **`apply_guest_import` claims it** via `accounts.letterboxd.claim_pending` — row-locked, single-use, idempotent (a repeat claim by the same user returns the same run; another user or an unknown token gets `None`) — which starts **the same `run_import`** the `/settings` upload uses, fed by `parsed=` instead of `zip_bytes`. `guest_import` returns `lb_import_id` so the wizard opens the usual progress modal and polls. `purge_pending_letterboxd_imports` (Heroku Scheduler, daily; idempotent) sweeps unclaimed rows after 14 days and spent ones after 1. Tested in `tests/test_letterboxd_pending.py`. The magic-link path carries `lb_token` in its `guest_payload` too (the wizard's email option posts it), so a sign-up that finishes in another browser still claims the parked export. The wizard is four steps — Taste, Top Ten, Letterboxd, Sign up (Google / Apple / email) — and after the post-signup flush it sends the member to their homepage.
-- **`accounts.UserFilm.backdated`** (`accounts/0043`) marks "I've seen this, but not recently" — the member is logging a film from long before they kept records, so `created_at` is when they *told* us, not when they watched it. Backdated films are kept out of the chronological Activity diary and grouped separately; they do NOT affect scoring or collection completion.
+- **A logged film carries TWO dates, and they answer different questions.**
+  **`UserFilm.log_date`** (was `created_at`) is when the member TOLD US — insert-only,
+  and the moment the score moved, so the **Scoring Timeline** (which reads the
+  ledger's own `ScoreEventItem.created_at`) and a Collection's **completion date**
+  both key off it. **`UserFilm.watch_date`** (a nullable `DateField`, `accounts/0052`)
+  is the day they ACTUALLY SAW IT: any day in the past, editable forever, and the
+  thing the **Activity diary** orders and groups by. **`backdated` is gone** — a
+  backdated film is simply one with `watch_date IS NULL` ("seen, but I don't
+  remember when"); those still score and still complete Collections, they just have
+  no place in a chronology, so they collect under "A Long Time Ago, Before Records
+  Were Kept", alphabetically. Rules:
+  - **Every write path sets it.** `scoring.mutations.log_film(..., watch_date=...)`
+    defaults to **today** via a `_TODAY` sentinel (distinct from an explicit `None`,
+    which means unknown) and only applies it on CREATE, so a re-rate never moves it.
+  - **The film modal is the only UI that asks** — one quiet "Watched today · change"
+    line (`.watchd`) offering a date or "I don't remember". For a film already
+    logged it saves immediately via **`/films/<id>/watch-date/`**
+    (`catalog.views.set_watch_date`); for a new log it rides along with the log POST.
+    Changing it is **NOT a scoring event** (no ledger write, no score change).
+  - **`/logger` never asks** — batch logging assumes today; correct it in the modal.
+  - **Letterboxd:** the diary date becomes `watch_date`; a row with no diary date
+    imports with `watch_date=None` rather than pretending it was watched today.
+    `log_date` is always the moment the import ran — an import IS a logging event.
+  - The modal fetches the stored date from `/film/<id>/data/` when its log panel
+    opens (only a logged film has one), rather than every tile carrying it — and
+    note `data-watch` on a tile is the STREAMING url, not a date.
+  - Explained to members in the Guide (`ops/0080_faq_watch_date`). Tested in
+    `tests/test_watch_date.py`.
+
 - **User presence — `accounts.User.last_seen_at` + `ops.LastSeenMiddleware`.** The middleware (last in `MIDDLEWARE`, after auth) stamps `last_seen_at` on each authenticated request, **throttled to ≤1 write/user/60s** (a single cheap `UPDATE`, no save signals, best-effort). The `/admin` **Users** list uses it for an **"online now"** indicator (green dot + badge for anyone seen within `ONLINE_WINDOW_MINUTES = 5`, in `siteadmin.views`) plus a **Last seen** column — distinct from `last_login` (sign-in time only). Note: site-wide background polling (e.g. campaign toasts) keeps an *open-but-idle* tab "online", so it means "has the site open", not "actively clicking".
 - Register every new model in the Django admin by default (in the app's `admin.py`).
 - **Prod env-var readiness is enforced by a system check** (`ops/checks.py`, active only when `DEBUG` is off). Missing **critical** vars (`SECRET_KEY`, `DATABASE_URL`, `FIELD_ENCRYPTION_KEY`) are Errors → they abort the release-phase `migrate` and block the deploy; missing **feature** vars (`TMDB_API_KEY`, `GOOGLE_*`, `APPLE_*`) are Warnings. When you add a new required env var, add it to the right tier there. Sign in with Apple also needs its domain-verification token served at `/.well-known/apple-developer-domain-association.txt` (from the `APPLE_DOMAIN_ASSOCIATION` env var).

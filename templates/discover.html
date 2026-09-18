@@ -640,13 +640,38 @@
   /* legend that replaces the tooltips — explains 0.00 / 0.50 / 1.00 in a tinted
      box, with the Save button below it running the box's full width */
   .logfold__body{margin-top:1.2rem}
-  .ratekey{margin:0;display:flex;flex-direction:column;gap:.85rem;
-    background:var(--canvas);border:1px solid var(--faint);border-radius:8px;padding:1.15rem 1.3rem}
-  .ratekey__row{display:grid;grid-template-columns:2.9rem 1fr;gap:.85rem;align-items:baseline}
-  .ratekey__k{margin:0;font-family:var(--mono);font-size:.74rem;font-weight:600;color:var(--goal);
-    font-variant-numeric:tabular-nums}
-  .ratekey__v{margin:0;font-size:.8rem;line-height:1.5;color:var(--ink-2)}
-  .ratekey__name{color:var(--ink)}
+  /* Watch date — one line under the save button. The VALUE is the control: a
+     dotted underline marks it as something you can press, and the pickers live
+     in their own dialog so the common case (today) costs no space at all. */
+  .watchd{margin:.85rem 0 0;text-align:center;font-family:var(--sans);font-size:.8rem;color:var(--ink-2)}
+  .watchd__val{padding:0;border:0;background:none;cursor:pointer;font:inherit;color:var(--ink);
+    font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+  .watchd__val:hover,.watchd__val:focus-visible{color:var(--accent)}
+  /* the picker, stacked above the film modal (which is z-index 80) */
+  .wdmodal{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:1.5rem}
+  .wdmodal[hidden]{display:none}
+  .wdmodal__backdrop{position:absolute;inset:0;background:rgba(26,23,18,.45)}
+  .wdmodal__panel{position:relative;width:min(24rem,100%);background:var(--panel);
+    border:1px solid var(--faint);border-radius:10px;padding:1.4rem;
+    box-shadow:0 24px 64px rgba(0,0,0,.3)}
+  .wdmodal__h{margin:0 0 .9rem;font-family:var(--sans);font-size:1rem;font-weight:600;color:var(--ink)}
+  .wdmodal__input{width:100%;font-family:var(--mono);font-size:.9rem;padding:.55rem .7rem;
+    border:1px solid var(--faint);border-radius:6px;background:var(--canvas);color:var(--ink)}
+  .wdmodal__input:focus{outline:none;border-color:var(--goal)}
+  .wdmodal__acts{display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-top:1rem}
+  .wdmodal__ghost{padding:.5rem .7rem;border:1px solid var(--faint);border-radius:6px;background:none;
+    cursor:pointer;font-family:var(--sans);font-size:.8rem;color:var(--ink-2)}
+  .wdmodal__ghost:hover,.wdmodal__ghost:focus-visible{border-color:var(--accent);color:var(--accent)}
+  .wdmodal__save{padding:.5rem .95rem;border:1px solid var(--goal);border-radius:6px;
+    background:var(--goal);color:var(--canvas);cursor:pointer;
+    font-family:var(--mono);font-size:.68rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+  .wdmodal__save:hover{background:var(--goal-dark);border-color:var(--goal-dark)}
+  @media (max-width:640px){
+    .wdmodal__input{font-size:16px}   /* stop iOS zooming the field on focus */
+    .wdmodal__acts{flex-direction:column-reverse;align-items:stretch}
+  }
+  .rateends{display:flex;justify-content:space-between;margin:.15rem 0 0;
+    font-family:var(--sans);font-size:.72rem;color:var(--ink-2)}
   .logfold__actions{margin-top:1.2rem}
   .logfold__save{width:100%;display:inline-flex;align-items:center;justify-content:center;
     font-family:var(--mono);font-size:.68rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
@@ -1035,23 +1060,19 @@
                 </div>
               </div>
               <div class="logfold__body">
-                <dl class="ratekey">
-                  <div class="ratekey__row">
-                    <dt class="ratekey__k">0.00</dt>
-                    <dd class="ratekey__v"><span class="ratekey__name">Lacking Resonance &amp; Respect.</span> It didn't land for me — little personal connection, and I don't really share the sense that it's essential. A respectful disagreement with the consensus.</dd>
-                  </div>
-                  <div class="ratekey__row">
-                    <dt class="ratekey__k">0.50</dt>
-                    <dd class="ratekey__v"><span class="ratekey__name">Resonated &amp; Respected.</span> I'm in step with it. The film connected, and I respect why it's canonized — solidly on board without being bowled over.</dd>
-                  </div>
-                  <div class="ratekey__row">
-                    <dt class="ratekey__k">1.00</dt>
-                    <dd class="ratekey__v"><span class="ratekey__name">Deep Resonance &amp; Respect.</span> It floored me — deep personal connection and full conviction that it earns its stature. If anything, the consensus undersells it.</dd>
-                  </div>
-                </dl>
+              {% comment %}The same two-word guide the /logger slider uses — the old
+              0.00/0.50/1.00 key described the canon, and the logger now logs films
+              that aren't in it.{% endcomment %}
+              <p class="rateends"><span>Didn&rsquo;t land</span><span>Floored me</span></p>
                 <div class="logfold__actions">
                   <button type="button" class="logfold__save" data-log-save>Log Film and Recalculate My Cinephilia Score</button>
                 </div>
+                {% comment %}Watch date — one line under the save button. The value itself is
+                the control: the default (today) is right for almost everyone, so the pickers
+                live in their own small dialog rather than taking up room here.{% endcomment %}
+                <p class="watchd" data-watchd>
+                  Watched <button type="button" class="watchd__val" data-watchd-open><span data-watchd-text>Today</span></button>
+                </p>
                 <button type="button" class="logfold__unlog" data-log-unlog hidden>Unlog this film</button>
               </div>
             </div>
@@ -1117,6 +1138,19 @@
 
   {# Bottom-left toast — used by log/rate/goal feedback for members AND guests. #}
   <div class="toast" data-toast aria-live="polite"></div>
+
+{% comment %}Watch-date picker — see partials/_film_modal.html; the two copies stay in sync.{% endcomment %}
+<div class="wdmodal" data-wd-modal hidden>
+  <div class="wdmodal__backdrop" data-wd-close></div>
+  <div class="wdmodal__panel" role="dialog" aria-modal="true" aria-label="When did you watch this film?">
+    <p class="wdmodal__h">When did you watch this?</p>
+    <input type="date" class="wdmodal__input" data-watchd-input aria-label="The day I watched this film">
+    <div class="wdmodal__acts">
+      <button type="button" class="wdmodal__ghost" data-watchd-unknown>I don&rsquo;t remember</button>
+      <button type="button" class="wdmodal__save" data-wd-save>Save</button>
+    </div>
+  </div>
+</div>
 
   {# Desktop-only "Back to Top" — revealed once scrolled past the My Goals box #}
   <button type="button" class="cb-top" data-back-to-top aria-label="Back to top">
@@ -1375,6 +1409,77 @@ window.CBToast = (function(){
       saveBtn = fm.querySelector('[data-log-save]'),
       unlogBtn = fm.querySelector('[data-log-unlog]'),
       stops = slider ? Array.prototype.slice.call(slider.querySelectorAll('.rateslider__stop')) : [];
+  // ---- Watch date -----------------------------------------------------------
+  // pendingWatch holds one of three states: '' = today (what nearly everyone
+  // keeps), 'unknown' = seen but the day isn't known, or an ISO date. For a film
+  // that is ALREADY logged, choosing a date saves immediately (there is no other
+  // save to piggyback on); for a new log it rides along with the log POST.
+  var watchText = fm.querySelector('[data-watchd-text]'),
+      watchOpen = fm.querySelector('[data-watchd-open]'),
+      wdModal = document.querySelector('[data-wd-modal]'),
+      watchInput = wdModal && wdModal.querySelector('[data-watchd-input]'),
+      watchUnknown = wdModal && wdModal.querySelector('[data-watchd-unknown]'),
+      wdSave = wdModal && wdModal.querySelector('[data-wd-save]'),
+      pendingWatch = '';
+  function todayISO(){
+    var d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+  function watchLabel(v){
+    if (v === '') return 'Today';
+    if (v === 'unknown') return "on a day I don't remember";
+    var p = v.split('-');
+    return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined,
+      { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+  function paintWatch(){
+    if (watchText) watchText.textContent = watchLabel(pendingWatch);
+  }
+  function saveWatchIfLogged(){
+    if (!curSeen || !curFilmId || window.CBGuest) return;   // guests have no server row
+    fetch('/films/' + curFilmId + '/watch-date/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'watch_date=' + encodeURIComponent(pendingWatch === '' ? todayISO() : pendingWatch)
+    });
+  }
+  function wdOpen(){
+    if (!wdModal) return;
+    if (watchInput){
+      watchInput.max = todayISO();          // you cannot have watched it tomorrow
+      watchInput.value = (pendingWatch && pendingWatch !== 'unknown') ? pendingWatch : todayISO();
+    }
+    wdModal.hidden = false;
+    if (watchInput) watchInput.focus();
+  }
+  function wdClose(){ if (wdModal) wdModal.hidden = true; }
+  if (watchOpen) watchOpen.addEventListener('click', wdOpen);
+  if (wdModal){
+    // Stop every click inside the picker from reaching the film modal beneath —
+    // its backdrop sits ON TOP of the film modal's, so without this a click to
+    // dismiss the picker would close both.
+    wdModal.addEventListener('click', function(e){
+      e.stopPropagation();
+      if (e.target.closest('[data-wd-close]')) wdClose();
+    });
+    document.addEventListener('keydown', function(e){
+      if (e.key === 'Escape' && !wdModal.hidden){ e.stopPropagation(); wdClose(); }
+    }, true);
+  }
+  if (wdSave){
+    wdSave.addEventListener('click', function(){
+      pendingWatch = (watchInput && watchInput.value) || '';
+      if (pendingWatch === todayISO()) pendingWatch = '';
+      paintWatch(); saveWatchIfLogged(); wdClose();
+    });
+  }
+  if (watchUnknown){
+    watchUnknown.addEventListener('click', function(){
+      pendingWatch = 'unknown';
+      paintWatch(); saveWatchIfLogged(); wdClose();
+    });
+  }
+
   var val = 0.5;
   var avgVal = slider ? parseFloat(slider.dataset.avg) : NaN;
   var avgN = slider ? (parseInt(slider.dataset.avgN, 10) || 0) : 0;
@@ -1404,6 +1509,18 @@ window.CBToast = (function(){
   function openFold(){
     if (!fold) return;
     fold.classList.add('is-open');
+    // A logged film's stored watch date isn't on the tile (only a logged film
+    // has one) — fetch it the moment the panel that edits it opens.
+    if (curSeen && curFilmId && !window.CBGuest){
+      fetch('/film/' + curFilmId + '/data/')
+        .then(function(r){ return r.json().catch(function(){ return {}; }); })
+        .then(function(j){
+          if (!j || !j.ok || !j.film) return;
+          pendingWatch = j.film.watch_date || 'unknown';
+          paintWatch();
+        });
+    }
+
     if (logBtn) logBtn.classList.add('is-open');
     setValue(val);
     // once the reveal finishes, let tooltips/badge escape the fold's clip
@@ -1433,6 +1550,11 @@ window.CBToast = (function(){
     if (unlogBtn){ unlogBtn.disabled = false; unlogBtn.hidden = !curSeen; }   // only for logged films
     // preset the slider to the existing rating when the film is already logged
     setValue((curSeen && !isNaN(curRating)) ? curRating : 0.5);
+    // Watch date: an already-logged film shows what's stored (data-watch), a new
+    // one defaults to today. Editing controls always start closed.
+    pendingWatch = '';   // replaced by the stored value when the panel opens
+    if (wdModal) wdModal.hidden = true;   // never leave the picker open between films
+    paintWatch();
   }
   // A Collection is "complete" once every film is seen: swap its seen/unseen
   // pair for the single green "I've Completed this Collection" pill (and back).
@@ -1575,7 +1697,8 @@ window.CBToast = (function(){
         return;
       }
       saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
-      var body = 'rating=' + encodeURIComponent(rating.toFixed(2));
+      var body = 'rating=' + encodeURIComponent(rating.toFixed(2))
+        + '&watch_date=' + encodeURIComponent(pendingWatch);
       fetch('/films/' + curFilmId + '/log/', {
         method: 'POST',
         headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/x-www-form-urlencoded' },

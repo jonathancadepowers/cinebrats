@@ -72,20 +72,20 @@ class TestMemberPageEmptyStates:
         assert "Scoring Timeline" in body
         assert "Nothing has moved your score yet." in body
 
-    def test_about_me_nudges_a_wholly_blank_profile_once(self, member, member_client):
-        """The box is a fixed slab — several blanks collapse to ONE task line."""
+    def test_about_me_asks_once_while_anything_is_blank(self, member, member_client):
+        """The box is a fixed slab, so it carries ONE task line, not one per
+        missing field — and it says the same thing whatever is missing."""
         body = self._page(member_client, member)
-        assert "Finish your profile" in body
+        assert "Set Up Your Profile" in body
         assert body.count('class="about__empty"') == 1
 
-    def test_about_me_names_the_one_missing_piece(self, member, member_client):
-        """Bio and details filled, links not — the nudge asks for the links."""
+    def test_about_me_stops_asking_once_it_is_filled(self, member, member_client):
         member.bio = "Watches everything twice."
         member.country = "US"
+        member.letterboxd_username = "someone"
         member.save()
         body = self._page(member_client, member)
-        assert "Link your Letterboxd, IMDb or site" in body
-        assert "Finish your profile" not in body
+        assert "Set Up Your Profile" not in body
 
     def test_share_is_hidden_until_something_is_logged(self, member, member_client):
         """Sharing an empty profile sells nothing."""

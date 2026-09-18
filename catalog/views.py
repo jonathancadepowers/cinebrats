@@ -1,7 +1,7 @@
 import json
 import random
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from itertools import groupby
 from urllib.parse import quote_plus
@@ -15,6 +15,8 @@ from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.templatetags.static import static
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
@@ -1577,6 +1579,29 @@ def toggle_goal(request, collection_id):
     )
 
 
+# A watch date that didn't parse — distinguished from "not supplied" (today) and
+# "unknown" (NULL) so a typo is a 400 rather than silently becoming one of those.
+_BAD_DATE = object()
+
+
+def _watch_date_param(raw):
+    """Parse the modal's ``watch_date`` field.
+
+    Absent/empty → today. The literal ``"unknown"`` → ``None`` ("seen, but I
+    don't remember when"). An ISO date → that day, clamped to not be in the
+    future (you cannot have watched a film tomorrow). Anything else → _BAD_DATE.
+    """
+    raw = (raw or "").strip()
+    if not raw:
+        return timezone.localdate()
+    if raw == "unknown":
+        return None
+    parsed = parse_date(raw)
+    if parsed is None:
+        return _BAD_DATE
+    return min(parsed, timezone.localdate())
+
+
 @login_required
 @require_POST
 def log_film(request, film_id):
@@ -1593,11 +1618,18 @@ def log_film(request, film_id):
     if not (RATING_MIN <= rating <= RATING_MAX):
         return JsonResponse({"ok": False, "error": "bad_rating"}, status=400)
     created = UserFilm.objects.filter(user=request.user, film=film).first() is None
+    # Optional watch date from the modal. Absent → today (what /logger and the
+    # 95% of members who never touch it get); the literal "unknown" → NULL,
+    # "seen, but I don't remember when". Only honoured on a NEW log; changing it
+    # later goes through accounts.views.set_watch_date.
+    watch = _watch_date_param(request.POST.get("watch_date"))
+    if watch is _BAD_DATE:
+        return JsonResponse({"ok": False, "error": "bad_watch_date"}, status=400)
     # Route through the scoring service: writes UserFilm + ledger event(s) +
     # updates the score cache in one transaction.
     from scoring.mutations import log_film as _log_film
 
-    _log_film(request.user, film, rating)
+    _log_film(request.user, film, rating, watch_date=watch)
     # Fire the user's outbound webhooks only on a genuinely NEW log (not a re-rate),
     # off the request thread — best-effort, never blocks or breaks the response.
     if created:
@@ -1622,6 +1654,26 @@ def log_film(request, film_id):
 
 @login_required
 @require_POST
+@login_required
+@require_POST
+def set_watch_date(request, film_id):
+    """Change WHEN a member watched a film they've already logged.
+
+    Not a scoring event: the score moved the day they logged it, and that day is
+    ``log_date``, which never changes. This only moves the film within the diary
+    (or out of it entirely, into "before records were kept", when the date is
+    cleared). Returns the stored value so the modal can re-render from the
+    server's answer rather than assuming its own optimistic one."""
+    uf = UserFilm.objects.filter(user=request.user, film_id=film_id).first()
+    if uf is None:
+        return JsonResponse({"ok": False, "error": "not_logged"}, status=404)
+    watch = _watch_date_param(request.POST.get("watch_date"))
+    if watch is _BAD_DATE:
+        return JsonResponse({"ok": False, "error": "bad_watch_date"}, status=400)
+    UserFilm.objects.filter(pk=uf.pk).update(watch_date=watch)
+    return JsonResponse({"ok": True, "watch_date": watch.isoformat() if watch else ""})
+
+
 def unlog_film(request, film_id):
     """Remove the user's log (the ``UserFilm`` seen record + rating) for a Film.
     Idempotent — a no-op if it wasn't logged. AJAX endpoint driven by the film
@@ -1645,6 +1697,7 @@ def apply_guest_import(
     taste_answers=None,
     fav_films=None,
     profile=None,
+    new_account=True,
     lb_token=None,
 ):
     """Idempotently import a guest's locally-saved ratings + goals (and, for a
@@ -1809,8 +1862,11 @@ def apply_guest_import(
         if bio and not user.bio:
             user.bio = bio
             update_fields.append("bio")
+        # The ONLY field that isn't "write if blank": a fresh account's avatar is
+        # a random placeholder rather than a choice, so the wizard's pick should
+        # win. On a RETURNING account it is a real choice — leave it alone.
         avatar = str(profile.get("avatar") or "")
-        if avatar and avatars.is_valid(avatar):
+        if new_account and avatar and avatars.is_valid(avatar):
             user.avatar = avatar
             update_fields.append("avatar")
         by = _int(profile.get("birth_year"))
@@ -1907,6 +1963,11 @@ def guest_import(request):
     profile = data.get("profile") if isinstance(data.get("profile"), dict) else {}
     lb_token = data.get("lb_token") if isinstance(data.get("lb_token"), str) else None
     user = request.user
+    # Signing in with an email/Google/Apple that ALREADY has an account is a
+    # log-in, not a sign-up: the wizard's answers must not overwrite what that
+    # account already holds. apply_guest_import is additive everywhere else, so
+    # this only governs the avatar — and it tells the client, which says so.
+    new_account = (timezone.now() - user.date_joined) < timedelta(hours=1)
 
     imported_films, imported_goals = apply_guest_import(
         user,
@@ -1918,6 +1979,7 @@ def guest_import(request):
         fav_films=fav_films,
         profile=profile,
         lb_token=lb_token,
+        new_account=new_account,
     )
 
     # If a stashed Letterboxd export was just claimed, hand back the run it
@@ -1944,6 +2006,7 @@ def guest_import(request):
             "films": imported_films,
             "goals": imported_goals,
             "lb_import_id": lb_import_id,
+            "returning": not new_account,
             "score": fmt_points(score),
             "pct": f"{pct}%",
         }
@@ -2080,11 +2143,12 @@ class LoggerView(TemplateView):
         ctx["default_filter_id"] = default_filter_id or ""
         ctx["default_filter_name"] = default_coll.name if default_coll else "All films"
         # every film the user has logged, most-recently-logged first (full modal
-        # payload).
+        # payload). Ordered by log_date — this is the logger's own record of what
+        # it just did, not a watch diary.
         logged = list(
             UserFilm.objects.filter(user=user)
             .select_related("film")
-            .order_by("-created_at")
+            .order_by("-log_date")
         )
         seen_ids = {uf.film_id for uf in logged}
         lcoll, lcoll_ids = _logger_collections([uf.film_id for uf in logged])

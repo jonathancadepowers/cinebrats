@@ -127,13 +127,38 @@
   /* legend that replaces the tooltips — explains 0.00 / 0.50 / 1.00 in a tinted
      box, with the Save button below it running the box's full width */
   .logfold__body{margin-top:1.2rem}
-  .ratekey{margin:0;display:flex;flex-direction:column;gap:.85rem;
-    background:var(--canvas);border:1px solid var(--faint);border-radius:8px;padding:1.15rem 1.3rem}
-  .ratekey__row{display:grid;grid-template-columns:2.9rem 1fr;gap:.85rem;align-items:baseline}
-  .ratekey__k{margin:0;font-family:var(--mono);font-size:.74rem;font-weight:600;color:var(--goal);
-    font-variant-numeric:tabular-nums}
-  .ratekey__v{margin:0;font-size:.8rem;line-height:1.5;color:var(--ink-2)}
-  .ratekey__name{color:var(--ink)}
+  /* Watch date — one line under the save button. The VALUE is the control: a
+     dotted underline marks it as something you can press, and the pickers live
+     in their own dialog so the common case (today) costs no space at all. */
+  .watchd{margin:.85rem 0 0;text-align:center;font-family:var(--sans);font-size:.8rem;color:var(--ink-2)}
+  .watchd__val{padding:0;border:0;background:none;cursor:pointer;font:inherit;color:var(--ink);
+    font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+  .watchd__val:hover,.watchd__val:focus-visible{color:var(--accent)}
+  /* the picker, stacked above the film modal (which is z-index 80) */
+  .wdmodal{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:1.5rem}
+  .wdmodal[hidden]{display:none}
+  .wdmodal__backdrop{position:absolute;inset:0;background:rgba(26,23,18,.45)}
+  .wdmodal__panel{position:relative;width:min(24rem,100%);background:var(--panel);
+    border:1px solid var(--faint);border-radius:10px;padding:1.4rem;
+    box-shadow:0 24px 64px rgba(0,0,0,.3)}
+  .wdmodal__h{margin:0 0 .9rem;font-family:var(--sans);font-size:1rem;font-weight:600;color:var(--ink)}
+  .wdmodal__input{width:100%;font-family:var(--mono);font-size:.9rem;padding:.55rem .7rem;
+    border:1px solid var(--faint);border-radius:6px;background:var(--canvas);color:var(--ink)}
+  .wdmodal__input:focus{outline:none;border-color:var(--goal)}
+  .wdmodal__acts{display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-top:1rem}
+  .wdmodal__ghost{padding:.5rem .7rem;border:1px solid var(--faint);border-radius:6px;background:none;
+    cursor:pointer;font-family:var(--sans);font-size:.8rem;color:var(--ink-2)}
+  .wdmodal__ghost:hover,.wdmodal__ghost:focus-visible{border-color:var(--accent);color:var(--accent)}
+  .wdmodal__save{padding:.5rem .95rem;border:1px solid var(--goal);border-radius:6px;
+    background:var(--goal);color:var(--canvas);cursor:pointer;
+    font-family:var(--mono);font-size:.68rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+  .wdmodal__save:hover{background:var(--goal-dark);border-color:var(--goal-dark)}
+  @media (max-width:640px){
+    .wdmodal__input{font-size:16px}   /* stop iOS zooming the field on focus */
+    .wdmodal__acts{flex-direction:column-reverse;align-items:stretch}
+  }
+  .rateends{display:flex;justify-content:space-between;margin:.15rem 0 0;
+    font-family:var(--sans);font-size:.72rem;color:var(--ink-2)}
   .logfold__actions{margin-top:1.2rem}
   .logfold__save{width:100%;display:inline-flex;align-items:center;justify-content:center;
     font-family:var(--mono);font-size:.68rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;

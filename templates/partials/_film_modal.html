@@ -69,23 +69,19 @@
                 </div>
               </div>
               <div class="logfold__body">
-                <dl class="ratekey">
-                  <div class="ratekey__row">
-                    <dt class="ratekey__k">0.00</dt>
-                    <dd class="ratekey__v"><span class="ratekey__name">Lacking Resonance &amp; Respect.</span> It didn't land for me — little personal connection, and I don't really share the sense that it's essential. A respectful disagreement with the consensus.</dd>
-                  </div>
-                  <div class="ratekey__row">
-                    <dt class="ratekey__k">0.50</dt>
-                    <dd class="ratekey__v"><span class="ratekey__name">Resonated &amp; Respected.</span> I'm in step with it. The film connected, and I respect why it's canonized — solidly on board without being bowled over.</dd>
-                  </div>
-                  <div class="ratekey__row">
-                    <dt class="ratekey__k">1.00</dt>
-                    <dd class="ratekey__v"><span class="ratekey__name">Deep Resonance &amp; Respect.</span> It floored me — deep personal connection and full conviction that it earns its stature. If anything, the consensus undersells it.</dd>
-                  </div>
-                </dl>
+              {% comment %}The same two-word guide the /logger slider uses — the old
+              0.00/0.50/1.00 key described the canon, and the logger now logs films
+              that aren't in it.{% endcomment %}
+              <p class="rateends"><span>Didn&rsquo;t land</span><span>Floored me</span></p>
                 <div class="logfold__actions">
                   <button type="button" class="logfold__save" data-log-save>Log Film and Recalculate My Cinephilia Score</button>
                 </div>
+                {% comment %}Watch date — one line under the save button. The value itself is
+                the control: the default (today) is right for almost everyone, so the pickers
+                live in their own small dialog rather than taking up room here.{% endcomment %}
+                <p class="watchd" data-watchd>
+                  Watched <button type="button" class="watchd__val" data-watchd-open><span data-watchd-text>Today</span></button>
+                </p>
                 <button type="button" class="logfold__unlog" data-log-unlog hidden>Unlog this film</button>
               </div>
             </div>
@@ -94,3 +90,18 @@
       </div>
     </div>
   </div>
+
+{% comment %}Watch-date picker — a small dialog over the film modal (z-index above it),
+kept OUTSIDE the modal panel so nothing clips it and it never inherits the fold's
+overflow handling.{% endcomment %}
+<div class="wdmodal" data-wd-modal hidden>
+  <div class="wdmodal__backdrop" data-wd-close></div>
+  <div class="wdmodal__panel" role="dialog" aria-modal="true" aria-label="When did you watch this film?">
+    <p class="wdmodal__h">When did you watch this?</p>
+    <input type="date" class="wdmodal__input" data-watchd-input aria-label="The day I watched this film">
+    <div class="wdmodal__acts">
+      <button type="button" class="wdmodal__ghost" data-watchd-unknown>I don&rsquo;t remember</button>
+      <button type="button" class="wdmodal__save" data-wd-save>Save</button>
+    </div>
+  </div>
+</div>

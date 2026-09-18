@@ -1637,7 +1637,7 @@ def _home_watched_group_rows(profile, maps, key, offset):
 _LOG_HEAD = 9  # rows shown as "Recently Watched" blocks, ahead of the grouped table
 
 
-def _log_group_key_label(created_at, this_year):
+def _log_group_key_label(watch_date, this_year):
     """(key, label) for one watch date's group in the Activity log table.
 
     Within the current calendar year the key/label is the month ("2026-02" /
@@ -1646,9 +1646,9 @@ def _log_group_key_label(created_at, this_year):
     that's over doesn't need month-level detail, and the table would otherwise
     grow without bound. The key is what `activity_log_group` (the on-demand
     endpoint) parses back into a filter; the label is what the header shows."""
-    if created_at.year == this_year:
-        return created_at.strftime("%Y-%m"), created_at.strftime("%b %Y")
-    return str(created_at.year), str(created_at.year)
+    if watch_date.year == this_year:
+        return watch_date.strftime("%Y-%m"), watch_date.strftime("%b %Y")
+    return str(watch_date.year), str(watch_date.year)
 
 
 def _log_row(uf, maps, now):
@@ -1657,10 +1657,14 @@ def _log_row(uf, maps, now):
     "days ago" stops being a useful sense of recency, so the Recently Watched
     blocks (the only consumer of ``days_ago``) show the actual date instead."""
     row = _film_modal_payload(uf.film, uf.rating, maps)
-    row["logged_dt"] = uf.created_at
-    days = (now - uf.created_at).days
+    # The diary is a record of WATCHING, so every date it shows is the watch
+    # date. log_date stays on the row for the modal, which lets a member edit
+    # the watch date and needs to show what it is now.
+    row["watch_date"] = uf.watch_date.isoformat() if uf.watch_date else ""
+    row["logged_dt"] = uf.watch_date
+    days = (now.date() - uf.watch_date).days if uf.watch_date else 0
     if days > 90:
-        row["days_ago"] = uf.created_at.strftime("%b %-d, %Y")
+        row["days_ago"] = uf.watch_date.strftime("%b %-d, %Y")
     elif days <= 0:
         row["days_ago"] = "Today"
     elif days == 1:
@@ -1684,32 +1688,33 @@ def _home_log(profile, maps):
     (label + count), fetched cheaply, with real rows loaded on demand by
     ``activity_log_group`` when a member actually opens that section.
 
-    Returns (head_rows, groups, backdated_count):
-    - head_rows: full payloads for the first ``_LOG_HEAD`` dated (non-backdated)
-      rows, newest first.
+    Returns (head_rows, groups, undated_count):
+    - head_rows: full payloads for the first ``_LOG_HEAD`` rows that carry a
+      watch date, newest-watched first.
     - groups: one dict per group among the *remaining* dated rows, in
       reverse-chron order, each ``{"key", "label", "count", "rows"}`` — only
       the first group (the one rendered expanded) has non-empty ``rows``
       (full payloads); every other group's ``rows`` is ``[]``.
-    - backdated_count: how many logged films carry no meaningful watch date
-      (rendered alphabetically, lazily, via group key "bd" — see
-      ``activity_log_group``).
+    - undated_count: how many logged films have no watch date at all ("seen,
+      but I don't remember when") — rendered alphabetically, lazily, via group
+      key "bd" (see ``activity_log_group``).
     """
     now = timezone.now()
     this_year = now.year
 
-    # Cheap pass: just enough per row (id, date, backdated) to split dated vs
-    # backdated, preserve order, and compute exact group boundaries/counts —
-    # no Film join, no payload building, for the whole (possibly huge) log.
+    # Cheap pass: just enough per row (id, watch date) to split dated from
+    # undated, preserve order, and compute exact group boundaries/counts — no
+    # Film join, no payload building, for the whole (possibly huge) log.
+    # Ordered by watch_date: the diary is a chronology of WATCHING.
     all_rows = list(
         UserFilm.objects.filter(user=profile)
         .exclude(film__orphaned_via_campaign=True)
-        .order_by("-created_at")
-        .values_list("id", "created_at", "backdated")
+        .order_by("-watch_date")
+        .values_list("id", "watch_date")
     )
-    backdated_count = sum(1 for _id, _dt, bd in all_rows if bd)
-    dated_ids_in_order = [rid for rid, _dt, bd in all_rows if not bd]
-    dated_dt_by_id = {rid: dt for rid, dt, bd in all_rows if not bd}
+    undated_count = sum(1 for _id, d in all_rows if d is None)
+    dated_ids_in_order = [rid for rid, d in all_rows if d is not None]
+    dated_dt_by_id = {rid: d for rid, d in all_rows if d is not None}
 
     head_ids = dated_ids_in_order[:_LOG_HEAD]
     rest_ids = dated_ids_in_order[_LOG_HEAD:]
@@ -1743,7 +1748,7 @@ def _home_log(profile, maps):
     for g in groups:
         del g["_ids"]
 
-    return head_rows, groups, backdated_count
+    return head_rows, groups, undated_count
 
 
 _GROUP_KEY_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -1754,13 +1759,14 @@ def _home_log_group_rows(profile, maps, key):
     """Full payload rows for one Activity-log group, identified by the same
     key ``_home_log`` hands to the template — "YYYY-MM" (a current-year
     month), "YYYY" (a past year, every month collapsed together), or "bd"
-    (the backdated group, sorted alphabetically since it has no real watch
-    date). Returns ``None`` for a key that doesn't parse — the view turns
-    that into a 400 rather than silently returning everything or nothing."""
+    (the films with no watch date, sorted alphabetically since there is no
+    chronology to sort them by). Returns ``None`` for a key that doesn't parse
+    — the view turns that into a 400 rather than silently returning everything
+    or nothing."""
     now = timezone.now()
     if key == "bd":
         qs = (
-            UserFilm.objects.filter(user=profile, backdated=True)
+            UserFilm.objects.filter(user=profile, watch_date__isnull=True)
             .exclude(film__orphaned_via_campaign=True)
             .select_related("film")
         )
@@ -1775,21 +1781,18 @@ def _home_log_group_rows(profile, maps, key):
         year, month = (int(p) for p in key.split("-"))
         qs = UserFilm.objects.filter(
             user=profile,
-            backdated=False,
-            created_at__year=year,
-            created_at__month=month,
+            watch_date__year=year,
+            watch_date__month=month,
         )
     elif _GROUP_KEY_YEAR_RE.match(key):
-        qs = UserFilm.objects.filter(
-            user=profile, backdated=False, created_at__year=int(key)
-        )
+        qs = UserFilm.objects.filter(user=profile, watch_date__year=int(key))
     else:
         return None
 
     qs = (
         qs.exclude(film__orphaned_via_campaign=True)
         .select_related("film")
-        .order_by("-created_at")
+        .order_by("-watch_date")
     )
     return [_log_row(uf, maps, now) for uf in qs]
 
@@ -2256,14 +2259,17 @@ def _home_completions(profile, seen_ids, maps):
             continue
         member_ids = idx["coll_films"][cid]
         # Member films newest-logged first (all are seen → all in user_logs).
+        # Completion is a SCORING event, so it is dated by when the last film was
+        # LOGGED, not watched — a collection finished entirely from films watched
+        # years ago still completed the day it was told to us.
         logs = sorted(
             (user_logs[fid] for fid in member_ids if fid in user_logs),
-            key=lambda uf: uf.created_at,
+            key=lambda uf: uf.log_date,
             reverse=True,
         )
         if not logs:
             continue
-        done_dt = logs[0].created_at
+        done_dt = logs[0].log_date
         # Each poster is a full film-modal trigger; capped so a huge List (e.g.
         # the spine) can't balloon a row — the strip clips to fit anyway.
         strip = [_film_modal_payload(uf.film, uf.rating, maps) for uf in logs[:30]]
@@ -2324,19 +2330,25 @@ def film_modal_data(request, film_id):
     rating, which are simply empty for an anonymous viewer.
     """
     film = get_object_or_404(Film, pk=film_id)
-    rating = None
+    rating, watch_date, logged = None, None, False
     if request.user.is_authenticated:
-        rating = (
+        row = (
             UserFilm.objects.filter(user=request.user, film=film)
-            .values_list("rating", flat=True)
+            .values("rating", "watch_date")
             .first()
         )
+        if row:
+            logged, rating, watch_date = True, row["rating"], row["watch_date"]
     payload = _film_modal_payload(
         film, rating if rating is not None else 0, _canon_maps()
     )
-    payload["seen"] = rating is not None
+    payload["seen"] = logged
     if rating is None:
         payload["rating"] = ""
+    # The day they watched it: "" means logged with no date recorded ("I don't
+    # remember"). The modal fetches this when its log panel opens rather than
+    # every tile carrying it — only a logged film has one, and only then.
+    payload["watch_date"] = watch_date.isoformat() if watch_date else ""
     return JsonResponse({"ok": True, "film": payload})
 
 
@@ -2442,15 +2454,17 @@ def member_page(request, slug):
         if b
     )
     maps = _canon_maps()
-    log_head, log_groups, log_backdated_count = _home_log(profile, maps)
+    log_head, log_groups, log_undated_count = _home_log(profile, maps)
     badge_summary, badge_list = _home_badges(profile, seen_ids)
     # Whole-number score + max for the compact top-metric (decimals dropped so the
     # "N of M" pair fits without overflow); commas kept. Elsewhere use fmt_points.
     score_int = f"{round(score):,}"
     max_score_int = f"{round(stats['max_score']):,}"
     canon_seen_count = len(seen_ids & get_canon_index()["canon_film_ids"])
+    # Films WATCHED this year — not logged this year. A film with no watch date
+    # is no evidence of a viewing in any particular year, so it doesn't count.
     films_this_year = (
-        UserFilm.objects.filter(user=profile, created_at__year=timezone.now().year)
+        UserFilm.objects.filter(user=profile, watch_date__year=timezone.now().year)
         .exclude(film__orphaned_via_campaign=True)
         .count()
     )
@@ -2524,7 +2538,7 @@ def member_page(request, slug):
             "watched_groups": _home_watched_groups(profile, maps),
             "log_head": log_head,
             "log_groups": log_groups,
-            "log_backdated_count": log_backdated_count,
+            "log_undated_count": log_undated_count,
             "completions": _home_completions(profile, seen_ids, maps),
             "top_ten": _home_top_ten(profile),
         },
@@ -2553,7 +2567,9 @@ def activity_log_group(request, slug):
         )
 
     for row in rows:
-        row["logged_dt"] = row["logged_dt"].isoformat()
+        # The "bd" group has no watch date at all — serialize it as empty rather
+        # than crashing on None, and the client simply renders no date for it.
+        row["logged_dt"] = row["logged_dt"].isoformat() if row["logged_dt"] else ""
     return JsonResponse({"ok": True, "rows": rows})
 
 

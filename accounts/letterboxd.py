@@ -35,7 +35,6 @@ import threading
 import unicodedata
 import zipfile
 from datetime import datetime
-from datetime import timezone as dt_timezone
 
 from django.db import close_old_connections, transaction
 from django.utils import timezone
@@ -458,14 +457,13 @@ def run_import(import_id, zip_bytes=None, rating_map=None, parsed=None):
             else:
                 has_rating = rec["rating"] is not None
                 cine_rating = rating_map[f"{rec['rating']:.1f}"] if has_rating else None
-                _log_film(user, film, cine_rating)
-                has_date = bool(rec["watched_date"])
-                update = {"backdated": not has_date}
-                if has_date:
-                    update["created_at"] = datetime.combine(
-                        rec["watched_date"], datetime.min.time(), tzinfo=dt_timezone.utc
-                    )
-                UserFilm.objects.filter(user=user, film=film).update(**update)
+                # log_date is left alone — an import IS a logging event, and it
+                # happened now. The Letterboxd diary date is the WATCH date; a
+                # row without one comes in with watch_date NULL ("seen, but I
+                # don't remember when") rather than pretending it was today.
+                _log_film(
+                    user, film, cine_rating, watch_date=rec["watched_date"] or None
+                )
                 imported += 1
                 if not has_rating:
                     no_rating += 1

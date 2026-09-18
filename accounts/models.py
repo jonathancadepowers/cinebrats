@@ -388,16 +388,21 @@ class UserFilm(models.Model):
         blank=True,
         validators=[MinValueValidator(0), MaxValueValidator(1)],
     )
-    # When the film was first logged (UTC, per project time rules). Set on
-    # insert only. A Collection's "completion date" = the latest created_at
-    # among its films. Added after launch, so pre-existing rows backfill to the
-    # migration time (historical dates are approximate; accurate going forward).
-    created_at = models.DateTimeField(default=timezone.now, editable=False)
-    # "I've seen this, but not recently" — the user is logging a film from long
-    # before they kept records, so ``created_at`` is the moment they told us, not
-    # when they watched it. Such films are kept out of the chronological Activity
-    # diary and grouped separately instead.
-    backdated = models.BooleanField(default=False)
+    # WHEN THE MEMBER TOLD US (UTC, per project time rules). Set on insert only.
+    # This is the moment the score moved, so it is what the Scoring Timeline and a
+    # Collection's "completion date" read — never the watch date, which can be
+    # any day in the past.
+    log_date = models.DateTimeField(default=timezone.now, editable=False)
+    # WHEN THEY ACTUALLY SAW IT — a calendar day, not a timestamp, because that is
+    # all anyone can honestly report about a film they watched years ago. Defaults
+    # to the day they logged it (every UI path sets it), and is editable forever
+    # from the film modal.
+    #
+    # NULL means "seen, but I don't remember when" — the film still counts as seen
+    # and still scores, it just has no place in a chronological diary, so the
+    # Activity feed groups those separately. There is no ``backdated`` flag: a
+    # backdated film IS one with no watch date.
+    watch_date = models.DateField(null=True, blank=True)
 
     class Meta:
         constraints = [

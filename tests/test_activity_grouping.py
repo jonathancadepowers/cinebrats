@@ -9,12 +9,11 @@ from tests.factories import FilmFactory, UserFactory, UserFilmFactory
 
 
 def _logged(owner, dt):
-    """A non-backdated UserFilm whose watch date is exactly ``dt`` — mirrors
-    what a real watch-dated log (manual or Letterboxd import) leaves behind:
-    ``created_at`` holds the watch date, ``backdated`` is False."""
-    uf = UserFilmFactory(user=owner, film=FilmFactory(), backdated=False)
-    uf.created_at = dt
-    uf.save(update_fields=["created_at"])
+    """A UserFilm watched on ``dt`` — what a real log (manual or Letterboxd
+    import) leaves behind: a watch_date, which is what the diary groups on."""
+    uf = UserFilmFactory(user=owner, film=FilmFactory())
+    uf.watch_date = dt.date() if hasattr(dt, "date") else dt
+    uf.save(update_fields=["watch_date"])
     return uf
 
 

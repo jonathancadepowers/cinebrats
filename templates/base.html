@@ -495,6 +495,12 @@
           // pairing sign-up: reload to /canon so the imported goals render in "My Goals"
           // (the welcome toast is server-rendered there for the state-2 account).
           if (paired){ location.replace('/canon/browse/'); return; }
+          // Signed in to an account that already existed: say so, and say that
+          // nothing of theirs was overwritten — otherwise a returning member
+          // can't tell whether the wizard just trampled their profile.
+          if (j && j.ok && j.returning && window.CBToast){
+            CBToast('Welcome back — you already had a CineBrats account, so we signed you in and kept your profile as it was.', '', '', 'add');
+          }
           if (j && j.ok && (j.films || j.goals)){
             // The nav score was rendered before this flush, so it still reads 0 —
             // roll it up to the freshly-saved value (and celebrate the jump).

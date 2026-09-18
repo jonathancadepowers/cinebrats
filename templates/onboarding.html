@@ -205,8 +205,12 @@ leave if they want to.{% endcomment %}
   /* A finished step has nothing left to skip, but the control stays put — the
      bar shouldn't change shape at the moment you complete it. It simply goes
      quiet and stops responding. */
-  .ob-fit .ob-actions:has(.ob-btn--primary:not(:disabled)) .ob-skip,
   .ob-skip:disabled{color:rgba(255,255,255,.3);pointer-events:none;cursor:default}
+  /* Kept in its OWN rule: :has() is the progressive-enhancement half, and a
+     selector list containing an unsupported selector is dropped entirely —
+     which would take the :disabled guard above with it. */
+  .ob-fit .ob-actions:has(.ob-btn--primary:not(:disabled)) .ob-skip{
+    color:rgba(255,255,255,.3);pointer-events:none;cursor:default}
   .ob-fit .ob-actions:has(.ob-btn--primary:not(:disabled)) .ob-skip span{transform:none}
   /* The bar is always the full accent — the links on it are always live. Only
      the button's own label and mark fade while the step is incomplete. */
@@ -1031,8 +1035,14 @@ leave if they want to.{% endcomment %}
   .ob-tile__t{font-family:var(--serif);font-size:calc(.92rem - 1px);font-weight:500;line-height:1.22;color:var(--ink)}
   .ob-emlsi__panel{display:flex;flex-direction:column;gap:.5rem;margin-top:.2rem}
   .ob-emlsi__panel[hidden]{display:none}
-  .ob-emlsi__row{display:flex;gap:.5rem}
-  .ob-emlsi__row .ob-input{flex:1 1 auto}
+  /* The field and its button on one line: the button sizes to its own label
+     (so "Send Link" never wraps and stretches the row), the field takes the
+     rest, and both align on the centre so neither is stretched taller than a
+     normal text input. */
+  .ob-emlsi__row{display:flex;align-items:center;gap:.5rem;margin-top:1.15rem}
+  .ob-emlsi__row .ob-input{flex:1 1 auto;min-width:0}
+  .ob-emlsi__send{flex:0 0 auto;white-space:nowrap;width:auto;padding:.7rem 1.1rem}
+  .ob-lberr__acts{display:flex;justify-content:flex-end;margin-top:1.15rem}
   .ob-emlsi__msg{font-family:var(--sans);font-size:.84rem;margin:0}
   .ob-emlsi__msg.is-ok{color:var(--goal)}
   .ob-emlsi__msg.is-err{color:var(--accent)}
@@ -1536,22 +1546,77 @@ leave if they want to.{% endcomment %}
   });
   // Skip: move on without finishing. Nothing is lost — whatever was entered
   // stays in state and flushes at sign-up like anything else.
-  document.querySelectorAll('[data-ob-skip]').forEach(function(btn){
-    btn.addEventListener('click', function(){
-      if (btn.disabled) return;
-      showStage(+btn.getAttribute('data-ob-skip'));
+
+  // One bottom-left toast, the site-standard pill (styles live in base.html).
+  // The wizard doesn't include the film-modal partial that defines CBToast, so
+  // it carries its own minimal one.
+  var obToastEl = null, obToastT;
+  function obToast(text){
+    if (!obToastEl){
+      obToastEl = document.createElement('div');
+      obToastEl.className = 'toast';
+      obToastEl.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>';
+      document.body.appendChild(obToastEl);
+    }
+    obToastEl.querySelector('.toast__msg').textContent = text;
+    void obToastEl.offsetWidth;
+    obToastEl.classList.add('is-on');
+    clearTimeout(obToastT);
+    obToastT = setTimeout(function(){ obToastEl.classList.remove('is-on'); }, 6000);
+  }
+  // Upload errors open a dialog rather than writing a line inside the step.
+  function obShowUploadError(msg){
+    var panel = document.querySelector('[data-ob-lberr-panel]');
+    if (!panel) return;
+    var slot = panel.querySelector('[data-ob-lberr-msg]');
+    if (slot) slot.textContent = msg;
+    panel.hidden = false;
+  }
+  (function(){
+    var panel = document.querySelector('[data-ob-lberr-panel]');
+    if (!panel) return;
+    function close(){ panel.hidden = true; }
+    panel.querySelectorAll('[data-ob-lberr-close]').forEach(function(el){
+      el.addEventListener('click', close);
     });
+    document.addEventListener('keydown', function(e){
+      if (e.key === 'Escape' && !panel.hidden) close();
+    });
+  })();
+
+  document.querySelectorAll('[data-ob-skip]').forEach(function(btn){
+    // Is this step finished? Read it from the bar AT CLICK TIME rather than
+    // trusting btn.disabled: that flag is kept in step by a MutationObserver,
+    // and an observer that missed a change (or a button that was re-rendered
+    // out from under it) would otherwise leave a live Skip on a finished step.
+    function stepDone(){
+      var bar = btn.closest('.ob-actions');
+      var primary = bar && bar.querySelector('.ob-btn--primary');
+      return !!primary && !primary.disabled;
+    }
+    btn.addEventListener('click', function(e){
+      if (btn.disabled || stepDone()){ e.preventDefault(); e.stopPropagation(); return; }
+      showStage(+btn.getAttribute('data-ob-skip'));
+    }, true);
     // A finished step has nothing to skip: the control stays in the bar but is
     // genuinely disabled, not merely styled that way. Kept in step with the
     // Continue button, which is the thing that knows whether the step is done.
     var bar = btn.closest('.ob-actions');
-    var primary = bar ? bar.querySelector('.ob-btn--primary') : null;
-    if (!primary) return;
-    var sync = function(){ btn.disabled = !primary.disabled; };
+    if (!bar) return;
+    // Write ONLY on a real change: the observer below watches the whole bar,
+    // which contains this button, so an unconditional write would re-trigger it
+    // forever (a same-value attribute set still records a mutation).
+    var sync = function(){
+      var want = stepDone();
+      if (btn.disabled !== want) btn.disabled = want;
+    };
     sync();
     if (window.MutationObserver) {
-      new MutationObserver(sync).observe(primary, {
-        attributes: true, attributeFilter: ['disabled', 'class']
+      // Watch the whole bar, not the button: observing a single node misses a
+      // primary that gets re-rendered rather than toggled.
+      new MutationObserver(sync).observe(bar, {
+        attributes: true, attributeFilter: ['disabled', 'class'],
+        subtree: true, childList: true
       });
     }
   });
@@ -2036,7 +2101,6 @@ leave if they want to.{% endcomment %}
     if (!realPanel || !form) return;
 
     var fileInput = document.getElementById('ob-lbimport-file');
-    var inlineErr = document.getElementById('ob-lbimport-err');
 
     var modal = document.getElementById('ob-lbimport-modal');
     var title = modal.querySelector('[data-ob-lbimp-title]');
@@ -2129,7 +2193,6 @@ leave if they want to.{% endcomment %}
       if (fileInput) fileInput.value = '';
       var fileLabel = dropEl.querySelector('[data-ob-lbimport-filelabel]');
       if (fileLabel) fileLabel.textContent = 'Upload the .zip';
-      if (inlineErr) { inlineErr.hidden = true; inlineErr.textContent = ''; }
       if (standEl) {
         standEl.setAttribute('data-state', 'teaser');
         ['seen', 'score', 'done'].forEach(function(k){
@@ -2279,11 +2342,9 @@ leave if they want to.{% endcomment %}
 
     // Runs from the rating modal's Start Import.
     function startImport(){
-      inlineErr.hidden = true;
       var file = fileInput.files[0];
       if (!file) {
-        inlineErr.hidden = false;
-        inlineErr.textContent = 'Choose your Letterboxd .zip file first.';
+        obShowUploadError('Choose your Letterboxd .zip file first.');
         return;
       }
       if (configureBtn) configureBtn.disabled = true;
@@ -2299,8 +2360,7 @@ leave if they want to.{% endcomment %}
           .then(function(r){ return r.json().then(function(j){ return {status:r.status, body:j}; }); })
           .then(function(res){
             if (res.status !== 200 || !res.body.ok) {
-              inlineErr.hidden = false;
-              inlineErr.textContent = res.body.error || 'That export could not be read.';
+              obShowUploadError(res.body.error || 'That export could not be read.');
               return;
             }
             state.lbPending = { token: res.body.token, films: res.body.films, lists: res.body.lists,
@@ -2311,8 +2371,7 @@ leave if they want to.{% endcomment %}
             showStashed();
           })
           .catch(function(){
-            inlineErr.hidden = false;
-            inlineErr.textContent = 'That upload could not be saved — check your connection and try again.';
+            obShowUploadError('That upload could not be saved — check your connection and try again.');
           })
           .finally(function(){
             fileInput.value = '';
@@ -2324,8 +2383,7 @@ leave if they want to.{% endcomment %}
         .then(function(r){ return r.json().then(function(j){ return { status: r.status, body: j }; }); })
         .then(function(res){
           if (!res.body.ok) {
-            inlineErr.hidden = false;
-            inlineErr.textContent = res.body.error || 'That import could not be started.';
+            obShowUploadError(res.body.error || 'That import could not be started.');
             return;
           }
           importStarted = true;
@@ -2334,8 +2392,7 @@ leave if they want to.{% endcomment %}
           poll(res.body.import_id);
         })
         .catch(function(){
-          inlineErr.hidden = false;
-          inlineErr.textContent = 'That import could not be started — check your connection and try again.';
+          obShowUploadError('That import could not be started — check your connection and try again.');
         })
         .finally(function(){
           fileInput.value = '';
@@ -2405,15 +2462,18 @@ leave if they want to.{% endcomment %}
         taste_answers: state.taste, fav_films: state.topten,
         lb_token: state.lbPending ? state.lbPending.token : undefined
       }).then(function(res){
-        emailMsg.hidden = false;
         if (res.body && res.body.ok) {
-          emailMsg.textContent = 'Check your inbox at ' + email + '.';
-          emailMsg.className = 'ob-emlsi__msg is-ok';
-        } else {
-          emailMsg.textContent = (res.body && res.body.error) || 'Something went wrong — try again.';
-          emailMsg.className = 'ob-emlsi__msg is-err';
+          // Done with the dialog — the next step is in their inbox, not here.
+          closeEmail();
           emailSend.disabled = false;
+          emailMsg.hidden = true;
+          obToast('Check your inbox at ' + email + '.');
+          return;
         }
+        emailMsg.hidden = false;
+        emailMsg.textContent = (res.body && res.body.error) || 'Something went wrong — try again.';
+        emailMsg.className = 'ob-emlsi__msg is-err';
+        emailSend.disabled = false;
       }).catch(function(){
         emailMsg.hidden = false; emailMsg.textContent = 'Network hiccup — try again.'; emailMsg.className = 'ob-emlsi__msg is-err';
         emailSend.disabled = false;

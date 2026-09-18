@@ -154,7 +154,6 @@ navigation" JS there for how it's shown/hidden.{% endcomment %}
               <button type="button" class="lbdrop__reset" data-ob-lb-reset hidden>Start over with a different file</button>
             </div>
           </form>
-          <p class="lbimport__err" id="ob-lbimport-err" hidden></p>
         </div>
 
         {% comment %}Section two: three ring gauges, stacked. Before an upload each is a solid
@@ -211,7 +210,7 @@ navigation" JS there for how it's shown/hidden.{% endcomment %}
           </div>
           {% comment %}Only once the dials hold real numbers — data-state flips to "live" on parse/import.{% endcomment %}
           {% comment %}A quiet closing line, not a box — shown only once the dials hold real numbers.{% endcomment %}
-          <p class="ob-lbstand__after">Your CineBrats dashboard will provide a detailed report of your canon metrics.</p>
+          <p class="ob-lbstand__after">Once logged in, your CineBrats dashboard will provide a detailed report of your canon metrics.</p>
           </div>
         </section>
       </div>
@@ -244,7 +243,7 @@ navigation" JS there for how it's shown/hidden.{% endcomment %}
         <a class="ob-btn ob-btn--primary" href="/">Go to My Homepage</a>
       </div>
       {% else %}
-      <p class="ob-signin__hero">Ready to jump in?</p>
+      <p class="ob-signin__hero">You&rsquo;re done! Ready to log in?</p>
       <div class="ob-signup">
           <a class="ob-sgn" href="{% provider_login_url 'google' next='/onboarding/' %}" data-ob-signup-link>
             <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
@@ -312,10 +311,10 @@ navigation" JS there for how it's shown/hidden.{% endcomment %}
         <div class="lbimp__panel" role="dialog" aria-modal="true" aria-labelledby="ob-email-title">
           <button type="button" class="lbimp__x" data-ob-email-close aria-label="Close">&times;</button>
           <h3 class="lbimp__title" id="ob-email-title">Continue with Email</h3>
-          <p class="ob-hint">We&rsquo;ll send a one-time sign-in link &mdash; no password needed. It expires in an hour.</p>
+          <p class="ob-hint">We&rsquo;ll send a one-time sign-in link &mdash; no password needed.</p>
           <div class="ob-emlsi__row">
             <input class="ob-input" type="email" placeholder="you@example.com" data-ob-email-input>
-            <button type="button" class="ob-btn ob-btn--primary" data-ob-email-send>Send link</button>
+            <button type="button" class="ob-btn ob-btn--primary ob-emlsi__send" data-ob-email-send>Send Link</button>
           </div>
           <p class="ob-emlsi__msg" data-ob-email-msg hidden></p>
         </div>
@@ -335,3 +334,19 @@ navigation" JS there for how it's shown/hidden.{% endcomment %}
       </div>
     </div>
   </section>
+
+{% comment %}Upload errors get a dialog, not a line inside the step: an inline message
+under a file input is easy to miss, and a rejected export has to be noticed before the
+member carries on. Outside every conditional — the Letterboxd step serves signed-in
+members too.{% endcomment %}
+<div class="lbimp" data-ob-lberr-panel hidden>
+  <div class="lbimp__back" data-ob-lberr-close></div>
+  <div class="lbimp__panel" role="dialog" aria-modal="true" aria-labelledby="ob-lberr-title">
+    <button type="button" class="lbimp__x" data-ob-lberr-close aria-label="Close">&times;</button>
+    <h3 class="lbimp__title" id="ob-lberr-title">That file didn&rsquo;t work</h3>
+    <p class="ob-hint" data-ob-lberr-msg></p>
+    <div class="ob-lberr__acts">
+      <button type="button" class="ob-btn ob-btn--primary" data-ob-lberr-close>Try Another File</button>
+    </div>
+  </div>
+</div>

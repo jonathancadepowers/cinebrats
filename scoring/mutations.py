@@ -26,6 +26,7 @@ from math import sqrt
 
 from django.db import connection, transaction
 from django.db.models import Count
+from django.utils import timezone
 
 from accounts.models import UserFilm
 from catalog.models import Collection, CollectionFilm, Film
@@ -48,6 +49,10 @@ from .scoring import (
 logger = logging.getLogger(__name__)
 
 _Q = Decimal("0.0001")
+
+# Sentinel: "caller said nothing, so use today". Distinct from an explicit None,
+# which means "seen, but I don't remember when".
+_TODAY = object()
 
 
 def _dec(x):
@@ -119,21 +124,29 @@ def _set_total(row, total):
 
 
 @transaction.atomic
-def log_film(user, film, rating):
+def log_film(user, film, rating, watch_date=_TODAY):
     """Mark ``film`` seen for ``user`` at ``rating``. Emits a ``film_logged``
     event plus a separate ``collection_completed`` event for any collection this
     finishes. Re-logging an already-seen film only updates the rating (no score
-    event). Returns the list of ScoreEvents written."""
+    event). Returns the list of ScoreEvents written.
+
+    ``watch_date`` is the day they actually saw it: the default is today (what
+    every UI path assumes unless the member says otherwise) and ``None`` means
+    "seen, but I don't remember when". It is only set when the row is CREATED —
+    changing it afterwards goes through ``accounts.views.set_watch_date``, which
+    is not a scoring event."""
     _lock_canon("SHARE")  # before the per-user lock (canon → user order)
     row, prior = _lock_prior_total(user.pk)
     idx = get_canon_index()
     seen_before = _seen_ids(user.pk)
     completed_before = set(_completed_bonuses(idx, seen_before))
 
+    watch = timezone.localdate() if watch_date is _TODAY else watch_date
     _, created = UserFilm.objects.update_or_create(
         user=user,
         film=film,
         defaults={"rating": rating},
+        create_defaults={"rating": rating, "watch_date": watch},
     )
     if not created:
         return []  # rating-only change — not a score event

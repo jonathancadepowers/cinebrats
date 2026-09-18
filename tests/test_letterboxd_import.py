@@ -9,6 +9,7 @@ import zipfile
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 
 from accounts.letterboxd import (
     DEFAULT_RATING_MAP,
@@ -202,7 +203,9 @@ class TestNormalizeRatingMap:
 
 @pytest.mark.django_db
 class TestRunImport:
-    def test_a_film_with_a_watch_date_is_not_backdated(self, member, monkeypatch):
+    def test_the_letterboxd_diary_date_becomes_the_watch_date(
+        self, member, monkeypatch
+    ):
         film = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
         monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: film)
         row = LetterboxdImport.objects.create(user=member)
@@ -215,10 +218,12 @@ class TestRunImport:
         assert row.skipped == 0
         uf = UserFilm.objects.get(user=member, film=film)
         assert uf.rating == Decimal("1.00")  # Letterboxd 5.0 stars -> CineBrats 1.0
-        assert uf.backdated is False  # a known watch date is a real log, not backdated
-        assert uf.created_at.date().isoformat() == "2008-09-04"
+        # the diary date is WHEN THEY WATCHED IT...
+        assert uf.watch_date.isoformat() == "2008-09-04"
+        # ...while log_date is when the import ran, i.e. now
+        assert (timezone.now() - uf.log_date).total_seconds() < 300
 
-    def test_a_film_with_no_watch_date_is_backdated(self, member, monkeypatch):
+    def test_no_diary_date_imports_with_no_watch_date(self, member, monkeypatch):
         film = FilmFactory(title="Ratings Only Film", release_date="1990-01-01")
         monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: film)
         row = LetterboxdImport.objects.create(user=member)
@@ -229,8 +234,11 @@ class TestRunImport:
 
         run_import(row.pk, _zip({"ratings.csv": ratings}))
 
+        # Letterboxd knew a rating but not a date — it comes in as "seen, but I
+        # don't remember when" rather than pretending it was watched today.
         uf = UserFilm.objects.get(user=member, film=film)
-        assert uf.backdated is True
+        assert uf.watch_date is None
+        assert uf.log_date is not None
 
     def test_a_custom_rating_map_is_applied(self, member, monkeypatch):
         film = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
