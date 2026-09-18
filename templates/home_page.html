@@ -958,7 +958,8 @@
 {% block content %}
 {% comment %}Resolved once — the owner's empty states all point at these few places.{% endcomment %}
 {% url 'logger' as logger_url %}
-{% url 'canon_browse' as canon_url %}
+{% url 'canon' as canon_url %}
+{% url 'my_profile' as goals_url %}
 {% url 'account_settings' as settings_url %}
 <section class="prof{% if not is_owner %} prof--visitor{% endif %}">
   <div class="prof__toprow">
@@ -1285,7 +1286,7 @@
           </tbody>
         </table>
         {% elif is_owner %}
-        {% include 'partials/_empty_state.html' with text="No collections completed yet. Set a goal, work through its films, and it lands here the day you finish it." action_url=canon_url action_label="Browse the canon" action2_url=canon_url|add:"#goals" action2_label="Set a goal" %}
+        {% include 'partials/_empty_state.html' with text="No collections completed yet. Set a goal, work through its films, and it lands here the day you finish it." action_url=canon_url action_label="Browse the canon" action2_url=goals_url|add:"#canon" action2_label="Set a goal" %}
         {% else %}
         <p class="hp-stub">No collections completed yet.</p>
         {% endif %}
@@ -1316,7 +1317,7 @@
         </div>
         {% if not badges %}
         {% if is_owner %}
-        {% include 'partials/_empty_state.html' with text="No badges yet. Finish every film in a collection and its plate is struck with your name, ready to download or post." action_url=canon_url action_label="Find a collection to finish" action2_url=canon_url|add:"#goals" action2_label="Set a goal" %}
+        {% include 'partials/_empty_state.html' with text="No badges yet. Finish every film in a collection and its plate is struck with your name, ready to download or post." action_url=canon_url action_label="Find a collection to finish" action2_url=goals_url|add:"#canon" action2_label="Set a goal" %}
         {% else %}
         <p class="hp-stub badgesec__empty">No collection badges yet — finish every film in a collection to earn its plate.</p>
         {% endif %}
@@ -1708,8 +1709,14 @@
     // fires a one-time confirmation toast, then is stripped so a refresh/back
     // doesn't replay it (the hash stays — it's a harmless, bookmarkable tab
     // selector, same as #/c/<slug> for Canon).
-    if (location.hash === '#film-log') show('film-log');
-    if (location.hash === '#tracks') show('tracks');
+    // A hash may name ANY tab (#canon, #badges, #film-log, #tracks, #taste,
+    // #activity) — the onboarding toast and the empty-state nudges link
+    // straight to one. Validated against the tabs that actually exist so a
+    // stray hash can't blank the page.
+    var hashTab = (location.hash || '').slice(1);
+    if (hashTab && nav.querySelector('.home__navlink[data-tab="' + hashTab + '"]')) {
+      show(hashTab);
+    }
     if (new URLSearchParams(location.search).get('imported')) {
       if (window.CBToast) CBToast('Import complete — new films will appear here.');
       history.replaceState(null, '', location.pathname + location.hash);

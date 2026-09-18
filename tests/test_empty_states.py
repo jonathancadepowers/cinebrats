@@ -115,26 +115,6 @@ class TestMemberPageEmptyStates:
 
 @pytest.mark.django_db
 class TestOtherEmptyStates:
-    def test_canon_browse_explains_zero_numbers(self, member_client):
-        film = FilmFactory()
-        CollectionFilmFactory(film=film)
-        body = member_client.get("/canon/browse/").content.decode()
-        assert "Your numbers are all zero" in body
-        assert "Open the Logger" in body
-
-    def test_canon_browse_drops_the_nudge_once_logged(self, member, member_client):
-        film = FilmFactory()
-        CollectionFilmFactory(film=film)
-        UserFilmFactory(user=member, film=film)
-        body = member_client.get("/canon/browse/").content.decode()
-        assert "Your numbers are all zero" not in body
-
-    def test_goals_box_offers_a_first_goal(self, member_client):
-        film = FilmFactory()
-        CollectionFilmFactory(film=film)
-        body = member_client.get("/canon/browse/").content.decode()
-        assert "Recommend my first goal" in body
-
     @override_settings(SHOW_COMMUNITY_FEATURES=True)
     def test_settings_tracking_groups_each_say_their_own_thing(self, member_client):
         """One generic line repeated down the card tells a member nothing, so each

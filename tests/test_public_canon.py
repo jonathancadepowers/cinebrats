@@ -1,10 +1,9 @@
-"""A logged-out visitor can browse the canon (`/canon/` and the browse tool at
-`/canon/browse/`) with the site-wide sign-in modal available, but it is
-BROWSE-ONLY — member-only chrome (Log it, My Goals, seen/progress/completed UI,
-the whole-canon statbox, seen-filters) is hidden, leaving only the Dossier. An
-authenticated user gets the full UI. The old marketing landing is preserved (not
-deleted) at `/welcome/`. The public front door itself (`/`) is covered by
-TestPublicHomepage below.
+"""A logged-out visitor can read the canon at `/canon/` with the site-wide
+sign-in modal available. The page carries NO viewer data for anyone — the member
+browse tool that used to live at `/canon/browse/` is retired, and a member's own
+progress lives on their page's Canon tab instead. The old marketing landing is
+preserved (not deleted) at `/welcome/`. The public front door itself (`/`) is
+covered by TestPublicHomepage below.
 """
 
 import pytest
@@ -12,8 +11,8 @@ import pytest
 
 @pytest.mark.django_db
 class TestGoalsCopyCapitalization:
-    def test_canon_uses_capital_collection_in_goals_copy(self, member_client):
-        body = member_client.get("/canon/browse/").content.decode()
+    def test_canon_uses_capital_collection_in_goals_copy(self, member, member_client):
+        body = member_client.get(f"/{member.profile_slug}/").content.decode()
         assert "intention to complete a Collection" in body
         assert "intention to complete a collection" not in body  # no lowercase left
 
@@ -57,7 +56,7 @@ class TestPublicHomepage:
 class TestPublicCanon:
     def test_root_and_canon_are_anon_200(self, client):
         assert client.get("/").status_code == 200
-        assert client.get("/canon/browse/").status_code == 200
+        assert client.get("/canon/").status_code == 200
 
     @staticmethod
     def _seed_collection():
@@ -74,42 +73,26 @@ class TestPublicCanon:
                 film__poster_path="/p.jpg",
             )
 
-    def test_anon_canon_is_browse_only_with_signin(self, client):
+    def test_anon_canon_is_read_only_with_signin(self, client):
         self._seed_collection()
-        body = client.get("/canon/browse/").content.decode()
+        body = client.get("/canon/").content.decode()
         assert "public_canon_view" in body  # funnel event
         # the site-wide sign-in modal is available and gated actions open it
         assert 'id="signin-modal"' in body
         assert "data-open-signin" in body
         # the guest toast has been removed from the codebase entirely
         assert "data-guest-toast" not in body
-        # Canon is BROWSE-ONLY for a logged-out visitor: no "Log it", no My Goals,
-        # no seen/progress/completed UI, no whole-canon statbox, no seen-filters.
-        assert 'data-umami-event="film-log-open"' not in body  # no "Log it" button
-        assert 'class="goals" data-goals-box' not in body  # My Goals box hidden
-        assert 'id="goal-recs"' not in body  # …and its recs island
-        assert 'class="coll__stat coll__stat--seen"' not in body  # seen/not-seen chips
-        assert 'class="lensmeter"' not in body  # per-lens progress meter
-        assert '<div class="statbox">' not in body  # Entire CineBrats Canon box
-        # completed filter checkboxes hidden (the strings appear in JS, so match markup)
-        assert 'type="checkbox" data-cf-hidecompleted' not in body
-        assert 'type="checkbox" data-cf-almostdone' not in body
-        assert 'class="coll__goal' not in body  # Add to Goals hidden
-        # …but the Dossier button IS still shown (browse affordance)
-        assert "data-criteria" in body
 
-    def test_member_canon_has_full_ui(self, member_client):
+    def test_the_canon_carries_no_viewer_data_for_anyone(self, member_client):
+        """Not an anon/member split any more — /canon/browse/ is gone, so the
+        member-only furniture exists on no version of this page."""
         self._seed_collection()
-        body = member_client.get("/canon/browse/").content.decode()
-        assert 'data-umami-event="film-log-open"' in body  # real Log it
-        assert 'class="coll__stat coll__stat--seen"' in body  # seen chips present
-        assert 'class="lensmeter"' in body  # progress meter present
-        assert '<div class="statbox">' in body  # canon statbox present
-        assert (
-            'type="checkbox" data-cf-hidecompleted' in body
-        )  # completed filters present
-        assert 'class="coll__goal' in body  # Add to Goals present
-        assert "data-guest-toast" not in body  # the deleted toast is gone
+        body = member_client.get("/canon/").content.decode()
+        assert 'class="goals" data-goals-box' not in body  # My Goals box
+        assert 'class="coll__stat coll__stat--seen"' not in body  # seen chips
+        assert 'class="lensmeter"' not in body  # per-lens meter
+        assert '<div class="statbox">' not in body  # whole-canon statbox
+        assert 'class="coll__goal' not in body  # Add to Goals
 
     def test_welcome_is_public_marketing_for_anon(self, client):
         r = client.get("/welcome/")
@@ -126,7 +109,7 @@ class TestLearnMoreToast:
     cookie; the modal's CTA routes to onboarding (the public homepage)."""
 
     def test_toast_and_modal_on_anon_canon(self, client):
-        body = client.get("/canon/browse/").content.decode()
+        body = client.get("/canon/").content.decode()
         assert 'class="learn-toast' in body  # the persistent toast markup
         assert "measure your film literacy" in body  # its copy
         assert "More info" in body  # the modal-opening link text
@@ -167,7 +150,7 @@ class TestLearnMoreToast:
 @pytest.mark.django_db
 class TestSigninModalAndProfile:
     def test_anon_canon_has_signin_modal_and_guest_mode(self, client):
-        body = client.get("/canon/browse/").content.decode()
+        body = client.get("/canon/").content.decode()
         assert 'id="signin-modal"' in body  # the site-wide sign-in modal
         assert "window.CBGuest" in body  # the guest state/score module
         assert "data-guest-score" in body  # the live guest-score band in the top bar

@@ -5,7 +5,7 @@
 
   Deliberately the simplest page on the site: the explanation, then one card per
   collection. It carries no viewer data at all, so it reads the same signed in
-  or out. The member's instrument for the same catalog is /canon/browse/.
+  or out. A member's own progress through it lives on their page's Canon tab.
 {% endcomment %}
 {% block title %}{{ page_title }}{% endblock %}
 
@@ -567,11 +567,24 @@
 {% include 'partials/_film_modal.html' %}
 <div class="toast" data-toast aria-live="polite"></div>
 {% include 'partials/_back_to_top.html' %}
+{% if not user.is_authenticated and request.COOKIES.cb_member != 'true' %}
+{% comment %}Logged-out, never-a-member: the standing "Learn more" pill and the pitch
+modal it opens. A returning member (cb_member cookie) is spared both.{% endcomment %}
+{% include 'partials/_learn_more_toast.html' %}
+{% include 'partials/_pitch_modal.html' %}
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
 {% comment %}The modal's "Appears in" links drill into this same page's hash-addressed collection view (#/c/<slug>) — there's no standalone page for them to point to.{% endcomment %}
 <script>window.CB_COLLECTION_LINKS = 'canon';</script>
+{% if not user.is_authenticated %}
+<script>
+  {% comment %}Public-canon funnel event. It used to fire from /canon/browse/; that
+  page is gone and this is the public canon surface now, so it fires here.{% endcomment %}
+  (function(){ if (window.cbTrack) cbTrack('public_canon_view'); })();
+</script>
+{% endif %}
 {% include 'partials/_film_modal_js.html' %}
 {% include 'partials/_collection_detail_js.html' %}
 <script>

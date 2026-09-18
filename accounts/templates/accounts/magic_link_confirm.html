@@ -20,7 +20,6 @@
 <body>
   <div class="box">
     <span class="tag">CineBrats</span>
-    <h1>Sign in to CineBrats</h1>
     <p>You&rsquo;re one click away — confirm below to finish signing in.</p>
     <form method="post" action="{% url 'magic_link_verify' token %}">
       {% csrf_token %}

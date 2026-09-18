@@ -9,10 +9,7 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(__file__).resolve().parent.parent
-_MODAL_COPIES = (
-    _ROOT / "templates" / "partials" / "_film_modal_js.html",
-    _ROOT / "templates" / "discover.html",
-)
+_MODAL_COPIES = (_ROOT / "templates" / "partials" / "_film_modal_js.html",)
 
 
 @pytest.mark.parametrize("path", _MODAL_COPIES, ids=lambda p: p.name)

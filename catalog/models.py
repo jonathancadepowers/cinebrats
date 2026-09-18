@@ -109,7 +109,7 @@ class Collection(models.Model):
     def save(self, *args, **kwargs):
         # Auto-mint the slug from the name on create (globally unique — it's the
         # collection's own drill-in address, #/c/<slug>, and the older #<slug>
-        # anchor on /canon/browse/); never regenerate an existing one. Slugs are
+        # anchor on the member page's Canon tab); never regenerate an existing one. Slugs are
         # internal — the admin no longer edits them.
         if not self.slug:
             self.slug = _unique_slug(

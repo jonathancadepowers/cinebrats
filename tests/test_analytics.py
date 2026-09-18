@@ -13,7 +13,7 @@ class TestTrackerLoading:
     # set UMAMI_WEBSITE_ID (dotenv is loaded into settings at import).
     @override_settings(UMAMI_WEBSITE_ID="")
     def test_off_by_default_but_helper_present(self, member_client):
-        body = member_client.get(reverse("canon_browse")).content.decode()
+        body = member_client.get(reverse("canon")).content.decode()
         assert "cloud.umami.is" not in body  # no tracker script when unconfigured
         assert "data-website-id" not in body
         assert "window.cbTrack" in body  # ...but the safe no-op helper always exists
@@ -22,7 +22,7 @@ class TestTrackerLoading:
         UMAMI_WEBSITE_ID="wid-123", UMAMI_SRC="https://umami.example/s.js"
     )
     def test_loads_when_configured(self, member_client):
-        body = member_client.get(reverse("canon_browse")).content.decode()
+        body = member_client.get(reverse("canon")).content.decode()
         assert 'data-website-id="wid-123"' in body
         assert "https://umami.example/s.js" in body
 
@@ -36,27 +36,27 @@ class TestFunnelEventsWired:
         assert 'data-signup="google"' in body and 'data-signup="apple"' in body
         assert "signup_click" in body and "pitch_opened" in body
 
-    def test_canon_reached_3_goals(self, member_client):
-        body = member_client.get(reverse("canon_browse")).content.decode()
+    def test_canon_reached_3_goals(self, member, member_client):
+        """The goals box moved to the member page's Canon tab when /canon/browse
+        was retired; the funnel event rides with it."""
+        body = member_client.get(f"/{member.profile_slug}/").content.decode()
         assert "reached_3_goals" in body
 
     def test_film_rated_in_guest_mode_script(self, client):
-        # every guest rating emits film_rated (guest-mode module, on /canon too)
-        assert "film_rated" in client.get("/canon/browse/").content.decode()
+        # every guest rating emits film_rated (guest-mode module, site-wide for anon)
+        assert "film_rated" in client.get(reverse("canon")).content.decode()
 
     def test_member_view_marker_authed_only(self, member_client, client):
         # logged-in pages emit member_view (lets Visitors drop pure-member sessions)
-        assert (
-            "member_view" in member_client.get(reverse("canon_browse")).content.decode()
-        )
+        assert "member_view" in member_client.get(reverse("canon")).content.decode()
         # anonymous pages do not
-        assert "member_view" not in client.get(reverse("canon_browse")).content.decode()
+        assert "member_view" not in client.get(reverse("canon")).content.decode()
 
     def test_signed_up_armed_for_recent_signup(self, client):
         # a just-created account (date_joined ~ now) arms the conversion event
         u = get_user_model().objects.create_user(email="fresh2@x.test", password="x")
         client.force_login(u)
-        body = client.get(reverse("canon_browse")).content.decode()
+        body = client.get(reverse("canon")).content.decode()
         assert "setItem('cb_track_signed_up'" in body
 
     def test_signed_up_not_armed_for_old_account(self, client):
@@ -72,7 +72,7 @@ class TestFunnelEventsWired:
             date_joined=timezone.now() - datetime.timedelta(days=3)
         )
         client.force_login(u)
-        body = client.get(reverse("canon_browse")).content.decode()
+        body = client.get(reverse("canon")).content.decode()
         assert "setItem('cb_track_signed_up'" not in body
         assert "umami.track('signed_up')" in body
 

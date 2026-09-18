@@ -494,7 +494,7 @@
           try { localStorage.removeItem(FKEY); localStorage.removeItem(GKEY); localStorage.removeItem('cb_l2_answers'); } catch (e) {}
           // pairing sign-up: reload to /canon so the imported goals render in "My Goals"
           // (the welcome toast is server-rendered there for the state-2 account).
-          if (paired){ location.replace('/canon/browse/'); return; }
+          if (paired){ location.replace('/profile/#canon'); return; }
           // Signed in to an account that already existed: say so, and say that
           // nothing of theirs was overwritten — otherwise a returning member
           // can't tell whether the wizard just trampled their profile.

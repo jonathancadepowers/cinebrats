@@ -31,7 +31,6 @@ _DISALLOW = (
     "/logger/pair/",
     # The member browse tool: same catalog as /canon/, but a heavy, personalised
     # instrument rather than a page worth indexing.
-    "/canon/browse/",
 )
 
 

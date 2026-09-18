@@ -11,7 +11,7 @@ Two views:
   browser), mint a token, and email the link. Never reveals whether an account
   exists (an unknown email just creates the account when the link is clicked).
 * ``magic_link_verify`` (GET) — burn the token (single-use), create the account
-  if new, log in, apply the carried guest data, and land on ``/canon/browse/``.
+  if new, log in, apply the carried guest data, and land on their homepage.
 
 Both live under the already-public ``/accounts/`` prefix (see ``ops.middleware``),
 so anonymous visitors can reach them.
@@ -66,7 +66,7 @@ def _client_ip(request):
 
 
 def _safe_next(request, candidate):
-    """A same-host relative path or ``/canon/browse/`` — never an open redirect."""
+    """A same-host relative path or ``/`` — never an open redirect."""
     if (
         candidate
         and candidate.startswith("/")
@@ -78,7 +78,7 @@ def _safe_next(request, candidate):
         )
     ):
         return candidate
-    return "/canon/browse/"
+    return "/"
 
 
 def _clean_guest(payload):
@@ -326,4 +326,4 @@ def magic_link_verify(request, token):
             "Welcome back — that email already had a CineBrats account, "
             "so we signed you in and kept your profile as it was.",
         )
-    return redirect(obj.next_url or "/canon/browse/")
+    return redirect(obj.next_url or "/")

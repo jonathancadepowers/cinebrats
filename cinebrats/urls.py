@@ -62,7 +62,6 @@ from accounts.views import (
 from catalog.views import (
     CanonView,
     DecoDemoView,
-    DiscoverView,
     HomeView,
     LabView,
     LoggerView,
@@ -142,7 +141,6 @@ urlpatterns = [
     # it is the page meant to be found, linked and indexed.
     path("canon/", CanonView.as_view(), name="canon"),
     # The member browse/goals tool that used to own /canon/.
-    path("canon/browse/", DiscoverView.as_view(), name="canon_browse"),
     # No standalone page at "c/<slug>/" — the /canon/ drill-in (addressed by
     # #/c/<slug>) is the collection page now. These remain: the drill-in's
     # own fragment fetch, the campaign-refresh JSON endpoint, and the card

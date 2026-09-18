@@ -240,12 +240,13 @@ class TestItIsAboutNobody:
             assert marker not in body
         assert 'class="coll__tile coll__tile--seen"' not in body
 
-    def test_the_browse_tool_still_has_all_of_it(self, member_client, member, canon):
-        """The same template, with the viewer put back — proof the flag is what
-        differs, not a second design."""
-        body = member_client.get("/canon/browse/").content.decode()
+    def test_it_says_the_same_thing_to_a_member(self, member_client, canon):
+        """There is no member variant of this page any more — /canon/browse/ was
+        retired, and a member's own progress lives on their page's Canon tab. So
+        the member-only furniture must be absent here for EVERYONE."""
+        body = member_client.get("/canon/").content.decode()
         for marker in MEMBER_MARKUP:
-            assert marker in body
+            assert marker not in body
 
 
 class TestTheDrillIn:
@@ -453,14 +454,11 @@ class TestSeo:
             "http://testserver/canon/#/c/"
         )
 
-    def test_the_sitemap_offers_the_canon_but_robots_hides_browse(
-        self, anon_client, canon
-    ):
+    def test_the_sitemap_offers_the_canon(self, anon_client, canon):
+        """The public canon is the page to index. /canon/browse/ used to be
+        Disallow'd alongside it; that page no longer exists."""
         assert (
             "<loc>http://testserver/canon/</loc>"
             in anon_client.get("/sitemap.xml").content.decode()
         )
-        assert (
-            "Disallow: /canon/browse/"
-            in anon_client.get("/robots.txt").content.decode()
-        )
+        assert "/canon/browse/" not in anon_client.get("/robots.txt").content.decode()

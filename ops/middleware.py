@@ -64,7 +64,6 @@ class LoginRequiredMiddleware:
         "home",
         "logger2",  # legacy /logger2 path → 301 redirect to /logger/ (must reach anon)
         "canon",
-        "canon_browse",
         # Film-name half of the Search tool on /canon/ — collections are
         # searched client-side off the rendered card grid, but the public page
         # ships no film data up front, so a query has to hit this endpoint.
@@ -98,7 +97,7 @@ class LoginRequiredMiddleware:
         "film_modal_data",
         "film_modal_data_by_tmdb",
         # Read-only collection region, used by both drill-ins (/canon/ and
-        # /canon/browse/). There is no standalone page at this point — the
+        # the member page's Canon tab). There is no standalone page at this point — the
         # drill-in IS the collection page — so this fragment endpoint is one
         # of the few things left under /c/<slug>/.
         "collection_fragment",
@@ -189,7 +188,7 @@ class ReturningMemberMiddleware:
             # The public canon page is the breadcrumb target from every
             # collection page and a search-engine landing spot, so it has to
             # render for a logged-out member rather than bouncing them. Named
-            # rather than prefixed so the member browse tool at /canon/browse/
+            # rather than prefixed so any future /canon/* tool
             # keeps the old re-login nudge.
             "canon",
         }

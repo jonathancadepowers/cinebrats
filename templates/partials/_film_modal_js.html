@@ -60,7 +60,7 @@ window.CBToast = (function(){
     try { others = JSON.parse(d.collections || '[]'); } catch (e) {}
     if (others.length) {
       // Each collection is a link. By default href="#slug" — which scrolls to +
-      // expands its box on /canon/browse/ — and data-cdx is picked up by the
+      // expands its box in the canon drill-in — and data-cdx is picked up by the
       // Canon Progress drill-down where that exists. The public /canon/ page
       // sets CB_COLLECTION_LINKS='canon' instead, since its drill-in is
       // addressed by a URL hash (#/c/<slug>), not a same-page anchor — there

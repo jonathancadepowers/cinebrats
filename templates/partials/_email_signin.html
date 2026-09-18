@@ -8,7 +8,7 @@
     <p class="emlsi__hint">We&rsquo;ll send you a one-time sign-in link. No password needed &mdash; just click the link. It expires in an hour.</p>
     <form class="emlsi__form" method="post" action="{% url 'magic_link_request' %}" novalidate>
       {% csrf_token %}
-      <input type="hidden" name="next" value="{{ next_url|default:'/canon/browse/' }}">
+      <input type="hidden" name="next" value="{{ next_url|default:'/' }}">
       <input class="emlsi__input" type="email" name="email" required autocomplete="email" inputmode="email" placeholder="you@example.com" aria-label="Email address">
       <button class="emlsi__send" type="submit">Email me a link</button>
     </form>
