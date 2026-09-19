@@ -174,3 +174,46 @@ class TestFilmsWatchedLazyLoad:
         data = resp.json()
         assert data["ok"] is True
         assert len(data["rows"]) == 5
+
+
+class TestLazyLoaderSurvivesALiveRefresh:
+    """A month expanding to nothing, reported in production.
+
+    ``#live-activity``'s innerHTML is REPLACED on every ``cb:film-logged`` /
+    ``cb:film-unlogged`` (and any ``CBHomeRefresh``), so the ``.act-view`` node
+    is a different element from then on. The loader used to capture that node
+    once at page load and gate on ``view.contains(head)``; after the first
+    log/unlog every header failed that check, the fetch never ran, and the
+    month opened empty. The node has to be resolved per click.
+
+    This is a source check because the defect is in browser-only code with no
+    Python surface: the endpoint it calls was working the whole time.
+    """
+
+    def _script(self):
+        from pathlib import Path
+
+        from django.conf import settings
+
+        for base in settings.TEMPLATES[0]["DIRS"]:
+            path = Path(base) / "home_page.html"
+            if path.exists():
+                return path.read_text(encoding="utf-8")
+        raise AssertionError("home_page.html not found")
+
+    def test_the_films_view_is_not_captured_once(self):
+        body = self._script()
+        assert "function filmsView()" in body, (
+            "the lazy loader must resolve .act-view per click; a captured node "
+            "goes stale the first time #live-activity is re-rendered"
+        )
+        assert "var view = document.querySelector('.act-view" not in body, (
+            "caching the .act-view node is exactly the bug: it is detached "
+            "after any live refresh and every containment check then fails"
+        )
+
+    def test_the_profile_slug_is_read_from_the_live_node(self):
+        """The slug is read off that same node, so caching it strands the fetch
+        URL on a detached element too."""
+        body = self._script()
+        assert "view && view.getAttribute('data-profile-slug')" in body

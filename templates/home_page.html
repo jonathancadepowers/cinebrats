@@ -3078,9 +3078,13 @@
   // logic above and the shared film modal's delegated click handling both
   // keep working on them without any special-casing.
   (function () {
-    var view = document.querySelector('.act-view[data-view="films"]');
-    if (!view) return;
-    var slug = view.getAttribute('data-profile-slug');
+    // Resolved per click, never cached: #live-activity's innerHTML is REPLACED
+    // on every cb:film-logged / cb:film-unlogged (and any CBHomeRefresh), so a
+    // node captured at load is detached from then on. Holding one here meant
+    // the containment guard below rejected every header after the first log,
+    // and a month would expand to nothing because the fetch never ran.
+    function filmsView() { return document.querySelector('.act-view[data-view="films"]'); }
+    if (!filmsView()) return;
     var loading = Object.create(null);
 
     function fmtMonthDay(iso) {
@@ -3121,6 +3125,8 @@
       var prevCount = countEl ? countEl.textContent : '';
       if (countEl) countEl.textContent = 'Loading…';
 
+      var view = filmsView();
+      var slug = view && view.getAttribute('data-profile-slug');
       fetch('/' + slug + '/activity-log-group/?group=' + encodeURIComponent(key))
         .then(function (r) { return r.json(); })
         .then(function (data) {
@@ -3147,7 +3153,8 @@
 
     document.addEventListener('click', function (e) {
       var head = e.target.closest && e.target.closest('[data-log-sec]');
-      if (!head || !view.contains(head)) return;
+      var view = filmsView();
+      if (!head || !view || !view.contains(head)) return;
       // The generic collapse handler above already flipped is-collapsed by
       // the time this listener runs (both are plain bubbling handlers,
       // registered in source order) — expanding is exactly when a not-yet-
