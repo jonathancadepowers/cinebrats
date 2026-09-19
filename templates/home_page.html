@@ -680,7 +680,11 @@
     box-sizing:border-box;max-width:100%;
     background:rgba(26,23,18,.015)}
   .trk:first-of-type{margin-top:.95rem}
-  .trk__top{display:flex;align-items:center;gap:.5rem;min-width:0}
+  /* The whole header row toggles the track, so it takes the pointer cursor —
+     except the controls inside it, which keep their own behaviour: the title is
+     an editable field once the track is open, and the gear opens settings. */
+  .trk__top{display:flex;align-items:center;gap:.5rem;min-width:0;cursor:pointer}
+  .trk.is-open .trk__title{cursor:text}
   .trk__spacer{flex:1}
   .trk__title{width:auto;min-width:0;max-width:min(26ch,46%);font-family:var(--serif);font-size:1.2rem;
     font-weight:600;color:var(--ink);background:none;border:0;border-bottom:1px solid transparent;
@@ -731,6 +735,7 @@
      glyph plus 3px a side, rather than centred in a 22px CELL, because the
      table rounds a cell width and left the centres 0.6px out of step. */
   .trk__row td.trk__c-chk{width:1px;padding-left:6px;padding-right:0}
+  .trk__row td.trk__c-rm{width:1px;padding-left:6px;padding-right:0;font-size:0}
   .trk__c-chk input,.trk__c-chk .trk__chkmark{display:block;width:16px;height:16px;
     margin:0 3px;line-height:16px;text-align:center}
   .trk__c-rank{width:1px;font-family:var(--mono);font-size:.66rem;font-weight:700;color:var(--ink-2);
@@ -742,6 +747,9 @@
   /* Sized to the title + its meta line and no wider, so the note starts right
      after them. Long titles ellipsise (see .trk__name) rather than push it out. */
   .trk__c-film{width:17%;min-width:8rem}
+  /* Poster and title open the film's modal, like every other film tile. */
+  .trk__c-poster,.trk__name{cursor:pointer}
+  .trk__name:hover{color:var(--accent)}
   .trk__name{display:block;font-family:var(--sans);font-size:.95rem;font-weight:700;color:var(--ink);
     line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .trk__meta{display:block;margin-top:.1rem;font-family:var(--mono);font-size:.6rem;letter-spacing:.02em;
@@ -779,21 +787,32 @@
   .trk__grip,.trk__rm{width:22px;height:22px;padding:0;margin-left:6px;display:inline-flex;
     align-items:center;justify-content:center;vertical-align:middle;
     background:none;border:0;cursor:pointer;color:var(--ink-2);line-height:1}
-  .trk__grip{margin-left:0;cursor:grab;touch-action:none}
+  .trk__grip,.trk__c-rm .trk__rm{margin-left:0}
+  .trk__grip{cursor:grab;touch-action:none}
   .trk__grip:active{cursor:grabbing}
   .trk__grip svg,.trk__rm svg{width:16px;height:16px;display:block}
   .trk__grip svg{fill:currentColor}
   .trk__grip:hover,.trk__grip:focus-visible{color:var(--ink)}
   .trk__rm:hover{color:var(--accent)}
 
-  /* Dragging. The held row moves through the list as you go, so the gap that
-     opens under the cursor IS the preview of where it lands; the lifted styling
-     says which row you are holding. */
-  .trk__table.is-sorting{user-select:none}
-  .trk__row.is-dragging{background:var(--panel);box-shadow:0 8px 22px rgba(0,0,0,.16);
-    outline:1px solid var(--hair);position:relative;z-index:2;opacity:.97}
+  /* Dragging: the held row is lifted out of the flow and follows the cursor
+     exactly, a gap holds its old place, and a bright rule marks the join it
+     will drop into. Three separate signals — what you have, where it came
+     from, where it is going — because the row alone answers none of them. */
+  .trk__table.is-sorting{user-select:none;cursor:grabbing}
+  .trk__table.is-sorting .trk__row{transition:none}
+  .trk__row.is-dragging{position:relative;z-index:30;background:var(--panel);
+    box-shadow:0 14px 34px rgba(0,0,0,.22);outline:1px solid var(--ink-2);
+    border-radius:6px;pointer-events:none}
   .trk__row.is-dragging .trk__grip{cursor:grabbing;color:var(--ink)}
   .trk__row.is-dragging .trk__name{color:var(--accent)}
+  /* The space the row came out of, so the list length never jumps. */
+  .trk__gap td{padding:0;border:0}
+  .trk__gap__in{border-radius:6px;background:rgba(26,23,18,.05);
+    outline:1px dashed var(--hair);outline-offset:-3px}
+  /* Where it will land. */
+  .trk__row.is-drop-before td{box-shadow:inset 0 2px 0 0 var(--accent)}
+  .trk__row.is-drop-after td{box-shadow:inset 0 -2px 0 0 var(--accent)}
 
   /* Add Film: a button that opens the search field, rather than a bare input
      sitting open on every track. */
@@ -1432,9 +1451,9 @@
               {% for f in t.films %}
               <tr class="trk__row{% if f.checked %} is-checked{% endif %}" data-film-id="{{ f.film_id }}" draggable="false">
                 <td class="trk__c-rank" data-trk-rank>{% if t.is_ranked %}{{ forloop.counter }}{% endif %}</td>
-                <td class="trk__c-poster">{% if f.poster %}<img src="{{ f.poster }}" alt="" loading="lazy">{% else %}<span class="trk__nop"></span>{% endif %}</td>
+                <td class="trk__c-poster" {% include 'partials/_film_modal_attrs.html' with seen=f.rating|yesno:"1,0" %}>{% if f.poster %}<img src="{{ f.poster }}" alt="" loading="lazy">{% else %}<span class="trk__nop"></span>{% endif %}</td>
                 <td class="trk__c-film">
-                  <span class="trk__name">{{ f.title }}</span>
+                  <span class="trk__name" {% include 'partials/_film_modal_attrs.html' with seen=f.rating|yesno:"1,0" %}>{{ f.title }}</span>
                   <span class="trk__meta">{{ f.director }}{% if f.director and f.year %} · {% endif %}{{ f.year }}</span>
                 </td>
                 <td class="trk__c-note"><input class="trk__note" data-trk-note{% if not is_owner %} readonly tabindex="-1"{% endif %} value="{{ f.note }}" maxlength="280" placeholder="Add a note…" aria-label="Note for {{ f.title }}"></td>
@@ -1442,9 +1461,9 @@
                   <span class="trk__grip" data-trk-grip role="button" tabindex="0" aria-label="Reorder {{ f.title }} — drag, or use the arrow keys" data-tip="Drag to reorder">
                     <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="3.5" r="1.25"/><circle cx="10" cy="3.5" r="1.25"/><circle cx="6" cy="8" r="1.25"/><circle cx="10" cy="8" r="1.25"/><circle cx="6" cy="12.5" r="1.25"/><circle cx="10" cy="12.5" r="1.25"/></svg>
                   </span>
-                  <button type="button" class="trk__rm" data-trk-remove aria-label="Remove from track"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
                 {% endif %}</td>
                 <td class="trk__c-chk">{% if is_owner %}<input type="checkbox" data-trk-check {% if f.checked %}checked{% endif %} aria-label="Mark {{ f.title }}">{% elif f.checked %}<span class="trk__chkmark" aria-label="Watched">&#10003;</span>{% endif %}</td>
+                <td class="trk__c-rm">{% if is_owner %}<button type="button" class="trk__rm" data-trk-remove aria-label="Remove from track"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>{% endif %}</td>
               </tr>
               {% endfor %}
             </tbody>
@@ -2688,22 +2707,49 @@
       post('/tracks/' + sec.getAttribute('data-track') + '/films/reorder/', { film_ids: ids });
     }
     var drag = null;
+    function clearDropMarks(sec) {
+      sec.querySelectorAll('.is-drop-before,.is-drop-after').forEach(function (r) {
+        r.classList.remove('is-drop-before', 'is-drop-after');
+      });
+    }
     document.addEventListener('pointerdown', function (e) {
       var grip = e.target.closest && e.target.closest('[data-trk-grip]');
       if (!grip || e.button) return;
       var row = grip.closest('.trk__row'), sec = sectionOf(row);
       e.preventDefault();
-      drag = { row: row, sec: sec, table: sec.querySelector('.trk__table'), moved: false };
-      grip.setPointerCapture(e.pointerId);
+      var rect = row.getBoundingClientRect();
+      // Freeze the cell widths before lifting the row out of the table: once it
+      // is positioned, the table stops sizing its columns and it would collapse
+      // to its content width mid-drag.
+      Array.prototype.forEach.call(row.children, function (td) {
+        td.style.width = td.getBoundingClientRect().width + 'px';
+      });
+      drag = {
+        row: row, sec: sec, table: sec.querySelector('.trk__table'),
+        grabDY: e.clientY - rect.top, height: rect.height, moved: false,
+        // A spacer keeps the list its original length, so nothing below jumps
+        // the moment the row is lifted.
+        gap: document.createElement('tr')
+      };
+      drag.gap.className = 'trk__gap';
+      drag.gap.innerHTML = '<td colspan="7"><div class="trk__gap__in" style="height:' +
+        rect.height + 'px"></div></td>';
+      row.parentNode.insertBefore(drag.gap, row.nextSibling);
+      row.style.position = 'fixed';
+      row.style.left = rect.left + 'px';
+      row.style.top = rect.top + 'px';
+      row.style.width = rect.width + 'px';
       row.classList.add('is-dragging');
       drag.table.classList.add('is-sorting');
+      grip.setPointerCapture(e.pointerId);
     });
     document.addEventListener('pointermove', function (e) {
       if (!drag) return;
       drag.moved = true;
-      // Land on the last row whose midpoint the pointer has passed, so one big
-      // jump (or a fast flick between move events) lands in the right place
-      // rather than stepping a single row at a time.
+      // The row tracks the cursor exactly, holding the point it was grabbed by.
+      drag.row.style.top = (e.clientY - drag.grabDY) + 'px';
+      // The gap follows the join the row would drop into, and that join is also
+      // drawn as a rule on the neighbouring row.
       var rows = Array.prototype.filter.call(
         drag.sec.querySelectorAll('.trk__row'), function (r) { return r !== drag.row; });
       var after = null;
@@ -2712,14 +2758,23 @@
         if (e.clientY > b.top + b.height / 2) after = rows[i]; else break;
       }
       var body = drag.sec.querySelector('[data-trk-rows]');
-      if (after) { if (after.nextSibling !== drag.row) body.insertBefore(drag.row, after.nextSibling); }
-      else if (body.firstElementChild !== drag.row) { body.insertBefore(drag.row, body.firstElementChild); }
+      if (after) { if (after.nextSibling !== drag.gap) body.insertBefore(drag.gap, after.nextSibling); }
+      else if (body.firstElementChild !== drag.gap) { body.insertBefore(drag.gap, body.firstElementChild); }
+      clearDropMarks(drag.sec);
+      if (after) after.classList.add('is-drop-after');
+      else if (rows[0]) rows[0].classList.add('is-drop-before');
     });
     document.addEventListener('pointerup', function () {
       if (!drag) return;
       var d = drag; drag = null;
+      // Drop it where the gap ended up, then put the row back in the flow.
+      d.gap.parentNode.insertBefore(d.row, d.gap);
+      d.gap.remove();
       d.row.classList.remove('is-dragging');
+      d.row.removeAttribute('style');
+      Array.prototype.forEach.call(d.row.children, function (td) { td.style.width = ''; });
       d.table.classList.remove('is-sorting');
+      clearDropMarks(d.sec);
       if (!d.moved) return;          // a click on the grip is not a reorder
       restripe(d.sec);
       commitOrder(d.sec);
@@ -2757,13 +2812,19 @@
       // Options modal
       var gear = e.target.closest && e.target.closest('[data-trk-settings]');
       if (gear) { openOptions(sectionOf(gear)); return; }
-      // Anywhere in a COLLAPSED header opens it — the title is an input, so it
-      // only takes the click back once the track is open and editable.
+      // The header toggles the track either way. Two things inside it keep
+      // their own click: the gear, and the title once the track is open (it is
+      // an editable field then — while collapsed it is just part of the bar).
       var head = e.target.closest && e.target.closest('.trk__top');
       var chev = e.target.closest && e.target.closest('[data-trk-toggle]');
-      if (chev || (head && !head.closest('.trk').classList.contains('is-open') &&
-                   !(e.target.closest && e.target.closest('[data-trk-settings]')))) {
-        setOpen(sectionOf(chev || head), !(chev || head).closest('.trk').classList.contains('is-open'));
+      if (head && !chev) {
+        var hsec = head.closest('.trk');
+        if (e.target.closest('[data-trk-settings]')) head = null;
+        else if (hsec.classList.contains('is-open') && e.target.closest('[data-trk-title]')) head = null;
+      }
+      if (chev || head) {
+        var tsec = sectionOf(chev || head);
+        setOpen(tsec, !tsec.classList.contains('is-open'));
         return;
       }
       var addopen = e.target.closest && e.target.closest('[data-trk-addopen]');
@@ -2865,8 +2926,9 @@
         '<td class="trk__c-acts">' +
         '<span class="trk__grip" data-trk-grip role="button" tabindex="0" aria-label="Reorder \u2014 drag, or use the arrow keys" data-tip="Drag to reorder">' +
         '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="3.5" r="1.25"/><circle cx="10" cy="3.5" r="1.25"/><circle cx="6" cy="8" r="1.25"/><circle cx="10" cy="8" r="1.25"/><circle cx="6" cy="12.5" r="1.25"/><circle cx="10" cy="12.5" r="1.25"/></svg></span>' +
-        '<button type="button" class="trk__rm" data-trk-remove aria-label="Remove from track"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></td>' +
-        '<td class="trk__c-chk"><input type="checkbox" data-trk-check aria-label="Mark ' + esc(f.title) + '"></td>';
+        '</td>' +
+        '<td class="trk__c-chk"><input type="checkbox" data-trk-check aria-label="Mark ' + esc(f.title) + '"></td>' +
+        '<td class="trk__c-rm"><button type="button" class="trk__rm" data-trk-remove aria-label="Remove from track"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></td>';
     }
     function addFilm(sec, hit) {
       var find = sec.querySelector('[data-trk-find]');
@@ -2884,6 +2946,21 @@
         });
       find.focus();
     }
+    // Leaving the field with nothing typed puts the button back, so an opened
+    // search box is never left sitting there after a change of mind. Deferred a
+    // tick because clicking a result blurs the field before the add fires.
+    document.addEventListener('focusout', function (e) {
+      var find = e.target.closest && e.target.closest('[data-trk-find]');
+      if (!find) return;
+      var sec = sectionOf(find);
+      setTimeout(function () {
+        if (!sec.isConnected || sec.contains(document.activeElement)) return;
+        if (find.value.trim()) return;      // mid-search, leave it open
+        closeAc(sec);
+        sec.removeAttribute('data-adding');
+        sec.querySelector('.trk__addrow').hidden = true;
+      }, 160);
+    });
     document.addEventListener('input', function (e) {
       var find = e.target;
       if (!find.matches || !find.matches('[data-trk-find]')) return;

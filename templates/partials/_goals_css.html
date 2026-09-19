@@ -78,8 +78,9 @@
   .gstrip{display:flex;gap:2px;overflow:hidden;
     -webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);
     mask-image:linear-gradient(90deg,#000 92%,transparent)}
+  /* Each poster opens that film's modal, so it reads as clickable. */
   .gstrip__p{flex:0 0 auto;height:38px;width:auto;border-radius:2px;display:block;
-    box-shadow:0 0 0 .5px rgba(0,0,0,.2)}
+    cursor:pointer;box-shadow:0 0 0 .5px rgba(0,0,0,.2)}
   .gstrip__p.is-unseen{filter:grayscale(1);opacity:.4}
   /* An open slot offers only the action that fills it. The chip sits in the
      Collection column so its left edge lines up with the collection names

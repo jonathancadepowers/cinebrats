@@ -1,0 +1,8 @@
+{% comment %}The data-* payload the shared film modal reads, for one film `f`.
+
+Included INSIDE an element's opening tag, so the same element becomes a modal
+trigger without repeating twenty attributes at every call site:
+
+    <td class="trk__c-poster" {% include 'partials/_film_modal_attrs.html' %}>
+
+`f` must carry accounts.views._film_modal_payload's keys.{% endcomment %}data-film role="button" tabindex="0" data-tip="{{ f.title }} — {% if f.rating %}rated {{ f.rating }}{% else %}not yet rated{% endif %}" data-film-id="{{ f.film_id }}" data-seen="{{ seen|default:'1' }}" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}"

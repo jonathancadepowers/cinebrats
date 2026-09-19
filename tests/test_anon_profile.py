@@ -25,9 +25,10 @@ class TestAnonymousProfileView:
         body = client.get(
             reverse("profile", args=[member.profile_slug])
         ).content.decode()
-        # Scripts carry these names as selector strings; only rendered MARKUP
-        # tells us whether a control actually exists on the page.
+        # Scripts and stylesheets carry these names as selector strings; only
+        # rendered MARKUP tells us whether a control actually exists on the page.
         markup = re.sub(r"<script.*?</script>", "", body, flags=re.S)
+        markup = re.sub(r"<style.*?</style>", "", markup, flags=re.S)
         assert "<button" in markup  # sanity: we did not strip the whole page
         # every write control is owner-only
         assert "data-track-new" not in markup  # create a track

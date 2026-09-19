@@ -1842,7 +1842,7 @@ def _track_icon_library():
     ]
 
 
-def _home_tracks(profile):
+def _home_tracks(profile, maps=None):
     """The member's Tracks for the /home-preview Tracks tab. Each is rendered as
     its own full-width section with a film table, and every film is rendered —
     the track itself collapses, so there is nothing for a per-track expander to
@@ -1850,6 +1850,12 @@ def _home_tracks(profile):
     from tracks import icons as track_icons
     from tracks.models import Track
 
+    maps = maps or _canon_maps()
+    # One query for the viewer's own ratings, so each row's modal opens with the
+    # rating already set rather than looking unseen.
+    seen_ratings = dict(
+        UserFilm.objects.filter(user=profile).values_list("film_id", "rating")
+    )
     rows = []
     for t in (
         Track.objects.filter(user=profile)
@@ -1857,12 +1863,10 @@ def _home_tracks(profile):
         .order_by("-created_at", "-id")
     ):
         films = [
+            # The full modal payload, so a poster/title in a track opens the
+            # same film modal as a tile anywhere else on the site.
             {
-                "film_id": e.film_id,
-                "title": e.film.title,
-                "year": e.film.release_date.year if e.film.release_date else "",
-                "director": e.film.director or "",
-                "poster": e.film.poster_url or "",
+                **_film_modal_payload(e.film, seen_ratings.get(e.film_id), maps),
                 "note": e.note,
                 "checked": e.checked,
             }
@@ -2519,7 +2523,7 @@ def member_page(request, slug):
                 "Canon",
                 "Badges",
             ],
-            "tracks": _home_tracks(profile),
+            "tracks": _home_tracks(profile, maps),
             "canon": _home_canon(profile, seen_ids),
             **_home_goals(profile, seen_ids),
             "track_icons": _track_icon_library(),
