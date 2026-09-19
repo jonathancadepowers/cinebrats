@@ -654,7 +654,10 @@
   .cdx-eye:hover,.cdx-eye:focus-visible{opacity:1;color:var(--ink);background:rgba(26,23,18,.06)}
   /* The section header is hidden while a collection page is mounted, so the
      breadcrumb is the first thing in the box and needs no gap above it. */
-  .cdx-backbar{display:flex;align-items:center;gap:.7rem;width:100%;margin:0 0 1.3rem;
+  /* Equal margins: it sat flush under the title and 1.3rem above the box
+     below, so it read as belonging to the heading rather than sitting
+     between the two. */
+  .cdx-backbar{display:flex;align-items:center;gap:.7rem;width:100%;margin:1.3rem 0;
     padding:.95rem 1.2rem;border:0;border-radius:10px;background:var(--ink);
     color:var(--canvas);cursor:pointer;text-align:left;transition:background .12s}
   .cdx-backbar:hover,.cdx-backbar:focus-visible{background:var(--accent);outline:none}
@@ -1101,11 +1104,11 @@
       <div class="prof__metrics">
         {# Row 1 — total films · films this year · average rating #}
         <div class="metric">
-          <div class="metric__num"><span class="metric__v" data-tip="Every logged film." tabindex="0">{{ films_count }}</span></div>
+          <div class="metric__num"><span class="metric__v" data-tip="Every logged film." tabindex="0">{{ films_count|commas }}</span></div>
           <div class="metric__label">Total Films Seen</div>
         </div>
         <div class="metric">
-          <div class="metric__num"><span class="metric__v" data-tip="Films logged so far this year." tabindex="0">{{ films_this_year }}</span></div>
+          <div class="metric__num"><span class="metric__v" data-tip="Films logged so far this year." tabindex="0">{{ films_this_year|commas }}</span></div>
           <div class="metric__label">Seen this Year</div>
         </div>
         <div class="metric">
@@ -1114,15 +1117,15 @@
         </div>
         {# Row 2 — total canon films · collections completed · cinephilia score #}
         <div class="metric">
-          <div class="metric__num"><span class="metric__v" data-tip="Canon films seen, out of the entire CineBrats canon." tabindex="0">{{ canon_seen_count }}</span><span class="metric__of">of {{ canon_film_count }}</span></div>
+          <div class="metric__num"><span class="metric__v" data-tip="Canon films seen, out of the entire CineBrats canon." tabindex="0">{{ canon_seen_count|commas }}</span><span class="metric__of">of {{ canon_film_count|commas }}</span></div>
           <div class="metric__label">Canon Films Seen</div>
         </div>
         <div class="metric">
-          <div class="metric__num"><span class="metric__v" data-tip="CineBrats Collections where every film has been seen." tabindex="0">{{ collections_completed }}</span><span class="metric__of">of {{ collection_count }}</span></div>
+          <div class="metric__num"><span class="metric__v" data-tip="CineBrats Collections where every film has been seen." tabindex="0">{{ collections_completed|commas }}</span><span class="metric__of">of {{ collection_count|commas }}</span></div>
           <div class="metric__label">Collections Completed</div>
         </div>
         <div class="metric metric--score">
-          <div class="metric__num"><span class="metric__v" data-tip="The Cinephilia Score quantifies how much of the CineBrats canon has been seen, calculated based on cinematic importance, not just volume." tabindex="0">{{ score_int }}</span><span class="metric__of">of {{ max_score_int }}</span></div>
+          <div class="metric__num"><span class="metric__v" data-tip="The Cinephilia Score quantifies how much of the CineBrats canon has been seen, calculated based on cinematic importance, not just volume." tabindex="0">{{ score_int|commas }}</span><span class="metric__of">of {{ max_score_int|commas }}</span></div>
           <div class="metric__label">Cinephilia Score</div>
         </div>
       </div>
@@ -1743,7 +1746,7 @@
           <span class="spine__node" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor">{% include 'partials/_tl_icon.html' with icon=r.icon %}</svg></span>
           <div class="spine__body">
             <div class="spine__top">
-              <span class="spine__label">{{ r.verb }}{% if r.items %}: {% for it in r.items %}{% if not forloop.first %} · {% endif %}{% if it.film %}<a class="spine__flink" data-film role="button" tabindex="0" data-film-id="{{ it.film.film_id }}" data-title="{{ it.film.title }}" data-alt="{{ it.film.alt }}" data-dir="{{ it.film.director }}" data-country="{{ it.film.country }}" data-year="{{ it.film.year }}" data-desc="{{ it.film.desc }}" data-points="{{ it.film.points }}" data-poster="{{ it.film.poster_url }}" data-tmdb="{{ it.film.tmdb_url }}" data-reviews="{{ it.film.reviews_url }}" data-trailer="{{ it.film.trailer_url }}" data-analysis="{{ it.film.analysis_url }}" data-watch="{{ it.film.watch_url }}" data-collections="{{ it.film.collections_json }}">{{ it.title }}</a>{% elif it.url %}<a href="{{ it.url }}">{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}{% endfor %}{% endif %}{% if r.more_count %} <span class="spine__more" data-tip="{{ r.more_titles }}" tabindex="0">and {{ r.more_count }} more</span>{% endif %}{% if r.node == 'editorial' and r.info %} <span class="spine__info" data-tip="{{ r.info }}" tabindex="0" aria-label="{{ r.info }}"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>{% endif %}</span>
+              <span class="spine__label">{{ r.verb }}{% if r.items %}: {% for it in r.items %}{% if not forloop.first %} · {% endif %}{% if it.film %}<a class="spine__flink" data-film role="button" tabindex="0" data-film-id="{{ it.film.film_id }}" data-seen="{% if it.film.seen %}1{% endif %}" data-rating="{{ it.film.rating }}" data-title="{{ it.film.title }}" data-alt="{{ it.film.alt }}" data-dir="{{ it.film.director }}" data-country="{{ it.film.country }}" data-year="{{ it.film.year }}" data-desc="{{ it.film.desc }}" data-points="{{ it.film.points }}" data-poster="{{ it.film.poster_url }}" data-tmdb="{{ it.film.tmdb_url }}" data-reviews="{{ it.film.reviews_url }}" data-trailer="{{ it.film.trailer_url }}" data-analysis="{{ it.film.analysis_url }}" data-watch="{{ it.film.watch_url }}" data-collections="{{ it.film.collections_json }}">{{ it.title }}</a>{% elif it.url %}<a href="{{ it.url }}">{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}{% endfor %}{% endif %}{% if r.more_count %} <span class="spine__more" data-tip="{{ r.more_titles }}" tabindex="0">and {{ r.more_count }} more</span>{% endif %}{% if r.node == 'editorial' and r.info %} <span class="spine__info" data-tip="{{ r.info }}" tabindex="0" aria-label="{{ r.info }}"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>{% endif %}</span>
               <span class="spine__amt"><span class="spine__beg">{{ r.beg }}</span> <span class="spine__arw">&rarr;</span> <span class="spine__new {% if r.positive %}is-pos{% else %}is-neg{% endif %}">{{ r.new }}</span></span>
             </div>
             <div class="spine__sub">{{ r.when|date:"M j, Y" }}</div>
@@ -1942,6 +1945,7 @@
                 a.className = 'spine__flink';
                 a.setAttribute('data-film', ''); a.setAttribute('role', 'button'); a.tabIndex = 0;
                 a.dataset.filmId = fm.film_id; a.dataset.title = fm.title || ''; a.dataset.alt = fm.alt || '';
+                a.dataset.seen = fm.seen ? '1' : ''; a.dataset.rating = fm.rating || '';
                 a.dataset.dir = fm.director || ''; a.dataset.country = fm.country || ''; a.dataset.year = fm.year || '';
                 a.dataset.desc = fm.desc || ''; a.dataset.points = fm.points || ''; a.dataset.poster = fm.poster_url || '';
                 a.dataset.tmdb = fm.tmdb_url || ''; a.dataset.reviews = fm.reviews_url || ''; a.dataset.trailer = fm.trailer_url || '';

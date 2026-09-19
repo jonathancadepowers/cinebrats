@@ -458,7 +458,7 @@ _RATING_BANDS = [
 ]
 
 
-def _enrich_timeline_films(rows):
+def _enrich_timeline_films(rows, user):
     """Attach each shown film subject's film-modal payload to the timeline rows so
     a click on a timeline film opens the shared film modal (never TMDB). Only the
     ≤3 shown items per row can be films; the "and N more" list stays plain text.
@@ -472,11 +472,27 @@ def _enrich_timeline_films(rows):
     films = {f.id: f for f in Film.objects.filter(id__in=ids)}
     idx = get_canon_index()
     coll_map, _coll_ids = _logger_collections(list(ids))
+    # _modal_payload carries no viewer state, so without this every timeline
+    # film opened its modal reading "Log it" — on a page whose whole subject is
+    # films the member has logged. One batched read for the ratings.
+    seen = (
+        dict(
+            UserFilm.objects.filter(user=user, film_id__in=ids).values_list(
+                "film_id", "rating"
+            )
+        )
+        if getattr(user, "is_authenticated", False)
+        else {}
+    )
     for r in rows:
         for it in r["items"]:
             f = films.get(it.get("film_id"))
             if f:
-                it["film"] = _modal_payload(f, idx, coll_map)
+                payload = _modal_payload(f, idx, coll_map)
+                payload["seen"] = f.id in seen
+                rating = seen.get(f.id)
+                payload["rating"] = str(rating) if rating is not None else ""
+                it["film"] = payload
     return rows
 
 
@@ -666,7 +682,7 @@ def profile_timeline(request, slug):
     except (TypeError, ValueError):
         page = 1
     rows, has_more = user_timeline(profile, page=page)
-    _enrich_timeline_films(rows)
+    _enrich_timeline_films(rows, request.user)
     for r in rows:
         r["when"] = date_filter(r["when"], "M j, Y")
     return JsonResponse({"rows": rows, "has_more": has_more, "page": page})
@@ -2066,9 +2082,10 @@ def _home_canon(profile, seen_ids):
 
     Each row carries a TICK LIST — one mark per film, filled for the ones seen —
     so a single device shows both the collection's size and the share consumed.
-    Collections longer than ``TICKS_MAX`` are scaled (each mark stands for more
-    than one film) to keep the marks visible; the exact count is printed beside
-    the strip either way, so nothing is lost.
+    A mark always stands for exactly ONE film and names it on hover, so a
+    collection longer than ``TICKS_MAX`` shows the first ``TICKS_MAX`` (seen
+    ones first) and stops. The exact count is printed beside the strip either
+    way, so nothing is lost by the truncation.
     """
     from catalog import badge as badge_art
     from scoring.scoring import get_canon_index
@@ -2101,21 +2118,14 @@ def _home_canon(profile, seen_ids):
             key=lambda x: x[1].lower(),
         )
         ordered = got + left
-        if size <= TICKS_MAX:
-            ticks = [
-                {"on": i < seen, "tip": t, "film_id": fid}
-                for i, (fid, t) in enumerate(ordered)
-            ]
-        else:
-            # Too many films to give each its own mark, so the strip is scaled
-            # and the marks stop standing for individual titles. They still carry
-            # a tip saying so — otherwise hovering a big collection's strip does
-            # nothing and reads as broken next to the ones that name a film.
-            marks = TICKS_MAX
-            lit = round(marks * seen / size)
-            per = -(-size // marks)  # ceil
-            tip = f"Scaled strip — each mark stands for about {per} films"
-            ticks = [{"on": i < lit, "tip": tip, "film_id": None} for i in range(marks)]
+        # Every mark stands for exactly one film and names it. A collection
+        # with more films than there are marks simply stops at the last one
+        # that fits — a scaled strip whose marks stood for ~N films each could
+        # not name anything, which made hovering a long row useless.
+        ticks = [
+            {"on": i < seen, "tip": t, "film_id": fid}
+            for i, (fid, t) in enumerate(ordered[:TICKS_MAX])
+        ]
         rows.append(
             {
                 "name": c.name,
@@ -2539,7 +2549,7 @@ def member_page(request, slug):
     )
 
     timeline_rows, timeline_has_more = user_timeline(profile, page=1)
-    _enrich_timeline_films(timeline_rows)
+    _enrich_timeline_films(timeline_rows, request.user)
 
     return render(
         request,

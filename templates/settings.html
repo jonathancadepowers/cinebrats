@@ -481,8 +481,12 @@
   .lbopt__lists{margin-top:.8rem;padding-left:1.5rem}
   .lbopt__listshead{margin:0 0 .45rem;font-family:var(--mono);font-size:.6rem;font-weight:700;
     letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
-  .lbopt__listbox{max-height:11rem;overflow-y:auto;border:1px solid var(--faint);
+  /* A FIXED height, not a max: the list arrives a moment after the modal
+     opens, and anything elastic here resized the whole dialog under the
+     member's cursor. */
+  .lbopt__listbox{height:9rem;overflow-y:auto;border:1px solid var(--faint);
     border-radius:8px;padding:.6rem .7rem;background:var(--canvas)}
+  .lbopt__listmsg{margin:0;font-size:.82rem;color:var(--ink-2)}
   .lbopt__listrow{display:flex;align-items:center;gap:.5rem;padding:.2rem 0;
     font-size:.84rem;color:var(--ink);cursor:pointer}
   .lbopt__listrow em{font-style:normal;color:var(--ink-2);font-family:var(--mono);font-size:.7rem}
@@ -1978,6 +1982,11 @@
     }
     function renderLists(items){
       listBox.innerHTML = '';
+      if (!items.length){
+        listBox.innerHTML = '<p class="lbopt__listmsg">No lists found in your export.</p>';
+        listCount.textContent = '';
+        return;
+      }
       items.forEach(function(it){
         var row = document.createElement('label');
         row.className = 'lbopt__listrow';
@@ -1992,13 +2001,13 @@
         listBox.appendChild(row);
       });
       listCount.textContent = '(' + items.length + ')';
-      listWrap.hidden = items.length === 0;
     }
     function loadLists(){
       var file = fileInput.files[0];
       if (!file || file === previewedFile) return;
       previewedFile = file;
-      listBox.innerHTML = '<p class="lbopt__listshead">Reading your export…</p>';
+      listBox.innerHTML = '<p class="lbopt__listmsg">Reading your export…</p>';
+      listCount.textContent = '';
       listWrap.hidden = false;
       var body = new FormData();
       body.append('file', file);
@@ -2007,17 +2016,23 @@
       })
         .then(function(r){ return r.json(); })
         .then(function(j){
-          if (!j.ok) { listWrap.hidden = true; previewedFile = null; return; }
+          if (!j.ok) throw new Error();
           renderLists(j.lists || []);
         })
         // A failed preview is not a failed import — it just means the member
-        // picks all-or-nothing on lists rather than choosing between them.
-        .catch(function(){ listWrap.hidden = true; previewedFile = null; });
+        // picks all-or-nothing on lists rather than choosing between them. The
+        // box stays put and says so, rather than vanishing and resizing.
+        .catch(function(){
+          previewedFile = null;
+          listCount.textContent = '';
+          listBox.innerHTML = '<p class="lbopt__listmsg">Could not read the lists in '
+            + 'this export. Every list in it will be imported.</p>';
+        });
     }
     // Unticking "your lists" hides the per-list choices it would govern.
     rateModal.addEventListener('change', function(e){
       if (e.target.matches('[data-lbopt="lists"]')){
-        listWrap.hidden = !e.target.checked || !listBox.children.length;
+        listWrap.hidden = !e.target.checked;
       }
     });
 
