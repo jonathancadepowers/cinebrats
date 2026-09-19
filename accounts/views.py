@@ -1844,13 +1844,12 @@ def _track_icon_library():
 
 def _home_tracks(profile):
     """The member's Tracks for the /home-preview Tracks tab. Each is rendered as
-    its own full-width section with a film table, so every film row is returned
-    (the template shows the first ``SHOWN`` and hides the rest behind an
-    expander)."""
+    its own full-width section with a film table, and every film is rendered —
+    the track itself collapses, so there is nothing for a per-track expander to
+    do that the collapse doesn't already do."""
     from tracks import icons as track_icons
     from tracks.models import Track
 
-    SHOWN = 10
     rows = []
     for t in (
         Track.objects.filter(user=profile)
@@ -1884,8 +1883,6 @@ def _home_tracks(profile):
                 "count": len(films),
                 "checked_count": sum(1 for f in films if f["checked"]),
                 "films": films,
-                "more": max(0, len(films) - SHOWN),
-                "shown": SHOWN,
             }
         )
     return rows

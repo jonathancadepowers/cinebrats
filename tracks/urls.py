@@ -13,6 +13,7 @@ urlpatterns = [
     path("<slug:slug>/films/add/", views.film_add, name="film_add"),
     path("<slug:slug>/films/remove/", views.film_remove, name="film_remove"),
     path("<slug:slug>/films/move/", views.film_move, name="film_move"),
+    path("<slug:slug>/films/reorder/", views.film_reorder, name="film_reorder"),
     path("<slug:slug>/films/check/", views.film_check, name="film_check"),
     path("<slug:slug>/films/note/", views.film_note, name="film_note"),
 ]

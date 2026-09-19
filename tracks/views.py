@@ -242,6 +242,25 @@ def film_move(request, slug):
 
 @login_required
 @require_POST
+def film_reorder(request, slug):
+    """Set the track's whole order at once — what a drag/drop produces, where a
+    row can land any distance from where it started (film_move only ever swaps
+    one place). Ids that aren't in the track are ignored by services.reorder."""
+    track = _own(request, slug)
+    data = _parse(request) or {}
+    ids = data.get("film_ids")
+    if not isinstance(ids, list):
+        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
+    try:
+        clean = [int(raw) for raw in ids]
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
+    services.reorder(track, clean)
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@require_POST
 def film_check(request, slug):
     """Tick / untick a film. Deliberately does NOT remove it from the track."""
     track = _own(request, slug)
