@@ -54,6 +54,7 @@ from accounts.views import (
     profile_card,
     profile_card_instagram,
     profile_timeline,
+    tab_note_dismiss,
     tracking_group_feed,
     username_check,
     viz_dots,
@@ -272,6 +273,7 @@ urlpatterns = [
         name="tracking_group_feed",
     ),
     path("onboarding/dismiss/", onboarding_dismiss, name="onboarding_dismiss"),
+    path("tab-note/dismiss/", tab_note_dismiss, name="tab_note_dismiss"),
     path("beta-notice/dismiss/", beta_notice_dismiss, name="beta_notice_dismiss"),
     # editorial Lens/Collection CRUD (moved off /settings/ so that's the user
     # account-settings page); its named URLs are unchanged.

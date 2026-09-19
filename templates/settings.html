@@ -1149,6 +1149,26 @@
                 </form>
               </td>
             </tr>
+            {# section explainers (instant toggle — auto-saves) #}
+            <tr>
+              <td class="set-table__label">
+                <div class="set-table__name">Section explainers</div>
+                <div class="set-table__desc">The short red note at the top of each section on my
+                  page, saying what that section is for. Dismissing one puts it away for good;
+                  switch this back on to bring them all back.</div>
+              </td>
+              <td class="set-table__control">
+                <form method="post" action="{% url 'account_settings' %}" id="tab-notes-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="form" value="tab_notes">
+                  <label class="set-toggle">
+                    <input type="checkbox" name="tab_notes" {% if not user.dismissed_tab_notes %}checked{% endif %}
+                           onchange="document.getElementById('tab-notes-form').submit()">
+                    <span class="set-toggle__track"></span>
+                  </label>
+                </form>
+              </td>
+            </tr>
             {# remember-this-device cookie (instant toggle — auto-saves) #}
             <tr>
               <td class="set-table__label">

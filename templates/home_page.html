@@ -247,6 +247,22 @@
   }
 
   /* --- tab panels --- */
+  /* Tab explainer: what this section is for. Same red slab as the canon's
+     way-back bar, so the two read as the same kind of aside. Dismissed per
+     member (accounts.User.dismissed_tab_notes); /settings brings them back. */
+  .tabnote{display:flex;align-items:flex-start;gap:1rem;width:100%;margin:0 0 1.2rem;
+    padding:.95rem 1.2rem;border-radius:10px;background:var(--accent);color:#fff}
+  .tabnote__t{flex:1;min-width:0;font-family:var(--mono);font-size:.66rem;font-weight:600;
+    letter-spacing:.09em;text-transform:uppercase;line-height:1.6}
+  .tabnote__x{flex:none;width:22px;height:22px;display:inline-flex;align-items:center;
+    justify-content:center;margin:-.1rem -.35rem 0 0;padding:0;background:none;border:0;
+    color:#fff;opacity:.72;cursor:pointer;transition:opacity .12s}
+  .tabnote__x:hover,.tabnote__x:focus-visible{opacity:1}
+  .tabnote__x svg{width:14px;height:14px;display:block}
+  @media (max-width:640px){
+    .tabnote{padding:.8rem .9rem;gap:.6rem}
+    .tabnote__t{font-size:.6rem;letter-spacing:.07em}
+  }
   .hp-panel[hidden]{display:none}
   .hp-stub{font-family:var(--sans);font-size:.9rem;color:var(--ink-2);margin:1.2rem 0 0}
 
@@ -1150,6 +1166,7 @@
   </nav>
 
   <div class="hp-panel" data-panel="taste" hidden>
+    {% if is_owner and 'taste' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='taste' text="Who you are as a filmgoer, in your own words. A few short answers, your ten favorites, and the scenes you keep going back to." %}{% endif %}
   <section class="taste" aria-label="Taste in film">
     <div class="taste__grid">
       {% for t in taste %}
@@ -1231,6 +1248,7 @@
   </div>
 
   <div class="hp-panel" data-panel="film-log" hidden>
+    {% if is_owner and 'film-log' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='film-log' text="Every film you have logged, grouped by how much it landed with you. This is the record your Cinephilia Score is built from." %}{% endif %}
     <section class="favs" id="live-allfilms">
       {% if not films_count %}
       {% comment %}Both boxes below need films — with none, this panel rendered empty. (The
@@ -1263,7 +1281,7 @@
       {% if watched_groups %}
       <div class="favbox" data-profile-slug="{{ handle }}">
         <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/></svg>Films Watched</p>
-        <span class="box-info" data-tip="How much each film resonated:  0.00 little  ·  0.50 strong  ·  1.00 deep" tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
+        <span class="box-info" data-tip="How much each film resonated with {{ display_name }}." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
         {% for g in watched_groups %}
         <div class="watchgroup">
           <div class="watchgroup__label">{{ g.phrase }} <span class="watchgroup__range">({{ g.range }})</span></div>
@@ -1279,6 +1297,7 @@
   </div>
 
   <div class="hp-panel" data-panel="activity">
+    {% if is_owner and 'activity' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='activity' text="What you have watched, in order, newest first. A diary of your viewing and the collections you have finished." %}{% endif %}
     <section class="favs" id="live-activity">
       <div class="favbox">
         <div class="act-toolbar">
@@ -1320,7 +1339,7 @@
             </tr>
             {% endfor %}
             {% if grp.count > 50 %}
-            <tr class="log__morerow{% if not forloop.first %} hp-hidden{% endif %}" data-log-morerow="{{ grp.key }}"><td colspan="3"><button type="button" class="watch-more" data-log-more="{{ grp.key }}" data-show-label="Show all {{ grp.count }} films">Show all {{ grp.count }} films</button></td></tr>
+            <tr class="log__morerow{% if not forloop.first %} hp-hidden{% endif %}" data-log-morerow="{{ grp.key }}"><td colspan="3"><button type="button" class="watch-more" data-log-more="{{ grp.key }}">Show me 50 more</button></td></tr>
             {% endif %}
             {% endfor %}
           </tbody>
@@ -1364,6 +1383,7 @@
     </section>
   </div>
   <div class="hp-panel" data-panel="badges" hidden>
+    {% if is_owner and 'badges' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='badges' text="One badge for every collection you complete. Each is a shareable plate listing the films you got through to earn it." %}{% endif %}
     <section class="favs">
       <div class="favbox">
         <div class="hp-secthead">Badges Earned{% if badges %} <span class="badgesec__n">({{ badges|length }})</span>{% endif %}</div>
@@ -1415,6 +1435,7 @@
   </div>
 
   <div class="hp-panel" data-panel="tracks" hidden>
+    {% if is_owner and 'tracks' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='tracks' text="Your own lists. Group films however you like — any film qualifies, in or out of the canon. Tracks never change your score." %}{% endif %}
     <section class="favs" id="live-tracks">
       <div class="favbox">
         <div class="trk-head">
@@ -1582,6 +1603,7 @@
   {% endif %}
 
   <div class="hp-panel" data-panel="canon" hidden>
+    {% if is_owner and 'canon' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='canon' text="How far through the CineBrats canon you are, collection by collection. Set goals here to choose what you work on next." %}{% endif %}
     <section class="favs">
       {% if is_owner and user.goals_enabled %}
       <div class="favbox">
@@ -3109,20 +3131,32 @@
   // "show all" row is used. Both states are re-derived here in one place.
   (function () {
     var CAP = 50;
+    // A section reveals CAP rows at a time rather than all-or-nothing: the
+    // backdated group runs to thousands of rows, and dropping the lot into view
+    // at once is no more useful than not showing them.
+    function shownFor(head) {
+      return parseInt(head.getAttribute('data-shown'), 10) || CAP;
+    }
     function applySection(head) {
       var g = head.getAttribute('data-log-sec');
       var table = head.closest('table');
       var collapsed = head.classList.contains('is-collapsed');
-      var showAll = head.getAttribute('data-showall') === '1';
-      table.querySelectorAll('[data-log-group="' + g + '"]').forEach(function (tr) {
-        var over = parseInt(tr.getAttribute('data-idx'), 10) > CAP;
-        tr.classList.toggle('hp-hidden', collapsed || (over && !showAll));
+      var shown = shownFor(head);
+      var rows = table.querySelectorAll('[data-log-group="' + g + '"]');
+      rows.forEach(function (tr) {
+        var over = parseInt(tr.getAttribute('data-idx'), 10) > shown;
+        tr.classList.toggle('hp-hidden', collapsed || over);
       });
       var moreRow = table.querySelector('[data-log-morerow="' + g + '"]');
       if (moreRow) {
+        var left = rows.length - shown;
         moreRow.classList.toggle('hp-hidden', collapsed);
         var btn = moreRow.querySelector('[data-log-more]');
-        if (btn) btn.textContent = showAll ? 'Collapse' : btn.getAttribute('data-show-label');
+        if (btn) {
+          btn.textContent = left > 0
+            ? 'Show me ' + Math.min(CAP, left) + ' more'
+            : 'Collapse';
+        }
       }
       var count = head.querySelector('[data-mcount]');
       if (count) count.hidden = !collapsed;  // the "(N)" only shows when closed
@@ -3141,7 +3175,11 @@
       e.stopPropagation();
       var table = btn.closest('table');
       var head = table.querySelector('[data-log-sec="' + btn.getAttribute('data-log-more') + '"]');
-      head.setAttribute('data-showall', head.getAttribute('data-showall') === '1' ? '0' : '1');
+      var total = table.querySelectorAll(
+        '[data-log-group="' + head.getAttribute('data-log-sec') + '"]').length;
+      var shown = shownFor(head);
+      // Past the end the button reads "Collapse" and takes it back to one page.
+      head.setAttribute('data-shown', shown >= total ? CAP : shown + CAP);
       applySection(head);
     });
     window.CBApplyLogSection = applySection;
@@ -3178,6 +3216,23 @@
       if (e.detail && e.detail.filmId != null) setSeen(e.detail.filmId, false);
     });
   })();
+
+  // Tab explainers — dismissed for good, on the account rather than this
+  // device. Delegated, so a note inside a live-refreshed region still closes.
+  document.addEventListener('click', function (e) {
+    var x = e.target.closest && e.target.closest('[data-tabnote-x]');
+    if (!x) return;
+    var note = x.closest('[data-tabnote]');
+    var key = note.getAttribute('data-tabnote');
+    note.remove();
+    var body = new FormData();
+    body.append('key', key);
+    fetch('/tab-note/dismiss/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '' },
+      body: body
+    }).catch(function () {});   // it is gone from the page either way
+  });
 
   // Activity log — lazy-loaded groups. Only the first (already-expanded)
   // group ships rows from the server; every other group is just a header
@@ -3245,7 +3300,7 @@
           if (data.rows.length > 50) {
             html += '<tr class="log__morerow" data-log-morerow="' + key + '"><td colspan="3">'
               + '<button type="button" class="watch-more" data-log-more="' + key
-              + '" data-show-label="Show all ' + data.rows.length + ' films">Show all ' + data.rows.length + ' films</button></td></tr>';
+              + '">Show me 50 more</button></td></tr>';
           }
           head.insertAdjacentHTML('afterend', html);
         })

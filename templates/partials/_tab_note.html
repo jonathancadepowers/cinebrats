@@ -1,0 +1,13 @@
+{% comment %}One tab's explainer: what this section is for, in a line.
+
+Shown above a tab's first box until the member puts it away, which is stored on
+the account (accounts.User.dismissed_tab_notes) so it stays gone on every
+device. /settings → Nit Picky Stuff brings the whole set back.
+
+Takes `key` (one of accounts.views.TAB_NOTE_KEYS) and `text`.{% endcomment %}
+<div class="tabnote" data-tabnote="{{ key }}">
+  <span class="tabnote__t">{{ text }}</span>
+  <button type="button" class="tabnote__x" data-tabnote-x aria-label="Dismiss this explanation">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+</div>

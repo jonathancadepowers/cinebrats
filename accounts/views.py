@@ -76,6 +76,28 @@ def onboarding_dismiss(request):
     return redirect(request.POST.get("next") or "/")
 
 
+# The member-page tabs whose explainer note can be dismissed. Kept here rather
+# than in the template so the endpoint can refuse anything else — the key is
+# client-supplied and goes straight into a stored list.
+TAB_NOTE_KEYS = ("activity", "film-log", "taste", "tracks", "canon", "badges")
+
+
+@login_required
+@require_POST
+def tab_note_dismiss(request):
+    """Put one tab's explainer note away for good. Stored on the user, so it
+    stays dismissed on every device; /settings can clear the whole set."""
+    key = (request.POST.get("key") or "").strip()
+    if key not in TAB_NOTE_KEYS:
+        return JsonResponse({"ok": False, "error": "unknown_tab"}, status=400)
+    seen = list(request.user.dismissed_tab_notes or [])
+    if key not in seen:
+        seen.append(key)
+        request.user.dismissed_tab_notes = seen
+        request.user.save(update_fields=["dismissed_tab_notes"])
+    return JsonResponse({"ok": True})
+
+
 @login_required
 @require_POST
 def beta_notice_dismiss(request):
@@ -996,6 +1018,18 @@ def account_settings(request):
                 request,
                 "Goals enabled." if user.goals_enabled else "Goals disabled.",
             )
+        elif which == "tab_notes":
+            # Instant toggle. ON clears every dismissal, so all the explainers
+            # come back; OFF dismisses the lot at once. It therefore reads as
+            # "are the explainers showing?" in both directions.
+            if request.POST.get("tab_notes") == "on":
+                user.dismissed_tab_notes = []
+                note = "Section explainers are back."
+            else:
+                user.dismissed_tab_notes = list(TAB_NOTE_KEYS)
+                note = "Section explainers hidden."
+            user.save(update_fields=["dismissed_tab_notes"])
+            messages.success(request, note)
         elif which == "member_cookie":
             # Instant toggle: checked = keep the cb_member cookie (default),
             # unchecked = opt out. When opted out, ReturningMemberMiddleware deletes

@@ -222,6 +222,11 @@ class User(AbstractUser):
     # when True we never set the cookie and delete it on their next authenticated
     # request. (Functional cookie — see the /settings copy.)
     member_cookie_disabled = models.BooleanField(default=False)
+    # Which of the member-page tabs have had their explainer note dismissed.
+    # A list of tab keys rather than a column per tab, so adding a tab needs no
+    # migration. Empty = every note shows, which is what a new account gets.
+    # /settings can empty it again to bring them all back.
+    dismissed_tab_notes = models.JSONField(default=list, blank=True)
     # Master switch for outbound film-log webhooks (see the `webhooks` app). OFF
     # for everyone by default — a user must explicitly enable it AND add a URL on
     # /settings before any ping fires. Gates the whole feature at the send choke
