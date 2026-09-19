@@ -87,7 +87,7 @@ class TestMagicLinkToken:
 class TestRequestView:
     def test_sends_link_and_mints_token(self, anon_client, mailoutbox):
         r = _request(anon_client, "new@example.com")
-        assert r.status_code == 200 and r.json() == {"ok": True}
+        assert r.status_code == 200 and r.json() == {"ok": True, "existing": False}
         assert len(mailoutbox) == 1
         assert MagicLinkToken.objects.filter(email="new@example.com").count() == 1
         assert "/accounts/email/verify/" in mailoutbox[0].body
@@ -121,7 +121,7 @@ class TestRequestView:
         assert len(mailoutbox) == MAX_PER_EMAIL_PER_HOUR
         # over budget: still a friendly 200, but no new mail is sent
         r = _request(anon_client, "spammy@example.com")
-        assert r.status_code == 200 and r.json() == {"ok": True}
+        assert r.status_code == 200 and r.json() == {"ok": True, "existing": False}
         assert len(mailoutbox) == MAX_PER_EMAIL_PER_HOUR
 
     def test_get_is_rejected(self, anon_client):

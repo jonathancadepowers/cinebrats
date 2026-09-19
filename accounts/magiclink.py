@@ -200,9 +200,17 @@ def magic_link_request(request):
         next_url = _safe_next(request, request.POST.get("next", ""))
         guest = {}
 
-    def ok():
+    def ok(existing=False):
+        """``existing`` tells the caller this address already has an account.
+
+        NOTE this is deliberate account enumeration: anyone can probe whether an
+        address is registered here. It was a product decision — a visitor who
+        types the email they signed up with should be told so at the point of
+        typing it, rather than discovering it after following a link. The link
+        is still sent either way; it signs them into the account they have.
+        """
         if as_json:
-            return JsonResponse({"ok": True})
+            return JsonResponse({"ok": True, "existing": existing})
         return render(request, "accounts/magic_link_sent.html", {"email": email})
 
     def err(msg, status=400):
@@ -218,9 +226,12 @@ def magic_link_request(request):
         return err("Enter a valid email address.")
     email = email.lower()
 
-    # Over budget → act as if it succeeded (don't enumerate, don't send more).
+    User = get_user_model()
+    existing = User.objects.filter(email__iexact=email).exists()
+
+    # Over budget → act as if it succeeded (don't send more).
     if _throttled(request, email):
-        return ok()
+        return ok(existing)
 
     _token, raw = MagicLinkToken.issue(email, next_url=next_url, guest_payload=guest)
     link = request.build_absolute_uri(reverse("magic_link_verify", args=[raw]))
@@ -228,7 +239,7 @@ def magic_link_request(request):
         return err(
             "We couldn't send the email just now — please try again.", status=502
         )
-    return ok()
+    return ok(existing)
 
 
 @require_http_methods(["GET", "POST"])

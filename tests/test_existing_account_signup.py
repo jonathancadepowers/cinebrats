@@ -124,23 +124,47 @@ class TestMagicLinkIntoAnExistingAccount:
         flashes = [m.message for m in r.context["messages"]]
         assert not any("already had a CineBrats account" in m for m in flashes)
 
-    def test_the_request_step_never_reveals_whether_an_email_is_registered(
-        self, client
-    ):
-        """Enumeration guard: the response must look identical either way."""
+    def test_the_request_step_says_when_an_email_already_has_an_account(self, client):
+        """A DELIBERATE trade: this reveals whether an address is registered (it
+        is account enumeration), because someone typing the email they signed up
+        with should be told at the point of typing it rather than after following
+        a link. The link is sent either way — it logs them into the account."""
         UserFactory(email="known@example.com")
         known = client.post(
             "/accounts/email/",
             data='{"email": "known@example.com"}',
             content_type="application/json",
-        )
+        ).json()
         unknown = client.post(
             "/accounts/email/",
             data='{"email": "stranger@example.com"}',
             content_type="application/json",
-        )
-        assert known.status_code == unknown.status_code
-        assert known.json() == unknown.json()
+        ).json()
+        assert known == {"ok": True, "existing": True}
+        assert unknown == {"ok": True, "existing": False}
+
+    def test_it_matches_case_insensitively(self, client):
+        UserFactory(email="mixed@example.com")
+        j = client.post(
+            "/accounts/email/",
+            data='{"email": "MiXeD@Example.com"}',
+            content_type="application/json",
+        ).json()
+        assert j["existing"] is True
+
+    def test_a_throttled_request_still_reports_it(self, client):
+        """Over budget the view pretends it sent — it must not also start
+        claiming the address is free."""
+        from accounts.magiclink import MAX_PER_EMAIL_PER_HOUR
+
+        UserFactory(email="busy@example.com")
+        for _ in range(MAX_PER_EMAIL_PER_HOUR + 1):
+            last = client.post(
+                "/accounts/email/",
+                data='{"email": "busy@example.com"}',
+                content_type="application/json",
+            ).json()
+        assert last == {"ok": True, "existing": True}
 
 
 @pytest.mark.django_db

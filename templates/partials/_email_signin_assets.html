@@ -90,7 +90,11 @@
         if (j && j.ok){
           form.style.display = 'none';
           if (msg){
-            msg.innerHTML = 'Check your inbox at <b class="emlsi__addr"></b>.';
+            // An address that already has an account is told so plainly — the
+            // same link signs them back into it.
+            msg.innerHTML = j.existing
+              ? 'That email already has a CineBrats account. We sent a sign-in link to <b class="emlsi__addr"></b> — open it to log back in.'
+              : 'Check your inbox at <b class="emlsi__addr"></b>.';
             msg.querySelector('.emlsi__addr').textContent = email;  // bold + injection-safe
             msg.className = 'emlsi__msg is-ok';
             msg.hidden = false;

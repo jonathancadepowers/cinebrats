@@ -205,12 +205,20 @@ leave if they want to.{% endcomment %}
   /* A finished step has nothing left to skip, but the control stays put — the
      bar shouldn't change shape at the moment you complete it. It simply goes
      quiet and stops responding. */
-  .ob-skip:disabled{color:rgba(255,255,255,.3);pointer-events:none;cursor:default}
+  /* A finished step's Skip goes quiet and stops responding — but it must NOT use
+     pointer-events:none. The Continue button spans the WHOLE bar and Skip is
+     positioned on top of it, so pointer-events:none doesn't disable the click,
+     it passes it through to Continue underneath: pressing "Skip this step" then
+     advanced the wizard, looking for all the world like Skip still worked.
+     A disabled <button> already swallows the hit without firing anything, which
+     is exactly the behaviour wanted here. */
+  .ob-skip:disabled{color:rgba(255,255,255,.3);cursor:default}
   /* Kept in its OWN rule: :has() is the progressive-enhancement half, and a
      selector list containing an unsupported selector is dropped entirely —
-     which would take the :disabled guard above with it. */
+     which would take the :disabled rule above with it. Colour only, for the
+     same fall-through reason. */
   .ob-fit .ob-actions:has(.ob-btn--primary:not(:disabled)) .ob-skip{
-    color:rgba(255,255,255,.3);pointer-events:none;cursor:default}
+    color:rgba(255,255,255,.3);cursor:default}
   .ob-fit .ob-actions:has(.ob-btn--primary:not(:disabled)) .ob-skip span{transform:none}
   /* The bar is always the full accent — the links on it are always live. Only
      the button's own label and mark fade while the step is incomplete. */
@@ -2498,7 +2506,9 @@ leave if they want to.{% endcomment %}
           closeEmail();
           emailSend.disabled = false;
           emailMsg.hidden = true;
-          obToast('Check your inbox at ' + email + '.');
+          obToast(res.body.existing
+            ? 'That email already has a CineBrats account. We sent a sign-in link — open it to log back in.'
+            : 'Check your inbox at ' + email + '.');
           return;
         }
         emailMsg.hidden = false;
