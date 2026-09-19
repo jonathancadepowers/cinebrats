@@ -247,12 +247,15 @@
   }
 
   /* --- tab panels --- */
-  /* Tab explainer: what this section is for. A warm dark grey — a step lighter
-     than --ink, so a note that sits on every tab reads as an aside rather than
-     the near-black the way-back bar uses for a one-off. (Red made it an alert.) Dismissed per
-     member (accounts.User.dismissed_tab_notes); /settings brings them back. */
+  /* Tab explainer: what this section is for. A light warm grey a shade off the
+     page, so a note that sits on every tab is a quiet aside — the dark slabs
+     read as chrome, and red read as an alert. Dismissed per member
+     (accounts.User.dismissed_tab_notes); /settings brings them back. */
   .tabnote{display:flex;align-items:flex-start;gap:.7rem;width:100%;margin:1.2rem 0 1.2rem;
-    padding:.95rem 1.2rem;border-radius:10px;background:#544e44;color:var(--canvas)}
+    padding:.95rem 1.2rem;border-radius:10px;background:#e2e0d9;color:var(--ink);
+    border:1px solid rgba(26,23,18,.07)}
+  .tabnote__t a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+  .tabnote__t a:hover,.tabnote__t a:focus-visible{color:var(--accent)}
   /* The note owns the space on both sides of itself. Without this the first box
      below contributes its own (larger) top margin, which collapses through the
      section wrapper and wins — so the note sat closer to the tab bar above it
@@ -264,7 +267,7 @@
     letter-spacing:.09em;text-transform:uppercase;line-height:1.6}
   .tabnote__x{flex:none;width:22px;height:22px;display:inline-flex;align-items:center;
     justify-content:center;margin:-.1rem -.35rem 0 0;padding:0;background:none;border:0;
-    color:var(--canvas);opacity:.6;cursor:pointer;transition:opacity .12s}
+    color:var(--ink-2);opacity:.7;cursor:pointer;transition:opacity .12s}
   .tabnote__x:hover,.tabnote__x:focus-visible{opacity:1}
   .tabnote__x svg{width:14px;height:14px;display:block}
   @media (max-width:640px){
@@ -1175,7 +1178,7 @@
   </nav>
 
   <div class="hp-panel" data-panel="taste" hidden>
-    {% if is_owner and 'taste' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='taste' text="Who you are as a filmgoer, in your own words. A few short answers, your ten favorites, and the scenes you keep going back to." %}{% endif %}
+    {% if is_owner and 'taste' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='taste' text="An articulation of your personal film taste. Configure this page on <a href='/settings/#profile'>Settings</a>." %}{% endif %}
   <section class="taste" aria-label="Taste in film">
     <div class="taste__grid">
       {% for t in taste %}
@@ -1257,7 +1260,7 @@
   </div>
 
   <div class="hp-panel" data-panel="film-log" hidden>
-    {% if is_owner and 'film-log' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='film-log' text="Every film you have logged, grouped by how much it landed with you. This is the record your Cinephilia Score is built from." %}{% endif %}
+    {% if is_owner and 'film-log' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='film-log' text="A breakdown of your watch history, organized by each film&rsquo;s release date and your ratings." %}{% endif %}
     <section class="favs" id="live-allfilms">
       {% if not films_count %}
       {% comment %}Both boxes below need films — with none, this panel rendered empty. (The
@@ -1306,7 +1309,7 @@
   </div>
 
   <div class="hp-panel" data-panel="activity">
-    {% if is_owner and 'activity' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='activity' text="What you have watched, in order, newest first. A diary of your viewing and the collections you have finished." %}{% endif %}
+    {% if is_owner and 'activity' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='activity' text="The films you&rsquo;ve recently watched and the collections (from the <a href='#canon'>CineBrats canon</a>) you&rsquo;ve recently completed." %}{% endif %}
     <section class="favs" id="live-activity">
       <div class="favbox">
         <div class="act-toolbar">
@@ -1392,7 +1395,7 @@
     </section>
   </div>
   <div class="hp-panel" data-panel="badges" hidden>
-    {% if is_owner and 'badges' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='badges' text="One badge for every collection you complete. Each is a shareable plate listing the films you got through to earn it." %}{% endif %}
+    {% if is_owner and 'badges' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='badges' text="You&rsquo;ll earn one shareable badge for every collection in the CineBrats canon that you complete." %}{% endif %}
     <section class="favs">
       <div class="favbox">
         <div class="hp-secthead">Badges Earned{% if badges %} <span class="badgesec__n">({{ badges|length }})</span>{% endif %}</div>
@@ -1444,7 +1447,7 @@
   </div>
 
   <div class="hp-panel" data-panel="tracks" hidden>
-    {% if is_owner and 'tracks' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='tracks' text="Your own lists. Group films however you like — any film qualifies, in or out of the canon. Tracks never change your score." %}{% endif %}
+    {% if is_owner and 'tracks' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='tracks' text="Tracks are like your own personal lists of films. Create as many as you like." %}{% endif %}
     <section class="favs" id="live-tracks">
       <div class="favbox">
         <div class="trk-head">
@@ -1612,7 +1615,7 @@
   {% endif %}
 
   <div class="hp-panel" data-panel="canon" hidden>
-    {% if is_owner and 'canon' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='canon' text="How far through the CineBrats canon you are, collection by collection. Set goals here to choose what you work on next." %}{% endif %}
+    {% if is_owner and 'canon' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='canon' text="The CineBrats canon is an obsessively curated selection of cinema&rsquo;s most essential films. The more you see, the higher your <a href='/guide/#what-is-a-cinephilia-score-and-how-is-it-calculate'>Cinephilia Score</a> will rise. Set goals to help you explore the canon." %}{% endif %}
     <section class="favs">
       {% if is_owner and user.goals_enabled %}
       <div class="favbox">
@@ -1826,6 +1829,12 @@
     if (hashTab && nav.querySelector('.home__navlink[data-tab="' + hashTab + '"]')) {
       show(hashTab);
     }
+    // A same-page #tab link (the Activity note's "CineBrats canon") only changes
+    // the hash — nothing navigates — so the tab has to follow it here too.
+    window.addEventListener('hashchange', function () {
+      var t = (location.hash || '').slice(1);
+      if (t && nav.querySelector('.home__navlink[data-tab="' + t + '"]')) show(t);
+    });
     if (new URLSearchParams(location.search).get('imported')) {
       if (window.CBToast) CBToast('Import complete — new films will appear here.');
       history.replaceState(null, '', location.pathname + location.hash);
