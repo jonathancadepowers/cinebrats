@@ -1615,7 +1615,7 @@
   {% endif %}
 
   <div class="hp-panel" data-panel="canon" hidden>
-    {% if is_owner and 'canon' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='canon' text="The CineBrats canon is an obsessively curated selection of cinema&rsquo;s most essential films. The more you see, the higher your <a href='/guide/#what-is-a-cinephilia-score-and-how-is-it-calculate'>Cinephilia Score</a> will rise. Set goals to help you explore the canon." %}{% endif %}
+    {% if is_owner and 'canon' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='canon' text="The CineBrats canon is our curated selection of cinema&rsquo;s most essential films. The more you see, the higher your <a href='/guide/#what-is-a-cinephilia-score-and-how-is-it-calculate'>Cinephilia Score</a>. Set goals to help you explore the full canon." %}{% endif %}
     <section class="favs">
       {% if is_owner and user.goals_enabled %}
       <div class="favbox">
