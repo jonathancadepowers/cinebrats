@@ -6,6 +6,8 @@ device. /settings → Nit Picky Stuff brings the whole set back.
 
 Takes `key` (one of accounts.views.TAB_NOTE_KEYS) and `text`.{% endcomment %}
 <div class="tabnote" data-tabnote="{{ key }}">
+  {% comment %}Points down: the note describes what is below it, not itself.{% endcomment %}
+  <svg class="tabnote__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6 12.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <span class="tabnote__t">{{ text }}</span>
   <button type="button" class="tabnote__x" data-tabnote-x aria-label="Dismiss this explanation">
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
