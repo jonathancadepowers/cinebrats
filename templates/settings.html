@@ -4,6 +4,13 @@
 
 {% block head %}
 <style>
+  /* One vertical rhythm for everything stacked inside a settings box. The page
+     had drifted to 0.9/1/1.05/1.1/1.4rem for the same job, which reads as
+     misalignment rather than hierarchy — differences that small are never
+     perceived as grouping. 1.1rem is what .subbox__body already pads with, so
+     the boxes keep their outline and only the inner gaps close up. */
+  .set{--set-gap:1.1rem}
+
   /* avatar picker — one compact row of selectable genre-film icons */
   .avatar-grid{display:flex;gap:.3rem}
   .avatar-opt{flex:1 1 0;min-width:0;position:relative;cursor:pointer;display:block}
@@ -60,7 +67,7 @@
   .setcard__desc a{color:var(--ink);text-decoration:underline;text-underline-offset:2px;
     text-decoration-color:var(--faint);transition:text-decoration-color .15s}
   .setcard__desc a:hover{text-decoration-color:var(--ink)}
-  .setcard__body{margin-top:1.3rem}
+  .setcard__body{margin-top:var(--set-gap)}
   /* collapsible cards — collapsed by default; the header toggles */
   .setcard__h{cursor:pointer;position:relative;padding-right:1.6rem;-webkit-user-select:none;user-select:none}
   .setcard__h::after{content:"";position:absolute;right:.2rem;top:50%;margin-top:-.34rem;width:.5rem;height:.5rem;
@@ -79,8 +86,8 @@
   .set-sub + .set-sub{border-top:1px solid var(--faint)}
   .set-sub__h{margin:0;font-family:var(--mono);font-size:.66rem;font-weight:600;
     text-transform:uppercase;letter-spacing:.15em;color:var(--ink-2)}
-  .set-sub__desc{margin:.5rem 0 1rem;font-size:.86rem;line-height:1.5;color:var(--ink-2)}
-  .set-sub__h + .set-form{margin-top:.9rem}
+  .set-sub__desc{margin:0 0 var(--set-gap);font-size:.86rem;line-height:1.5;color:var(--ink-2)}
+  .set-sub__h + .set-form{margin-top:var(--set-gap)}
   .set-toggle{display:inline-flex;align-items:center;gap:.6rem;cursor:pointer;
     font-size:.95rem;color:var(--ink)}
   .set-toggle input{width:1.05rem;height:1.05rem;flex:0 0 auto;accent-color:var(--accent);cursor:pointer}
@@ -97,7 +104,7 @@
   .set-table__control .set-input{min-width:5rem}
 
   /* forms */
-  .set-form{display:flex;flex-direction:column;gap:1rem}
+  .set-form{display:flex;flex-direction:column;gap:var(--set-gap)}
   .set-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
   @media (max-width:520px){.set-grid{grid-template-columns:1fr}}
   .set-field{display:flex;flex-direction:column;gap:.4rem}
@@ -109,8 +116,8 @@
   .set-input:focus{outline:none;border-color:var(--accent)}
   .set-textarea{resize:none;line-height:1.5;font-family:inherit}
   /* Taste menu: one question per row — label, typeahead, clear. */
-  .tqgroup{display:flex;flex-direction:column;gap:1.05rem}
-  .tqgroup + .tqgroup{margin-top:1.4rem;padding-top:1.4rem;border-top:1px solid var(--hair)}
+  .tqgroup{display:flex;flex-direction:column;gap:var(--set-gap)}
+  .tqgroup + .tqgroup{margin-top:var(--set-gap);padding-top:var(--set-gap);border-top:1px solid var(--hair)}
   .tq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) auto;
     align-items:center;gap:.9rem}
   .tq .set-flabel{margin:0}
@@ -132,14 +139,14 @@
   .tq__rank{font-family:var(--mono);font-size:.78rem;font-weight:600;color:var(--ink-2);
     text-align:right;font-variant-numeric:tabular-nums}
   /* Moments: a stacked block per clip, since each carries three fields. */
-  .mlist{display:flex;flex-direction:column;gap:1.1rem}
+  .mlist{display:flex;flex-direction:column;gap:var(--set-gap)}
   .moment{display:flex;flex-direction:column;gap:.5rem;padding:1rem;
     border:1px solid var(--hair);border-radius:8px;background:rgba(26,23,18,.015)}
   .moment__head{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
   .moment__n{font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.14em;
     text-transform:uppercase;color:var(--ink-2)}
   .moment .tq__clear{opacity:1;pointer-events:auto}
-  .set-addbtn{align-self:flex-start;margin-top:1rem;cursor:pointer;
+  .set-addbtn{align-self:flex-start;margin-top:var(--set-gap);cursor:pointer;
     font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
     text-transform:uppercase;color:var(--ink-2);background:none;
     border:1px dashed var(--hair);border-radius:999px;padding:.5rem .9rem;
@@ -176,7 +183,7 @@
   .set-checks{display:flex;flex-direction:column;gap:.5rem}
   .set-check{display:flex;align-items:center;gap:.55rem;font-size:.95rem;color:var(--ink);cursor:pointer}
   .set-check input{width:1.05rem;height:1.05rem;accent-color:var(--accent);flex:0 0 auto}
-  .set-fields{display:flex;flex-direction:column;gap:1.1rem}
+  .set-fields{display:flex;flex-direction:column;gap:var(--set-gap)}
   .set-savebtn{align-self:flex-start;margin-top:.3rem;background:var(--accent);color:#fff;border:0;
     border-radius:8px;font-family:var(--sans);font-weight:700;font-size:.9rem;padding:.55rem 1.2rem;cursor:pointer}
   .set-savebtn:hover{opacity:.92}
@@ -203,7 +210,7 @@
   /* the "Copy secret" action gets a filled, prominent treatment */
   .wh-btn--primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
   .wh-btn--primary:hover{opacity:.92;color:#fff;border-color:var(--accent)}
-  .wh-add{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.2rem}
+  .wh-add{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:var(--set-gap)}
   .wh-add .set-input{flex:1 1 16rem;min-width:0}
   /* description + master toggle on one row (toggle to the right) */
   .wh-head{display:flex;align-items:flex-start;gap:1.1rem;margin-bottom:1.1rem}
@@ -272,9 +279,13 @@
     transform:rotate(-45deg);transition:transform .16s}
   .subbox.is-open > .subbox__h::after{transform:rotate(45deg)}
   .subbox__h:focus-visible{outline:2px solid var(--ink-2);outline-offset:-2px;border-radius:10px}
-  .subbox__body{padding:0 1rem 1.1rem}
+  /* The header is its own clickable band with symmetric .8rem padding, which
+     sets the collapsed height — so the body tops that up to one full gap
+     instead of the header growing. The title then sits one gap from the
+     content, like every other pair, and a collapsed box stays compact. */
+  .subbox__body{padding:calc(var(--set-gap) - .8rem) 1rem var(--set-gap)}
   .subbox:not(.is-open) > .subbox__body{display:none}
-  .subbox__desc{margin:0 0 .9rem;font-size:.86rem;color:var(--ink-2)}
+  .subbox__desc{margin:0 0 var(--set-gap);font-size:.86rem;color:var(--ink-2)}
   .subbox__desc a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
   .trk-sub:last-child{margin-bottom:0}
   .trk-sub__h{display:flex;align-items:center;gap:.45rem;margin:0;padding:.8rem 1rem;cursor:pointer;position:relative;
@@ -288,7 +299,7 @@
     transform:rotate(-45deg);transition:transform .2s}
   .trk-sub.is-open > .trk-sub__h::after{transform:rotate(45deg)}
   .trk-sub__h:focus-visible{outline:2px solid var(--ink-2);outline-offset:-2px;border-radius:10px}
-  .trk-sub__body{padding:0 1rem .5rem}
+  .trk-sub__body{padding:calc(var(--set-gap) - .8rem) 1rem var(--set-gap)}
   .trk-sub:not(.is-open) > .trk-sub__body{display:none}
   .trk-feed__list{list-style:none;margin:0;padding:0}
   .trk-event{display:flex;gap:.75rem;padding:.7rem 0;border-top:1px solid var(--faint)}
