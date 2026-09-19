@@ -360,8 +360,9 @@
   .lbstep{display:flex;flex-direction:column;align-items:flex-start;gap:.85rem;min-width:0;
     padding:1.1rem 1.15rem 1.2rem;border:1.5px solid var(--faint);border-radius:10px;background:var(--canvas)}
   .lbstep .lbstep__cfg, .lbstep .lbstep__file, .lbstep .lbstep__go{width:100%;justify-content:center;text-align:center}
-  .lbstep__t{font-family:var(--mono);font-size:.62rem;font-weight:700;letter-spacing:.12em;
-    text-transform:uppercase;color:var(--ink)}
+  .lbstep__head{display:flex;align-items:center;gap:.7rem;min-width:0}
+  .lbstep__t{font-family:var(--sans);font-size:1.15rem;font-weight:700;
+    letter-spacing:-.01em;color:var(--ink);line-height:1}
   .lbstep__n{flex:none;width:1.85rem;height:1.85rem;border-radius:50%;background:var(--canvas);
     border:1px solid var(--faint);display:flex;align-items:center;justify-content:center;
     font-family:var(--mono);font-size:.82rem;font-weight:700;color:var(--ink-2)}
@@ -431,7 +432,7 @@
     font-family:var(--mono);font-size:.6rem;letter-spacing:.06em;
     text-transform:uppercase;color:var(--ink-2)}
   .lbimp__stats dd{margin:.1rem 0 0;font-size:1rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
-  .lbimp__stat-info{flex:none;width:12px;height:12px;color:var(--ink-2);cursor:help;opacity:.7}
+  .lbimp__stat-info{flex:none;width:12px;height:12px;color:var(--ink-2);opacity:.7}
   .lbimp__stat-info:hover{opacity:1;color:var(--ink)}
   .lbimp__err{margin-top:.6rem;font-size:.88rem;color:#c0392b}
   /* Rating-mapping modal — three prebuilt presets, radio-card pattern
@@ -462,8 +463,9 @@
   .lbrate__preset__samplevalue{font-family:var(--mono);font-size:.88rem;font-weight:700;
     color:var(--ink);font-variant-numeric:tabular-nums}
   .lbrate__preset input:checked + .lbrate__preset__tile .lbrate__preset__samplevalue{color:var(--accent)}
-  .lbrate__note{margin:1rem 0 0;font-size:.83rem;line-height:1.5;color:var(--ink-2);
-    border-top:1px solid var(--faint);padding-top:.9rem}
+  /* No rule above it: it now closes the conflicts section rather than dividing
+     two sections, and the section head below already carries its own. */
+  .lbrate__note{margin:1rem 0 0;font-size:.83rem;line-height:1.5;color:var(--ink-2)}
   /* Import settings — what comes over, and who wins a disagreement. Same
      register as the rating presets above it, one rule per row. */
   .lbopt__h--first{margin-top:.2rem;border-top:0;padding-top:0}
@@ -1099,21 +1101,27 @@
       <div class="setcard__body">
         <form id="lbimport-form" class="lbimport__steps">
           <div class="lbstep">
-            <span class="lbstep__n">1</span>
-            <span class="lbstep__t">Export</span>
+            <span class="lbstep__head">
+              <span class="lbstep__n">1</span>
+              <span class="lbstep__t">Export</span>
+            </span>
             <a class="lbstep__cfg is-ready" href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener">Export Your Letterboxd Data</a>
           </div>
           <div class="lbstep">
-            <span class="lbstep__n">2</span>
-            <span class="lbstep__t">Upload</span>
+            <span class="lbstep__head">
+              <span class="lbstep__n">2</span>
+              <span class="lbstep__t">Upload</span>
+            </span>
             <label class="lbstep__file">
               <input type="file" name="file" accept=".zip" id="lbimport-file" class="lbstep__fileinput" required>
               <span data-lbimport-filelabel>Upload Letterboxd .zip File</span>
             </label>
           </div>
           <div class="lbstep">
-            <span class="lbstep__n">3</span>
-            <span class="lbstep__t">Settings</span>
+            <span class="lbstep__head">
+              <span class="lbstep__n">3</span>
+              <span class="lbstep__t">Settings</span>
+            </span>
             <button type="button" class="lbstep__cfg" id="lbimport-configure-ratings">Configure Import Settings</button>
           </div>
         </form>

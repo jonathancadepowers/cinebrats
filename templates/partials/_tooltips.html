@@ -120,6 +120,12 @@ Never use the native `title=""` attribute for tooltips — use these.
 
     function scan() { document.querySelectorAll("[data-tip]").forEach(wire); }
     scan();
+    // ...and again once the whole document exists. This partial is included
+    // before the markup that follows it, so anything further down the page was
+    // never wired by the scan above — the Letterboxd progress modal's stat
+    // icons showed no tooltip at all because of it.
+    if (document.readyState === "loading")
+      document.addEventListener("DOMContentLoaded", scan);
     window.CBTip = { refresh: scan, hide: hide };  // refresh after injecting new [data-tip] nodes
     window.addEventListener("scroll", hide, true);
     window.addEventListener("resize", hide);

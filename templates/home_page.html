@@ -3177,17 +3177,19 @@
         var over = parseInt(tr.getAttribute('data-idx'), 10) > shown;
         tr.classList.toggle('hp-hidden', collapsed || over);
       });
-      var moreRow = table.querySelector('[data-log-morerow="' + g + '"]');
-      if (moreRow) {
-        var left = rows.length - shown;
-        moreRow.classList.toggle('hp-hidden', collapsed);
+      // querySelectorAll, not querySelector: a group that ends up with more
+      // than one of these (a server-rendered row plus a lazily-inserted one)
+      // would otherwise leave the second visible under a collapsed header.
+      var left = rows.length - shown;
+      table.querySelectorAll('[data-log-morerow="' + g + '"]').forEach(function (moreRow) {
+        moreRow.classList.toggle('hp-hidden', collapsed || !rows.length);
         var btn = moreRow.querySelector('[data-log-more]');
         if (btn) {
           btn.textContent = left > 0
             ? 'Show me ' + Math.min(CAP, left) + ' more'
             : 'Collapse';
         }
-      }
+      });
       var count = head.querySelector('[data-mcount]');
       if (count) count.hidden = !collapsed;  // the "(N)" only shows when closed
     }
@@ -3332,6 +3334,9 @@
               + '<button type="button" class="watch-more" data-log-more="' + key
               + '">Show me 50 more</button></td></tr>';
           }
+          // Clear any existing expander for this group before inserting ours,
+          // so a group can never end up with two.
+          table.querySelectorAll('[data-log-morerow="' + key + '"]').forEach(function (r) { r.remove(); });
           head.insertAdjacentHTML('afterend', html);
         })
         .catch(function () {
