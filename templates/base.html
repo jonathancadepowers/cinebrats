@@ -222,6 +222,9 @@
       text-decoration:underline dotted;text-underline-offset:3px;
       background:none;border:0;padding:0;cursor:pointer}
     .cb-empty__act:hover,.cb-empty__act:focus-visible{color:var(--accent)}
+    /* The link-only variant: the nudge IS the link, so it is set at the body
+       size and sits on the tick's own row rather than under a line of copy. */
+    .cb-empty__act--line{font-size:.875rem;line-height:1.5}
   </style>
   {% block head %}{% endblock %}
   {% include 'partials/_analytics.html' %}

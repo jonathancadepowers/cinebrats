@@ -1103,7 +1103,7 @@
       {% endfor %}
     </div>
     {% if not taste and is_owner %}
-    {% include 'partials/_empty_state.html' with text="Answer the taste questions — a dozen one-line answers that become the top of your profile." action_url=settings_url|add:"#taste-subbox" action_label="Answer them now" %}
+    {% include 'partials/_empty_state.html' with text="Answer some quick questions to articulate your taste in film." link_url=settings_url|add:"#taste-subbox" %}
     {% endif %}
   </section>
 
@@ -1128,7 +1128,7 @@
         {% endfor %}
       </ol>
       {% if not top_ten and is_owner %}
-      {% include 'partials/_empty_state.html' with text="Pick your ten favorite films of all time." action_url=settings_url|add:"#top-ten-subbox" action_label="Build my Top 10" %}
+      {% include 'partials/_empty_state.html' with text="Build your top 10." link_url=settings_url|add:"#top-ten-subbox" %}
       {% endif %}
     </div>
 

@@ -44,9 +44,9 @@ class TestMemberPageEmptyStates:
 
     def test_taste_tab_nudges_each_empty_section(self, member, member_client):
         body = self._page(member_client, member)
-        assert "Answer the taste questions" in body
+        assert "Answer some quick questions" in body
         assert "#taste-subbox" in body
-        assert "Build my Top 10" in body
+        assert "Build your top 10." in body
         assert "#top-ten-subbox" in body
         assert "Add a moment" in body
         assert "#moments-subbox" in body
