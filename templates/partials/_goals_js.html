@@ -87,10 +87,22 @@
   function pickRec(id){
     var rec = recs[id] || {}, films = rec.films || [], seenCt = 0, recId = null, earned = 0;
     if (!HAS_TILES){
-      // No tiles to derive from — use the server-computed recommendation.
-      return { name: rec.name || 'Collection', slug: rec.slug || '', pct: rec.pct || 0,
-               filmId: rec.film ? rec.film.film_id : null, earned: rec.earned || '0.00',
-               film: rec.film || null };
+      // No tiles to derive from, so this used to hand back the server's numbers
+      // verbatim — which meant the row never moved after a log. The shipped
+      // payload carries the collection's film ids, so derive the same figures
+      // the tiles branch does, against a seen set kept live by the log events.
+      var fl = rec.films || [];
+      if (!fl.length){
+        return { name: rec.name || 'Collection', slug: rec.slug || '', pct: rec.pct || 0,
+                 filmId: rec.film ? rec.film.film_id : null, earned: rec.earned || '0.00',
+                 film: rec.film || null };
+      }
+      var ct = 0, next = null;
+      fl.forEach(function(fid){ if (isSeen(fid)) ct++; else if (next === null) next = fid; });
+      return { name: rec.name || 'Collection', slug: rec.slug || '',
+               pct: Math.round(100 * ct / fl.length), filmId: next,
+               earned: rec.earned || '0.00',
+               film: (rec.film && String(rec.film.film_id) === String(next)) ? rec.film : null };
     }
     films.forEach(function(fid){
       if (isSeen(fid)) seenCt++; else if (recId === null) recId = fid;
@@ -137,7 +149,8 @@
     var strip = el('span', 'gstrip');
     (rec.posters || []).forEach(function(p){
       if (!p.poster) return;
-      var img = el('img', 'gstrip__p' + (p.seen ? '' : ' is-unseen'));
+      // isSeen, not p.seen: the shipped flag is a snapshot from page load.
+      var img = el('img', 'gstrip__p' + (isSeen(p.film_id) ? '' : ' is-unseen'));
       img.src = p.poster; img.alt = p.title || ''; img.loading = 'lazy';
       // Only the id travels; the first click hydrates it into a modal trigger.
       if (p.film_id != null) {
@@ -296,6 +309,21 @@
   // Re-evaluate every goal recommendation (e.g. after a film is logged seen, so
   // the just-seen film stops being recommended). Reads live tile seen-state.
   window.CBrefreshGoals = render;
+  // Without the /canon grid there are no .coll__tile elements to read, so the
+  // seen set came from the server payload and stayed frozen for the life of the
+  // page — the box re-rendered after a log but recomputed the same numbers. Keep
+  // it current from the log events instead, so percentages, the recommended film
+  // and the greyed posters all move without a reload.
+  if (!HAS_TILES){
+    document.addEventListener('cb:film-logged', function(e){
+      var id = e.detail && e.detail.filmId; if (id == null) return;
+      seenSet[id] = true; render();
+    });
+    document.addEventListener('cb:film-unlogged', function(e){
+      var id = e.detail && e.detail.filmId; if (id == null) return;
+      delete seenSet[id]; render();
+    });
+  }
   // The box owns goal state and is the single write path for it, so anything
   // else on the page that shows or sets a goal goes through here rather than
   // keeping its own copy. Listen for 'cb:goals-change' to stay in sync.

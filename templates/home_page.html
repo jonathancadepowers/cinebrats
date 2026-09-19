@@ -3147,6 +3147,38 @@
     window.CBApplyLogSection = applySection;
   })();
 
+  // Canon Progress — a logged film updates its rows in place. The panel can't be
+  // swapped wholesale like the other live regions: the goals box and the
+  // collection drill-in both hold direct listeners and captured nodes inside it,
+  // so replacing the markup would strand them (the live-region rule in
+  // CLAUDE.md). Every row already carries its films as ticks keyed by film id,
+  // so the same facts can be re-derived here without a round trip.
+  (function () {
+    function setSeen(filmId, seen) {
+      var ticks = document.querySelectorAll('.crow__ticks i[data-cf="' + filmId + '"]');
+      if (!ticks.length) return;
+      var rows = [];
+      ticks.forEach(function (t) {
+        t.classList.toggle('on', seen);
+        var row = t.closest('.crow');
+        if (row && rows.indexOf(row) === -1) rows.push(row);
+      });
+      rows.forEach(function (row) {
+        var all = row.querySelectorAll('.crow__ticks i');
+        var on = row.querySelectorAll('.crow__ticks i.on').length;
+        var pct = row.querySelector('.crow__pct');
+        if (pct && all.length) pct.textContent = Math.round(100 * on / all.length) + '%';
+        row.classList.toggle('crow--none', on === 0);
+      });
+    }
+    document.addEventListener('cb:film-logged', function (e) {
+      if (e.detail && e.detail.filmId != null) setSeen(e.detail.filmId, true);
+    });
+    document.addEventListener('cb:film-unlogged', function (e) {
+      if (e.detail && e.detail.filmId != null) setSeen(e.detail.filmId, false);
+    });
+  })();
+
   // Activity log — lazy-loaded groups. Only the first (already-expanded)
   // group ships rows from the server; every other group is just a header
   // until opened, at which point its rows are fetched once from
