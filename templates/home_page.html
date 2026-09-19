@@ -1068,7 +1068,7 @@
         {% if is_owner and not about_bio or is_owner and not about_socials or is_owner and not about_age and not about_location %}
         <div class="about__empty">
           <svg class="about__emptyicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
-          <p class="about__emptytext"><strong>Task:</strong> <a class="about__emptylink" href="{{ settings_url }}#profile">Set Up Your Profile</a></p>
+          <p class="about__emptytext"><a class="about__emptylink" href="{{ settings_url }}#profile">Set Up Your Profile</a></p>
         </div>
         {% endif %}
       </div>
@@ -1103,7 +1103,7 @@
       {% endfor %}
     </div>
     {% if not taste and is_owner %}
-    {% include 'partials/_empty_state.html' with task="Answer the taste questions — a dozen one-line answers that become the top of your profile." action_url=settings_url|add:"#taste-subbox" action_label="Answer them now" %}
+    {% include 'partials/_empty_state.html' with text="Answer the taste questions — a dozen one-line answers that become the top of your profile." action_url=settings_url|add:"#taste-subbox" action_label="Answer them now" %}
     {% endif %}
   </section>
 
@@ -1128,7 +1128,7 @@
         {% endfor %}
       </ol>
       {% if not top_ten and is_owner %}
-      {% include 'partials/_empty_state.html' with task="Pick your ten favorite films of all time." action_url=settings_url|add:"#top-ten-subbox" action_label="Build my Top 10" %}
+      {% include 'partials/_empty_state.html' with text="Pick your ten favorite films of all time." action_url=settings_url|add:"#top-ten-subbox" action_label="Build my Top 10" %}
       {% endif %}
     </div>
 
@@ -1156,7 +1156,7 @@
     {% elif is_owner %}
     <div class="favbox">
       <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="M6.271 5.055a.5.5 0 0 1 .52.038l3.5 2.5a.5.5 0 0 1 0 .814l-3.5 2.5A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445"/></svg>Moments</p>
-      {% include 'partials/_empty_state.html' with task="Pin the scenes you can watch on their own." action_url=settings_url|add:"#moments-subbox" action_label="Add a moment" %}
+      {% include 'partials/_empty_state.html' with text="Pin the scenes you can watch on their own." action_url=settings_url|add:"#moments-subbox" action_label="Add a moment" %}
     </div>
     {% endif %}
   </section>
@@ -1170,7 +1170,7 @@
       <div class="favbox">
         <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/></svg>Films Watched</p>
         {% if is_owner %}
-        {% include 'partials/_empty_state.html' with text="Nothing logged yet. Rate the films you have already seen and they stack up here, by decade and by how much each one landed." action_url=logger_url action_label="Open the Logger" action2_url=settings_url|add:"#data-import" action2_label="Import from Letterboxd" %}
+        {% include 'partials/_empty_state.html' with text="No films logged yet. Rate the films you've seen and they'll be organized here by decade and rating." action_url=logger_url action_label="Open the Logger" action2_url=settings_url|add:"#data-import" action2_label="Import from Letterboxd" %}
         {% else %}
         <p class="hp-stub">No films logged yet.</p>
         {% endif %}

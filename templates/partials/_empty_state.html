@@ -5,15 +5,13 @@
 
   Usage — text is the whole line; every action is optional:
 
-    {% include 'partials/_empty_state.html' with text="Nothing logged yet." action_url="/logger/" action_label="Open the Logger" %}
+    {% include 'partials/_empty_state.html' with text="No films logged yet." action_url="/logger/" action_label="Open the Logger" %}
 
-  Pass `task="Set up your bio"` instead of `text` for the "Task:" phrasing used
-  where the nudge IS the instruction (the About Me box).
 {% endcomment %}
 <div class="cb-empty">
   <svg class="cb-empty__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
   <div class="cb-empty__body">
-    <p class="cb-empty__text">{% if task %}<span class="cb-empty__task">Task:</span> {{ task }}{% else %}{{ text }}{% endif %}</p>
+    <p class="cb-empty__text">{{ text }}</p>
     {% if action_url or action2_url %}
     <div class="cb-empty__acts">
       {% if action_url %}<a class="cb-empty__act" href="{{ action_url }}">{{ action_label }}</a>{% endif %}

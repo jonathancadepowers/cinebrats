@@ -29,7 +29,7 @@ class TestMemberPageEmptyStates:
         """Both boxes in the Film Log tab are membership-gated; with no films the
         panel used to render completely empty."""
         body = self._page(member_client, member)
-        assert "Nothing logged yet." in body
+        assert "No films logged yet." in body
         assert 'class="cb-empty"' in body
         # and it offers both ways to get films in
         assert "Open the Logger" in body
@@ -108,7 +108,7 @@ class TestMemberPageEmptyStates:
         CollectionFilmFactory(film=film)
         UserFilmFactory(user=member, film=film)
         body = self._page(member_client, member)
-        assert "Nothing logged yet." not in body
+        assert "No films logged yet." not in body
         # (the timeline nudge is keyed to the ledger, which the factory bypasses,
         # so it legitimately still shows here — covered by its own test above)
 
