@@ -746,6 +746,11 @@
      takes every remaining pixel, so there is room to actually write one. */
   .trk__c-note{width:100%;min-width:220px}
   .trk[data-hide-notes="1"] .trk__c-note{display:none}
+  /* The note cell is what soaks up the row's spare width. With it hidden the
+     table hands that space to EVERY other column — the poster cell grew from
+     38px to 139px, pushing the title away from the poster — so the film cell
+     has to become the greedy one instead. */
+  .trk[data-hide-notes="1"] .trk__c-film{width:100%}
   .trk__note{width:100%;box-sizing:border-box;font-family:var(--sans);font-size:.78rem;color:var(--ink-2);
     background:none;border:0;border-bottom:1px solid transparent;padding:.15rem .1rem;outline:none}
   .trk__note::placeholder{color:var(--ink-2);opacity:.7}
@@ -788,6 +793,20 @@
   .trkopt{display:flex;align-items:center;gap:.6rem;padding:.45rem 0;cursor:pointer;
     font-family:var(--sans);font-size:.88rem;color:var(--ink)}
   .trkopt input{flex:0 0 auto}
+  .trkopt__num{width:4.5rem;margin-left:.35rem;font-family:var(--mono);font-size:.8rem;
+    padding:.2rem .4rem;border:1px solid var(--hair);border-radius:5px;background:var(--canvas);color:var(--ink)}
+  .trkopt__num:disabled{opacity:.45}
+  /* At the member's own limit the add row goes away and says why — the server
+     refuses the add regardless, this just stops them typing into a dead field. */
+  .trk__full{display:none;margin:.7rem 0 0;font-size:.8rem;color:var(--ink-2)}
+  /* A track starts collapsed — a member with several tracks should see the set
+     of them, not scroll past one list to reach the next. The header row stays
+     put and the chevron turns; nothing below it renders until asked for. */
+  .trk:not(.is-open) > .trk__body{display:none}
+  .trk__chev svg{transition:transform .15s ease}
+  .trk.is-open .trk__chev svg{transform:rotate(180deg)}
+  .trk.is-full .trk__full{display:block}
+  .trk.is-full .trk__addrow{display:none}
   .trkopt__foot{display:flex;align-items:center;gap:.7rem;margin-top:.4rem}
   .trkopt__del{flex:1;text-align:left;background:none;border:0;padding:0;cursor:pointer;font-family:var(--mono);
     font-size:.58rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
@@ -800,6 +819,9 @@
   .trkopt__done:hover,.trkopt__danger:hover,.trkopt__cancel:hover{opacity:.86}
   @media (max-width:640px){
     .trk__c-note,.trk__c-poster{display:none}
+    /* Same reason as the hide-notes rule above: with the note cell gone the
+       film cell has to take the spare width, or the rank and action columns do. */
+    .trk__c-film{width:100%}
     .trk__count{display:none}
     .trk__find,.trk__title,.trk__desc,.trk__note{font-size:16px}
   }
@@ -1361,16 +1383,20 @@
         </div>
 
         {% for t in tracks %}
-        <section class="trk{% if not t.films %} is-empty{% endif %}" data-track="{{ t.slug }}" data-ranked="{{ t.is_ranked|yesno:'1,0' }}" data-public="{{ t.is_public|yesno:'1,0' }}" data-hide-desc="{{ t.hide_description|yesno:'1,0' }}" data-hide-notes="{{ t.hide_notes|yesno:'1,0' }}" data-icon="{{ t.icon }}">
+        <section class="trk{% if not t.films %} is-empty{% endif %}{% if t.max_films and t.count >= t.max_films %} is-full{% endif %}" data-track="{{ t.slug }}" data-ranked="{{ t.is_ranked|yesno:'1,0' }}" data-public="{{ t.is_public|yesno:'1,0' }}" data-hide-desc="{{ t.hide_description|yesno:'1,0' }}" data-hide-notes="{{ t.hide_notes|yesno:'1,0' }}" data-max-films="{{ t.max_films|default_if_none:'' }}" data-icon="{{ t.icon }}">
           <div class="trk__top">
             <input class="trk__title" data-trk-title{% if not is_owner %} readonly tabindex="-1"{% endif %} value="{{ t.title }}" maxlength="120" aria-label="Track title">
             <span class="trk__spacer"></span>
-            <span class="trk__count"><span data-trk-count>{{ t.count }}</span> film{{ t.count|pluralize }}{% if t.checked_count %} · <span data-trk-checked>{{ t.checked_count }}</span> checked{% endif %}</span>
+            <span class="trk__count"><span data-trk-count>{{ t.count }}</span> film{{ t.count|pluralize }}<span data-trk-max>{% if t.max_films %} of {{ t.max_films }} max{% endif %}</span>{% if t.checked_count %} · <span data-trk-checked>{{ t.checked_count }}</span> checked{% endif %}</span>
+            <button type="button" class="trk__icon trk__chev" data-trk-toggle aria-expanded="false" aria-label="Expand this track" data-tip="Expand">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
             {% if is_owner %}            <button type="button" class="trk__icon" data-trk-settings aria-label="Track settings" data-tip="Track settings">
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.9 4.3h12.2M1.9 8h12.2M1.9 11.7h12.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="5.4" cy="4.3" r="1.7" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/><circle cx="10.6" cy="8" r="1.7" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/><circle cx="5.4" cy="11.7" r="1.7" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/></svg>
             </button>{% endif %}
           </div>
 
+          <div class="trk__body">
           <input class="trk__desc" data-trk-desc{% if not is_owner %} readonly tabindex="-1"{% endif %} value="{{ t.description }}" maxlength="2000" placeholder="Optional description..." aria-label="Track description"{% if t.hide_description %} hidden{% endif %}>
 
           <table class="trk__table"{% if not t.films %} hidden{% endif %}>
@@ -1400,11 +1426,13 @@
           {% endif %}
 
           {% if is_owner %}
+          <p class="trk__full">This track is full. Raise its limit in settings, or remove a film.</p>
           <div class="trk__addrow">
             <input class="trk__find" data-trk-find type="text" placeholder="Add a film..." autocomplete="off" role="combobox" aria-expanded="false">
             <div class="trk__ac" data-trk-ac hidden></div>
           </div>
           {% endif %}
+          </div>
         </section>
         {% empty %}
         <p class="hp-stub">A track is a collection of films you want to organize together. Click <strong>+</strong> to create a new track.</p>
@@ -1426,6 +1454,9 @@
         <label class="trkopt"><input type="checkbox" data-opt="hide_description"> Hide description</label>
         <label class="trkopt"><input type="checkbox" data-opt="hide_notes"> Hide notes</label>
         <label class="trkopt"><input type="checkbox" data-opt="is_public"> Public</label>
+        <label class="trkopt"><input type="checkbox" data-max-on> Limit how many films
+          <input class="trkopt__num" type="number" min="1" step="1" data-max-num
+                 aria-label="Maximum films in this track" disabled></label>
       </div>
       <div class="trkopt__foot">
         <button type="button" class="trkopt__del" data-trk-delete>Delete this track</button>
@@ -2454,6 +2485,14 @@
       OPTS.forEach(function (k) {
         omdl.querySelector('[data-opt="' + k + '"]').checked = sec.getAttribute('data-' + ATTR[k]) === '1';
       });
+      // The limit is off unless the track carries a number.
+      var lim = sec.getAttribute('data-max-films');
+      var on = omdl.querySelector('[data-max-on]'), num = omdl.querySelector('[data-max-num]');
+      if (on && num) {
+        on.checked = !!lim;
+        num.value = lim || '';
+        num.disabled = !lim;
+      }
       omdl.hidden = false;
     }
     function closeOptions() { if (omdl) omdl.hidden = true; modalSlug = null; }
@@ -2481,6 +2520,40 @@
         restripe(sec);
       }
     });
+
+    // ---- per-track film limit -------------------------------------------
+    // Turning it on with no number yet defaults to what the track already holds,
+    // so "no more than this" needs one click rather than a count and a typo.
+    function saveLimit(sec, value) {
+      sec.setAttribute('data-max-films', value == null ? '' : value);
+      post('/tracks/' + sec.getAttribute('data-track') + '/save/', { max_films: value });
+      restripe(sec);
+    }
+    document.addEventListener('change', function (e) {
+      if (!modalSlug) return;
+      var sec = document.querySelector('[data-track="' + modalSlug + '"]');
+      if (!sec) return;
+      var num = omdl.querySelector('[data-max-num]');
+      var on = e.target.closest && e.target.closest('[data-max-on]');
+      if (on) {
+        if (on.checked) {
+          var start = parseInt(num.value, 10);
+          if (!(start > 0)) start = sec.querySelectorAll('.trk__row').length || 1;
+          num.value = start; num.disabled = false;
+          saveLimit(sec, start);
+        } else {
+          num.disabled = true;
+          saveLimit(sec, null);
+        }
+        return;
+      }
+      if (e.target.closest && e.target.closest('[data-max-num]')) {
+        var v = parseInt(num.value, 10);
+        if (!(v > 0)) { num.value = sec.getAttribute('data-max-films') || 1; return; }
+        num.value = v;
+        saveLimit(sec, v);
+      }
+    });
     function post(url, body) {
       return fetch(url, {
         method: 'POST',
@@ -2502,6 +2575,10 @@
       });
       var count = sec.querySelector('[data-trk-count]');
       if (count) count.textContent = rows.length;
+      var lim = sec.getAttribute('data-max-films');
+      var maxEl = sec.querySelector('[data-trk-max]');
+      if (maxEl) maxEl.textContent = lim ? (' of ' + lim + ' max') : '';
+      sec.classList.toggle('is-full', !!lim && rows.length >= parseInt(lim, 10));
       var checked = sec.querySelector('[data-trk-checked]');
       if (checked) checked.textContent = sec.querySelectorAll('.trk__row.is-checked').length;
       sec.querySelector('.trk__table').hidden = rows.length === 0;
@@ -2582,6 +2659,14 @@
       // Options modal
       var gear = e.target.closest && e.target.closest('[data-trk-settings]');
       if (gear) { openOptions(sectionOf(gear)); return; }
+      var chev = e.target.closest && e.target.closest('[data-trk-toggle]');
+      if (chev) {
+        var open = sectionOf(chev).classList.toggle('is-open');
+        chev.setAttribute('aria-expanded', open ? 'true' : 'false');
+        chev.setAttribute('aria-label', (open ? 'Collapse' : 'Expand') + ' this track');
+        chev.setAttribute('data-tip', open ? 'Collapse' : 'Expand');
+        return;
+      }
       var add = e.target.closest && e.target.closest('[data-track-new]');
       if (add) { post('/tracks/create/', { title: 'New track' }).then(reload); return; }
       // "Show all N films" — same expander behaviour as the All Films bands.

@@ -1878,6 +1878,7 @@ def _home_tracks(profile):
                 "is_public": t.is_public,
                 "hide_description": t.hide_description,
                 "hide_notes": t.hide_notes,
+                "max_films": t.max_films,
                 "icon": t.icon,
                 "icon_svg": mark_safe(track_icons.body(t.icon)),  # noqa: S308 — our own bundled Lucide paths
                 "count": len(films),

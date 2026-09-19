@@ -97,7 +97,9 @@ def add_film(track, film=None, tmdb_id=None, note=""):
         film = resolve_film(tmdb_id)
     if film is None:
         raise TrackError("That film could not be found on TMDB.")
-    Track.objects.select_for_update().get(pk=track.pk)
+    # Re-read under the lock: the owner may have changed the track's own ceiling
+    # between this request being built and it landing here.
+    locked = Track.objects.select_for_update().get(pk=track.pk)
     existing = TrackFilm.objects.filter(track=track, film=film).first()
     if existing:
         return existing
@@ -105,6 +107,13 @@ def add_film(track, film=None, tmdb_id=None, note=""):
     count = TrackFilm.objects.filter(track=track).count()
     if count >= cap:
         raise TrackError(f"A track can hold at most {cap} films.")
+    # The member's own limit for this track, when they set one.
+    own = locked.max_films
+    if own and count >= own:
+        raise TrackError(
+            f"This track is limited to {own} film{'' if own == 1 else 's'}. "
+            "Raise the limit in the track's settings, or remove one first."
+        )
     return TrackFilm.objects.create(
         track=track, film=film, position=count, note=(note or "").strip()
     )

@@ -49,10 +49,19 @@ class Track(models.Model):
     is_ranked = models.BooleanField(default=False)
 
     is_public = models.BooleanField(default=True)
+    # An optional ceiling the member sets for THIS track ("my top 25 noirs"), on
+    # top of the site-wide track_max_films cap. NULL means no limit and is the
+    # default — a track only has a ceiling if its owner asked for one. Enforced
+    # in tracks.services.add_film, never as a DB constraint (it is a row-count
+    # rule, same reasoning as the per-user caps).
+    max_films = models.PositiveIntegerField(null=True, blank=True, default=None)
     # Display preferences for the owner's own view of this track — presentation
     # only; the underlying description/notes are never lost by hiding them.
     hide_description = models.BooleanField(default=False)
-    hide_notes = models.BooleanField(default=False)
+    # Notes start hidden: most lists are just a list, and a column of empty
+    # "Add a note..." fields on every row reads as unfinished. A member who
+    # wants them turns them on in the track's settings.
+    hide_notes = models.BooleanField(default=True)
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 

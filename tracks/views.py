@@ -49,6 +49,7 @@ def _track_payload(track):
         "is_public": track.is_public,
         "hide_description": track.hide_description,
         "hide_notes": track.hide_notes,
+        "max_films": track.max_films,
         "icon": track.icon,
         "films": [
             _film_payload(e)
@@ -139,6 +140,26 @@ def track_save(request, slug):
         track.hide_description = bool(data.get("hide_description"))
     if "hide_notes" in data:
         track.hide_notes = bool(data.get("hide_notes"))
+    if "max_films" in data:
+        raw = data.get("max_films")
+        # NB `raw is False`, not `raw in (..., False)` — 0 == False in Python,
+        # so a membership test would read a limit of 0 as "turn it off" and
+        # silently drop the limit instead of refusing the number.
+        if raw is None or raw == "" or raw is False:
+            track.max_films = None  # the member turned the limit off
+        else:
+            try:
+                want = int(raw)
+            except (TypeError, ValueError):
+                return JsonResponse(
+                    {"ok": False, "error": "That limit isn't a number."}, status=400
+                )
+            if want < 1:
+                return JsonResponse(
+                    {"ok": False, "error": "A limit has to be at least 1."}, status=400
+                )
+            # Never let a per-track ceiling exceed the site-wide cap.
+            track.max_films = min(want, services._max_films_per_track())
     if "icon" in data:
         from .icons import ICONS
 
@@ -155,6 +176,7 @@ def track_save(request, slug):
             "hide_description",
             "hide_notes",
             "icon",
+            "max_films",
         ]
     )
     return JsonResponse({"ok": True, "track": _track_payload(track)})

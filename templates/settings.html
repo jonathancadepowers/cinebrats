@@ -86,8 +86,8 @@
   .set-sub + .set-sub{border-top:1px solid var(--faint)}
   .set-sub__h{margin:0;font-family:var(--mono);font-size:.66rem;font-weight:600;
     text-transform:uppercase;letter-spacing:.15em;color:var(--ink-2)}
-  .set-sub__desc{margin:0 0 var(--set-gap);font-size:.86rem;line-height:1.5;color:var(--ink-2)}
-  .set-sub__h + .set-form{margin-top:var(--set-gap)}
+  .set-sub__desc{margin:0;font-size:.86rem;line-height:1.5;color:var(--ink-2)}
+  
   .set-toggle{display:inline-flex;align-items:center;gap:.6rem;cursor:pointer;
     font-size:.95rem;color:var(--ink)}
   .set-toggle input{width:1.05rem;height:1.05rem;flex:0 0 auto;accent-color:var(--accent);cursor:pointer}
@@ -117,7 +117,7 @@
   .set-textarea{resize:none;line-height:1.5;font-family:inherit}
   /* Taste menu: one question per row — label, typeahead, clear. */
   .tqgroup{display:flex;flex-direction:column;gap:var(--set-gap)}
-  .tqgroup + .tqgroup{margin-top:var(--set-gap);padding-top:var(--set-gap);border-top:1px solid var(--hair)}
+  .tqgroup + .tqgroup{padding-top:var(--set-gap);border-top:1px solid var(--hair)}
   .tq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) auto;
     align-items:center;gap:.9rem}
   .tq .set-flabel{margin:0}
@@ -140,13 +140,14 @@
     text-align:right;font-variant-numeric:tabular-nums}
   /* Moments: a stacked block per clip, since each carries three fields. */
   .mlist{display:flex;flex-direction:column;gap:var(--set-gap)}
+  .mlist:not(:has(.moment)){display:none}
   .moment{display:flex;flex-direction:column;gap:.5rem;padding:1rem;
     border:1px solid var(--hair);border-radius:8px;background:rgba(26,23,18,.015)}
   .moment__head{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
   .moment__n{font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.14em;
     text-transform:uppercase;color:var(--ink-2)}
   .moment .tq__clear{opacity:1;pointer-events:auto}
-  .set-addbtn{align-self:flex-start;margin-top:var(--set-gap);cursor:pointer;
+  .set-addbtn{align-self:flex-start;cursor:pointer;
     font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
     text-transform:uppercase;color:var(--ink-2);background:none;
     border:1px dashed var(--hair);border-radius:999px;padding:.5rem .9rem;
@@ -210,7 +211,7 @@
   /* the "Copy secret" action gets a filled, prominent treatment */
   .wh-btn--primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
   .wh-btn--primary:hover{opacity:.92;color:#fff;border-color:var(--accent)}
-  .wh-add{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:var(--set-gap)}
+  .wh-add{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
   .wh-add .set-input{flex:1 1 16rem;min-width:0}
   /* description + master toggle on one row (toggle to the right) */
   .wh-head{display:flex;align-items:flex-start;gap:1.1rem;margin-bottom:1.1rem}
@@ -285,7 +286,15 @@
      content, like every other pair, and a collapsed box stays compact. */
   .subbox__body{padding:calc(var(--set-gap) - .8rem) 1rem var(--set-gap)}
   .subbox:not(.is-open) > .subbox__body{display:none}
-  .subbox__desc{margin:0 0 var(--set-gap);font-size:.86rem;color:var(--ink-2)}
+  /* One gap between anything stacked in a box, owned by the element below it.
+     Spacing from one side only means a hidden or zero-height sibling drops out
+     of the rhythm instead of adding a second gap to the same space. */
+  .subbox__body > * + *,
+  .trk-sub__body > * + *,
+  /* A stacked box carries its own .7rem margin — nesting reading as a tighter
+     distance than the cards themselves — so it is not spaced by this rule. */
+  .setcard__body > * + *:not(.subbox):not(.trk-sub){margin-top:var(--set-gap)}
+  .subbox__desc{margin:0;font-size:.86rem;color:var(--ink-2)}
   .subbox__desc a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
   .trk-sub:last-child{margin-bottom:0}
   .trk-sub__h{display:flex;align-items:center;gap:.45rem;margin:0;padding:.8rem 1rem;cursor:pointer;position:relative;
