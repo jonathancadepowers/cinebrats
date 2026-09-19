@@ -30,7 +30,7 @@
           <td class="gtab__n">{{ col.num }}</td>
           <td class="gtab__lens">{{ col.coll_lens }}</td>
           <td class="gtab__name">
-            <a class="gtab__link" href="#{{ col.coll_slug }}">{{ col.coll_name }}</a>
+            {% comment %}data-cdx is what the Canon Progress drill-in listens for; the href stays as the /canon fallback. Keep in sync with filledColumn in _goals_js.html.{% endcomment %}<a class="gtab__link" href="#{{ col.coll_slug }}" data-cdx="{{ col.coll_slug }}">{{ col.coll_name }}</a>
           </td>
           <td class="gtab__num">{{ col.coll_size }}</td>
           <td class="gtab__num">{% if col.has_film %}{{ col.coll_pct }}%{% else %}<span class="gtab__done">Complete</span>{% endif %}</td>

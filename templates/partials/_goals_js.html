@@ -134,7 +134,9 @@
     var nameCell = el('td', 'gtab__name');
     var link = el('a', 'gtab__link');
     link.textContent = pr.name;
-    if (pr.slug) link.setAttribute('href', '#' + pr.slug);
+    // data-cdx is what the Canon Progress drill-in listens for; the href stays
+    // as the /canon fallback for a middle-click or JS-off.
+    if (pr.slug){ link.setAttribute('href', '#' + pr.slug); link.setAttribute('data-cdx', pr.slug); }
     nameCell.appendChild(link);
     row.appendChild(nameCell);
 
@@ -304,7 +306,14 @@
   // "Remove Goal" links live in re-rendered columns — delegate.
   colsWrap.addEventListener('click', function(e){
     var rm = e.target.closest('[data-goal-remove]');
-    if (rm){ e.preventDefault(); e.stopPropagation(); post(rm.getAttribute('data-goal-remove')); }
+    if (!rm) return;
+    e.preventDefault(); e.stopPropagation();
+    var id = rm.getAttribute('data-goal-remove');
+    var ask = window.CBConfirm;
+    if (!ask) return post(id);
+    ask('Remove this goal?', nameOf(id) + ' goes back to the canon. Nothing you have '
+        + 'watched changes, and you can set it again whenever you like.',
+        function(){ post(id); }, 'Remove');
   });
   // Re-evaluate every goal recommendation (e.g. after a film is logged seen, so
   // the just-seen film stops being recommended). Reads live tile seen-state.

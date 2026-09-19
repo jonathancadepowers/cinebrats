@@ -247,16 +247,16 @@
   }
 
   /* --- tab panels --- */
-  /* Tab explainer: what this section is for. Same red slab as the canon's
-     way-back bar, so the two read as the same kind of aside. Dismissed per
+  /* Tab explainer: what this section is for. The canon way-back bar's charcoal
+     slab, so the two read as the same kind of aside — red made it an alert. Dismissed per
      member (accounts.User.dismissed_tab_notes); /settings brings them back. */
-  .tabnote{display:flex;align-items:flex-start;gap:1rem;width:100%;margin:0 0 1.2rem;
-    padding:.95rem 1.2rem;border-radius:10px;background:var(--accent);color:#fff}
+  .tabnote{display:flex;align-items:flex-start;gap:1rem;width:100%;margin:1.2rem 0 1.2rem;
+    padding:.95rem 1.2rem;border-radius:10px;background:var(--ink);color:var(--canvas)}
   .tabnote__t{flex:1;min-width:0;font-family:var(--mono);font-size:.66rem;font-weight:600;
     letter-spacing:.09em;text-transform:uppercase;line-height:1.6}
   .tabnote__x{flex:none;width:22px;height:22px;display:inline-flex;align-items:center;
     justify-content:center;margin:-.1rem -.35rem 0 0;padding:0;background:none;border:0;
-    color:#fff;opacity:.72;cursor:pointer;transition:opacity .12s}
+    color:var(--canvas);opacity:.6;cursor:pointer;transition:opacity .12s}
   .tabnote__x:hover,.tabnote__x:focus-visible{opacity:1}
   .tabnote__x svg{width:14px;height:14px;display:block}
   @media (max-width:640px){
@@ -411,13 +411,14 @@
   .canon__segfill{display:block;height:100%;background:var(--ink);
     transition:width .5s cubic-bezier(.2,.8,.3,1)}
   .canon__seg:hover{background:rgba(26,23,18,.12)}
-  .canon__legend{display:flex;align-items:baseline;gap:1rem;flex-wrap:wrap;margin-top:1rem}
+  .canon__legend{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
+  .canon__who{font-family:var(--sans);font-size:.86rem;color:var(--ink-2);line-height:1.45}
   .canon__big{font-family:var(--serif);font-size:3.2rem;font-weight:600;line-height:.9;
     color:var(--ink);letter-spacing:-.02em}
   .canon__big i{font-style:normal;font-size:1.1rem;font-weight:600;margin-left:.12rem;color:var(--ink-2)}
-  .canon__read{flex:1;min-width:14rem;font-family:var(--sans);font-size:.86rem;color:var(--ink-2);line-height:1.45}
+  .canon__read{flex:1;min-width:12rem;font-family:var(--sans);font-size:.86rem;color:var(--ink-2);line-height:1.45}
   .canon__read b{font-weight:700;color:var(--ink)}
-  .canon__tally{font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;
+  .canon__tally{margin-left:auto;padding-left:1rem;font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;
     color:var(--ink-2);white-space:nowrap}
   .canon__tally b{font-weight:700;color:var(--ink)}
   .canon__tally i{font-style:normal;opacity:.35;margin:0 .5rem}
@@ -642,15 +643,15 @@
   .cdx-eye:hover,.cdx-eye:focus-visible{opacity:1;color:var(--ink);background:rgba(26,23,18,.06)}
   /* The section header is hidden while a collection page is mounted, so the
      breadcrumb is the first thing in the box and needs no gap above it. */
-  .cdx-crumb{display:flex;align-items:center;gap:.5rem;padding:.1rem 0 1.3rem}
-  .cdx-back{display:inline-flex;align-items:center;gap:.35rem;width:auto;padding:0;background:none;
-    border:0;border-radius:0;cursor:pointer;font-family:var(--mono);font-size:.6rem;font-weight:600;
-    letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);transition:color .13s}
-  .cdx-back svg{width:12px;height:12px;flex:0 0 auto}
-  .cdx-back:hover,.cdx-back:focus-visible{color:var(--ink)}
-  .cdx-crumb__sep{font-family:var(--mono);font-size:.6rem;color:var(--ink-2);opacity:.5}
-  .cdx-crumb__here{font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
-    text-transform:uppercase;color:var(--ink)}
+  .cdx-backbar{display:flex;align-items:center;gap:.7rem;width:100%;margin:0 0 1.3rem;
+    padding:.95rem 1.2rem;border:0;border-radius:10px;background:var(--ink);
+    color:var(--canvas);cursor:pointer;text-align:left;transition:background .12s}
+  .cdx-backbar:hover,.cdx-backbar:focus-visible{background:var(--accent);outline:none}
+  .cdx-backbar[hidden]{display:none}
+  .cdx-backbar svg{width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;
+    stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .cdx-backbar span{font-family:var(--mono);font-size:.66rem;font-weight:600;
+    letter-spacing:.09em;text-transform:uppercase;line-height:1.5}
   .cdx-body .pagetag{margin-top:0}
 
   /* Untouched rows read at full strength like every other row; only the empty
@@ -1660,10 +1661,11 @@
             {% endfor %}
           </div>
           <div class="canon__legend">
+            <span class="canon__who">{{ display_name }} has seen</span>
             <span class="canon__big">{{ c.pct }}<i>%</i></span>
-            <span class="canon__read">of the canon seen — <b>{{ c.films_seen }}</b> of {{ c.films_total }} films across <b>{{ c.n_total }}</b> collections</span>
+            <span class="canon__read">of the canon — <b>{{ c.films_seen|commas }}</b> of {{ c.films_total|commas }} films across <b>{{ c.n_total|commas }}</b> collections</span>
             <span class="canon__tally">
-              <b>{{ c.n_done }}</b> complete<i>/</i><b>{{ c.n_started }}</b> in progress<i>/</i><b>{{ c.n_untouched }}</b> not started
+              <b>{{ c.n_done|commas }}</b> complete<i>/</i><b>{{ c.n_started|commas }}</b> in progress<i>/</i><b>{{ c.n_untouched|commas }}</b> not started
             </span>
           </div>
         </div>
@@ -1708,14 +1710,13 @@
 
       {# the collection page, slid in over the list #}
       <div class="cdx-detail" data-cdx-detail hidden>
-        <nav class="cdx-crumb">
-          <button type="button" class="cdx-back" data-cdx-back>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            All collections
-          </button>
-          <span class="cdx-crumb__sep">/</span>
-          <span class="cdx-crumb__here" data-cdx-here></span>
-        </nav>
+        {% comment %}The way back is the same full-width bar the public /canon
+        drill-in uses, moved under the collection's own title by the script that
+        injects the body — it replaced a breadcrumb that read as page chrome.{% endcomment %}
+        <button type="button" class="cdx-backbar" data-cdx-back aria-label="Back to all collections" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          <span>You&rsquo;re viewing a single collection in the CineBrats canon. Want to see more?</span>
+        </button>
         <div class="cdx-body" data-cdx-body></div>
       </div>
       </div>
@@ -2025,7 +2026,7 @@
     var list = stage.querySelector('[data-cdx-list]');
     var detail = stage.querySelector('[data-cdx-detail]');
     var body = stage.querySelector('[data-cdx-body]');
-    var here = stage.querySelector('[data-cdx-here]');
+    var backbar = stage.querySelector('.cdx-backbar');
     var busy = false;
     var openSlug = null;
 
@@ -2080,7 +2081,8 @@
       if (!openSlug) return;
       // The collection's own page is the durable address to hand someone.
       var url = location.origin + '/c/' + openSlug + '/';
-      var title = (here && here.textContent) || 'CineBrats';
+      var heading = body.querySelector('.coll__title');
+      var title = (heading && heading.textContent.trim()) || 'CineBrats';
       if (navigator.share) {
         navigator.share({ title: title, url: url }).catch(function () {});
         return;
@@ -2104,7 +2106,14 @@
         .then(function (d) {
           if (!d || !d.ok) throw new Error();
           body.innerHTML = d.html;
-          here.textContent = d.name;
+          // The bar belongs under the collection's own title, so it is moved
+          // into the freshly injected body rather than sitting above it.
+          var title = body.querySelector('.coll__title');
+          if (backbar) {
+            backbar.hidden = false;
+            if (title && title.parentNode) title.parentNode.insertBefore(backbar, title.nextSibling);
+            else body.insertBefore(backbar, body.firstChild);
+          }
           openSlug = slug; syncTools();
           if (opts.hash !== false) writeHash(slug, !!opts.replace);
           function mount() {
@@ -2527,13 +2536,17 @@
 
     // --- custom confirm (never the browser's window.confirm) ---------------
     var cdlg = document.querySelector('[data-confirm]'), onYes = null;
-    function confirmDialog(title, body, cb) {
+    function confirmDialog(title, body, cb, okLabel) {
       if (!cdlg) { cb(); return; }
       cdlg.querySelector('[data-confirm-title]').textContent = title;
       cdlg.querySelector('[data-confirm-body]').textContent = body;
+      cdlg.querySelector('[data-confirm-yes]').textContent = okLabel || 'Delete';
       onYes = cb;
       cdlg.hidden = false;
     }
+    // Shared, so anything else that needs a yes/no uses THIS dialog rather than
+    // the browser's window.confirm (which the site never shows).
+    window.CBConfirm = confirmDialog;
     function closeConfirm() { if (cdlg) cdlg.hidden = true; onYes = null; }
     document.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('[data-confirm-no]')) return closeConfirm();

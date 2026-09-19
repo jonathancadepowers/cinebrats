@@ -109,7 +109,6 @@ DEFAULT_IMPORT_OPTIONS = {
     # export while keeping the watch dates they have already corrected here.
     "conflict_ratings": KEEP,
     "conflict_watch_dates": KEEP,
-    "conflict_lists": KEEP,
     # None = every list in the export. Otherwise the titles to include.
     "list_titles": None,
 }
@@ -130,7 +129,7 @@ def normalize_import_options(raw):
     for key in ("films", "ratings", "watch_dates", "lists"):
         if key in data:
             out[key] = bool(data.get(key))
-    for key in ("conflict_ratings", "conflict_watch_dates", "conflict_lists"):
+    for key in ("conflict_ratings", "conflict_watch_dates"):
         if data.get(key) in (KEEP, LETTERBOXD):
             out[key] = data[key]
     titles = data.get("list_titles")
@@ -440,7 +439,7 @@ def _merge_existing(user, film, existing, cine_rating, watch, opts, log_film):
     return changed
 
 
-def _import_lists(import_id, user, lists, conflict=KEEP):
+def _import_lists(import_id, user, lists):
     """Second phase of ``run_import``: turn every parsed Letterboxd list into
     a matching ``tracks.Track``. Matched by title against the user's existing
     Tracks first, so a re-import reuses rather than duplicates one. Best-
@@ -449,7 +448,7 @@ def _import_lists(import_id, user, lists, conflict=KEEP):
     single Track's per-track film cap just stops adding to that one and
     moves on to the next list. Returns the number of Tracks created/matched."""
     from tracks.models import Track
-    from tracks.services import TrackError, add_film, create_track, remove_film
+    from tracks.services import TrackError, add_film, create_track
 
     lists_imported = 0
     tracks_capped = False
@@ -469,24 +468,16 @@ def _import_lists(import_id, user, lists, conflict=KEEP):
                     track = None
             if track is not None:
                 lists_imported += 1
-                wanted = set()
+                # Additive only: an import never removes a film the member put
+                # in a Track themselves.
                 for frec in lst["films"]:
                     film = resolve_film(frec["title"], frec["year"])
                     if film is None:
                         continue
-                    wanted.add(film.pk)
                     try:
                         add_film(track, film=film)
                     except TrackError:
                         break  # this track's film cap is full — move on
-                # "Letterboxd wins" means the Track ends up matching the export,
-                # so anything the member added here that the list no longer has
-                # is dropped from the TRACK. The films themselves are untouched
-                # — nothing in CineBrats ever deletes a Film.
-                if conflict == LETTERBOXD and wanted:
-                    for entry in list(track.entries.select_related("film")):
-                        if entry.film_id not in wanted:
-                            remove_film(track, entry.film)
 
         if li % 2 == 0 or li == len(lists):
             _set_progress(
@@ -586,11 +577,7 @@ def run_import(import_id, zip_bytes=None, rating_map=None, parsed=None, options=
         elif opts["list_titles"] is not None:
             wanted = {t.strip().casefold() for t in opts["list_titles"]}
             lists = [x for x in lists if x["title"].strip().casefold() in wanted]
-        lists_imported = (
-            _import_lists(import_id, user, lists, opts["conflict_lists"])
-            if lists
-            else 0
-        )
+        lists_imported = _import_lists(import_id, user, lists) if lists else 0
 
         _set_progress(
             import_id,

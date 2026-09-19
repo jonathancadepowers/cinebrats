@@ -409,7 +409,13 @@
   .lbimp__back{position:absolute;inset:0;background:rgba(23,20,13,.55)}
   .lbimp__panel{position:relative;background:var(--panel);border-radius:12px;padding:1.25rem 1.4rem;
     width:min(440px,100%);max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}
-  .lbimp__panel--wide{width:min(480px,100%)}
+  .lbimp__panel--wide{width:min(820px,100%)}
+  /* The extra width is spent on the three presets, which are the tallest
+     thing in here — side by side they take a third of the height. */
+  .lbimp__panel--wide .lbrate__presets{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem}
+  @media (max-width:720px){
+    .lbimp__panel--wide .lbrate__presets{grid-template-columns:1fr}
+  }
   .lbimp__x{position:absolute;top:.5rem;right:.5rem;width:1.7rem;height:1.7rem;border:0;
     border-radius:50%;background:transparent;color:var(--ink-2);font-size:1.3rem;line-height:1;
     cursor:pointer}
@@ -460,6 +466,7 @@
     border-top:1px solid var(--faint);padding-top:.9rem}
   /* Import settings — what comes over, and who wins a disagreement. Same
      register as the rating presets above it, one rule per row. */
+  .lbopt__h--first{margin-top:.2rem;border-top:0;padding-top:0}
   .lbopt__h{margin:1.4rem 0 .6rem;font-family:var(--mono);font-size:.64rem;font-weight:700;
     letter-spacing:.12em;text-transform:uppercase;color:var(--ink);
     border-top:1px solid var(--faint);padding-top:1.1rem}
@@ -1739,7 +1746,8 @@
   <div class="lbimp__back" data-lbrate-close></div>
   <div class="lbimp__panel lbimp__panel--wide" role="dialog" aria-modal="true" aria-label="Rating mapping">
     <button type="button" class="lbimp__x" data-lbrate-close aria-label="Close">&times;</button>
-    <h3 class="lbimp__title">Map Letterboxd Ratings to CineBrats</h3>
+    <h3 class="lbimp__title">Letterboxd Import Settings</h3>
+    <h4 class="lbopt__h lbopt__h--first">Map Letterboxd ratings to CineBrats</h4>
     <p class="lbrate__intro">CineBrats and Letterboxd use different rating scales. Pick whichever
       sounds most like how you rate on Letterboxd.</p>
     <div class="lbrate__presets">
@@ -1780,17 +1788,13 @@
         </span>
       </label>
     </div>
-    <p class="lbrate__note">A logged film never rated on Letterboxd will be imported into
-      CineBrats without a rating. We&rsquo;ll provide you with a .csv of all such films at the end of
-      the import process so you can rate them in CineBrats (if you want to).</p>
-
     <h4 class="lbopt__h">What to bring over</h4>
     <div class="lbopt__rows">
       <label class="lbopt__row"><input type="checkbox" data-lbopt="films" checked>
         <span><b>Films you logged</b> — every film in your Letterboxd diary, with its rating.</span></label>
       <label class="lbopt__row"><input type="checkbox" data-lbopt="watch_dates" checked>
         <span><b>Watch dates</b> — the day you saw each one. Without these a film is logged as
-          &ldquo;seen, but I don&rsquo;t remember when&rdquo;.</span></label>
+          &ldquo;seen, but I don&rsquo;t remember when.&rdquo;</span></label>
       <label class="lbopt__row"><input type="checkbox" data-lbopt="lists" checked>
         <span><b>Your lists</b> — each one becomes a Track here.</span></label>
     </div>
@@ -1800,27 +1804,23 @@
     </div>
 
     <h4 class="lbopt__h">If the two disagree</h4>
-    <p class="lbopt__note">This only applies to films already in CineBrats. Anything blank here is
-      filled from your export either way &mdash; a choice is only needed when both sides have a value.</p>
     <table class="lbopt__conf">
       <tbody>
         <tr>
           <th scope="row">Ratings</th>
-          <td><label><input type="radio" name="lbc-ratings" value="keep" checked> Keep my CineBrats rating</label></td>
+          <td><label><input type="radio" name="lbc-ratings" value="keep" checked> Keep the CineBrats rating</label></td>
           <td><label><input type="radio" name="lbc-ratings" value="letterboxd"> Use the Letterboxd rating</label></td>
         </tr>
         <tr>
           <th scope="row">Watch dates</th>
-          <td><label><input type="radio" name="lbc-watch_dates" value="keep" checked> Keep my CineBrats date</label></td>
+          <td><label><input type="radio" name="lbc-watch_dates" value="keep" checked> Keep the CineBrats date</label></td>
           <td><label><input type="radio" name="lbc-watch_dates" value="letterboxd"> Use the Letterboxd date</label></td>
-        </tr>
-        <tr>
-          <th scope="row">Lists</th>
-          <td><label><input type="radio" name="lbc-lists" value="keep" checked> Add to my Track, keep what&rsquo;s in it</label></td>
-          <td><label><input type="radio" name="lbc-lists" value="letterboxd"> Make my Track match the list exactly</label></td>
         </tr>
       </tbody>
     </table>
+    <p class="lbrate__note">A logged film never rated on Letterboxd will be imported into
+      CineBrats without a rating. We&rsquo;ll provide you with a .csv of all such films at the end of
+      the import process so you can rate them in CineBrats (if you want to).</p>
     <div class="lbrate__actions">
       <button type="button" class="lbstep__go lbrate__save" data-lbrate-save>Start Import</button>
     </div>
@@ -1965,7 +1965,6 @@
         lists: optChecked('lists'),
         conflict_ratings: conflictFor('ratings'),
         conflict_watch_dates: conflictFor('watch_dates'),
-        conflict_lists: conflictFor('lists'),
         list_titles: optChecked('lists') ? selectedListTitles() : null
       };
     }

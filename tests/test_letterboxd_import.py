@@ -681,7 +681,9 @@ class TestListImportOptions:
 
         assert not Track.objects.filter(user=member).exists()
 
-    def test_keeping_merges_into_an_existing_track(self, member, monkeypatch):
+    def test_a_list_only_ever_adds_to_an_existing_track(self, member, monkeypatch):
+        """An import never removes a film the member put in a Track themselves —
+        there is no "Letterboxd wins" for lists."""
         from tracks.services import add_film, create_track
 
         mine = FilmFactory(title="Only Mine")
@@ -691,36 +693,9 @@ class TestListImportOptions:
         monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: lb)
         row = LetterboxdImport.objects.create(user=member)
 
-        run_import(row.pk, self._zip_with_lists("Noirs"))  # default: keep
+        run_import(row.pk, self._zip_with_lists("Noirs"))
 
         films = set(
             TrackFilm.objects.filter(track=track).values_list("film_id", flat=True)
         )
         assert films == {mine.pk, lb.pk}  # the export is added, mine survives
-
-    def test_letting_letterboxd_win_makes_the_track_match_the_list(
-        self, member, monkeypatch
-    ):
-        from tracks.services import add_film, create_track
-
-        mine = FilmFactory(title="Only Mine")
-        lb = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
-        track = create_track(member, "Noirs")
-        add_film(track, film=mine)
-        monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: lb)
-        row = LetterboxdImport.objects.create(user=member)
-
-        run_import(
-            row.pk,
-            self._zip_with_lists("Noirs"),
-            options={"conflict_lists": "letterboxd"},
-        )
-
-        films = set(
-            TrackFilm.objects.filter(track=track).values_list("film_id", flat=True)
-        )
-        assert films == {lb.pk}  # mine dropped FROM THE TRACK
-        assert mine.pk  # ...but the Film row itself is never deleted
-        from catalog.models import Film
-
-        assert Film.objects.filter(pk=mine.pk).exists()

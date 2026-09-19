@@ -21,3 +21,15 @@ def last_names(value):
         return value
     names = [n.strip() for n in value.split(",") if n.strip()]
     return ", ".join(n.split()[-1] if n.split() else n for n in names)
+
+
+@register.filter
+def commas(value):
+    """A whole number with thousands separators — "1477" -> "1,477". The site
+    already requires this of every points figure (``scoring.fmt_points``); this
+    is the same rule for plain counts. Anything that isn't a number is handed
+    back untouched."""
+    try:
+        return f"{int(value):,}"
+    except (TypeError, ValueError):
+        return value
