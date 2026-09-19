@@ -1,7 +1,7 @@
 import json
 import random
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from itertools import groupby
 from urllib.parse import quote_plus
@@ -1446,7 +1446,12 @@ def guest_import(request):
     # log-in, not a sign-up: the wizard's answers must not overwrite what that
     # account already holds. apply_guest_import is additive everywhere else, so
     # this only governs the avatar — and it tells the client, which says so.
-    new_account = (timezone.now() - user.date_joined) < timedelta(hours=1)
+    #
+    # The flag is set by accounts.signals.flag_new_signup, which rides allauth's
+    # user_signed_up — fired once, at creation, by every path (social AND the
+    # magic link). Exact, where the date_joined window this used to use was a
+    # guess that got a re-signup within the hour wrong.
+    new_account = bool(request.session.pop("cb_new_account", False))
 
     imported_films, imported_goals = apply_guest_import(
         user,

@@ -5,10 +5,7 @@ the member has to be told — otherwise a returning member can't tell whether th
 wizard just trampled the profile they already had.
 """
 
-from datetime import timedelta
-
 import pytest
-from django.utils import timezone
 
 from accounts.models import MagicLinkToken
 from catalog.views import apply_guest_import
@@ -65,22 +62,35 @@ class TestNothingIsOverwritten:
 
 @pytest.mark.django_db
 class TestTheFlushReportsIt:
-    def test_a_returning_account_is_flagged(self, member, member_client):
-        """The client uses this to toast "we kept your profile as it was"."""
-        member.date_joined = timezone.now() - timedelta(days=30)
-        member.save(update_fields=["date_joined"])
+    def test_a_returning_account_is_flagged(self, member_client):
+        """No cb_new_account flag in the session = they signed IN to an account
+        that already existed. The client toasts "we kept your profile as it was"."""
         j = member_client.post(
             "/guest/import/", data="{}", content_type="application/json"
         ).json()
         assert j["returning"] is True
 
-    def test_a_fresh_account_is_not(self, member, member_client):
-        member.date_joined = timezone.now()
-        member.save(update_fields=["date_joined"])
+    def test_a_fresh_account_is_not(self, member_client):
+        """allauth's user_signed_up sets the flag at creation (accounts.signals);
+        the flush pops it, so a brand-new account is never called 'returning'."""
+        session = member_client.session
+        session["cb_new_account"] = True
+        session.save()
         j = member_client.post(
             "/guest/import/", data="{}", content_type="application/json"
         ).json()
         assert j["returning"] is False
+
+    def test_the_flag_is_one_shot(self, member_client):
+        """Popped on use — a later flush must not keep claiming it's a sign-up."""
+        session = member_client.session
+        session["cb_new_account"] = True
+        session.save()
+        member_client.post("/guest/import/", data="{}", content_type="application/json")
+        j = member_client.post(
+            "/guest/import/", data="{}", content_type="application/json"
+        ).json()
+        assert j["returning"] is True
 
 
 @pytest.mark.django_db
@@ -131,3 +141,24 @@ class TestMagicLinkIntoAnExistingAccount:
         )
         assert known.status_code == unknown.status_code
         assert known.json() == unknown.json()
+
+
+@pytest.mark.django_db
+class TestTheSignalDrivesIt:
+    def test_a_real_signup_sets_the_flag(self, client):
+        """End to end through the magic link, which fires user_signed_up for a
+        new account exactly as a Google/Apple sign-up does."""
+        from accounts.models import MagicLinkToken
+
+        _t, raw = MagicLinkToken.issue("first-timer@example.com")
+        client.post(f"/accounts/email/verify/{raw}/", follow=True)
+        # the flush would pop it; before that it's sitting in the session
+        assert client.session.get("cb_new_account") is True
+
+    def test_signing_back_in_does_not(self, client):
+        from accounts.models import MagicLinkToken
+
+        UserFactory(email="known-face@example.com")
+        _t, raw = MagicLinkToken.issue("known-face@example.com")
+        client.post(f"/accounts/email/verify/{raw}/", follow=True)
+        assert client.session.get("cb_new_account") is None

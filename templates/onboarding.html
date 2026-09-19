@@ -1496,7 +1496,20 @@ leave if they want to.{% endcomment %}
     state.maxStage = Math.max(state.maxStage || 1, n);
     saveState();
     updateDotAccess();
+    syncAllSkips();
     scrollToLetter();
+  }
+
+  // Re-assert every Skip's disabled flag. Cheap, and it covers an action bar
+  // that was rebuilt since boot — its MutationObserver would then be watching a
+  // detached node and never fire again.
+  function syncAllSkips(){
+    document.querySelectorAll('[data-ob-skip]').forEach(function(b){
+      var bar = b.closest('.ob-actions');
+      var p = bar && bar.querySelector('.ob-btn--primary');
+      var want = !!p && !p.disabled;
+      if (b.disabled !== want) b.disabled = want;
+    });
   }
   function showFinal(){
     stages.forEach(function(s){ s.hidden = true; });
@@ -1583,6 +1596,24 @@ leave if they want to.{% endcomment %}
       if (e.key === 'Escape' && !panel.hidden) close();
     });
   })();
+
+  // THE authoritative guard on Skip. Delegated at the document, in the capture
+  // phase, so it holds for a button that did not exist when the wizard booted —
+  // a per-button listener is bound to a node, and any path that re-renders the
+  // action bar swaps that node out, leaving a Skip that still LOOKS disabled
+  // (the CSS matches whatever node is there) but has nothing listening on it.
+  // Reads the step's own state at click time; nothing here trusts a stored flag.
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest && e.target.closest('[data-ob-skip]');
+    if (!btn) return;
+    var bar = btn.closest('.ob-actions');
+    var primary = bar && bar.querySelector('.ob-btn--primary');
+    var done = !!primary && !primary.disabled;
+    if (done || btn.disabled){
+      e.preventDefault();
+      e.stopImmediatePropagation();   // beats any other handler on this click
+    }
+  }, true);
 
   document.querySelectorAll('[data-ob-skip]').forEach(function(btn){
     // Is this step finished? Read it from the bar AT CLICK TIME rather than

@@ -7,14 +7,24 @@
   <style>
     body{margin:0;background:#ecebe8;color:#1a1712;font-family:Archivo,system-ui,Arial,sans-serif;
       display:flex;min-height:100vh;align-items:center;justify-content:center;padding:1.2rem}
-    .box{width:min(29rem,100%);background:#f4f3f1;border:1px solid #dcd9d2;border-radius:16px;
-      padding:2rem 1.8rem;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.14)}
+    /* One vertical rhythm, set by the box: the wordmark, the line of copy and
+       the button are evenly spaced, and the box's padding matches that spacing
+       on all four sides so nothing sits closer to an edge than to its neighbour.
+       (There was an <h1> between the wordmark and the copy; with it gone the
+       old margins left the chip crowding the sentence.) */
+    .box{width:min(26rem,100%);background:#f4f3f1;border:1px solid #dcd9d2;border-radius:16px;
+      padding:2.25rem;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.14)}
+    .box > * + *{margin-top:1.5rem}
     .tag{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:.6rem;letter-spacing:.18em;
       text-transform:uppercase;color:#ecebe8;background:#9e1b1b;padding:.3rem .55rem;border-radius:3px}
-    h1{font-family:Fraunces,Georgia,serif;font-weight:500;font-size:1.5rem;margin:1rem 0 .5rem}
-    p{color:#6b665c;font-size:.98rem;line-height:1.55;margin:0 0 1.3rem}
+    p{color:#6b665c;font-size:1rem;line-height:1.6;margin:0;
+      /* keeps the sentence off the box's edges and breaking sensibly when it wraps */
+      max-width:22rem;margin-inline:auto;text-wrap:balance}
+    form{margin:0}
     .btn{display:inline-block;background:#9e1b1b;color:#fff;border:0;cursor:pointer;font-weight:600;
-      padding:.75rem 1.4rem;border-radius:10px;font-size:1rem;font-family:inherit}
+      padding:.8rem 1.6rem;border-radius:10px;font-size:1rem;font-family:inherit;
+      transition:background .15s}
+    .btn:hover{background:#7d1515}
   </style>
 </head>
 <body>

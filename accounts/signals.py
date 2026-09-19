@@ -13,5 +13,12 @@ from django.dispatch import receiver
 
 @receiver(user_signed_up)
 def flag_new_signup(request, user, **kwargs):
-    if request is not None and hasattr(request, "session"):
-        request.session["cb_signed_up"] = True
+    if request is None or not hasattr(request, "session"):
+        return
+    request.session["cb_signed_up"] = True
+    # A SECOND flag with a different reader: catalog.views.guest_import pops this
+    # to tell a fresh sign-up from someone signing back IN to an account they
+    # already had. It can't share cb_signed_up above, which the analytics context
+    # processor pops on the very next page render — before the flush POSTs.
+    # Exact, unlike inferring it from how recently date_joined was stamped.
+    request.session["cb_new_account"] = True
