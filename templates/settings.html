@@ -360,6 +360,8 @@
   .lbstep{display:flex;flex-direction:column;align-items:flex-start;gap:.85rem;min-width:0;
     padding:1.1rem 1.15rem 1.2rem;border:1.5px solid var(--faint);border-radius:10px;background:var(--canvas)}
   .lbstep .lbstep__cfg, .lbstep .lbstep__file, .lbstep .lbstep__go{width:100%;justify-content:center;text-align:center}
+  .lbstep__t{font-family:var(--mono);font-size:.62rem;font-weight:700;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--ink)}
   .lbstep__n{flex:none;width:1.85rem;height:1.85rem;border-radius:50%;background:var(--canvas);
     border:1px solid var(--faint);display:flex;align-items:center;justify-content:center;
     font-family:var(--mono);font-size:.82rem;font-weight:700;color:var(--ink-2)}
@@ -456,6 +458,32 @@
   .lbrate__preset input:checked + .lbrate__preset__tile .lbrate__preset__samplevalue{color:var(--accent)}
   .lbrate__note{margin:1rem 0 0;font-size:.83rem;line-height:1.5;color:var(--ink-2);
     border-top:1px solid var(--faint);padding-top:.9rem}
+  /* Import settings — what comes over, and who wins a disagreement. Same
+     register as the rating presets above it, one rule per row. */
+  .lbopt__h{margin:1.4rem 0 .6rem;font-family:var(--mono);font-size:.64rem;font-weight:700;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--ink);
+    border-top:1px solid var(--faint);padding-top:1.1rem}
+  .lbopt__rows{display:flex;flex-direction:column;gap:.55rem}
+  .lbopt__row{display:flex;align-items:flex-start;gap:.55rem;font-size:.86rem;
+    line-height:1.5;color:var(--ink-2);cursor:pointer}
+  .lbopt__row input{flex:none;margin-top:.2rem}
+  .lbopt__row b{color:var(--ink);font-weight:700}
+  .lbopt__note{margin:0 0 .7rem;font-size:.8rem;line-height:1.5;color:var(--ink-2)}
+  .lbopt__lists{margin-top:.8rem;padding-left:1.5rem}
+  .lbopt__listshead{margin:0 0 .45rem;font-family:var(--mono);font-size:.6rem;font-weight:700;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+  .lbopt__listbox{max-height:11rem;overflow-y:auto;border:1px solid var(--faint);
+    border-radius:8px;padding:.6rem .7rem;background:var(--canvas)}
+  .lbopt__listrow{display:flex;align-items:center;gap:.5rem;padding:.2rem 0;
+    font-size:.84rem;color:var(--ink);cursor:pointer}
+  .lbopt__listrow em{font-style:normal;color:var(--ink-2);font-family:var(--mono);font-size:.7rem}
+  .lbopt__conf{width:100%;border-collapse:collapse}
+  .lbopt__conf th{text-align:left;font-size:.84rem;font-weight:700;color:var(--ink);
+    padding:.45rem .8rem .45rem 0;white-space:nowrap;vertical-align:middle}
+  .lbopt__conf td{padding:.45rem .8rem .45rem 0;vertical-align:middle}
+  .lbopt__conf label{display:inline-flex;align-items:center;gap:.4rem;font-size:.84rem;
+    color:var(--ink-2);cursor:pointer}
+  .lbopt__conf tr + tr th,.lbopt__conf tr + tr td{border-top:1px solid var(--faint)}
   .lbrate__actions{margin-top:1.1rem}
   .lbrate__save{display:block;width:100%;border:0;background:var(--accent);color:#fff}
   .lbrate__save:hover{background:var(--accent);border-style:solid;opacity:.92}
@@ -1058,17 +1086,19 @@
           <polyline points="7 10 12 15 17 10"/>
           <line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
-        Data Import
+        Letterboxd Data Import
       </h2>
       <p class="setcard__desc">Bring your ratings, watch history, and lists over from Letterboxd.</p>
       <div class="setcard__body">
         <form id="lbimport-form" class="lbimport__steps">
           <div class="lbstep">
             <span class="lbstep__n">1</span>
+            <span class="lbstep__t">Export</span>
             <a class="lbstep__cfg is-ready" href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener">Export Your Letterboxd Data</a>
           </div>
           <div class="lbstep">
             <span class="lbstep__n">2</span>
+            <span class="lbstep__t">Upload</span>
             <label class="lbstep__file">
               <input type="file" name="file" accept=".zip" id="lbimport-file" class="lbstep__fileinput" required>
               <span data-lbimport-filelabel>Upload Letterboxd .zip File</span>
@@ -1076,7 +1106,8 @@
           </div>
           <div class="lbstep">
             <span class="lbstep__n">3</span>
-            <button type="button" class="lbstep__cfg" id="lbimport-configure-ratings">Configure Rating Mapping</button>
+            <span class="lbstep__t">Settings</span>
+            <button type="button" class="lbstep__cfg" id="lbimport-configure-ratings">Configure Import Settings</button>
           </div>
         </form>
         <p class="lbimport__err" id="lbimport-err" hidden></p>
@@ -1732,6 +1763,44 @@
     <p class="lbrate__note">A logged film never rated on Letterboxd will be imported into
       CineBrats without a rating. We&rsquo;ll provide you with a .csv of all such films at the end of
       the import process so you can rate them in CineBrats (if you want to).</p>
+
+    <h4 class="lbopt__h">What to bring over</h4>
+    <div class="lbopt__rows">
+      <label class="lbopt__row"><input type="checkbox" data-lbopt="films" checked>
+        <span><b>Films you logged</b> — every film in your Letterboxd diary, with its rating.</span></label>
+      <label class="lbopt__row"><input type="checkbox" data-lbopt="watch_dates" checked>
+        <span><b>Watch dates</b> — the day you saw each one. Without these a film is logged as
+          &ldquo;seen, but I don&rsquo;t remember when&rdquo;.</span></label>
+      <label class="lbopt__row"><input type="checkbox" data-lbopt="lists" checked>
+        <span><b>Your lists</b> — each one becomes a Track here.</span></label>
+    </div>
+    <div class="lbopt__lists" data-lbopt-lists hidden>
+      <p class="lbopt__listshead">Lists found in your export <span data-lbopt-listcount></span></p>
+      <div class="lbopt__listbox" data-lbopt-listbox></div>
+    </div>
+
+    <h4 class="lbopt__h">If the two disagree</h4>
+    <p class="lbopt__note">This only applies to films already in CineBrats. Anything blank here is
+      filled from your export either way &mdash; a choice is only needed when both sides have a value.</p>
+    <table class="lbopt__conf">
+      <tbody>
+        <tr>
+          <th scope="row">Ratings</th>
+          <td><label><input type="radio" name="lbc-ratings" value="keep" checked> Keep my CineBrats rating</label></td>
+          <td><label><input type="radio" name="lbc-ratings" value="letterboxd"> Use the Letterboxd rating</label></td>
+        </tr>
+        <tr>
+          <th scope="row">Watch dates</th>
+          <td><label><input type="radio" name="lbc-watch_dates" value="keep" checked> Keep my CineBrats date</label></td>
+          <td><label><input type="radio" name="lbc-watch_dates" value="letterboxd"> Use the Letterboxd date</label></td>
+        </tr>
+        <tr>
+          <th scope="row">Lists</th>
+          <td><label><input type="radio" name="lbc-lists" value="keep" checked> Add to my Track, keep what&rsquo;s in it</label></td>
+          <td><label><input type="radio" name="lbc-lists" value="letterboxd"> Make my Track match the list exactly</label></td>
+        </tr>
+      </tbody>
+    </table>
     <div class="lbrate__actions">
       <button type="button" class="lbstep__go lbrate__save" data-lbrate-save>Start Import</button>
     </div>
@@ -1812,6 +1881,9 @@
       strict:   {'0.5': 0.15, '1.0': 0.28, '1.5': 0.41, '2.0': 0.54, '2.5': 0.65, '3.0': 0.75, '3.5': 0.84, '4.0': 0.91, '4.5': 0.97, '5.0': 1.00}
     };
     var ratingMap = RATING_PRESETS.even;
+    // Read off the modal when the member starts the import; the defaults here
+    // match the server's, so an untouched modal imports the whole export.
+    var importOptions = null;
 
     function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
 
@@ -1839,8 +1911,92 @@
 
     var selectedPreset = 'even';
 
+    // --- Import settings: what comes over, and who wins a disagreement -----
+    // The list checkboxes need the export's list names, which only the server
+    // can read, so opening the modal asks for them. Everything starts ticked:
+    // the default import is the whole export.
+    var listBox = rateModal.querySelector('[data-lbopt-listbox]');
+    var listWrap = rateModal.querySelector('[data-lbopt-lists]');
+    var listCount = rateModal.querySelector('[data-lbopt-listcount]');
+    var previewedFile = null;      // the File the current list names came from
+
+    function optChecked(key){
+      var el = rateModal.querySelector('[data-lbopt="' + key + '"]');
+      return !el || el.checked;
+    }
+    function conflictFor(key){
+      var el = rateModal.querySelector('input[name="lbc-' + key + '"]:checked');
+      return el ? el.value : 'keep';
+    }
+    function selectedListTitles(){
+      var boxes = listBox.querySelectorAll('[data-lbopt-list]');
+      if (!boxes.length) return null;              // nothing known -> import all
+      var all = true, picked = [];
+      boxes.forEach(function(b){
+        if (b.checked) picked.push(b.getAttribute('data-lbopt-list')); else all = false;
+      });
+      return all ? null : picked;                  // null = every list
+    }
+    function buildOptions(){
+      return {
+        films: optChecked('films'),
+        ratings: optChecked('films'),   // the rating rides along with the film
+        watch_dates: optChecked('watch_dates'),
+        lists: optChecked('lists'),
+        conflict_ratings: conflictFor('ratings'),
+        conflict_watch_dates: conflictFor('watch_dates'),
+        conflict_lists: conflictFor('lists'),
+        list_titles: optChecked('lists') ? selectedListTitles() : null
+      };
+    }
+    function renderLists(items){
+      listBox.innerHTML = '';
+      items.forEach(function(it){
+        var row = document.createElement('label');
+        row.className = 'lbopt__listrow';
+        var cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.checked = true;
+        cb.setAttribute('data-lbopt-list', it.title);
+        var name = document.createElement('span');
+        name.textContent = it.title;
+        var n = document.createElement('em');
+        n.textContent = it.count + (it.count === 1 ? ' film' : ' films');
+        row.appendChild(cb); row.appendChild(name); row.appendChild(n);
+        listBox.appendChild(row);
+      });
+      listCount.textContent = '(' + items.length + ')';
+      listWrap.hidden = items.length === 0;
+    }
+    function loadLists(){
+      var file = fileInput.files[0];
+      if (!file || file === previewedFile) return;
+      previewedFile = file;
+      listBox.innerHTML = '<p class="lbopt__listshead">Reading your export…</p>';
+      listWrap.hidden = false;
+      var body = new FormData();
+      body.append('file', file);
+      fetch('/settings/letterboxd/preview/', {
+        method: 'POST', headers: { 'X-CSRFToken': csrf() }, body: body
+      })
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          if (!j.ok) { listWrap.hidden = true; previewedFile = null; return; }
+          renderLists(j.lists || []);
+        })
+        // A failed preview is not a failed import — it just means the member
+        // picks all-or-nothing on lists rather than choosing between them.
+        .catch(function(){ listWrap.hidden = true; previewedFile = null; });
+    }
+    // Unticking "your lists" hides the per-list choices it would govern.
+    rateModal.addEventListener('change', function(e){
+      if (e.target.matches('[data-lbopt="lists"]')){
+        listWrap.hidden = !e.target.checked || !listBox.children.length;
+      }
+    });
+
     function openRatingModal(){
       presetInputs.forEach(function(input){ input.checked = (input.value === selectedPreset); });
+      loadLists();
       rateModal.hidden = false;
     }
     configureBtn.addEventListener('click', openRatingModal);
@@ -1853,6 +2009,7 @@
       var checked = rateModal.querySelector('[data-lbrate-preset]:checked');
       selectedPreset = checked ? checked.value : 'even';
       ratingMap = RATING_PRESETS[selectedPreset];
+      importOptions = buildOptions();
       rateModal.hidden = true;
       startImport();
     });
@@ -1942,6 +2099,7 @@
       var body = new FormData();
       body.append('file', file);
       body.append('rating_map', JSON.stringify(ratingMap));
+      body.append('options', JSON.stringify(importOptions));
       fetch('/settings/letterboxd/import/', {
         method: 'POST',
         headers: { 'X-CSRFToken': csrf() },

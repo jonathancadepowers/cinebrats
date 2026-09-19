@@ -95,6 +95,52 @@ def normalize_rating_map(raw):
     return out
 
 
+# What an import is allowed to bring over, and who wins when the export and
+# CineBrats disagree. Everything is ON and "keep what's already here" by
+# default: an import must never quietly overwrite work done in CineBrats, and
+# a member who wants the export to win says so explicitly.
+KEEP, LETTERBOXD = "keep", "letterboxd"
+DEFAULT_IMPORT_OPTIONS = {
+    "films": True,  # logged films at all (the ratings ride along)
+    "ratings": True,  # bring the star rating, mapped through rating_map
+    "watch_dates": True,  # bring the diary date as UserFilm.watch_date
+    "lists": True,  # turn Letterboxd lists into Tracks
+    # Per-kind conflict policy, itemised so a member can take ratings from the
+    # export while keeping the watch dates they have already corrected here.
+    "conflict_ratings": KEEP,
+    "conflict_watch_dates": KEEP,
+    "conflict_lists": KEEP,
+    # None = every list in the export. Otherwise the titles to include.
+    "list_titles": None,
+}
+
+
+def normalize_import_options(raw):
+    """A full, validated options dict from arbitrary client JSON — same
+    discipline as ``normalize_rating_map``: every key is always present, the
+    client's value is used only when it is of the right shape, and an unknown
+    key is ignored. Never trusts the client for the key set."""
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else (raw or {})
+    except (TypeError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    out = dict(DEFAULT_IMPORT_OPTIONS)
+    for key in ("films", "ratings", "watch_dates", "lists"):
+        if key in data:
+            out[key] = bool(data.get(key))
+    for key in ("conflict_ratings", "conflict_watch_dates", "conflict_lists"):
+        if data.get(key) in (KEEP, LETTERBOXD):
+            out[key] = data[key]
+    titles = data.get("list_titles")
+    if isinstance(titles, list):
+        # Cap the count and the length of each: this is client-supplied text
+        # used only for matching, never rendered as markup.
+        out["list_titles"] = [str(t)[:200] for t in titles[:500]]
+    return out
+
+
 def _read_csv(zf, name):
     try:
         raw = zf.read(name)
@@ -365,7 +411,36 @@ def _skip_row(rec, reason):
     }
 
 
-def _import_lists(import_id, user, lists):
+def _merge_existing(user, film, existing, cine_rating, watch, opts, log_film):
+    """Apply the export to a film the member ALREADY has here, honouring the
+    per-kind conflict policy. Returns True if anything actually changed.
+
+    "Keep" never overwrites a value that is already set, but it does FILL a
+    blank one — the export supplying a rating the member never gave here isn't
+    a conflict, it's new information. Only a real disagreement is governed by
+    the policy."""
+    changed = False
+    # Rating. Re-rating routes through the scoring service so the ledger and
+    # the cached score move with it.
+    if cine_rating is not None:
+        blank = existing.rating is None
+        wins = opts["conflict_ratings"] == LETTERBOXD
+        if blank or (wins and float(existing.rating) != float(cine_rating)):
+            log_film(user, film, cine_rating)
+            changed = True
+    # Watch date. NOT a scoring event (see the two-date rule), so it is written
+    # straight to the row rather than through the service.
+    if watch:
+        blank = existing.watch_date is None
+        wins = opts["conflict_watch_dates"] == LETTERBOXD
+        if blank or (wins and existing.watch_date != watch):
+            existing.watch_date = watch
+            existing.save(update_fields=["watch_date"])
+            changed = True
+    return changed
+
+
+def _import_lists(import_id, user, lists, conflict=KEEP):
     """Second phase of ``run_import``: turn every parsed Letterboxd list into
     a matching ``tracks.Track``. Matched by title against the user's existing
     Tracks first, so a re-import reuses rather than duplicates one. Best-
@@ -374,7 +449,7 @@ def _import_lists(import_id, user, lists):
     single Track's per-track film cap just stops adding to that one and
     moves on to the next list. Returns the number of Tracks created/matched."""
     from tracks.models import Track
-    from tracks.services import TrackError, add_film, create_track
+    from tracks.services import TrackError, add_film, create_track, remove_film
 
     lists_imported = 0
     tracks_capped = False
@@ -394,14 +469,24 @@ def _import_lists(import_id, user, lists):
                     track = None
             if track is not None:
                 lists_imported += 1
+                wanted = set()
                 for frec in lst["films"]:
                     film = resolve_film(frec["title"], frec["year"])
                     if film is None:
                         continue
+                    wanted.add(film.pk)
                     try:
                         add_film(track, film=film)
                     except TrackError:
                         break  # this track's film cap is full — move on
+                # "Letterboxd wins" means the Track ends up matching the export,
+                # so anything the member added here that the list no longer has
+                # is dropped from the TRACK. The films themselves are untouched
+                # — nothing in CineBrats ever deletes a Film.
+                if conflict == LETTERBOXD and wanted:
+                    for entry in list(track.entries.select_related("film")):
+                        if entry.film_id not in wanted:
+                            remove_film(track, entry.film)
 
         if li % 2 == 0 or li == len(lists):
             _set_progress(
@@ -413,7 +498,7 @@ def _import_lists(import_id, user, lists):
     return lists_imported
 
 
-def run_import(import_id, zip_bytes=None, rating_map=None, parsed=None):
+def run_import(import_id, zip_bytes=None, rating_map=None, parsed=None, options=None):
     """Do the import. Callable directly (tests do this) or via ``_run_import``,
     its daemon-thread wrapper, which manages the connection lifecycle.
     ``rating_map`` should already be normalized (``normalize_rating_map``);
@@ -425,6 +510,7 @@ def run_import(import_id, zip_bytes=None, rating_map=None, parsed=None):
     from scoring.mutations import log_film as _log_film
 
     rating_map = rating_map or DEFAULT_RATING_MAP
+    opts = dict(DEFAULT_IMPORT_OPTIONS, **(options or {}))
 
     try:
         _set_progress(
@@ -447,23 +533,38 @@ def run_import(import_id, zip_bytes=None, rating_map=None, parsed=None):
         import_obj = LetterboxdImport.objects.get(pk=import_id)
         user = import_obj.user
 
+        if not opts["films"]:
+            films = []  # lists only — the member turned logged films off
+
         for i, rec in enumerate(films, start=1):
             film = resolve_film(rec["title"], rec["year"])
+            has_rating = rec["rating"] is not None and opts["ratings"]
+            cine_rating = rating_map[f"{rec['rating']:.1f}"] if has_rating else None
+            watch = rec["watched_date"] if opts["watch_dates"] else None
+            existing = (
+                None
+                if film is None
+                else UserFilm.objects.filter(user=user, film=film).first()
+            )
             if film is None:
                 unresolved += 1
-            elif UserFilm.objects.filter(user=user, film=film).exists():
-                skipped += 1
-                skipped_rows.append(_skip_row(rec, REASON_ALREADY_LOGGED))
+            elif existing is not None:
+                # Already in CineBrats. What (if anything) the export is allowed
+                # to overwrite is the member's call, per kind.
+                changed = _merge_existing(
+                    user, film, existing, cine_rating, watch, opts, _log_film
+                )
+                if changed:
+                    imported += 1
+                else:
+                    skipped += 1
+                    skipped_rows.append(_skip_row(rec, REASON_ALREADY_LOGGED))
             else:
-                has_rating = rec["rating"] is not None
-                cine_rating = rating_map[f"{rec['rating']:.1f}"] if has_rating else None
                 # log_date is left alone — an import IS a logging event, and it
                 # happened now. The Letterboxd diary date is the WATCH date; a
                 # row without one comes in with watch_date NULL ("seen, but I
                 # don't remember when") rather than pretending it was today.
-                _log_film(
-                    user, film, cine_rating, watch_date=rec["watched_date"] or None
-                )
+                _log_film(user, film, cine_rating, watch_date=watch or None)
                 imported += 1
                 if not has_rating:
                     no_rating += 1
@@ -480,7 +581,16 @@ def run_import(import_id, zip_bytes=None, rating_map=None, parsed=None):
                     step=f"Matching films… ({i} of {len(films)})",
                 )
 
-        lists_imported = _import_lists(import_id, user, lists) if lists else 0
+        if not opts["lists"]:
+            lists = []
+        elif opts["list_titles"] is not None:
+            wanted = {t.strip().casefold() for t in opts["list_titles"]}
+            lists = [x for x in lists if x["title"].strip().casefold() in wanted]
+        lists_imported = (
+            _import_lists(import_id, user, lists, opts["conflict_lists"])
+            if lists
+            else 0
+        )
 
         _set_progress(
             import_id,
@@ -513,24 +623,26 @@ def run_import(import_id, zip_bytes=None, rating_map=None, parsed=None):
         )
 
 
-def _run_import(import_id, zip_bytes, rating_map, parsed=None):
+def _run_import(import_id, zip_bytes, rating_map, parsed=None, options=None):
     """Thread body: manage the connection lifecycle around ``run_import``."""
     close_old_connections()
     try:
-        run_import(import_id, zip_bytes, rating_map, parsed=parsed)
+        run_import(import_id, zip_bytes, rating_map, parsed=parsed, options=options)
     finally:
         close_old_connections()
 
 
-def start_import(user, zip_bytes=None, rating_map=None, parsed=None):
+def start_import(user, zip_bytes=None, rating_map=None, parsed=None, options=None):
     """Create the progress row and kick off the worker thread. Returns the
     ``LetterboxdImport`` row (caller reports its pk for polling). ``rating_map``
-    should already be normalized (``normalize_rating_map``). Takes either the
-    raw ``zip_bytes`` or a stashed ``parsed`` payload — see ``run_import``."""
+    should already be normalized (``normalize_rating_map``), and ``options`` by
+    ``normalize_import_options`` — omitted, both fall back to the defaults, which
+    is the whole export with nothing here overwritten. Takes either the raw
+    ``zip_bytes`` or a stashed ``parsed`` payload — see ``run_import``."""
     row = LetterboxdImport.objects.create(user=user)
     threading.Thread(
         target=_run_import,
-        args=(row.pk, zip_bytes, rating_map or DEFAULT_RATING_MAP, parsed),
+        args=(row.pk, zip_bytes, rating_map or DEFAULT_RATING_MAP, parsed, options),
         daemon=True,
     ).start()
     return row

@@ -95,12 +95,42 @@ MAX_LETTERBOXD_UPLOAD_BYTES = 25 * 1024 * 1024  # a diary this size is enormous 
 
 @login_required
 @require_POST
+def letterboxd_import_preview(request):
+    """The lists inside an uploaded export, so the import-settings modal can
+    offer them one by one. Read-only: it parses and answers, it never starts an
+    import or stores the archive. The file is uploaded a second time by the
+    real start call — a zip this size is cheap next to making the member wait
+    for a parse they cannot see."""
+    from accounts.letterboxd import LetterboxdImportError, parse_lists
+
+    upload = request.FILES.get("file")
+    if not upload:
+        return JsonResponse({"ok": False, "error": "No file was uploaded."}, status=400)
+    if upload.size > MAX_LETTERBOXD_UPLOAD_BYTES:
+        return JsonResponse(
+            {"ok": False, "error": "That file is too large."}, status=400
+        )
+    try:
+        lists = parse_lists(upload.read())
+    except LetterboxdImportError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+    return JsonResponse(
+        {
+            "ok": True,
+            "lists": [{"title": x["title"], "count": len(x["films"])} for x in lists],
+        }
+    )
+
+
+@login_required
+@require_POST
 def letterboxd_import_start(request):
     """Kick off a Letterboxd import from an uploaded export zip. One run at a
     time per member — starting a new one while another is still going isn't
     allowed, so progress is never split across two rows."""
     from accounts.letterboxd import (
         LetterboxdImportError,
+        normalize_import_options,
         normalize_rating_map,
         parse_export,
         start_import,
@@ -128,7 +158,10 @@ def letterboxd_import_start(request):
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
 
     rating_map = normalize_rating_map(request.POST.get("rating_map"))
-    row = start_import(request.user, zip_bytes, rating_map)
+    # Absent (the onboarding wizard never sends them) → the defaults: the whole
+    # export, with nothing already in CineBrats overwritten.
+    options = normalize_import_options(request.POST.get("options"))
+    row = start_import(request.user, zip_bytes, rating_map, options=options)
     return JsonResponse({"ok": True, "import_id": row.pk})
 
 

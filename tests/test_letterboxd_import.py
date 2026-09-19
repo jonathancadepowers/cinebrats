@@ -250,11 +250,32 @@ class TestRunImport:
         uf = UserFilm.objects.get(user=member, film=film)
         assert uf.rating == Decimal("0.42")
 
-    def test_already_logged_film_is_left_untouched_and_reported(
+    def test_an_already_rated_film_keeps_its_rating_and_is_reported(
+        self, member, monkeypatch
+    ):
+        """A film already rated here is a real disagreement, and by default
+        CineBrats wins. Its watch date is blank though, and a blank is not a
+        disagreement — the export fills it (see TestImportOptions), which is
+        why this row counts as imported rather than skipped."""
+        film = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
+        existing = UserFilmFactory(user=member, film=film, rating=Decimal("0.20"))
+        monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: film)
+        row = LetterboxdImport.objects.create(user=member)
+
+        run_import(row.pk, _zip({"diary.csv": DIARY}))
+
+        existing.refresh_from_db()
+        assert existing.rating == Decimal("0.20")  # untouched — CineBrats wins
+        assert existing.watch_date.isoformat() == "2008-09-04"  # blank, so filled
+
+    def test_a_film_with_nothing_left_to_add_is_skipped_and_reported(
         self, member, monkeypatch
     ):
         film = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
-        existing = UserFilmFactory(user=member, film=film, rating=Decimal("0.20"))
+        UserFilmFactory(user=member, film=film, rating=Decimal("0.20"))
+        UserFilm.objects.filter(user=member, film=film).update(
+            watch_date=timezone.now().date()
+        )
         monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: film)
         row = LetterboxdImport.objects.create(user=member)
 
@@ -263,8 +284,6 @@ class TestRunImport:
         row.refresh_from_db()
         assert row.imported == 0
         assert row.skipped == 1
-        existing.refresh_from_db()
-        assert existing.rating == Decimal("0.20")  # untouched — CineBrats wins
         assert row.skipped_rows[0]["title"] == "A Clockwork Orange"
         assert row.skipped_rows[0]["letterboxd_rating"] == 5.0
         assert row.skipped_rows[0]["reason"] == "already_logged"
@@ -441,8 +460,9 @@ class TestLetterboxdImportViews:
 
         captured = {}
 
-        def _fake_start_import(user, zip_bytes, rating_map=None):
+        def _fake_start_import(user, zip_bytes, rating_map=None, options=None):
             captured["rating_map"] = rating_map
+            captured["options"] = options
             return LetterboxdImport.objects.create(user=user)
 
         monkeypatch.setattr("accounts.letterboxd.start_import", _fake_start_import)
@@ -456,6 +476,10 @@ class TestLetterboxdImportViews:
         assert resp.status_code == 200
         assert captured["rating_map"]["5.0"] == 0.77
         assert captured["rating_map"]["1.0"] == DEFAULT_RATING_MAP["1.0"]
+        # No options posted (the onboarding wizard never sends them) — the view
+        # still hands the importer a full, defaulted set.
+        assert captured["options"]["films"] is True
+        assert captured["options"]["conflict_ratings"] == "keep"
 
     def test_a_running_import_blocks_a_second_start(self, member, member_client):
         LetterboxdImport.objects.create(
@@ -508,3 +532,195 @@ class TestLetterboxdImportViews:
         assert "Already logged on CineBrats" in body
         assert "Imported with no rating" in body
         assert resp["Content-Type"] == "text/csv"
+
+
+class TestImportOptions:
+    """What the export is allowed to bring over, and who wins a disagreement.
+
+    The defaults are the whole export with nothing here overwritten, so the
+    onboarding wizard — which never sends options — keeps its old behaviour.
+    """
+
+    def test_defaults_bring_everything_and_overwrite_nothing(self):
+        from accounts.letterboxd import DEFAULT_IMPORT_OPTIONS, normalize_import_options
+
+        opts = normalize_import_options(None)
+        assert opts == DEFAULT_IMPORT_OPTIONS
+        assert opts["films"] and opts["watch_dates"] and opts["lists"]
+        assert opts["conflict_ratings"] == "keep"
+        assert opts["list_titles"] is None
+
+    def test_junk_from_the_client_never_gets_through(self):
+        from accounts.letterboxd import normalize_import_options
+
+        opts = normalize_import_options(
+            '{"films": "yes", "conflict_ratings": "whatever", "nope": 1}'
+        )
+        assert opts["films"] is True  # a truthy string is still just "on"
+        assert opts["conflict_ratings"] == "keep"  # an unknown policy is refused
+        assert "nope" not in opts
+
+    def test_a_blank_value_here_is_filled_even_when_keeping(self, member, monkeypatch):
+        """Keeping is about CONFLICTS. An export supplying a rating the member
+        never gave here is new information, not a disagreement."""
+        film = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
+        monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: film)
+        UserFilmFactory(user=member, film=film, rating=None)
+        UserFilm.objects.filter(user=member, film=film).update(watch_date=None)
+        row = LetterboxdImport.objects.create(user=member)
+
+        run_import(row.pk, _zip({"diary.csv": DIARY}))  # defaults: keep
+
+        uf = UserFilm.objects.get(user=member, film=film)
+        assert uf.rating == Decimal("1.00")
+        assert uf.watch_date.isoformat() == "2008-09-04"
+
+    def test_keeping_leaves_a_real_disagreement_alone(self, member, monkeypatch):
+        film = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
+        monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: film)
+        UserFilmFactory(user=member, film=film, rating=Decimal("0.20"))
+        UserFilm.objects.filter(user=member, film=film).update(
+            watch_date=timezone.now().date()
+        )
+        mine = UserFilm.objects.get(user=member, film=film).watch_date
+        row = LetterboxdImport.objects.create(user=member)
+
+        run_import(row.pk, _zip({"diary.csv": DIARY}))
+
+        uf = UserFilm.objects.get(user=member, film=film)
+        assert uf.rating == Decimal("0.20")
+        assert uf.watch_date == mine
+        row.refresh_from_db()
+        assert row.skipped == 1
+
+    def test_letting_letterboxd_win_overwrites_both(self, member, monkeypatch):
+        film = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
+        monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: film)
+        UserFilmFactory(user=member, film=film, rating=Decimal("0.20"))
+        UserFilm.objects.filter(user=member, film=film).update(
+            watch_date=timezone.now().date()
+        )
+        row = LetterboxdImport.objects.create(user=member)
+
+        run_import(
+            row.pk,
+            _zip({"diary.csv": DIARY}),
+            options={
+                "conflict_ratings": "letterboxd",
+                "conflict_watch_dates": "letterboxd",
+            },
+        )
+
+        uf = UserFilm.objects.get(user=member, film=film)
+        assert uf.rating == Decimal("1.00")
+        assert uf.watch_date.isoformat() == "2008-09-04"
+        row.refresh_from_db()
+        assert row.imported == 1
+
+    def test_watch_dates_can_be_left_behind(self, member, monkeypatch):
+        film = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
+        monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: film)
+        row = LetterboxdImport.objects.create(user=member)
+
+        run_import(row.pk, _zip({"diary.csv": DIARY}), options={"watch_dates": False})
+
+        uf = UserFilm.objects.get(user=member, film=film)
+        assert uf.rating == Decimal("1.00")  # the film still came over
+        assert uf.watch_date is None  # "seen, but I don't remember when"
+
+    def test_films_can_be_left_behind_entirely(self, member, monkeypatch):
+        film = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
+        monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: film)
+        row = LetterboxdImport.objects.create(user=member)
+
+        run_import(row.pk, _zip({"diary.csv": DIARY}), options={"films": False})
+
+        assert not UserFilm.objects.filter(user=member, film=film).exists()
+        row.refresh_from_db()
+        assert row.status == LetterboxdImport.Status.COMPLETED
+
+
+class TestListImportOptions:
+    """Which lists come over, and what happens to a Track that already exists."""
+
+    LISTS = (
+        "Date,Name,Tags,URL,Description\n"
+        "2024-01-01,Noirs,,https://boxd.it/l1,Dark ones\n"
+        "\n"
+        "Position,Name,Year,URL\n"
+        "1,A Clockwork Orange,1971,https://boxd.it/one\n"
+    )
+
+    def _zip_with_lists(self, *names):
+        files = {"diary.csv": DIARY}
+        for n in names:
+            files[f"lists/{n}.csv"] = self.LISTS.replace("Noirs", n)
+        return _zip(files)
+
+    def test_only_the_chosen_lists_come_over(self, member, monkeypatch):
+        film = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
+        monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: film)
+        row = LetterboxdImport.objects.create(user=member)
+
+        run_import(
+            row.pk,
+            self._zip_with_lists("Noirs", "Westerns"),
+            options={"list_titles": ["Noirs"]},
+        )
+
+        titles = set(Track.objects.filter(user=member).values_list("title", flat=True))
+        assert "Noirs" in titles
+        assert "Westerns" not in titles
+
+    def test_lists_can_be_left_behind_entirely(self, member, monkeypatch):
+        film = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
+        monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: film)
+        row = LetterboxdImport.objects.create(user=member)
+
+        run_import(row.pk, self._zip_with_lists("Noirs"), options={"lists": False})
+
+        assert not Track.objects.filter(user=member).exists()
+
+    def test_keeping_merges_into_an_existing_track(self, member, monkeypatch):
+        from tracks.services import add_film, create_track
+
+        mine = FilmFactory(title="Only Mine")
+        lb = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
+        track = create_track(member, "Noirs")
+        add_film(track, film=mine)
+        monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: lb)
+        row = LetterboxdImport.objects.create(user=member)
+
+        run_import(row.pk, self._zip_with_lists("Noirs"))  # default: keep
+
+        films = set(
+            TrackFilm.objects.filter(track=track).values_list("film_id", flat=True)
+        )
+        assert films == {mine.pk, lb.pk}  # the export is added, mine survives
+
+    def test_letting_letterboxd_win_makes_the_track_match_the_list(
+        self, member, monkeypatch
+    ):
+        from tracks.services import add_film, create_track
+
+        mine = FilmFactory(title="Only Mine")
+        lb = FilmFactory(title="A Clockwork Orange", release_date="1971-12-19")
+        track = create_track(member, "Noirs")
+        add_film(track, film=mine)
+        monkeypatch.setattr("accounts.letterboxd.resolve_film", lambda t, y: lb)
+        row = LetterboxdImport.objects.create(user=member)
+
+        run_import(
+            row.pk,
+            self._zip_with_lists("Noirs"),
+            options={"conflict_lists": "letterboxd"},
+        )
+
+        films = set(
+            TrackFilm.objects.filter(track=track).values_list("film_id", flat=True)
+        )
+        assert films == {lb.pk}  # mine dropped FROM THE TRACK
+        assert mine.pk  # ...but the Film row itself is never deleted
+        from catalog.models import Film
+
+        assert Film.objects.filter(pk=mine.pk).exists()

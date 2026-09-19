@@ -42,6 +42,7 @@ from accounts.views import (
     favorites_set,
     film_modal_data,
     film_modal_data_by_tmdb,
+    letterboxd_import_preview,
     letterboxd_import_report,
     letterboxd_import_start,
     letterboxd_import_status,
@@ -245,6 +246,11 @@ urlpatterns = [
         "settings/letterboxd/import/",
         letterboxd_import_start,
         name="letterboxd_import_start",
+    ),
+    path(
+        "settings/letterboxd/preview/",
+        letterboxd_import_preview,
+        name="letterboxd_import_preview",
     ),
     path(
         "settings/letterboxd/import/<int:pk>/status/",
