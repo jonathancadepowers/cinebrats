@@ -12,12 +12,18 @@
 
     {% include 'partials/_empty_state.html' with text="Build your top 10." link_url="/settings/#top-ten" %}
 
+  `text_html` is the same line with markup in it — a phrase mid-sentence linked
+  with `.cb-empty__link`. It renders unescaped, so it takes editorial copy
+  written here only, NEVER a value that came from a member.
+
 {% endcomment %}
 <div class="cb-empty">
   <svg class="cb-empty__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
   <div class="cb-empty__body">
     {% if link_url %}
     <p class="cb-empty__text"><a class="cb-empty__act cb-empty__act--line" href="{{ link_url }}">{{ text }}</a></p>
+    {% elif text_html %}
+    <p class="cb-empty__text">{{ text_html|safe }}</p>
     {% else %}
     <p class="cb-empty__text">{{ text }}</p>
     {% endif %}

@@ -225,6 +225,10 @@
     /* The link-only variant: the nudge IS the link, so it is set at the body
        size and sits on the tick's own row rather than under a line of copy. */
     .cb-empty__act--line{font-size:.875rem;line-height:1.5}
+    /* A linked phrase inside the line of copy — inherits the copy's size so it
+       reads as part of the sentence, not as a smaller action beneath it. */
+    .cb-empty__link{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
+    .cb-empty__link:hover,.cb-empty__link:focus-visible{color:var(--accent)}
   </style>
   {% block head %}{% endblock %}
   {% include 'partials/_analytics.html' %}
