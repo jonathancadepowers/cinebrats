@@ -159,6 +159,16 @@
       transition:opacity .22s ease,transform .22s ease,bottom .22s ease}
     .toast.is-on{opacity:1;transform:translateY(0)}
     .toast__dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+    /* Sticky variant: stays until dismissed, so it has to accept pointer events
+       (a plain .toast is pointer-events:none) and carry a ✕. Used by anything
+       the member must act on rather than merely notice. */
+    .toast--sticky{pointer-events:auto}
+    .toast--sticky .toast__msg{flex:1}
+    .toast--sticky .toast__msg a{color:var(--canvas);text-decoration:underline;text-underline-offset:2px}
+    .toast__x{flex:0 0 auto;background:none;border:0;color:var(--canvas);opacity:.55;cursor:pointer;
+      font-size:.85rem;line-height:1.2;padding:0 .1rem}
+    .toast__x:hover{opacity:1}
+    .toast__x[hidden]{display:none}
     .toast--remove .toast__dot{background:var(--ink-2)}
     .toast--ok .toast__dot{background:#1c6e62}
     .toast--error .toast__dot{background:#9e1b1b}
@@ -199,7 +209,11 @@
        here, and the one or two places you go to make it happen. Site-wide so a
        page only has to include the partial. */
     .cb-empty{display:flex;align-items:flex-start;gap:.55rem;margin:1.2rem 0 0}
-    .cb-empty__ico{flex:none;width:1.15em;height:1.15em;margin-top:.1em;color:var(--accent)}
+    /* The half-pixel lift is deliberate: the tick's box reads a touch low against
+       the text's cap height without it. Applied wherever this icon sits left of
+       a line of copy (see .about__emptyicon in home_page.html). */
+    .cb-empty__ico{flex:none;width:1.15em;height:1.15em;
+      margin-top:calc(.1em - 0.5px);color:var(--accent)}
     .cb-empty__body{min-width:0}
     .cb-empty__text{margin:0;font-family:var(--sans);font-size:.875rem;line-height:1.5;
       color:var(--ink-2);overflow-wrap:anywhere}

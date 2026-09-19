@@ -1572,18 +1572,26 @@ leave if they want to.{% endcomment %}
   // The wizard doesn't include the film-modal partial that defines CBToast, so
   // it carries its own minimal one.
   var obToastEl = null, obToastT;
-  function obToast(text){
+  // ``sticky`` keeps it up until the member dismisses it — for something they
+  // have to act on (an address that already has an account) rather than a
+  // confirmation they can let slide past. Same ✕ as the campaign toasts.
+  function obToast(text, sticky){
     if (!obToastEl){
       obToastEl = document.createElement('div');
-      obToastEl.className = 'toast';
-      obToastEl.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>';
+      obToastEl.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>'
+        + '<button type="button" class="toast__x" aria-label="Dismiss">\u2715</button>';
+      obToastEl.querySelector('.toast__x').addEventListener('click', function(){
+        obToastEl.classList.remove('is-on');
+      });
       document.body.appendChild(obToastEl);
     }
+    obToastEl.className = 'toast' + (sticky ? ' toast--sticky' : '');
     obToastEl.querySelector('.toast__msg').textContent = text;
+    obToastEl.querySelector('.toast__x').hidden = !sticky;
     void obToastEl.offsetWidth;
     obToastEl.classList.add('is-on');
     clearTimeout(obToastT);
-    obToastT = setTimeout(function(){ obToastEl.classList.remove('is-on'); }, 6000);
+    if (!sticky) obToastT = setTimeout(function(){ obToastEl.classList.remove('is-on'); }, 6000);
   }
   // Upload errors open a dialog rather than writing a line inside the step.
   function obShowUploadError(msg){
@@ -2508,7 +2516,8 @@ leave if they want to.{% endcomment %}
           emailMsg.hidden = true;
           obToast(res.body.existing
             ? 'That email already has a CineBrats account. We sent a sign-in link — open it to log back in.'
-            : 'Check your inbox at ' + email + '.');
+            : 'Check your inbox at ' + email + '.',
+            !!res.body.existing);   // sticky: they need to act on it
           return;
         }
         emailMsg.hidden = false;

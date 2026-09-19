@@ -1,12 +1,8 @@
 {% comment %}Sticky, must-dismiss campaign notifications (validation result / approval / expiry). Rendered as standard `.toast` elements so they inherit the house toast width and join the shared bottom-left stacking (base.html) — they sit above the onboarding toast, never overlapping. Polled on load AND on an interval, so a result that arrives while the page is open appears without a refresh; each stays until the user presses ✕ (which acks it server-side).{% endcomment %}
 {% if user.is_authenticated %}
 <style>
-  .toast--sticky{pointer-events:auto}
-  .toast--sticky .toast__msg{flex:1}
-  .toast--sticky .toast__msg a{color:var(--canvas);text-decoration:underline;text-underline-offset:2px}
-  .toast__x{flex:0 0 auto;background:none;border:0;color:var(--canvas);opacity:.55;cursor:pointer;
-    font-size:.85rem;line-height:1.2;padding:0 .1rem}
-  .toast__x:hover{opacity:1}
+  {% comment %}.toast--sticky / .toast__x now live in base.html beside .toast,
+  so any page can raise a must-dismiss toast without this partial.{% endcomment %}
 </style>
 <script>
   (function(){
