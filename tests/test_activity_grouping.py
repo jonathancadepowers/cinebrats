@@ -82,7 +82,10 @@ class TestActivityGrouping:
         ]
         assert order == sorted(order), "groups are not in reverse-chronological order"
 
-        # The two prior-year groups carry their full film counts (2 and 1),
-        # confirming both months' films actually landed in one group.
+        # The prior-year group carries its full film count (2), confirming both
+        # months' films actually landed in one group. The count sits in the
+        # period index beside the label, not in parentheses after it.
         last_year_pos = body.find(last_year_label)
-        assert "(2)" in body[last_year_pos : last_year_pos + 200]
+        assert (
+            '<em class="log2__n">2</em>' in body[last_year_pos : last_year_pos + 200]
+        ), "the prior-year group should show a count of 2 in the period index"

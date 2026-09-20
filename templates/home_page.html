@@ -247,6 +247,37 @@
   }
 
   /* --- tab panels --- */
+  /* Activity diary: an index of periods beside one period's films. Stacked
+     vertically, a member with fifteen years of history got fifteen headers and
+     an empty right half of the page. The month rows inside the table are still
+     the machinery (collapse, lazy load, paging) — hidden, and driven by this. */
+  .log2{display:grid;grid-template-columns:minmax(11rem,15rem) 1fr;gap:1.6rem;align-items:start}
+  .log2__index{display:flex;flex-direction:column;border-right:1px solid var(--faint);padding-right:1.2rem}
+  .log2__item{display:flex;align-items:baseline;gap:.6rem;width:100%;padding:.5rem .6rem;
+    background:none;border:0;border-radius:6px;cursor:pointer;text-align:left;
+    font-family:var(--mono);font-size:.68rem;font-weight:700;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--ink);transition:background .12s,color .12s}
+  .log2__item:hover{background:rgba(26,23,18,.05)}
+  .log2__item.is-on{background:var(--ink);color:var(--canvas)}
+  .log2__name{flex:1;min-width:0;line-height:1.35}
+  .log2__n{flex:none;font-style:normal;font-variant-numeric:tabular-nums;
+    font-weight:400;color:var(--ink-2)}
+  .log2__item.is-on .log2__n{color:var(--canvas);opacity:.75}
+  .log2__pane{min-width:0}
+  .log2__head{margin:0 0 .9rem;padding-bottom:.7rem;border-bottom:1px solid var(--ink);
+    font-family:var(--mono);font-size:1.15rem;font-weight:700;letter-spacing:.06em;
+    text-transform:uppercase;color:var(--ink)}
+  .log2__head em{font-style:normal;font-size:.8rem;font-weight:400;color:var(--ink-2)}
+  /* The index names the period, so the in-table header is redundant now. */
+  .log2 .log__month{display:none}
+  @media (max-width:640px){
+    .log2{grid-template-columns:1fr;gap:1rem}
+    .log2__index{flex-direction:row;overflow-x:auto;border-right:0;padding-right:0;
+      border-bottom:1px solid var(--faint);padding-bottom:.5rem}
+    .log2__item{width:auto;flex:0 0 auto}
+    .log2__name{white-space:nowrap}
+  }
+
   /* Tab explainer: what this section is for. A light warm grey a shade off the
      page, so a note that sits on every tab is a quiet aside — the dark slabs
      read as chrome, and red read as an alert. Dismissed per member
@@ -1336,6 +1367,26 @@
           {% endfor %}
         </div>
         {% endif %}
+        {% if log_groups or log_undated_count %}
+        {% comment %}Index on the left, one period's films on the right. The
+        month rows inside the table are still the machinery — collapse state,
+        lazy loading and paging all key off them — but they are hidden now, and
+        the index drives them. See the "Activity log — period index" script.{% endcomment %}
+        <div class="log2">
+          <nav class="log2__index" data-log2-index aria-label="Choose a period">
+            {% for grp in log_groups %}
+            <button type="button" class="log2__item{% if forloop.first %} is-on{% endif %}" data-log2="{{ grp.key }}" data-log2-label="{{ grp.label }}">
+              <span class="log2__name">{{ grp.label }}</span><em class="log2__n">{{ grp.count|commas }}</em>
+            </button>
+            {% endfor %}
+            {% if log_undated_count %}
+            <button type="button" class="log2__item" data-log2="bd" data-log2-label="A Long Time Ago, Before Records Were Kept">
+              <span class="log2__name">A Long Time Ago, Before Records Were Kept</span><em class="log2__n">{{ log_undated_count|commas }}</em>
+            </button>
+            {% endif %}
+          </nav>
+          <div class="log2__pane">
+            <h3 class="log2__head"><span data-log2-title>{% if log_groups %}{{ log_groups.0.label }}{% else %}A Long Time Ago, Before Records Were Kept{% endif %}</span> <em data-log2-count>({% if log_groups %}{{ log_groups.0.count|commas }}{% else %}{{ log_undated_count|commas }}{% endif %})</em></h3>
         {% if log_groups %}
         <table class="log">
           <tbody>
@@ -1366,6 +1417,9 @@
             <tr class="log__month log__month--backdated is-collapsed" data-log-sec="bd"><td colspan="3"><button type="button" class="log__monthbtn">A Long Time Ago, Before Records Were Kept<span class="log__mcount" data-mcount>({{ log_undated_count }})</span></button></td></tr>
           </tbody>
         </table>
+        {% endif %}
+          </div>
+        </div>
         {% endif %}
         {% elif is_owner %}
         {% include 'partials/_empty_state.html' with text="No films logged yet. Every film you rate lands here, newest first, as a diary of what you have watched." action_url=logger_url action_label="Open the Logger" action2_url=settings_url|add:"#data-import" action2_label="Import from Letterboxd" %}
@@ -3270,6 +3324,50 @@
     }).catch(function () {});   // it is gone from the page either way
   });
 
+  // Activity log — period index. The index is a remote control for the month
+  // rows already in the table: picking one collapses every other section and
+  // opens that one, so the existing collapse/lazy-load/paging logic does the
+  // work and only the chosen period's films are on screen.
+  (function () {
+    var index = document.querySelector('[data-log2-index]');
+    if (!index) return;
+    function heads() { return document.querySelectorAll('.log2 [data-log-sec]'); }
+    function select(key, label, count) {
+      index.querySelectorAll('[data-log2]').forEach(function (b) {
+        b.classList.toggle('is-on', b.getAttribute('data-log2') === key);
+      });
+      heads().forEach(function (h) {
+        var mine = h.getAttribute('data-log-sec') === key;
+        h.classList.toggle('is-collapsed', !mine);
+        // Back to the first page each time, so returning to a period does not
+        // dump every row it was showing when you left it.
+        if (!mine) h.removeAttribute('data-shown');
+        if (window.CBApplyLogSection) window.CBApplyLogSection(h);
+      });
+      var title = document.querySelector('[data-log2-title]');
+      var n = document.querySelector('[data-log2-count]');
+      if (title && label) title.textContent = label;
+      if (n && count != null) n.textContent = '(' + count + ')';
+      var head = document.querySelector('.log2 [data-log-sec="' + key + '"]');
+      if (head && window.CBLoadLogGroup) window.CBLoadLogGroup(head);
+    }
+    index.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-log2]');
+      if (!b) return;
+      select(b.getAttribute('data-log2'), b.getAttribute('data-log2-label'),
+             b.querySelector('.log2__n').textContent);
+    });
+    // Open the first period on load — deferred, because the lazy loader this
+    // leans on is defined further down the page than we are.
+    function openFirst() {
+      var first = index.querySelector('[data-log2]');
+      if (first) select(first.getAttribute('data-log2'), first.getAttribute('data-log2-label'),
+                        first.querySelector('.log2__n').textContent);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openFirst);
+    else openFirst();
+  })();
+
   // Activity log — lazy-loaded groups. Only the first (already-expanded)
   // group ships rows from the server; every other group is just a header
   // until opened, at which point its rows are fetched once from
@@ -3364,6 +3462,10 @@
       // loaded section needs its rows.
       if (!head.classList.contains('is-collapsed')) loadGroup(head);
     });
+    // The period index opens a section without a click on its (hidden) header,
+    // so it asks for the rows directly rather than synthesising one — a click
+    // would run the generic toggle and collapse what was just opened.
+    window.CBLoadLogGroup = loadGroup;
   })();
 
   // Activity view toggle (Films Watched | Collections Completed) — delegated so
