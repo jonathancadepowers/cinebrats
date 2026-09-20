@@ -520,4 +520,44 @@ After an unclean shutdown the image often doesn't re-attach. To recover:
 2. **Start the server:** `brew services start postgresql@15` (it replays WAL and comes up; a brief "rejecting connections" during recovery is normal).
 3. **Verify:** `pg_isready` → accepting, and `psql -l | grep cinebrats_db` lists the database.
 
+### The volume is a FIXED-SIZE image — it can fill up
+
+The sparsebundle has a set capacity (grown to **4GB** on 2026-09-19, from 500MB, after a
+large Letterboxd import filled it). When it fills, Postgres cannot even write its lock
+file and the log reads:
+
+```
+FATAL:  could not create lock file "postmaster.pid": No space left on device
+```
+
+WAL replay fails alongside it, so this looks like corruption and is not. Check
+`df -h /Volumes/PostgreSQL_Encrypted` first, before touching anything. To grow it:
+
+```
+hdiutil detach /dev/diskN          # the DEVICE, not the mount point (see below)
+hdiutil resize -size 4g ~/.pg_sync/PostgreSQL_Encrypted.sparsebundle
+hdiutil attach ~/.pg_sync/PostgreSQL_Encrypted.sparsebundle
+```
+
+The APFS container grows with the image — no `diskutil apfs resizeContainer` needed.
+**Do not delete WAL segments or data files to reclaim space**; grow the image instead.
+
+### Three traps when doing any of this
+
+- **`hdiutil detach` takes the DEVICE, not the mount point.** `hdiutil detach
+  /Volumes/PostgreSQL_Encrypted` fails with "No such file or directory". Find the device
+  with `hdiutil info | grep -B5 PostgreSQL_Encrypted` and detach the top-level
+  `/dev/diskN`. A `resize` on a still-attached image fails with "Resource temporarily
+  unavailable (35)" — and if you ran detach/resize/attach as one paste, the resize did
+  nothing while the attach looked fine, so **always re-check `df -h` afterwards.**
+- **`pg_ctl` gives up before recovery finishes.** After a disk-full stop it prints
+  "could not start server" while the server is still replaying WAL. Poll `pg_isready`
+  in a loop rather than believing it; recovery of ~100MB of WAL takes ~10s.
+- **`brew services` can break on a Homebrew version skew.** It crashed with
+  `undefined method 'stop_timeout' for an instance of Homebrew::Service` (Homebrew
+  6.0.22 against newer API data); `brew update` fixed it. Until then the fallback is
+  `pg_ctl -D /opt/homebrew/var/postgresql@15 -l /opt/homebrew/var/log/postgresql@15.log start`
+  — but note a `pg_ctl`-started server is NOT managed by launchd and will not come
+  back after a reboot, so return to `brew services` once it works.
+
 **NEVER "restore" from `/opt/homebrew/var/postgresql@15.backup` or `.fresh`** — those are stale Feb-2026 snapshots; copying them over the live data dir silently discards recent work. The current data lives only on the mounted encrypted volume. If the volume genuinely won't mount (e.g. `hdiutil attach` needs a passphrase it can't get from the keychain), **stop and ask the user to mount it** — do not improvise with the stale snapshots.

@@ -9,10 +9,11 @@
     justify-content:center;font-size:1.4rem;line-height:1;color:var(--ink-2);background:transparent;border:0;
     border-radius:6px;cursor:pointer;transition:background .15s,color .15s}
   .modal__close:hover{background:rgba(26,23,18,.06);color:var(--ink)}
-  /* The foot sits much closer to the bottom edge than the poster does to the
-     top — a quarter of the panel padding. The unlog link is a quiet last
-     resort, and a full pad under it left the panel looking unfinished. */
-  .modal__inner{padding:clamp(1.6rem,3.2vw,2.8rem);
+  .modal__inner{padding:clamp(1.6rem,3.2vw,2.8rem)}
+  /* Only when the log panel is open does the foot sit tight to the bottom: the
+     unlog link is a quiet last resort and a full pad under it left the panel
+     looking unfinished. Closed, the padding is equal on all four sides. */
+  .modal__inner:has(.logfold.is-open){
     padding-bottom:calc(clamp(1.6rem,3.2vw,2.8rem) * .25)}
   /* film modal (mirrors the /lab film row) */
   .modal__panel--film{width:min(820px,100%)}
@@ -188,7 +189,8 @@
   @media (max-width:640px){
     .modal{padding:.6rem}
     .modal__panel{width:100%;max-width:none;max-height:92vh;overflow-y:auto}
-    .modal__inner{padding:1.1rem;padding-bottom:.28rem}
+    .modal__inner{padding:1.1rem}
+    .modal__inner:has(.logfold.is-open){padding-bottom:.28rem}
     .film__title{font-size:1.25rem}
     .rateslider{padding:2.4rem .7rem 2.2rem}
     /* actions collapse to "Log it" + a "More" list (no more sideways scroll) */
