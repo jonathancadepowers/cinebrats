@@ -5,11 +5,12 @@
   .modal__panel{position:relative;background:var(--panel);border:1px solid var(--faint);border-radius:10px;
     width:min(1120px,100%);max-height:calc(100vh - 3rem);overflow:auto;
     box-shadow:0 24px 64px rgba(0,0,0,.28)}
-  .modal__close{position:absolute;top:.55rem;right:.7rem;width:2rem;height:2rem;display:flex;align-items:center;
+  .modal__close{position:static;flex:0 0 auto;width:2rem;height:2rem;display:flex;align-items:center;
     justify-content:center;font-size:1.4rem;line-height:1;color:var(--ink-2);background:transparent;border:0;
     border-radius:6px;cursor:pointer;transition:background .15s,color .15s}
   .modal__close:hover{background:rgba(26,23,18,.06);color:var(--ink)}
   .modal__inner{padding:clamp(1.6rem,3.2vw,2.8rem)}
+  .modal__panel--film{overflow:hidden}
   /* Only when the log panel is open does the foot sit tight to the bottom: the
      unlog link is a quiet last resort and a full pad under it left the panel
      looking unfinished. Closed, the padding is equal on all four sides. */
@@ -42,12 +43,13 @@
      comma-separated line right under the director · country · year meta.
      Equal .5rem bottom margin (with 0 top on the rows below) keeps the gaps
      between the meta / collections / points rows exactly uniform. */
-  .fm-also{margin:0 0 .5rem;font-family:var(--mono);font-size:.74rem;
-    letter-spacing:.02em;line-height:1.5}
+  .fm-also{margin:1.4rem 0 0;padding-top:1.1rem;border-top:1px solid var(--faint);
+    font-family:var(--mono);font-size:.74rem;letter-spacing:.02em;line-height:1.5}
   .fm-also[hidden]{display:none}
   /* label + names render identically to the meta row above: mono, .74rem,
      weight 400, muted ink-2 — no weight/colour/family difference */
-  .fm-also__label{color:var(--ink-2)}
+  .fm-also__label{display:block;margin-bottom:.45rem;font-size:.58rem;font-weight:600;
+    letter-spacing:.11em;text-transform:uppercase;color:var(--ink-2)}
   .fm-also__names{color:var(--ink-2)}
   /* Same treatment /canon's copy of this modal uses, so the two match. */
   .fm-also__link{color:var(--ink);text-decoration:none;
@@ -55,13 +57,45 @@
   .fm-also__link:hover,.fm-also__link:focus-visible{color:var(--accent);
     border-bottom-color:var(--accent);outline:none}
   /* action buttons — kept on one row (scrolls if truly cramped), never wrapping */
-  /* A toolbar across the foot of the modal: it spans BOTH grid columns, so its
-     left edge lines up with the poster rather than indenting into the text
-     column, and a hairline rule separates it from the film's details. Wraps
-     rather than scrolls — a modal should never need scrolling sideways to
-     reach a control. */
-  .actions{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;
-    margin-top:.4rem;padding-top:1.1rem;border-top:1px solid var(--faint)}
+  /* The bar across the head of the modal. Its links LEAVE the site, so they are
+     set as links with an outbound mark, not as tabs — a tab promises a panel
+     inside the modal, and there isn't one. */
+  .fmbar{display:flex;align-items:center;gap:1rem;
+    padding:0 clamp(1.6rem,3.2vw,2.8rem);border-bottom:1px solid var(--faint)}
+  .fmbar__links{display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;min-width:0;flex:1}
+  .fmbar__right{display:flex;align-items:center;gap:.6rem;flex:0 0 auto}
+  .fmlink{display:inline-flex;align-items:center;gap:.3rem;padding:1.15rem 0;
+    font-family:var(--mono);font-size:.68rem;font-weight:600;letter-spacing:.11em;
+    text-transform:uppercase;color:var(--ink-2);text-decoration:none;
+    background:none;border:0;cursor:pointer;transition:color .12s}
+  .fmlink:hover,.fmlink:focus-visible{color:var(--ink)}
+  .fmlink__out{width:11px;height:11px;flex:none;fill:none;stroke:currentColor;
+    stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.55}
+  .fmlink:hover .fmlink__out{opacity:1}
+  /* Tracks stays in the bar but goes nowhere, so it carries no outbound mark. */
+  .fmlink--btn[aria-expanded="true"]{color:var(--ink)}
+
+  /* Where to see it belongs with the poster, full width beneath it. */
+  .fmbtn{display:flex;align-items:center;justify-content:center;gap:.45rem;width:100%;
+    box-sizing:border-box;padding:.72rem .9rem;border:1px solid var(--hair);border-radius:9px;
+    font-family:var(--mono);font-size:.66rem;font-weight:600;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--ink);text-decoration:none;background:none;
+    cursor:pointer;transition:background .12s,color .12s,border-color .12s}
+  .fmbtn svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;
+    stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .fmbtn:hover{border-color:var(--ink)}
+  .fmbtn--solid{background:var(--ink);border-color:var(--ink);color:var(--canvas)}
+  .fmbtn--solid:hover{background:var(--accent);border-color:var(--accent)}
+
+  /* Title and its points figure share a line, the figure hard right. */
+  .film__head{display:flex;align-items:flex-start;justify-content:space-between;
+    gap:1.5rem;width:100%}
+  .film__pts{flex:0 0 auto;margin:.2rem 0 0;text-align:right}
+  .film__pts b{display:block;font-family:var(--sans);font-size:1.5rem;font-weight:700;
+    line-height:1;color:var(--ink)}
+  .film__pts span{display:block;margin-top:.25rem;font-family:var(--mono);font-size:.58rem;
+    font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--ink-2)}
+  .film__pts[hidden]{display:none}
   .act{display:inline-flex;flex:0 0 auto;align-items:center;gap:.38rem;font-family:var(--mono);
     font-size:.66rem;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);
     background:var(--canvas);border:1px solid var(--faint);border-radius:20px;padding:.38rem .64rem;
@@ -78,8 +112,6 @@
   .act--log.is-open{filter:brightness(.9)}
   /* the "More" toggle is desktop-hidden; its dropdown group renders inline on
      desktop via display:contents, and collapses to a menu on phones (see @640) */
-  .act--more{display:none}
-  .actions__extra{display:contents}
   @media (max-width:520px){ .film{grid-template-columns:104px 1fr;gap:1.1rem} }
 
   /* ---- "Log it" barn-door fold: a rating panel that unfolds below the row ---- */
@@ -221,16 +253,13 @@
     .modal__inner:has(.logfold.is-open){padding-bottom:.28rem}
     .film__title{font-size:1.25rem}
     .rateslider{padding:2.4rem .7rem 2.2rem}
-    /* actions collapse to "Log it" + a "More" list (no more sideways scroll) */
-    .actions{overflow:visible;flex-wrap:wrap}
-    .act--more{display:inline-flex}
-    /* the extra actions drop IN-FLOW (full width, below the row) so they're part
-       of the modal's scroll — never clipped or stranded below the fold */
-    .actions__extra{display:none;flex-basis:100%;width:100%;margin-top:.4rem;
-      flex-direction:column;gap:.15rem;background:var(--panel);
-      border:1px solid var(--faint);border-radius:8px;padding:.35rem}
-    .actions__extra.is-open{display:flex}
-    .actions__extra .act{width:100%;justify-content:flex-start;border:0;background:none}
-    .actions__extra .act:hover{background:rgba(26,23,18,.06)}
+    /* The bar wraps onto a second line rather than needing a "More" menu: four
+       short links fit where a row of pill buttons did not. */
+    .fmbar{gap:.6rem;padding:0 1.1rem}
+    .fmbar__links{gap:1rem}
+    .fmlink{padding:.85rem 0;font-size:.62rem;letter-spacing:.08em}
+    .film__head{flex-direction:column;gap:.3rem}
+    .film__pts{text-align:left;margin-top:0}
+    .film__pts b{font-size:1.25rem}
   }
 </style>

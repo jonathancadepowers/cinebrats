@@ -110,7 +110,7 @@ window.CBToast = (function(){
     also: document.getElementById('fm-also'), alsoChips: document.getElementById('fm-also-chips')
   };
   var curFilmId = null, curTitle = '', curSeen = false, curRating = NaN;
-  var moreBtn = fm.querySelector('[data-actions-more]'), extra = fm.querySelector('[data-actions-extra]');
+  var moreBtn = null, extra = null;   // the old toolbar's mobile menu; the bar needs none
   function closeExtra(){ if (extra) extra.classList.remove('is-open'); if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false'); }
   function close(){ fm.hidden = true; closeFold(); closeExtra(); }
   // Following a collection link leaves the film behind, so the modal goes with it.
@@ -131,7 +131,7 @@ window.CBToast = (function(){
     if (d.year) bits.push('<span>' + esc(d.year) + '</span>');
     el.meta.innerHTML = bits.join('<span class="sep">·</span>');
     el.just.innerHTML = d.desc || '';   // desc is editor/AI-authored (may contain links) — render as safe HTML
-    if (d.points){ el.points.innerHTML = 'CineBrats Points: <b>' + esc(d.points) + '</b>'; el.points.hidden = false; }
+    if (d.points){ el.points.querySelector('[data-fm-pts]').textContent = d.points; el.points.hidden = false; }
     else { el.points.hidden = true; }
     // "Appears in" — every collection this film belongs to (hidden if none).
     var others = [];

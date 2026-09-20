@@ -1,61 +1,60 @@
   <div class="modal" id="film-modal" role="dialog" aria-modal="true" aria-label="Film" hidden>
     <div class="modal__backdrop" data-close></div>
     <div class="modal__panel modal__panel--film">
-      <button type="button" class="modal__close" data-close aria-label="Close">&times;</button>
+      {% comment %}A bar across the head of the modal. The three links LEAVE the site
+      (Rotten Tomatoes, TMDB, a web search), so they are styled as links with an
+      outbound mark — deliberately NOT as tabs, which would promise panels inside the
+      modal that do not exist. Tracks is the one in-app action here and opens the
+      picker below.{% endcomment %}
+      <div class="fmbar">
+        <nav class="fmbar__links" aria-label="More about this film">
+          <a class="fmlink" id="fm-reviews" href="#" target="_blank" rel="noopener" data-umami-event="film-reviews">Reviews{% include 'partials/_fm_out.html' %}</a>
+          <a class="fmlink" id="fm-credits" href="#" target="_blank" rel="noopener" data-umami-event="film-credits">Credits{% include 'partials/_fm_out.html' %}</a>
+          <a class="fmlink" id="fm-analysis" href="#" target="_blank" rel="noopener" data-umami-event="film-analysis">Analysis{% include 'partials/_fm_out.html' %}</a>
+          {% if user.is_authenticated %}
+          <button type="button" class="fmlink fmlink--btn" data-fm-tracks data-umami-event="film-track-open" aria-haspopup="true" aria-expanded="false">Tracks</button>
+          {% endif %}
+        </nav>
+        <div class="fmbar__right">
+          {% comment %}Logging is member-only — a logged-out visitor gets a browse-only modal.{% endcomment %}
+          {% if user.is_authenticated %}
+          <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
+          {% endif %}
+          <button type="button" class="modal__close" data-close aria-label="Close">&times;</button>
+        </div>
+      </div>
       <div class="modal__inner">
         <article class="film">
           <div class="film__side">
             <a class="film__poster" id="fm-poster-link" href="#" target="_blank" rel="noopener" data-umami-event="film-poster-tmdb">
               <img id="fm-poster" src="" alt="" loading="lazy">
             </a>
+            {% comment %}Where to see it sits with the poster — the two questions the
+            image itself raises — rather than in the bar of reference links.{% endcomment %}
+            <a class="fmbtn fmbtn--solid" id="fm-watch" href="#" target="_blank" rel="noopener" data-umami-event="film-watch">
+              <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>Watch</a>
+            <a class="fmbtn" id="fm-trailer" href="#" target="_blank" rel="noopener" data-umami-event="film-trailer">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>Trailer</a>
           </div>
           <div class="film__body">
-            <h3 class="film__title" id="fm-title"></h3>
+            <div class="film__head">
+              <h3 class="film__title" id="fm-title"></h3>
+              <p class="film__pts" id="fm-points" hidden><b data-fm-pts></b><span>CineBrats Points</span></p>
+            </div>
             <div class="film__alt" id="fm-alt"></div>
             <div class="film__meta" id="fm-meta"></div>
-            <p class="fm-also" id="fm-also" hidden><span class="fm-also__label">Collections:</span> <span class="fm-also__names" id="fm-also-chips"></span></p>
-            <p class="film__points" id="fm-points" hidden></p>
             <p class="film__just" id="fm-just"></p>
+            <p class="fm-also" id="fm-also" hidden>
+              <span class="fm-also__label">Collections</span>
+              <span class="fm-also__names" id="fm-also-chips"></span>
+            </p>
           </div>
-          {% comment %}The toolbar spans BOTH grid columns — it is a bar across the foot
-          of the modal, flush with the poster's left edge, not a row indented into the
-          text column.{% endcomment %}
-          <div class="actions">
-              {% comment %}Logging is member-only — a logged-out visitor gets a browse-only modal (no "Log it"), same as /canon.{% endcomment %}
-              {% if user.is_authenticated %}
-              <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
-              {% endif %}
-              {# On phones (CSS) the buttons below collapse into this "More" dropdown; on desktop it's hidden and they render inline. #}
-              <button type="button" class="act act--more" data-actions-more aria-haspopup="true" aria-expanded="false">
-                <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
-              <div class="actions__extra" data-actions-extra>
-                <a class="act" id="fm-reviews" href="#" target="_blank" rel="noopener" data-umami-event="film-reviews">
-                  <svg viewBox="0 0 24 24"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6 1 5.2-4.7-2.6-4.7 2.6 1-5.2L4.5 9.6l5.2-.7z"/></svg>Reviews</a>
-                <a class="act" id="fm-credits" href="#" target="_blank" rel="noopener" data-umami-event="film-credits">
-                  <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M8 5v14M16 5v14M3.5 9.5h4.5M16 9.5h4.5M3.5 14.5h4.5M16 14.5h4.5"/></svg>Credits</a>
-                <a class="act" id="fm-trailer" href="#" target="_blank" rel="noopener" data-umami-event="film-trailer">
-                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>Trailer</a>
-                <a class="act" id="fm-analysis" href="#" target="_blank" rel="noopener" data-umami-event="film-analysis">
-                  <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M20 20l-5.2-5.2"/></svg>Analysis</a>
-                <a class="act" id="fm-watch" href="#" target="_blank" rel="noopener" data-umami-event="film-watch">
-                  <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>Watch</a>
-                {% if user.is_authenticated %}
-                {% comment %}Adding to a Track is a member action on the member's own
-                lists, so it sits with the rest and is gated the same way as "Log it".{% endcomment %}
-                <button type="button" class="act" data-fm-tracks data-umami-event="film-track-open" aria-haspopup="true" aria-expanded="false">
-                  <svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 10v8M22 14h-8"/></svg>Tracks</button>
-                {% endif %}
-              </div>
-            </div>
-            {% if user.is_authenticated %}
-            {% comment %}The picker sits OUTSIDE .actions — that row is a flex line, so a
-            box inside it became another item pushed off the right edge rather than a
-            panel below. Populated on open from /tracks/for-film/<id>/.{% endcomment %}
-            <div class="fmtracks" data-fm-trackbox hidden>
-              <p class="fmtracks__h">Add to a track</p>
-              <div class="fmtracks__list" data-fm-tracklist></div>
-            </div>
+          {% if user.is_authenticated %}
+          <div class="fmtracks" data-fm-trackbox hidden>
+            <p class="fmtracks__h">Add to a track</p>
+            <div class="fmtracks__list" data-fm-tracklist></div>
+          </div>
           {% endif %}
         </article>
 
