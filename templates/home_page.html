@@ -751,7 +751,10 @@
   .trk__top{display:flex;align-items:center;gap:.5rem;min-width:0;cursor:pointer}
   .trk.is-open .trk__title{cursor:text}
   .trk__spacer{flex:1}
-  .trk__title{width:auto;min-width:0;max-width:min(26ch,46%);font-family:var(--serif);font-size:1.2rem;
+  /* No fixed cap: the title takes the width its text needs and only shrinks
+     (and ellipsises) when the row genuinely runs out of room. A 26ch cap
+     truncated long names with half the bar still empty. */
+  .trk__title{width:auto;flex:0 1 auto;min-width:0;max-width:100%;font-family:var(--serif);font-size:1.2rem;
     font-weight:600;color:var(--ink);background:none;border:0;border-bottom:1px solid transparent;
     padding:.1rem 0;outline:none;text-overflow:ellipsis}
   .trk__title:focus{border-bottom-color:var(--ink)}
@@ -2603,8 +2606,10 @@
     }
 
     // Title inputs size to their text, so the pencil sits right beside the name
-    // rather than at the end of a fixed-width box.
-    function fitTitle(el) { el.size = Math.max(6, Math.min(el.value.length + 1, 26)); }
+    // rather than at the end of a fixed-width box. The ceiling is only a guard
+    // against a pathological title (the field allows 120 chars) — the row's own
+    // width is what actually limits it, via flex-shrink and an ellipsis.
+    function fitTitle(el) { el.size = Math.max(6, Math.min(el.value.length + 1, 80)); }
     function fitAll() { document.querySelectorAll('[data-trk-title]').forEach(fitTitle); }
     document.addEventListener('input', function (e) {
       if (e.target.matches && e.target.matches('[data-trk-title]')) fitTitle(e.target);
