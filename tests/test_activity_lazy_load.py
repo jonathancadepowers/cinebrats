@@ -84,7 +84,7 @@ class TestActivityLazyLoad:
         _logged(owner, timezone.now(), undated=True, title="Alpha Film")
 
         body = client.get(f"/{owner.profile_slug}/").content.decode()
-        assert "A Long Time Ago, Before Records Were Kept" in body
+        assert "Unknown Watch Date" in body
         # Scope to the Activity tab's backdated table specifically — both
         # titles legitimately appear elsewhere on the page regardless of tab
         # (the Film Log tab's "Films Watched" tiles are unrelated to this

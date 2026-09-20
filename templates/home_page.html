@@ -251,17 +251,20 @@
      vertically, a member with fifteen years of history got fifteen headers and
      an empty right half of the page. The month rows inside the table are still
      the machinery (collapse, lazy load, paging) — hidden, and driven by this. */
-  .log2{display:grid;grid-template-columns:minmax(11rem,15rem) 1fr;gap:1.6rem;align-items:start}
+  .log2{display:grid;grid-template-columns:minmax(11rem,16rem) 1fr;gap:1.9rem;align-items:start;
+    margin-top:2.4rem;padding-top:2.1rem;border-top:1px solid var(--faint)}
   .log2__index{display:flex;flex-direction:column;border-right:1px solid var(--faint);padding-right:1.2rem}
+  /* Set like a film title (.log__title), so the index reads as a list of things
+     rather than as a row of labels. */
   .log2__item{display:flex;align-items:baseline;gap:.6rem;width:100%;padding:.5rem .6rem;
     background:none;border:0;border-radius:6px;cursor:pointer;text-align:left;
-    font-family:var(--mono);font-size:.68rem;font-weight:700;letter-spacing:.08em;
-    text-transform:uppercase;color:var(--ink);transition:background .12s,color .12s}
+    font-family:var(--sans);font-size:.91rem;font-weight:700;line-height:1.15;
+    color:var(--ink);transition:background .12s,color .12s}
   .log2__item:hover{background:rgba(26,23,18,.05)}
   .log2__item.is-on{background:var(--ink);color:var(--canvas)}
-  .log2__name{flex:1;min-width:0;line-height:1.35}
-  .log2__n{flex:none;font-style:normal;font-variant-numeric:tabular-nums;
-    font-weight:400;color:var(--ink-2)}
+  .log2__name{flex:1;min-width:0}
+  .log2__n{flex:none;font-style:normal;font-family:var(--mono);font-size:.78rem;
+    font-variant-numeric:tabular-nums;font-weight:400;color:var(--ink-2)}
   .log2__item.is-on .log2__n{color:var(--canvas);opacity:.75}
   .log2__pane{min-width:0}
   .log2__head{margin:0 0 .9rem;padding-bottom:.7rem;border-bottom:1px solid var(--ink);
@@ -1380,13 +1383,13 @@
             </button>
             {% endfor %}
             {% if log_undated_count %}
-            <button type="button" class="log2__item" data-log2="bd" data-log2-label="A Long Time Ago, Before Records Were Kept">
-              <span class="log2__name">A Long Time Ago, Before Records Were Kept</span><em class="log2__n">{{ log_undated_count|commas }}</em>
+            <button type="button" class="log2__item" data-log2="bd" data-log2-label="Unknown Watch Date">
+              <span class="log2__name">Unknown Watch Date</span><em class="log2__n">{{ log_undated_count|commas }}</em>
             </button>
             {% endif %}
           </nav>
           <div class="log2__pane">
-            <h3 class="log2__head"><span data-log2-title>{% if log_groups %}{{ log_groups.0.label }}{% else %}A Long Time Ago, Before Records Were Kept{% endif %}</span> <em data-log2-count>({% if log_groups %}{{ log_groups.0.count|commas }}{% else %}{{ log_undated_count|commas }}{% endif %})</em></h3>
+            <h3 class="log2__head"><span data-log2-title>{% if log_groups %}{{ log_groups.0.label }}{% else %}Unknown Watch Date{% endif %}</span> <em data-log2-count>({% if log_groups %}{{ log_groups.0.count|commas }}{% else %}{{ log_undated_count|commas }}{% endif %})</em></h3>
         {% if log_groups %}
         <table class="log">
           <tbody>
@@ -1414,7 +1417,7 @@
         {% if log_undated_count %}
         <table class="log log--backdated">
           <tbody>
-            <tr class="log__month log__month--backdated is-collapsed" data-log-sec="bd"><td colspan="3"><button type="button" class="log__monthbtn">A Long Time Ago, Before Records Were Kept<span class="log__mcount" data-mcount>({{ log_undated_count }})</span></button></td></tr>
+            <tr class="log__month log__month--backdated is-collapsed" data-log-sec="bd"><td colspan="3"><button type="button" class="log__monthbtn">Unknown Watch Date<span class="log__mcount" data-mcount>({{ log_undated_count }})</span></button></td></tr>
           </tbody>
         </table>
         {% endif %}
