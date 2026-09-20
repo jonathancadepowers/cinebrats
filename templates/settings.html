@@ -427,6 +427,10 @@
   .lbimp__step{margin:.55rem 0 0;font-size:.85rem;color:var(--ink-2)}
   .lbimp__eta{margin:.15rem 0 0;font-family:var(--mono);font-size:.7rem;color:var(--ink-2);opacity:.8}
   .lbimp__stats{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.8rem 0 0}
+  /* Five tiles in a two-column grid left the last row half empty. The
+     headline figure takes the full width instead, so the four that follow
+     it pair off evenly. */
+  .lbimp__stats > div:first-child{grid-column:1 / -1}
   .lbimp__stats>div{text-align:center;border:1px solid var(--faint);border-radius:8px;padding:.4rem .3rem;background:var(--canvas)}
   .lbimp__stats dt{margin:0;display:flex;align-items:center;justify-content:center;gap:.3rem;
     font-family:var(--mono);font-size:.6rem;letter-spacing:.06em;
