@@ -212,6 +212,19 @@ class TestLazyLoaderSurvivesALiveRefresh:
             "after any live refresh and every containment check then fails"
         )
 
+    def test_the_period_index_is_not_captured_once_either(self):
+        """Same defect, same region: the index that drives the period selection
+        lives inside #live-activity, so binding a listener to it directly left
+        the whole sidebar dead after the first rating change."""
+        body = self._script()
+        assert "function idx()" in body, (
+            "the period index must be resolved per use, not captured at load"
+        )
+        assert "index.addEventListener('click'" not in body, (
+            "binding to the captured index node is the bug: the node is replaced "
+            "on every live refresh"
+        )
+
     def test_the_profile_slug_is_read_from_the_live_node(self):
         """The slug is read off that same node, so caching it strands the fetch
         URL on a detached element too."""

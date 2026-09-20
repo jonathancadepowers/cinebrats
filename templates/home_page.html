@@ -3332,10 +3332,16 @@
   // opens that one, so the existing collapse/lazy-load/paging logic does the
   // work and only the chosen period's films are on screen.
   (function () {
-    var index = document.querySelector('[data-log2-index]');
-    if (!index) return;
+    // Resolved per use, never cached: #live-activity's innerHTML is replaced on
+    // every cb:film-logged / cb:film-unlogged, so a node captured at load is
+    // detached from the first rating change onward — and a listener bound to it
+    // would leave the new index dead until a reload.
+    function idx() { return document.querySelector('[data-log2-index]'); }
+    if (!idx()) return;
     function heads() { return document.querySelectorAll('.log2 [data-log-sec]'); }
     function select(key, label, count) {
+      var index = idx();
+      if (!index) return;
       index.querySelectorAll('[data-log2]').forEach(function (b) {
         b.classList.toggle('is-on', b.getAttribute('data-log2') === key);
       });
@@ -3354,16 +3360,17 @@
       var head = document.querySelector('.log2 [data-log-sec="' + key + '"]');
       if (head && window.CBLoadLogGroup) window.CBLoadLogGroup(head);
     }
-    index.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-log2]');
-      if (!b) return;
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-log2]');
+      if (!b || !b.closest('[data-log2-index]')) return;
       select(b.getAttribute('data-log2'), b.getAttribute('data-log2-label'),
              b.querySelector('.log2__n').textContent);
     });
     // Open the first period on load — deferred, because the lazy loader this
     // leans on is defined further down the page than we are.
     function openFirst() {
-      var first = index.querySelector('[data-log2]');
+      var index = idx();
+      var first = index && index.querySelector('[data-log2]');
       if (first) select(first.getAttribute('data-log2'), first.getAttribute('data-log2-label'),
                         first.querySelector('.log2__n').textContent);
     }
