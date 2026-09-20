@@ -153,8 +153,10 @@ window.CBToast = (function(){
       }).join(', ');
       el.also.hidden = false;
     } else {
-      el.alsoChips.innerHTML = '';
-      el.also.hidden = true;
+      // A film in no collection earns no points, which is worth saying plainly
+      // rather than hiding the block and leaving the question open.
+      el.alsoChips.textContent = 'None';
+      el.also.hidden = false;
     }
     el.reviews.href = d.reviews || '#';
     el.credits.href = d.tmdb || '#';

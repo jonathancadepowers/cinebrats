@@ -64,10 +64,11 @@
   /* The bar across the head of the modal. Its links LEAVE the site, so they are
      set as links with an outbound mark, not as tabs — a tab promises a panel
      inside the modal, and there isn't one. */
-  /* The left padding lines the links up with the content below; the right side
-     runs to the corner, so Seen and the close sit in it. */
+  /* Symmetric ends: the first link's ink sits as far from the left edge as the
+     close's does from the right (~21px), rather than the left being indented to
+     the body's padding and the right hugging the corner. */
   .fmbar{display:flex;align-items:center;gap:1rem;
-    padding:0 .7rem 0 clamp(1.6rem,3.2vw,2.8rem);border-bottom:1px solid var(--faint)}
+    padding:0 .7rem 0 1.3rem;border-bottom:1px solid var(--faint)}
   .fmbar__links{display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;min-width:0;flex:1}
   .fmbar__right{display:flex;align-items:center;gap:.6rem;flex:0 0 auto}
   .fmlink{display:inline-flex;align-items:center;gap:.3rem;padding:1.15rem 0;
@@ -95,9 +96,11 @@
   .fmbtn--solid:hover{background:var(--accent);border-color:var(--accent)}
 
   /* Title and its points figure share a line, the figure hard right. */
-  .film__head{display:flex;align-items:flex-start;justify-content:space-between;
-    gap:1.5rem;width:100%}
-  .film__pts{flex:0 0 auto;margin:.2rem 0 0;text-align:right}
+  /* The title and the points group sit on one line, centred against each other
+     rather than both hung from the top — the two blocks are different heights. */
+  .film__head{display:flex;align-items:center;justify-content:space-between;
+    gap:1.5rem;width:100%;padding-bottom:3px}
+  .film__pts{flex:0 0 auto;margin:0;text-align:right}
   .film__pts b{display:block;font-family:var(--sans);font-size:1.5rem;font-weight:700;
     line-height:1;color:var(--ink)}
   .film__pts span{display:block;margin-top:.25rem;padding-bottom:3px;font-family:var(--mono);
@@ -212,7 +215,7 @@
      it never has to be positioned against the viewport. */
   /* align-self, because .film__body is a flex column: without it the box
      shrink-wraps to its widest row instead of spanning the panel. */
-  .fmtracks{grid-column:1 / -1;width:100%;box-sizing:border-box;
+  .fmtracks{width:100%;box-sizing:border-box;
     margin-top:1.8rem;padding-top:1.7rem;border-top:1px solid var(--faint)}
   .fmtracks[hidden]{display:none}
   .fmtracks__h{margin:0 0 .55rem;font-family:var(--mono);font-size:.6rem;font-weight:700;

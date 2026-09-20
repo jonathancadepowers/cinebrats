@@ -49,17 +49,21 @@
             <div class="film__meta" id="fm-meta"></div>
             <p class="film__just" id="fm-just"></p>
             <p class="fm-also" id="fm-also" hidden>
-              <span class="fm-also__label">Collections</span>
+              <span class="fm-also__label">Collections this film belongs to:</span>
               <span class="fm-also__names" id="fm-also-chips"></span>
             </p>
           </div>
-          {% if user.is_authenticated %}
-          <div class="fmtracks" data-fm-trackbox hidden>
-            <p class="fmtracks__h">Add to a track</p>
-            <div class="fmtracks__list" data-fm-tracklist></div>
-          </div>
-          {% endif %}
         </article>
+
+        {% if user.is_authenticated %}
+        {% comment %}A sibling of .film, like the rating panel below — inside the grid
+        it was a third row and inherited the row gap on top of its own margin, so its
+        rule sat twice as far down as the rating panel's.{% endcomment %}
+        <div class="fmtracks" data-fm-trackbox hidden>
+          <p class="fmtracks__h">Add to a track</p>
+          <div class="fmtracks__list" data-fm-tracklist></div>
+        </div>
+        {% endif %}
 
         {# Barn-door log/rating panel — folds down when "Log it" is clicked. #}
         <div class="logfold" data-logfold>
