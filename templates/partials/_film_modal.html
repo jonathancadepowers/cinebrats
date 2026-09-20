@@ -16,7 +16,11 @@
             <p class="fm-also" id="fm-also" hidden><span class="fm-also__label">Collections:</span> <span class="fm-also__names" id="fm-also-chips"></span></p>
             <p class="film__points" id="fm-points" hidden></p>
             <p class="film__just" id="fm-just"></p>
-            <div class="actions">
+          </div>
+          {% comment %}The toolbar spans BOTH grid columns — it is a bar across the foot
+          of the modal, flush with the poster's left edge, not a row indented into the
+          text column.{% endcomment %}
+          <div class="actions">
               {% comment %}Logging is member-only — a logged-out visitor gets a browse-only modal (no "Log it"), same as /canon.{% endcomment %}
               {% if user.is_authenticated %}
               <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
@@ -52,8 +56,7 @@
               <p class="fmtracks__h">Add to a track</p>
               <div class="fmtracks__list" data-fm-tracklist></div>
             </div>
-            {% endif %}
-          </div>
+          {% endif %}
         </article>
 
         {# Barn-door log/rating panel — folds down when "Log it" is clicked. #}
