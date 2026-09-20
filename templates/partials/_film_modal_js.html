@@ -58,6 +58,7 @@ window.CBToast = (function(){
   }
   if (trackBtn) trackBtn.addEventListener('click', function(){
     if (!trackBox.hidden) return closeTrackBox();
+    closeFold();              // ...and the rating panel gives way to this one
     trackBox.hidden = false;
     trackBtn.setAttribute('aria-expanded', 'true');
     trackList.innerHTML = '<p class="fmtracks__msg">Loading your tracks…</p>';
@@ -310,6 +311,7 @@ window.CBToast = (function(){
   }
   function openFold(){
     if (!fold) return;
+    closeTrackBox();          // the two share a slot; only one opens at a time
     fold.classList.add('is-open');
     // A logged film's stored watch date isn't on the tile (only a logged film
     // has one) — fetch it the moment the panel that edits it opens.
