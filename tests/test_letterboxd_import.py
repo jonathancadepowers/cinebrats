@@ -699,3 +699,62 @@ class TestListImportOptions:
             TrackFilm.objects.filter(track=track).values_list("film_id", flat=True)
         )
         assert films == {mine.pk, lb.pk}  # the export is added, mine survives
+
+
+class TestRealListFileShape:
+    """A real Letterboxd list file, not the simplified fixture the other tests
+    use. Both of these dropped data silently against a genuine export."""
+
+    BANNER = "Letterboxd list export v7\n"
+    META = (
+        "Date,Name,Tags,URL,Description\n"
+        "2025-09-17,To Watch with Kids,,https://boxd.it/OQlQM,\n"
+    )
+    FILMS = (
+        "\nPosition,Name,Year,URL,Description\n"
+        "1,Flow,2024,https://boxd.it/v1Ei,\n"
+        "2,Rush Hour,1998,https://boxd.it/27pU,\n"
+    )
+
+    def test_the_version_banner_does_not_swallow_the_header(self):
+        """Left in place it becomes the CSV header, every lookup misses, and
+        the list is dropped without a word."""
+        from accounts.letterboxd import _parse_one_list
+
+        parsed = _parse_one_list(self.BANNER + self.META + self.FILMS)
+        assert parsed is not None, "the banner must not make the list unparseable"
+        assert parsed["title"] == "To Watch with Kids"
+        assert [f["title"] for f in parsed["films"]] == ["Flow", "Rush Hour"]
+
+    def test_a_description_containing_a_blank_line_keeps_its_films(self):
+        """The list's own Description is a quoted field that may contain blank
+        lines. Splitting the file on the first one cut the largest list in a
+        real export in half and returned zero films."""
+        from accounts.letterboxd import _parse_one_list
+
+        meta = (
+            "Date,Name,Tags,URL,Description\n"
+            '2023-10-01,Top 100,,https://boxd.it/ps3tM,"First paragraph.\n'
+            "\n"
+            'Second paragraph, after a blank line."\n'
+        )
+        parsed = _parse_one_list(self.BANNER + meta + self.FILMS)
+        assert parsed is not None
+        assert parsed["title"] == "Top 100"
+        assert [f["title"] for f in parsed["films"]] == ["Flow", "Rush Hour"]
+        assert "Second paragraph" in parsed["description"]
+
+    def test_a_list_with_no_films_still_parses(self):
+        from accounts.letterboxd import _parse_one_list
+
+        parsed = _parse_one_list(self.BANNER + self.META)
+        assert parsed is not None
+        assert parsed["films"] == []
+
+    def test_the_simplified_shape_without_a_banner_still_works(self):
+        """The older fixtures have no banner; both shapes must parse."""
+        from accounts.letterboxd import _parse_one_list
+
+        parsed = _parse_one_list(self.META + self.FILMS)
+        assert parsed is not None
+        assert len(parsed["films"]) == 2

@@ -240,26 +240,50 @@ _LISTS_PREFIX = "lists/"
 def _parse_one_list(text):
     """One ``lists/<name>.csv`` entry, as
     ``{"title", "description", "films": [{"title", "year"}, ...]}`` — or
-    ``None`` if it doesn't look like a real list. Each file carries two CSV
-    blocks separated by a blank line: a one-row metadata header (``Name``,
-    ``Description``, ...) describing the list itself, then the list's own
-    film rows (``Position``, ``Name``, ``Year``, ...) in list order."""
-    parts = re.split(r"\r?\n[ \t]*\r?\n", text, maxsplit=1)
-    if len(parts) != 2:
+    ``None`` if it doesn't look like a real list.
+
+    A list file is THREE things in one CSV: a version banner
+    ("Letterboxd list export v7"), a one-row metadata block describing the list
+    (``Date,Name,Tags,URL,Description``), then the films
+    (``Position,Name,Year,URL,Description``), separated by blank lines.
+
+    It is parsed as a single CSV rather than split on a blank line, because a
+    list's own Description is a quoted field that may itself CONTAIN blank
+    lines — splitting on the first one cut a real export's longest list in half
+    and yielded no films at all. csv.reader understands quoted newlines; a
+    regex over the raw text cannot. Header rows are then found by their
+    contents, which also skips the banner without matching its wording (the
+    version in it will change again)."""
+    rows = list(csv.reader(io.StringIO(text)))
+    meta_at = films_at = None
+    for i, row in enumerate(rows):
+        is_films = "Position" in row and "Name" in row
+        if meta_at is None and "Name" in row and not is_films:
+            meta_at = i
+        elif is_films:
+            films_at = i
+            break
+    if meta_at is None or meta_at + 1 >= len(rows):
         return None
-    meta_rows = list(csv.DictReader(io.StringIO(parts[0])))
-    if not meta_rows:
-        return None
-    title = (meta_rows[0].get("Name") or "").strip()
+    meta = dict(zip(rows[meta_at], rows[meta_at + 1]))
+    title = (meta.get("Name") or "").strip()
     if not title:
         return None
-    description = (meta_rows[0].get("Description") or "").strip()
     films = []
-    for row in csv.DictReader(io.StringIO(parts[1])):
-        t = (row.get("Name") or "").strip()
-        if t:
-            films.append({"title": t, "year": _parse_year(row.get("Year"))})
-    return {"title": title, "description": description, "films": films}
+    if films_at is not None:
+        header = rows[films_at]
+        for row in rows[films_at + 1 :]:
+            if not row:
+                continue
+            rec = dict(zip(header, row))
+            name = (rec.get("Name") or "").strip()
+            if name:
+                films.append({"title": name, "year": _parse_year(rec.get("Year"))})
+    return {
+        "title": title,
+        "description": (meta.get("Description") or "").strip(),
+        "films": films,
+    }
 
 
 def parse_lists(zip_bytes):
