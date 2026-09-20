@@ -43,15 +43,16 @@
                   <svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 10v8M22 14h-8"/></svg>Tracks</button>
                 {% endif %}
               </div>
-              {% if user.is_authenticated %}
-              {% comment %}The picker itself: the viewer's tracks, each saying whether it
-              already holds this film. Populated on open from /tracks/for-film/<id>/.{% endcomment %}
-              <div class="fmtracks" data-fm-trackbox hidden>
-                <p class="fmtracks__h">Add to a track</p>
-                <div class="fmtracks__list" data-fm-tracklist></div>
-              </div>
-              {% endif %}
             </div>
+            {% if user.is_authenticated %}
+            {% comment %}The picker sits OUTSIDE .actions — that row is a flex line, so a
+            box inside it became another item pushed off the right edge rather than a
+            panel below. Populated on open from /tracks/for-film/<id>/.{% endcomment %}
+            <div class="fmtracks" data-fm-trackbox hidden>
+              <p class="fmtracks__h">Add to a track</p>
+              <div class="fmtracks__list" data-fm-tracklist></div>
+            </div>
+            {% endif %}
           </div>
         </article>
 

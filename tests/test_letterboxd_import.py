@@ -505,34 +505,6 @@ class TestLetterboxdImportViews:
             == 404
         )
 
-    def test_report_csv_lists_the_conflicts_with_a_reason(self, member, member_client):
-        row = LetterboxdImport.objects.create(
-            user=member,
-            skipped_rows=[
-                {
-                    "title": "A Clockwork Orange",
-                    "year": 1971,
-                    "letterboxd_rating": 5.0,
-                    "letterboxd_watched_date": "2008-09-04",
-                    "reason": "already_logged",
-                },
-                {
-                    "title": "In the Mood for Love",
-                    "year": 2000,
-                    "letterboxd_rating": None,
-                    "letterboxd_watched_date": "",
-                    "reason": "no_rating",
-                },
-            ],
-        )
-        resp = member_client.get(f"/settings/letterboxd/import/{row.pk}/report.csv")
-        assert resp.status_code == 200
-        body = resp.content.decode()
-        assert "A Clockwork Orange" in body
-        assert "Already logged on CineBrats" in body
-        assert "Imported with no rating" in body
-        assert resp["Content-Type"] == "text/csv"
-
 
 class TestImportOptions:
     """What the export is allowed to bring over, and who wins a disagreement.

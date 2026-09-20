@@ -1337,9 +1337,8 @@ leave if they want to.{% endcomment %}
         </span>
       </label>
     </div>
-    <p class="lbrate__note">A logged film never rated on Letterboxd will be imported into
-      CineBrats without a rating. We&rsquo;ll provide you with a .csv of all such films at the end of
-      the import process so you can rate them in CineBrats (if you want to).</p>
+    <p class="lbrate__note">A logged film never rated on Letterboxd comes into CineBrats
+      without a rating. You can rate it here any time.</p>
     <div class="lbrate__actions">
       <button type="button" class="lbstep__go lbrate__save" data-ob-lbrate-save>Save mapping</button>
     </div>
@@ -2365,13 +2364,6 @@ leave if they want to.{% endcomment %}
             'All done — feel free to close this window now.';
           if (j.lists_imported) {
             msg += ' Created ' + j.lists_imported + ' Track' + (j.lists_imported === 1 ? '' : 's') + ' from your Letterboxd lists.';
-          }
-          if (j.has_report) {
-            var parts = [];
-            if (j.skipped) parts.push(j.skipped + ' already logged on CineBrats (untouched)');
-            if (j.no_rating) parts.push(j.no_rating + ' imported with no rating');
-            msg += ' ' + parts.join(', ') + ' — ' +
-              '<a href="/settings/letterboxd/import/' + id + '/report.csv">download the list</a>.';
           }
           stepEl.innerHTML = msg;
           // The payoff: the score this import just produced, on the step itself

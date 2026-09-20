@@ -55,7 +55,9 @@
   .fm-also__link:hover,.fm-also__link:focus-visible{color:var(--accent);
     border-bottom-color:var(--accent);outline:none}
   /* action buttons — kept on one row (scrolls if truly cramped), never wrapping */
-  .actions{margin-top:auto;padding-top:1.4rem;display:flex;flex-wrap:nowrap;overflow-x:auto;
+  /* Wraps rather than scrolls: a row of seven actions ran off the right edge,
+     and a modal should never need scrolling sideways to reach a control. */
+  .actions{margin-top:auto;padding-top:1.4rem;display:flex;flex-wrap:wrap;
     gap:.4rem;align-items:center}
   .act{display:inline-flex;flex:0 0 auto;align-items:center;gap:.38rem;font-family:var(--mono);
     font-size:.66rem;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);
@@ -166,7 +168,10 @@
     font-family:var(--sans);font-size:.72rem;color:var(--ink-2)}
   /* "Add to Track" picker — opens under the action row, inside the modal, so
      it never has to be positioned against the viewport. */
-  .fmtracks{margin-top:.9rem;padding:.8rem .9rem;border:1px solid var(--faint);
+  /* align-self, because .film__body is a flex column: without it the box
+     shrink-wraps to its widest row instead of spanning the panel. */
+  .fmtracks{align-self:stretch;width:100%;box-sizing:border-box;
+    margin-top:.9rem;padding:.8rem .9rem;border:1px solid var(--faint);
     border-radius:10px;background:var(--canvas)}
   .fmtracks[hidden]{display:none}
   .fmtracks__h{margin:0 0 .55rem;font-family:var(--mono);font-size:.6rem;font-weight:700;

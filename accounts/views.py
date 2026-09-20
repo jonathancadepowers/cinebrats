@@ -219,24 +219,8 @@ def letterboxd_import_status(request, pk):
             "lists_imported": row.lists_imported,
             "error": row.error,
             "started_at": row.started_at.isoformat() if row.started_at else None,
-            "has_report": bool(row.skipped_rows),
         }
     )
-
-
-@login_required
-@require_GET
-def letterboxd_import_report(request, pk):
-    """CSV of every film left out of the import — already logged in CineBrats,
-    or watched but never rated on Letterboxd."""
-    from accounts.letterboxd import report_csv
-
-    row = get_object_or_404(LetterboxdImport, pk=pk, user=request.user)
-    resp = HttpResponse(report_csv(row), content_type="text/csv")
-    resp["Content-Disposition"] = (
-        'attachment; filename="letterboxd-import-conflicts.csv"'
-    )
-    return resp
 
 
 # --- My Top Ten (profile favorites) ----------------------------------------

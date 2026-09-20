@@ -752,25 +752,3 @@ def claim_pending(user, token, *, start=True):
             row.import_row = run
         row.save(update_fields=["claimed_by", "claimed_at", "import_row"])
     return run
-
-
-def report_csv(row):
-    """Every film worth a follow-up look — left out entirely (already logged),
-    or imported with no rating — as CSV text, with a human-readable reason
-    column."""
-    buf = io.StringIO()
-    writer = csv.writer(buf)
-    writer.writerow(
-        ["Title", "Year", "Letterboxd Rating", "Letterboxd Watched Date", "Reason"]
-    )
-    for r in row.skipped_rows:
-        writer.writerow(
-            [
-                r["title"],
-                r["year"] or "",
-                r["letterboxd_rating"] or "",
-                r["letterboxd_watched_date"],
-                _REASON_LABELS.get(r.get("reason"), r.get("reason", "")),
-            ]
-        )
-    return buf.getvalue()
