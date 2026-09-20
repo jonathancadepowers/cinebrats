@@ -21,6 +21,84 @@ window.CBToast = (function(){
   if (!fm) return;
   function esc(s){ return (s || '').replace(/[&<>"]/g, function(ch){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]; }); }
   function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
+
+  // ---- Add to Track ------------------------------------------------------
+  // The viewer's own tracks, each showing whether it already holds this film.
+  // Clicking one toggles membership — an "add" that silently did nothing on a
+  // track already holding the film would read as broken.
+  var trackBtn = fm.querySelector('[data-fm-tracks]'),
+      trackBox = fm.querySelector('[data-fm-trackbox]'),
+      trackList = fm.querySelector('[data-fm-tracklist]');
+  function closeTrackBox(){
+    if (!trackBox) return;
+    trackBox.hidden = true;
+    if (trackBtn) trackBtn.setAttribute('aria-expanded', 'false');
+  }
+  var TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function renderTracks(tracks){
+    trackList.innerHTML = '';
+    if (!tracks.length){
+      var p = document.createElement('p');
+      p.className = 'fmtracks__msg';
+      p.innerHTML = 'No tracks yet. Make one on <a href="/profile/#tracks">your page</a>, '
+        + 'then add films to it from here.';
+      trackList.appendChild(p);
+      return;
+    }
+    tracks.forEach(function(t){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fmtrack' + (t.has ? ' is-in' : '');
+      b.setAttribute('data-fm-track', t.slug);
+      b.innerHTML = '<span class="fmtrack__tick">' + TICK + '</span>'
+        + '<span class="fmtrack__name"></span>';
+      b.querySelector('.fmtrack__name').textContent = t.title;
+      trackList.appendChild(b);
+    });
+  }
+  if (trackBtn) trackBtn.addEventListener('click', function(){
+    if (!trackBox.hidden) return closeTrackBox();
+    trackBox.hidden = false;
+    trackBtn.setAttribute('aria-expanded', 'true');
+    trackList.innerHTML = '<p class="fmtracks__msg">Loading your tracks…</p>';
+    fetch('/tracks/for-film/' + curFilmId + '/')
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (!d || !d.ok) throw new Error();
+        renderTracks(d.tracks || []);
+      })
+      .catch(function(){
+        trackList.innerHTML = '<p class="fmtracks__msg">Could not load your tracks.</p>';
+      });
+  });
+  if (trackList) trackList.addEventListener('click', function(e){
+    var b = e.target.closest('[data-fm-track]');
+    if (!b || b.disabled) return;
+    var slug = b.getAttribute('data-fm-track'), adding = !b.classList.contains('is-in');
+    var name = b.querySelector('.fmtrack__name').textContent;
+    b.disabled = true;
+    fetch('/tracks/' + slug + '/films/' + (adding ? 'add' : 'remove') + '/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
+      body: JSON.stringify({ film_id: curFilmId })
+    })
+      .then(function(r){ return r.json().catch(function(){ return {}; }); })
+      .then(function(d){
+        b.disabled = false;
+        if (!d.ok){
+          if (window.CBToast) CBToast(d.error || 'That could not be saved.', 'error');
+          return;
+        }
+        b.classList.toggle('is-in', adding);
+        if (window.CBToast)
+          CBToast(adding ? 'Added ' : 'Removed ', curTitle,
+                  (adding ? ' to ' : ' from ') + name + '.', adding ? 'add' : 'remove');
+        // The Tracks tab re-renders from the server, so it picks this up.
+        document.dispatchEvent(new CustomEvent('cb:tracks-changed',
+          { detail: { slug: slug, filmId: curFilmId, added: adding } }));
+      })
+      .catch(function(){ b.disabled = false; });
+  });
   var el = {
     poster: document.getElementById('fm-poster'), plink: document.getElementById('fm-poster-link'),
     title: document.getElementById('fm-title'), alt: document.getElementById('fm-alt'),
@@ -88,6 +166,7 @@ window.CBToast = (function(){
     curRating = parseFloat(d.rating);
     setLogButton(curSeen);       // "Log it" vs green "Seen ✓"
     resetFold();                 // every film opens with the panel folded shut
+    closeTrackBox();             // ...and with the track picker shut
     fm.hidden = false;
     if (el.panel) el.panel.scrollTop = 0;
     // A trigger marked data-autolog (e.g. the "Not Seen" chip) opens the modal

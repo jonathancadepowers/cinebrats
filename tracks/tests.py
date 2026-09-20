@@ -112,3 +112,72 @@ class TestLimitEndpoint:
         assert r.status_code == 200
         track.refresh_from_db()
         assert track.max_films == services._max_films_per_track()
+
+
+@pytest.mark.django_db
+class TestAddToTrackFromTheFilmModal:
+    """The film modal offers the viewer's own tracks and toggles membership."""
+
+    def test_the_picker_lists_my_tracks_and_flags_the_ones_holding_it(
+        self, member, member_client, track
+    ):
+        film = _film(1)
+        other = services.create_track(member, "Noirs")
+        services.add_film(other, film=film)
+
+        r = member_client.get(f"/tracks/for-film/{film.pk}/")
+        assert r.status_code == 200
+        by_title = {t["title"]: t["has"] for t in r.json()["tracks"]}
+        assert by_title == {"Rewatch": False, "Noirs": True}
+
+    def test_it_never_shows_someone_elses_tracks(self, member_client, track):
+        """A track list is not public."""
+        from tests.factories import UserFactory
+
+        stranger = UserFactory(profile_slug="stranger")
+        services.create_track(stranger, "Private Picks")
+
+        titles = [
+            t["title"]
+            for t in member_client.get(f"/tracks/for-film/{_film(2).pk}/").json()[
+                "tracks"
+            ]
+        ]
+        assert "Private Picks" not in titles
+        assert titles == ["Rewatch"]
+
+    def test_a_logged_out_visitor_gets_nothing(self, client):
+        film = _film(3)
+        r = client.get(f"/tracks/for-film/{film.pk}/")
+        assert r.status_code in (302, 403), "the picker is member-only"
+
+    def test_adding_by_film_id_works(self, member, member_client, track):
+        """The modal knows our Film pk, not a TMDB id — the add endpoint took
+        only the latter, so the modal could not use it."""
+        film = _film(4)
+        r = member_client.post(
+            f"/tracks/{track.slug}/films/add/",
+            {"film_id": film.pk},
+            content_type="application/json",
+        )
+        assert r.status_code == 200, r.content
+        assert TrackFilm.objects.filter(track=track, film=film).exists()
+
+    def test_adding_a_film_that_does_not_exist_is_refused(self, member_client, track):
+        r = member_client.post(
+            f"/tracks/{track.slug}/films/add/",
+            {"film_id": 99_999_999},
+            content_type="application/json",
+        )
+        assert r.status_code == 404
+
+    def test_removing_by_film_id_works(self, member, member_client, track):
+        film = _film(5)
+        services.add_film(track, film=film)
+        r = member_client.post(
+            f"/tracks/{track.slug}/films/remove/",
+            {"film_id": film.pk},
+            content_type="application/json",
+        )
+        assert r.status_code == 200
+        assert not TrackFilm.objects.filter(track=track, film=film).exists()

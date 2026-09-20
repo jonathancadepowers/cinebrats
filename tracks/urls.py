@@ -6,6 +6,7 @@ app_name = "tracks"
 
 urlpatterns = [
     path("search/", views.film_search, name="film_search"),
+    path("for-film/<int:film_id>/", views.tracks_for_film, name="tracks_for_film"),
     path("create/", views.track_create, name="track_create"),
     path("<slug:slug>/", views.track_detail, name="track_detail"),
     path("<slug:slug>/save/", views.track_save, name="track_save"),

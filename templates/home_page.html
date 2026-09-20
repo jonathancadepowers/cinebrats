@@ -3532,6 +3532,8 @@
     }
     document.addEventListener('cb:film-logged', refresh);
     document.addEventListener('cb:film-unlogged', refresh);
+    // Adding a film to a track from the film modal changes the Tracks tab.
+    document.addEventListener('cb:tracks-changed', refresh);
     // Other panels (Tracks) re-render through the same path after a save.
     window.CBHomeRefresh = refresh;
   })();

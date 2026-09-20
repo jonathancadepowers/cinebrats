@@ -36,7 +36,21 @@
                   <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M20 20l-5.2-5.2"/></svg>Analysis</a>
                 <a class="act" id="fm-watch" href="#" target="_blank" rel="noopener" data-umami-event="film-watch">
                   <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>Watch</a>
+                {% if user.is_authenticated %}
+                {% comment %}Adding to a Track is a member action on the member's own
+                lists, so it sits with the rest and is gated the same way as "Log it".{% endcomment %}
+                <button type="button" class="act" data-fm-tracks data-umami-event="film-track-open" aria-haspopup="true" aria-expanded="false">
+                  <svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 10v8M22 14h-8"/></svg>Tracks</button>
+                {% endif %}
               </div>
+              {% if user.is_authenticated %}
+              {% comment %}The picker itself: the viewer's tracks, each saying whether it
+              already holds this film. Populated on open from /tracks/for-film/<id>/.{% endcomment %}
+              <div class="fmtracks" data-fm-trackbox hidden>
+                <p class="fmtracks__h">Add to a track</p>
+                <div class="fmtracks__list" data-fm-tracklist></div>
+              </div>
+              {% endif %}
             </div>
           </div>
         </article>

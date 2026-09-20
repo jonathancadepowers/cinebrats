@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET, require_POST
 
 from catalog import tmdb
+from catalog.models import Film
 
 from . import services
 from .models import Track, TrackFilm
@@ -196,9 +197,21 @@ def film_add(request, slug):
     full metadata, via the same path campaign enactment uses."""
     track = _own(request, slug)
     data = _parse(request) or {}
+    # The autocomplete knows a TMDB id; the film modal knows our own Film pk.
+    # Either identifies the film, and add_film is idempotent whichever arrives.
+    film = None
+    if data.get("film_id") is not None:
+        film = Film.objects.filter(pk=data.get("film_id")).first()
+        if film is None:
+            return JsonResponse(
+                {"ok": False, "error": "That film couldn't be found."}, status=404
+            )
     try:
         entry = services.add_film(
-            track, tmdb_id=data.get("tmdb_id"), note=data.get("note") or ""
+            track,
+            film=film,
+            tmdb_id=None if film else data.get("tmdb_id"),
+            note=data.get("note") or "",
         )
     except services.TrackError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
@@ -238,6 +251,29 @@ def film_move(request, slug):
         order[i], order[j] = order[j], order[i]
         services.reorder(track, order)
     return JsonResponse({"ok": True, "order": order})
+
+
+@login_required
+@require_GET
+def tracks_for_film(request, film_id):
+    """My tracks, each flagged with whether it already holds this film — what
+    the film modal's "Add to Track" picker is built from. Read-only, and scoped
+    to the viewer: a track list is not public."""
+    film = get_object_or_404(Film, pk=film_id)
+    holding = set(
+        TrackFilm.objects.filter(track__user=request.user, film=film).values_list(
+            "track_id", flat=True
+        )
+    )
+    return JsonResponse(
+        {
+            "ok": True,
+            "tracks": [
+                {"slug": t.slug, "title": t.title, "has": t.pk in holding}
+                for t in Track.objects.filter(user=request.user)
+            ],
+        }
+    )
 
 
 @login_required
