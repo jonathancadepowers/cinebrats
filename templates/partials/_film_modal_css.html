@@ -23,7 +23,7 @@
   /* The buttons sit close together as one stack; only the poster above them
      gets the wider gap. */
   .film__side{display:flex;flex-direction:column;gap:.45rem;min-width:0}
-  .film__side .fmbtn:first-of-type{margin-top:.55rem}
+  .film__poster + .fmbtn{margin-top:.55rem}
   /* poster shown at its natural aspect ratio — never stretched */
   .film__poster{display:block;border-radius:5px;overflow:hidden;box-shadow:0 3px 12px rgba(0,0,0,.18)}
   .film__poster img{width:100%;height:auto;display:block}
@@ -133,7 +133,7 @@
 
   /* custom continuous 0–1 slider. Side padding gives the edge dots/thumb/numbers
      room so they aren't clipped; top room holds the live value badge. */
-  .rateslider{position:relative;padding:2.4rem 1.2rem 1.4rem}
+  .rateslider{position:relative;padding:2.4rem 1.2rem 1rem}
   .rateslider__scale{display:flex;align-items:center}
   .rateslider__track{position:relative;flex:1 1 auto;height:3px;border-radius:3px;background:var(--faint)}
   .rateslider__track::before{content:"";position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);height:24px}
@@ -240,7 +240,7 @@
   /* subtle "Unlog this film" link (only shown for already-logged films) */
   /* margin-BOTTOM 0: the panel's own padding is the space under it, so the
      foot clears the bottom edge by exactly what the poster clears the top by. */
-  .logfold__unlog{display:block;margin:.7rem auto 0;background:none;border:0;padding:.2rem .4rem 0;cursor:pointer;
+  .logfold__unlog{display:block;margin:.5rem auto 0;background:none;border:0;padding:.2rem .4rem 0;cursor:pointer;
     font-family:var(--mono);font-size:.58rem;font-weight:500;letter-spacing:.11em;text-transform:uppercase;
     color:var(--ink-2);transition:color .12s}
   .logfold__unlog:hover{color:var(--accent);text-decoration:underline}
@@ -258,7 +258,7 @@
     .modal__inner{padding:1.1rem}
     .modal__inner:has(.logfold.is-open){padding-bottom:.28rem}
     .film__title{font-size:1.25rem}
-    .rateslider{padding:2.4rem .7rem 1.4rem}
+    .rateslider{padding:2.4rem .7rem 1rem}
     /* The bar wraps onto a second line rather than needing a "More" menu: four
        short links fit where a row of pill buttons did not. */
     .fmbar{gap:.6rem;padding:0 1.1rem}

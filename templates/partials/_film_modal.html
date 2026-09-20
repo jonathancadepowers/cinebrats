@@ -36,8 +36,8 @@
             {% if user.is_authenticated %}
             {% comment %}Adding to a track is an action on this film, so it sits with the
             other two rather than among the reference links across the top.{% endcomment %}
-            <button type="button" class="fmbtn" data-fm-tracks data-umami-event="film-track-open" aria-haspopup="true" aria-expanded="false">
-              <svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 10v8M22 14h-8"/></svg>Track</button>
+            {% comment %}No icon: the label is two words longer and the column is narrow.{% endcomment %}
+            <button type="button" class="fmbtn" data-fm-tracks data-umami-event="film-track-open" aria-haspopup="true" aria-expanded="false">Add to Track</button>
             {% endif %}
           </div>
           <div class="film__body">
