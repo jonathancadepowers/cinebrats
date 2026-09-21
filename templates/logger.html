@@ -111,9 +111,12 @@
 
   /* ── mode switch: the batch grid, or one film looked up in TMDB ──
      A segmented pair rather than two buttons: the two modes are exclusive and
-     one is always on, which is what a segment reads as. */
-  .l2-mode{margin-left:auto;display:inline-flex;flex:0 0 auto;padding:2px;gap:2px;
-    background:rgba(26,23,18,.05);border:1px solid var(--faint);border-radius:9px}
+     one is always on, which is what a segment reads as. It sits in the page's
+     top-right corner, above the hero — it governs the whole page, not the pool
+     controls it used to sit among. */
+  .l2-modebar{max-width:1180px;margin:1.1rem auto -.4rem;display:flex;justify-content:flex-end}
+  .l2-mode{display:inline-flex;flex:0 0 auto;padding:2px;gap:2px;
+    background:rgba(26,23,18,.13);border:1px solid rgba(26,23,18,.16);border-radius:9px}
   .l2-mode__b{font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
     text-transform:uppercase;color:var(--ink-2);background:none;border:0;border-radius:7px;
     padding:.5rem .85rem;cursor:pointer;transition:background .14s,color .14s}
@@ -125,15 +128,28 @@
   /* ── single-film mode: one big search field over its results ── */
   .l2-single{max-width:1180px;margin:1.6rem auto 0}
   .l2-single[hidden]{display:none}
-  .l2-single__lead{font-size:1rem;color:var(--ink-2);margin:0 0 .8rem}
   .l2-single__field{position:relative}
   .l2-single__in{width:100%;box-sizing:border-box;font-family:var(--sans);font-size:1.3rem;
     color:var(--ink);background:var(--canvas);border:1px solid var(--faint);border-radius:11px;
     padding:1.05rem 3rem 1.05rem 1.2rem;transition:border-color .15s}
   .l2-single__in:focus{outline:none;border-color:var(--ink-2)}
   .l2-single__in::placeholder{color:var(--ink-2);opacity:.7}
-  /* A spinner in the field's own right edge, so a slow lookup shows where it is. */
-  .l2-single__spin{position:absolute;right:1.1rem;top:50%;width:16px;height:16px;margin-top:-8px;
+  /* Our own clear button, not Chrome's. The native one lives inside the CONTENT
+     box, so the right padding that reserves room for the spinner pushed it 3rem
+     in from the edge — and it only paints while the field has focus, and takes
+     almost no styling. Ours sits at the field's right edge whenever there is
+     something to clear, with the spinner just inside it. */
+  .l2-single__in::-webkit-search-cancel-button{display:none}
+  .l2-single__x{position:absolute;right:.85rem;top:50%;width:26px;height:26px;margin-top:-13px;
+    display:flex;align-items:center;justify-content:center;padding:0;
+    color:var(--ink-2);background:none;border:0;border-radius:50%;cursor:pointer;
+    transition:background .14s,color .14s}
+  .l2-single__x:hover{background:rgba(26,23,18,.09);color:var(--ink)}
+  .l2-single__x:focus-visible{outline:2px solid var(--ink-2);outline-offset:1px}
+  .l2-single__x[hidden]{display:none}
+  .l2-single__x svg{width:15px;height:15px;fill:none;stroke:currentColor;
+    stroke-width:2;stroke-linecap:round}
+  .l2-single__spin{position:absolute;right:2.9rem;top:50%;width:16px;height:16px;margin-top:-8px;
     border:2px solid var(--faint);border-top-color:var(--ink-2);border-radius:50%;
     animation:l2spin .7s linear infinite}
   .l2-single__spin[hidden]{display:none}
@@ -240,13 +256,17 @@
       background:linear-gradient(90deg,#9e1b1b 0%,#c9c3b6 50%,#1c6e62 100%)}
     /* let the widened slider win touches over the tucked-under scale labels */
     .l2-slider__ends{pointer-events:none}
-    /* The mode switch owns its own line on a phone rather than being squeezed
-       against the pool controls, and spans it so both halves are real targets. */
-    .l2-mode{margin-left:0;width:100%}
+    /* Both halves span the line so each is a real target. It sits on its own
+       line here, so it needs real space under it — the desktop pull-up would
+       run it into the hero tag. */
+    .l2-modebar{padding:0 .2rem;margin:.9rem auto .9rem}
+    .l2-mode{width:100%}
     .l2-mode__b{flex:1;padding:.6rem .5rem}
     .l2-single{margin-top:1.2rem;padding:0 .2rem}
     /* 16px, or iOS zooms the page on focus. */
     .l2-single__in{font-size:16px;padding:.9rem 2.6rem .9rem 1rem}
+    .l2-single__x{right:.6rem}
+    .l2-single__spin{right:2.5rem}
     .l2-res__i{padding:.55rem .6rem;gap:.7rem}
     .l2-res__p{width:38px;height:57px}
     .l2-res__n{font-size:.95rem}
@@ -467,6 +487,14 @@
   @media (max-width:640px){ .l2-modal__card{padding:1.4rem 1.2rem} .l2-modal__title{font-size:1.35rem} }
 </style>
 
+{% comment %}Two ways to log: rate a batch the canon hands you, or look one film up yourself. Batch is the default — it is what this page has always been.{% endcomment %}
+<div class="l2-modebar">
+  <div class="l2-mode" data-l2-mode role="group" aria-label="Logging mode">
+    <button type="button" class="l2-mode__b" data-l2-mode-b="batch" aria-pressed="true" data-umami-event="logger-mode-batch">In Batch</button>
+    <button type="button" class="l2-mode__b" data-l2-mode-b="single" aria-pressed="false" data-umami-event="logger-mode-single">Single Film</button>
+  </div>
+</div>
+
 <div class="lg-hero">
   {% if rating_count >= 10 %}
   <span class="pagetag">Rate more films</span>
@@ -519,21 +547,18 @@
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
     <span>Get 10 New Films</span>
   </button>
-  {% comment %}Two ways to log: rate a batch the canon hands you, or look one film up yourself. Batch is the default — it is what this page has always been.{% endcomment %}
-  <div class="l2-mode" data-l2-mode role="group" aria-label="Logging mode">
-    <button type="button" class="l2-mode__b" data-l2-mode-b="batch" aria-pressed="true" data-umami-event="logger-mode-batch">In Batch</button>
-    <button type="button" class="l2-mode__b" data-l2-mode-b="single" aria-pressed="false" data-umami-event="logger-mode-single">Single Film</button>
-  </div>
 </div>
 
 <div class="l2-grid" data-l2-grid aria-label="Films to rate"></div>
 
 {% comment %}Single Film mode. Searches all of TMDB, not just the canon, so a member can log anything they have seen; picking a result ingests the film if we do not hold it and opens the standard modal to rate and date it.{% endcomment %}
 <div class="l2-single" data-l2-single hidden>
-  <p class="l2-single__lead">Search every film on TMDB &mdash; not just the canon. Pick one to rate it, date it, and add it to your record.</p>
   <div class="l2-single__field">
     <input type="search" class="l2-single__in" data-l2-q placeholder="Search for a film&hellip;" autocomplete="off" spellcheck="false" aria-label="Search for a film to log">
     <span class="l2-single__spin" data-l2-spin hidden aria-hidden="true"></span>
+    <button type="button" class="l2-single__x" data-l2-clear hidden aria-label="Clear the search">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>
+    </button>
   </div>
   <p class="l2-single__note" data-l2-note hidden></p>
   <ul class="l2-res" data-l2-res></ul>
@@ -866,6 +891,7 @@
     var spin = pane.querySelector('[data-l2-spin]');
     var note = pane.querySelector('[data-l2-note]');
     var list = pane.querySelector('[data-l2-res]');
+    var clear = pane.querySelector('[data-l2-clear]');
     // What single mode has no use for: the pool controls, and the hero line
     // that tells you to change the filter below. The mode switch lives in the
     // same row as those controls and must stay.
@@ -940,8 +966,19 @@
         .catch(function(){ if (mine === seq){ spin.hidden = true; render([], q); } });
     }
     input.addEventListener('input', function(){
+      clear.hidden = !input.value;
       clearTimeout(timer);
       timer = setTimeout(search, 300);   // one TMDB call per pause, not per keystroke
+    });
+    clear.addEventListener('click', function(){
+      clearTimeout(timer);
+      seq++;                       // abandon any lookup still in flight
+      input.value = '';
+      clear.hidden = true;
+      spin.hidden = true;
+      list.innerHTML = '';
+      note.hidden = true;
+      input.focus();
     });
 
     // Picking a result ingests the film (if we don't already hold it) and opens
