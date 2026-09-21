@@ -16,7 +16,8 @@
   /* Only when the log panel is open does the foot sit tight to the bottom: the
      unlog link is a quiet last resort and a full pad under it left the panel
      looking unfinished. Closed, the padding is equal on all four sides. */
-  .modal__inner:has(.logfold.is-open){
+  .modal__inner:has(.logfold.is-open),
+  .modal__inner:has(.fmtracks:not([hidden])){
     padding-bottom:calc(clamp(1.6rem,3.2vw,2.8rem) * .25)}
   /* film modal (mirrors the /lab film row) */
   .modal__panel--film{width:min(820px,100%)}
@@ -39,7 +40,9 @@
   .film__meta .sep{opacity:.4}
   .cent{color:var(--accent);border:1px solid rgba(158,27,27,.5);border-radius:20px;
     padding:.05rem .45rem;font-size:.66rem;letter-spacing:.05em}
-  .film__just{font-size:1rem;line-height:1.58;color:var(--ink);margin:0}
+  /* Owns its own space from the head above, now that the metadata line no
+     longer carries a trailing margin. */
+  .film__just{font-size:1rem;line-height:1.58;color:var(--ink);margin:.9rem 0 0}
   .film__points{font-family:var(--mono);font-size:.74rem;letter-spacing:.02em;color:var(--ink-2);margin:0 0 1rem}
   .film__points b{font-weight:600;font-variant-numeric:tabular-nums}
   .film__just:empty{display:none}
@@ -96,14 +99,21 @@
   .fmbtn--solid:hover{background:var(--accent);border-color:var(--accent)}
 
   /* Title and its points figure share a line, the figure hard right. */
-  /* The title and the points group sit on one line, centred against each other
-     rather than both hung from the top — the two blocks are different heights. */
-  .film__head{display:flex;align-items:center;justify-content:space-between;
+  /* Title + metadata on the left, the points figure on the right, aligned on
+     their BOTTOM edges — the metadata line and the CINEBRATS POINTS caption are
+     each the last line of their block, so that is what puts them level whatever
+     the title wraps to. */
+  .film__head{display:flex;align-items:flex-end;justify-content:space-between;
     gap:1.5rem;width:100%;padding-bottom:3px}
+  .film__headmain{min-width:0;flex:1}
+  /* The metadata's old bottom margin separated it from the description; as the
+     last line of this block it only pushed the block 8px past its own text, so
+     flex-end lined up thin air rather than the two captions. */
+  .film__headmain .film__meta{margin-bottom:0}
   .film__pts{flex:0 0 auto;margin:0;text-align:right}
   .film__pts b{display:block;font-family:var(--sans);font-size:1.5rem;font-weight:700;
     line-height:1;color:var(--ink)}
-  .film__pts span{display:block;margin-top:.25rem;padding-bottom:3px;font-family:var(--mono);
+  .film__pts span{display:block;margin-top:.25rem;font-family:var(--mono);
     font-size:.58rem;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--ink-2)}
   .film__pts[hidden]{display:none}
   .act{display:inline-flex;flex:0 0 auto;align-items:center;gap:.38rem;font-family:var(--mono);
@@ -114,6 +124,11 @@
   .act:hover{color:var(--ink);border-color:var(--ink-2);background:#fff}
   .act svg{width:13px;height:13px;flex:0 0 auto;stroke:currentColor;stroke-width:1.6;
     fill:none;stroke-linecap:round;stroke-linejoin:round}
+  /* The neutral sibling of the Seen pill: same chip, no fill, so the green one
+     stays the single emphasis in the bar. */
+  .act--track svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;
+    stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .act--track:hover,.act--track[aria-expanded="true"]{color:var(--ink);border-color:var(--ink-2)}
   .act--log{color:var(--canvas);border-color:var(--accent);background:var(--accent);font-weight:600}
   .act--log:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
   /* already-logged state — green "Seen ✓" */
@@ -260,7 +275,8 @@
     .modal{padding:.6rem}
     .modal__panel{width:100%;max-width:none;max-height:92vh;overflow-y:auto}
     .modal__inner{padding:1.1rem}
-    .modal__inner:has(.logfold.is-open){padding-bottom:.28rem}
+    .modal__inner:has(.logfold.is-open),
+    .modal__inner:has(.fmtracks:not([hidden])){padding-bottom:.28rem}
     .film__title{font-size:1.25rem}
     .rateslider{padding:2.4rem .7rem .8125rem}
     /* The bar wraps onto a second line rather than needing a "More" menu: four

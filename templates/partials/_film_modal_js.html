@@ -20,6 +20,18 @@ window.CBToast = (function(){
   var fm = document.getElementById('film-modal');
   if (!fm) return;
   function esc(s){ return (s || '').replace(/[&<>"]/g, function(ch){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]; }); }
+  // A co-production lists every country and swamps the line, so only the first
+  // is shown — the one the film is filed under. "United States of America" is
+  // the long form TMDB returns; nobody writes it out.
+  var COUNTRY_SHORT = {
+    'United States of America': 'USA',
+    'United Kingdom': 'UK'
+  };
+  function firstCountry(s){
+    var one = String(s || '').split(',')[0].trim();
+    return COUNTRY_SHORT[one] || one;
+  }
+
   function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
 
   // ---- Add to Track ------------------------------------------------------
@@ -128,7 +140,7 @@ window.CBToast = (function(){
     el.alt.textContent = (d.alt && d.alt !== d.title) ? d.alt : '';
     var bits = [];
     if (d.dir) bits.push('<span>' + esc(d.dir) + '</span>');
-    if (d.country) bits.push('<span>' + esc(d.country) + '</span>');
+    if (d.country) bits.push('<span>' + esc(firstCountry(d.country)) + '</span>');
     if (d.year) bits.push('<span>' + esc(d.year) + '</span>');
     el.meta.innerHTML = bits.join('<span class="sep">·</span>');
     el.just.innerHTML = d.desc || '';   // desc is editor/AI-authored (may contain links) — render as safe HTML

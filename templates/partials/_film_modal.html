@@ -15,6 +15,10 @@
         <div class="fmbar__right">
           {% comment %}Logging is member-only — a logged-out visitor gets a browse-only modal.{% endcomment %}
           {% if user.is_authenticated %}
+          {% comment %}A chip beside Seen: both are actions on this film, and moving it out
+          of the poster stack takes a button's height off the modal.{% endcomment %}
+          <button type="button" class="act act--track" data-fm-tracks data-umami-event="film-track-open" aria-haspopup="true" aria-expanded="false">
+            <svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 10v8M22 14h-8"/></svg>Add to Track</button>
           <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
           {% endif %}
@@ -33,20 +37,18 @@
               <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>Watch</a>
             <a class="fmbtn" id="fm-trailer" href="#" target="_blank" rel="noopener" data-umami-event="film-trailer">
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>Trailer</a>
-            {% if user.is_authenticated %}
-            {% comment %}Adding to a track is an action on this film, so it sits with the
-            other two rather than among the reference links across the top.{% endcomment %}
-            {% comment %}No icon: the label is two words longer and the column is narrow.{% endcomment %}
-            <button type="button" class="fmbtn" data-fm-tracks data-umami-event="film-track-open" aria-haspopup="true" aria-expanded="false">Add to Track</button>
-            {% endif %}
           </div>
           <div class="film__body">
+            {% comment %}Title and its metadata are one block, so the metadata line sits
+            against CINEBRATS POINTS on the right rather than below the whole head.{% endcomment %}
             <div class="film__head">
-              <h3 class="film__title" id="fm-title"></h3>
+              <div class="film__headmain">
+                <h3 class="film__title" id="fm-title"></h3>
+                <div class="film__alt" id="fm-alt"></div>
+                <div class="film__meta" id="fm-meta"></div>
+              </div>
               <p class="film__pts" id="fm-points" hidden><b data-fm-pts></b><span>CineBrats Points</span></p>
             </div>
-            <div class="film__alt" id="fm-alt"></div>
-            <div class="film__meta" id="fm-meta"></div>
             <p class="film__just" id="fm-just"></p>
             <p class="fm-also" id="fm-also" hidden>
               <span class="fm-also__label">Collections this film belongs to:</span>
