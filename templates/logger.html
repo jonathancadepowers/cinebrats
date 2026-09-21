@@ -113,14 +113,18 @@
   .l2-bar__tools > * + *{position:relative}
   .l2-bar__tools > * + *::before{content:"";position:absolute;left:-.58rem;bottom:.1rem;
     height:2rem;border-left:1px solid var(--faint)}
-  /* In single mode the bar holds nothing but the switch, so it sheds its frame
-     rather than standing there as an empty panel. The switch keeps its own
-     label row, so the bar is the same height either way and it never jumps. */
-  .l2-bar:has(.l2-bar__tools[hidden]){background:none;border-color:transparent}
+  /* Single mode fills the same bar with the page's title, where the pool
+     controls sit in batch mode — one object in both modes, never an empty frame.
+     It sits on the control line, so it lines up with the switch beside it. */
+  .l2-bar__head{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:.6rem;
+    margin:0;font-family:var(--sans);font-size:1.12rem;font-weight:600;
+    letter-spacing:-.01em;line-height:1.2;color:var(--ink)}
+  .l2-bar__head[hidden]{display:none}
+  .l2-bar__ico{width:19px;height:19px;flex:none;color:var(--ink-2)}
   /* Held at the right edge in every layout — including the wrapped one, where
-     it sits alone on the second line. */
+     it sits alone on the second line. Its label reads from the left like the
+     rest of them. */
   .l2-modegrp{flex:0 0 auto;margin-left:auto}
-  .l2-modegrp .l2-filter__lbl{text-align:right;padding:0 .15rem 0 0}
 
   /* ── mode switch: the batch grid, or one film looked up in TMDB ──
      A switch, not two buttons: one black track, equal halves, and a knob that
@@ -159,15 +163,10 @@
     .l2-mode__b,.l2-mode__b[aria-pressed="true"]{transition:none}}
   .l2-mode__b:focus-visible{outline:2px solid var(--panel);outline-offset:-3px}
 
-  /* ── single-film mode: an explainer, one big search field, its results ── */
-  .l2-single{max-width:1180px;margin:1.9rem auto 0}
+  /* ── single-film mode: one big search field over its results. Its title is
+     in the bar above, so the pane starts at the field. ── */
+  .l2-single{max-width:1180px;margin:1.6rem auto 0}
   .l2-single[hidden]{display:none}
-  /* Says what this field reaches that the batch list can't — without the hero
-     above it, an unlabelled search box doesn't explain itself. */
-  .l2-single__intro{max-width:46rem;margin:0 0 1.1rem}
-  .l2-single__h{font-size:1.5rem;font-weight:600;letter-spacing:-.01em;line-height:1.2;
-    color:var(--ink);margin:0 0 .4rem}
-  .l2-single__p{font-size:1rem;line-height:1.55;color:var(--ink-2);margin:0}
   .l2-single__field{position:relative}
   .l2-single__in{width:100%;box-sizing:border-box;font-family:var(--sans);font-size:1.3rem;
     color:var(--ink);background:var(--canvas);border:1px solid var(--faint);border-radius:11px;
@@ -242,8 +241,7 @@
   /* the "# of films" dropdown is compact and never grows */
   .l2-count{flex:0 0 auto}
   .l2-count .lg-dd{flex:0 0 auto;width:5.5rem}
-  /* Aligned to the control line, not to the labels above it. */
-  .l2-bar .l2-refresh{align-self:flex-end}
+
   /* the /logger custom "Show films from" dropdown, ported verbatim */
   .lg-dd{position:relative;font-family:var(--sans)}
   .lg-dd__btn{display:flex;align-items:center;justify-content:space-between;gap:.6rem;width:100%;
@@ -266,10 +264,12 @@
   .lg-dd__opt.is-selected{background:rgba(28,110,98,.1);color:var(--goal);font-weight:600}
   .lg-dd__opt.is-selected::after{content:'✓';margin-left:auto;padding-left:.7rem;color:var(--goal)}
   .lg-dd__star{color:#e2b866;margin-right:.35rem}   /* gold star marking the spine (Greatest Films of All Time) */
-  /* In the bar it is the last group, sized to its label and never wrapping —
-     a two-line button would make the whole bar taller. */
+  /* Filled like the dropdowns beside it — as a bare button it read as a lesser
+     thing than the two controls it sits with. Never wraps: a two-line button
+     would make the whole bar taller. */
+  .l2-cycle{flex:0 0 auto}
   .l2-refresh{flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:.4rem;
-    background:none;border:1px solid var(--faint);
+    background:var(--canvas);border:1px solid var(--faint);
     border-radius:8px;font-family:var(--sans);font-size:.92rem;color:var(--ink-2);padding:.55rem .8rem;cursor:pointer;
     transition:color .15s,border-color .15s}
   .l2-refresh:hover{color:var(--ink);border-color:var(--ink-2)}
@@ -324,15 +324,12 @@
     .l2-filter{flex:1 0 100%}
     /* Stacked, so the vertical hairlines between groups make no sense. */
     .l2-bar__tools > * + *::before{display:none}
-    /* The switch spans the line here, so its label reads from the left like
-       every other one rather than floating over the middle. */
+    /* The switch spans the line here. */
     .l2-modegrp{flex:1 0 100%}
-    .l2-modegrp .l2-filter__lbl{text-align:left;padding:0 0 0 .1rem}
     .l2-mode{width:100%}
     .l2-mode__b{padding:.62rem .3rem}
-    .l2-single{margin-top:1.4rem;padding:0 .2rem}
-    .l2-single__h{font-size:1.25rem}
-    .l2-single__p{font-size:.94rem}
+    .l2-single{margin-top:1.2rem;padding:0 .2rem}
+    .l2-bar__head{flex:1 0 100%;font-size:1.02rem}
     /* 16px, or iOS zooms the page on focus. */
     .l2-single__in{font-size:16px;padding:.9rem 2.6rem .9rem 1rem}
     .l2-single__x{right:.6rem}
@@ -598,11 +595,19 @@ what this page has always been.{% endcomment %}
       </div>
     </div>
   </div>
-  <button type="button" class="l2-refresh" data-l2-refresh aria-label="Show 10 new films">
-    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-    <span>Get 10 New Films</span>
-  </button>
+  <div class="l2-filter l2-cycle">
+    <span class="l2-filter__lbl" id="l2-cyc-lbl">Cycle:</span>
+    <button type="button" class="l2-refresh" data-l2-refresh aria-labelledby="l2-cyc-lbl" aria-label="Show 10 new films">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      <span>Get 10 New Films</span>
+    </button>
+  </div>
  </div>
+ {% comment %}Single Film mode's title lives in the bar, where the pool controls sit in batch mode — so the bar is the same object in both modes rather than an empty frame in one.{% endcomment %}
+ <h1 class="l2-bar__head" data-l2-barhead hidden>
+   <svg class="l2-bar__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/></svg>
+   Log any film you&rsquo;ve seen
+ </h1>
  {% comment %}Equal halves with a sliding knob behind them, so it reads as a switch rather than two buttons. data-mode drives the knob; the buttons carry the state for assistive tech. It is a labelled column like the controls beside it, which also keeps the bar the same height when those are hidden — so the switch never moves as you flip it.{% endcomment %}
  <div class="l2-filter l2-modegrp">
    <span class="l2-filter__lbl" id="l2-mode-lbl">Log:</span>
@@ -618,10 +623,6 @@ what this page has always been.{% endcomment %}
 
 {% comment %}Single Film mode. Searches all of TMDB, not just the canon, so a member can log anything they have seen; picking a result ingests the film if we do not hold it and opens the standard modal to rate and date it.{% endcomment %}
 <div class="l2-single" data-l2-single hidden>
-  <div class="l2-single__intro">
-    <h2 class="l2-single__h">Log any film you&rsquo;ve seen</h2>
-    <p class="l2-single__p">The batch list only hands you films from the canon. Search here and you can log anything &mdash; every film on TMDB, in the canon or not. Pick one to rate it and set the date you watched it.</p>
-  </div>
   <div class="l2-single__field">
     <input type="search" class="l2-single__in" data-l2-q placeholder="Search for a film&hellip;" autocomplete="off" spellcheck="false" aria-label="Search for a film to log">
     <span class="l2-single__spin" data-l2-spin hidden aria-hidden="true"></span>
@@ -961,9 +962,11 @@ what this page has always been.{% endcomment %}
     var note = pane.querySelector('[data-l2-note]');
     var list = pane.querySelector('[data-l2-res]');
     var clear = pane.querySelector('[data-l2-clear]');
-    // The pool controls, which single mode has no use for. They share the bar
-    // with the switch, which stays put in both modes.
+    // The two things that trade places in the bar: the pool controls, which
+    // single mode has no use for, and the title that replaces them. The switch
+    // stays put in both modes.
     var tools = document.querySelector('[data-l2-tools]');
+    var barHead = document.querySelector('[data-l2-barhead]');
     var fm = document.getElementById('film-modal');
     // A batch tile opens the modal read-only. Capture, so this lands before the
     // modal's own delegated open handler whatever order the scripts ran in.
@@ -981,6 +984,7 @@ what this page has always been.{% endcomment %}
         b.setAttribute('aria-pressed', String(b.dataset.l2ModeB === mode));
       });
       if (tools) tools.hidden = single;
+      if (barHead) barHead.hidden = !single;
       grid.hidden = single;
       pane.hidden = !single;
       if (single) input.focus();

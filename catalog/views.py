@@ -1583,17 +1583,20 @@ class LoggerView(TemplateView):
 
     template_name = "logger.html"
     POOL = 10
-    # The dropdown always pre-selects a focused, recognizable list (the 21st-century
-    # greats); the member can switch to any Collection or "All films".
-    FIRST_DEFAULT_COLLECTION = "Greatest Films of the 21st Century"
+    # The dropdown always pre-selects the spine — the list every member is most
+    # likely to have seen films from; they can switch to any Collection or
+    # "All films".
+    FIRST_DEFAULT_COLLECTION = "Greatest 250 Films of All Time"
 
     def _first_default_collection(self):
-        """Always pre-select the 21st-century list (the dropdown lets you change it)."""
+        """Pre-select the spine list (the dropdown lets you change it). Falls back
+        to whatever is flagged ``is_spine`` if it has been renamed, which is a
+        sturdier match than the title."""
         return (
             Collection.objects.filter(
                 name__iexact=self.FIRST_DEFAULT_COLLECTION
             ).first()
-            or Collection.objects.filter(name__icontains="21st Century").first()
+            or Collection.objects.filter(is_spine=True).first()
         )
 
     def get_context_data(self, **kwargs):
