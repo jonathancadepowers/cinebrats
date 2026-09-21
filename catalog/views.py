@@ -1629,6 +1629,12 @@ class LoggerView(TemplateView):
             )
         ctx["filter_lens_groups"] = lens_groups
         # which dropdown option starts selected (first-visit default vs. All films)
+        # Guide anchors for the two terms Any Film mode names. Looked up, not
+        # hardcoded — the slug is minted from the question text.
+        from ops.models import Faq
+
+        ctx["canon_faq_url"] = Faq.url_for("CineBrats canon")
+        ctx["score_faq_url"] = Faq.url_for("Cinephilia Score")
         ctx["default_filter_id"] = default_filter_id or ""
         ctx["default_filter_name"] = default_coll.name if default_coll else "All films"
         # every film the user has logged, most-recently-logged first (full modal

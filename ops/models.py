@@ -163,6 +163,29 @@ class Faq(models.Model):
     def __str__(self):
         return self.question
 
+    @classmethod
+    def url_for(cls, question_contains):
+        """The /guide anchor for the first visible entry whose question contains
+        ``question_contains`` — looked up rather than hardcoded, since the slug is
+        minted from the question text and a reworded question would otherwise
+        leave dead links scattered across the site.
+
+        Falls back to the guide itself when the entry is missing or hidden, so a
+        link never 404s and a lookup never takes a page down with it.
+        """
+        from django.urls import reverse
+
+        guide = reverse("guide")
+        try:
+            faq = (
+                cls.objects.filter(hidden=False, question__icontains=question_contains)
+                .exclude(slug="")
+                .first()
+            )
+        except Exception:  # pragma: no cover - a link must never 500 a page
+            faq = None
+        return f"{guide}#{faq.slug}" if faq and faq.slug else guide
+
     def save(self, *args, **kwargs):
         if not self.slug:
             base = slugify(self.question)[:50] or "faq"

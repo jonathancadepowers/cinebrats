@@ -102,7 +102,7 @@
   /* Little top margin: the page wrapper already clears the fixed nav, and with
      no hero above it a further 22px just read as dead space. */
   .l2-bar{max-width:1180px;margin:.2rem auto 0;display:flex;align-items:flex-end;
-    flex-wrap:wrap;gap:.9rem 1.1rem;padding:.7rem .7rem .75rem 1.1rem;
+    flex-wrap:wrap;gap:.9rem;padding:.7rem .7rem .75rem 1.1rem;
     background:var(--panel);border:1px solid var(--faint);border-radius:12px}
   /* A basis wide enough for the controls at their tightest: below it the group
      takes the whole line and the switch wraps under, rather than overlapping. */
@@ -120,14 +120,26 @@
   .l2-bar:has(.l2-bar__tools[hidden]){align-items:center}
   /* No label over the switch here — there is nothing to distinguish it from. */
   .l2-bar:has(.l2-bar__tools[hidden]) .l2-modegrp .l2-filter__lbl{display:none}
-  .l2-bar__head{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:.7rem}
+  /* A basis, not `auto`: at `auto` the head's full max-content (title + the
+     whole caveat) had to fit or the BAR wrapped, dropping the switch to a second
+     line. With a basis it shrinks first and the caveat wraps inside the head. */
+  .l2-bar__head{flex:1 1 20rem;min-width:0;display:flex;align-items:center;gap:.6rem}
   .l2-bar__head[hidden]{display:none}
   .l2-bar__ico{width:20px;height:20px;flex:none;color:var(--ink-2)}
-  .l2-bar__headtext{min-width:0;display:flex;flex-direction:column;gap:.18rem}
-  .l2-bar__t{margin:0;font-family:var(--sans);font-size:1.12rem;font-weight:600;
-    letter-spacing:-.01em;line-height:1.2;color:var(--ink)}
-  .l2-bar__sub{font-family:var(--sans);font-size:.88rem;font-weight:400;
-    line-height:1.35;color:var(--ink-2)}
+  /* Title and caveat on ONE row, baselined together. nowrap, so a caveat too
+     long for the space left wraps its own text beside the title rather than
+     dropping to a line of its own under it. */
+  .l2-bar__headtext{min-width:0;display:flex;flex-wrap:nowrap;align-items:baseline;
+    column-gap:.6rem}
+  .l2-bar__t{flex:0 0 auto;margin:0;font-family:var(--sans);font-size:1.12rem;
+    font-weight:600;letter-spacing:-.01em;line-height:1.2;color:var(--ink);
+    white-space:nowrap}
+  .l2-bar__sub{flex:1 1 auto;min-width:0;font-family:var(--sans);font-size:.83rem;
+    font-weight:400;line-height:1.35;color:var(--ink-2)}
+  .l2-bar__sub a{color:var(--ink);text-decoration:none;
+    border-bottom:1px solid var(--faint);transition:color .12s,border-color .12s}
+  .l2-bar__sub a:hover,.l2-bar__sub a:focus-visible{color:var(--accent);
+    border-bottom-color:var(--accent);outline:none}
   /* Held at the right edge in every layout — including the wrapped one, where
      it sits alone on the second line. Its label reads from the left like the
      rest of them. */
@@ -143,7 +155,7 @@
      slightly wider than the knob (a font swapping in late, a different metric)
      would leave the knob short of the label it is meant to sit under.
      overflow:hidden means nothing can paint outside the track whatever happens. */
-  .l2-mode{position:relative;display:flex;flex:0 0 auto;width:21.5rem;box-sizing:border-box;
+  .l2-mode{position:relative;display:flex;flex:0 0 auto;width:19.5rem;box-sizing:border-box;
     padding:3px;overflow:hidden;background:var(--ink);border-radius:999px}
   /* White, not --panel: --panel is a hair off the page ground, so a knob at the
      track's end read as a gap in the track rather than as a knob. */
@@ -622,7 +634,7 @@ what this page has always been.{% endcomment %}
    <svg class="l2-bar__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/></svg>
    <span class="l2-bar__headtext">
      <h1 class="l2-bar__t">Log any film you&rsquo;ve seen</h1>
-     <span class="l2-bar__sub">Log and rate any single film that you&rsquo;ve seen.</span>
+     <span class="l2-bar__sub">Only films in the <a href="{{ canon_faq_url }}">CineBrats canon</a> contribute to your <a href="{{ score_faq_url }}">Cinephilia Score</a>.</span>
    </span>
  </div>
  {% comment %}Equal halves with a sliding knob behind them, so it reads as a switch rather than two buttons. data-mode drives the knob; the buttons carry the state for assistive tech. It is a labelled column like the controls beside it, which also keeps the bar the same height when those are hidden — so the switch never moves as you flip it.{% endcomment %}

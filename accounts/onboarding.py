@@ -149,23 +149,10 @@ def _annotate_taste_groups(rows):
 
 
 def _score_faq_url():
-    """The /guide anchor for the Cinephilia Score entry, looked up rather than
-    hardcoded — the slug is minted from the question text. Falls back to the
-    guide itself if that entry is missing or hidden."""
-    from django.urls import reverse
-
+    """The /guide anchor for the Cinephilia Score entry."""
     from ops.models import Faq
 
-    guide = reverse("guide")
-    try:
-        faq = (
-            Faq.objects.filter(hidden=False, question__icontains="Cinephilia Score")
-            .exclude(slug="")
-            .first()
-        )
-    except Exception:  # pragma: no cover - a link must never 500 the page
-        faq = None
-    return f"{guide}#{faq.slug}" if faq and faq.slug else guide
+    return Faq.url_for("Cinephilia Score")
 
 
 def _demo_badges(limit=14):
