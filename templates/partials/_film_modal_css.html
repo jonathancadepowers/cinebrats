@@ -111,7 +111,9 @@
      absent alt collapses its row to nothing (.film__alt:empty is display:none). */
   .film__title{grid-column:1;grid-row:1}
   .film__alt{grid-column:1;grid-row:2}
-  .film__head .film__meta{grid-column:1;grid-row:3;margin-bottom:0}
+  /* The metadata's top margin is what sets this row's depth — the caption beside
+     it has none — so trimming it lifts both together, baselines intact. */
+  .film__head .film__meta{grid-column:1;grid-row:3;margin:1px 0 0}
   /* Not a block of its own: its two lines are grid items, each baselined
      against the line it sits beside. */
   .film__pts{display:contents}
