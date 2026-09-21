@@ -57,7 +57,7 @@
   .fm-also[hidden]{display:none}
   /* label + names render identically to the meta row above: mono, .74rem,
      weight 400, muted ink-2 — no weight/colour/family difference */
-  .fm-also__label{display:block;margin-bottom:.45rem;font-size:.58rem;font-weight:600;
+  .fm-also__label{margin-right:.5rem;font-size:.58rem;font-weight:600;
     letter-spacing:.11em;text-transform:uppercase;color:var(--ink-2)}
   .fm-also__names{color:var(--ink-2)}
   /* Same treatment /canon's copy of this modal uses, so the two match. */
@@ -100,22 +100,24 @@
   .fmbtn--solid{background:var(--ink);border-color:var(--ink);color:var(--canvas)}
   .fmbtn--solid:hover{background:var(--accent);border-color:var(--accent)}
 
-  /* Title and its points figure share a line, the figure hard right. */
-  /* Title + metadata on the left, the points figure on the right, aligned on
-     their BOTTOM edges — the metadata line and the CINEBRATS POINTS caption are
-     each the last line of their block, so that is what puts them level whatever
-     the title wraps to. */
-  .film__head{display:flex;align-items:flex-end;justify-content:space-between;
-    gap:1.5rem;width:100%;padding-bottom:3px}
-  .film__headmain{min-width:0;flex:1}
-  /* The metadata's old bottom margin separated it from the description; as the
-     last line of this block it only pushed the block 8px past its own text, so
-     flex-end lined up thin air rather than the two captions. */
-  .film__headmain .film__meta{margin-bottom:0}
-  .film__pts{flex:0 0 auto;margin:0;text-align:right}
-  .film__pts b{display:block;font-family:var(--sans);font-size:1.5rem;font-weight:700;
-    line-height:1;color:var(--ink)}
-  .film__pts span{display:block;margin-top:.25rem;font-family:var(--mono);
+  /* Title + metadata on the left, the points figure on the right, paired row by
+     row on their BASELINES: the title sits on the figure's, the metadata on the
+     caption's. Box edges won't do it — the two faces differ in size and
+     line-height, so matching their boxes leaves the type visibly off. */
+  .film__head{display:grid;grid-template-columns:minmax(0,1fr) auto;
+    align-items:baseline;column-gap:1.5rem;width:100%;padding-bottom:3px}
+  /* Explicit placement, so the alternate title gets a row of its own and the
+     caption still lands beside the metadata rather than beside the alt. An
+     absent alt collapses its row to nothing (.film__alt:empty is display:none). */
+  .film__title{grid-column:1;grid-row:1}
+  .film__alt{grid-column:1;grid-row:2}
+  .film__head .film__meta{grid-column:1;grid-row:3;margin-bottom:0}
+  /* Not a block of its own: its two lines are grid items, each baselined
+     against the line it sits beside. */
+  .film__pts{display:contents}
+  .film__pts b{grid-column:2;grid-row:1;font-family:var(--sans);font-size:1.5rem;
+    font-weight:700;line-height:1.22;text-align:right;color:var(--ink)}
+  .film__pts span{grid-column:2;grid-row:3;font-family:var(--mono);text-align:right;
     font-size:.58rem;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--ink-2)}
   .film__pts[hidden]{display:none}
   .act{display:inline-flex;flex:0 0 auto;align-items:center;gap:.38rem;font-family:var(--mono);
@@ -285,8 +287,10 @@
     .fmbar{gap:.6rem;padding:0 1.1rem}
     .fmbar__links{gap:1rem}
     .fmlink{padding:.85rem 0;font-size:.62rem;letter-spacing:.08em}
-    .film__head{flex-direction:column;gap:.3rem}
-    .film__pts{text-align:left;margin-top:0}
-    .film__pts b{font-size:1.25rem}
+    /* One column on a phone: the points drop under the metadata rather than
+       squeezing the title. */
+    .film__head{grid-template-columns:minmax(0,1fr);row-gap:.3rem}
+    .film__pts b{grid-column:1;grid-row:4;font-size:1.25rem;text-align:left}
+    .film__pts span{grid-column:1;grid-row:5;text-align:left}
   }
 </style>
