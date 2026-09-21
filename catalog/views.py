@@ -1702,7 +1702,12 @@ def logger_search(request):
         raw = search_movie(q)
     except Exception:
         return JsonResponse({"results": []})
-    hits = [m for m in raw[:12] if m.get("id")]
+    # A film with no release date can never be ingested (sync_film refuses it,
+    # our ingestion rule), so offering it would be a row that only ever fails
+    # when clicked. Drop those before taking the screenful.
+    hits = [m for m in raw if m.get("id") and (m.get("release_date") or "").strip()][
+        :12
+    ]
     tmdb_ids = [m["id"] for m in hits]
     held = dict(Film.objects.filter(tmdb_id__in=tmdb_ids).values_list("tmdb_id", "id"))
     seen = set(

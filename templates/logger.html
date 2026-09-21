@@ -94,13 +94,20 @@
      deliberate object rather than three controls loose on the ground: a panel
      with the pool controls at the left, hairline rules between each, and the
      mode switch held at the right. */
-  /* nowrap, so a narrow window SHRINKS the collection dropdown rather than
-     dropping the refresh button onto a second line and leaving the switch
-     floating against a two-line group. */
-  .l2-bar{max-width:1180px;margin:1.4rem auto 0;display:flex;align-items:flex-end;
-    flex-wrap:nowrap;gap:1.1rem;padding:.7rem .7rem .75rem 1.1rem;
+  /* The tools and the switch share a line while they fit, and the switch drops
+     to its own line when they don't. They used to be nowrap, which looked right
+     until the window narrowed past the tools' own minimum: flex can't shrink a
+     box below its content, so the controls ran on THROUGH the switch instead of
+     giving way. Wrapping is what actually holds at every width. */
+  /* Little top margin: the page wrapper already clears the fixed nav, and with
+     no hero above it a further 22px just read as dead space. */
+  .l2-bar{max-width:1180px;margin:.2rem auto 0;display:flex;align-items:flex-end;
+    flex-wrap:wrap;gap:.9rem 1.1rem;padding:.7rem .7rem .75rem 1.1rem;
     background:var(--panel);border:1px solid var(--faint);border-radius:12px}
-  .l2-bar__tools{display:flex;align-items:flex-end;flex-wrap:nowrap;gap:1.1rem;min-width:0;flex:1}
+  /* A basis wide enough for the controls at their tightest: below it the group
+     takes the whole line and the switch wraps under, rather than overlapping. */
+  .l2-bar__tools{display:flex;align-items:flex-end;flex-wrap:nowrap;gap:1.1rem;
+    min-width:min-content;flex:1 1 27rem}
   .l2-bar__tools[hidden]{display:none}
   /* Hairlines between the groups, drawn in the gaps rather than added as markup. */
   .l2-bar__tools > * + *{position:relative}
@@ -110,28 +117,46 @@
      rather than standing there as an empty panel. The switch keeps its own
      label row, so the bar is the same height either way and it never jumps. */
   .l2-bar:has(.l2-bar__tools[hidden]){background:none;border-color:transparent}
-  .l2-bar:has(.l2-bar__tools[hidden]) .l2-modegrp{margin-left:auto}
-  /* Its label is right-aligned over the switch, matching the switch's own edge. */
-  .l2-modegrp{flex:0 0 auto}
+  /* Held at the right edge in every layout — including the wrapped one, where
+     it sits alone on the second line. */
+  .l2-modegrp{flex:0 0 auto;margin-left:auto}
   .l2-modegrp .l2-filter__lbl{text-align:right;padding:0 .15rem 0 0}
 
   /* ── mode switch: the batch grid, or one film looked up in TMDB ──
      A switch, not two buttons: one black track, equal halves, and a knob that
      slides between them. The two modes are exclusive and one is always on,
      which is exactly what a switch says. */
-  .l2-mode{position:relative;display:inline-flex;flex:0 0 auto;padding:3px;
-    background:var(--ink);border-radius:999px}
+  /* The TRACK owns the width and each half takes exactly 50% of it, rather than
+     the track sizing itself to whatever the two labels happen to measure. The
+     knob is also 50%, so the two can never disagree — a half that rendered even
+     slightly wider than the knob (a font swapping in late, a different metric)
+     would leave the knob short of the label it is meant to sit under.
+     overflow:hidden means nothing can paint outside the track whatever happens. */
+  .l2-mode{position:relative;display:flex;flex:0 0 auto;width:17rem;box-sizing:border-box;
+    padding:3px;overflow:hidden;background:var(--ink);border-radius:999px}
+  /* White, not --panel: --panel is a hair off the page ground, so a knob at the
+     track's end read as a gap in the track rather than as a knob. */
   .l2-mode__knob{position:absolute;top:3px;left:3px;width:calc(50% - 3px);height:calc(100% - 6px);
-    background:var(--panel);border-radius:999px;box-shadow:0 1px 3px rgba(0,0,0,.28);
+    background:#fff;border-radius:999px;box-shadow:0 1px 3px rgba(0,0,0,.28);
     transition:transform .24s cubic-bezier(.4,0,.2,1)}
   .l2-mode[data-mode="single"] .l2-mode__knob{transform:translateX(100%)}
   @media (prefers-reduced-motion:reduce){ .l2-mode__knob{transition:none} }
-  .l2-mode__b{position:relative;z-index:1;flex:0 0 8.4rem;text-align:center;
+  .l2-mode__b{position:relative;z-index:1;flex:1 1 50%;min-width:0;text-align:center;
+    white-space:nowrap;box-sizing:border-box;
     font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
     text-transform:uppercase;color:rgba(244,243,241,.6);background:none;border:0;
-    border-radius:999px;padding:.52rem .5rem;cursor:pointer;transition:color .2s}
+    border-radius:999px;padding:.55rem .3rem;cursor:pointer;
+    /* Leaving: lighten at once, since the knob is sliding out from under it. */
+    transition:color .1s ease}
   .l2-mode__b:hover{color:rgba(244,243,241,.85)}
-  .l2-mode__b[aria-pressed="true"],.l2-mode__b[aria-pressed="true"]:hover{color:var(--ink)}
+  /* Arriving: hold the light colour until the knob is actually underneath. Both
+     labels used to cross-fade the moment you clicked, so for a quarter-second
+     the incoming one was dark type sitting on the black track with the knob
+     still on its way — which reads as a broken switch, and photographs as one. */
+  .l2-mode__b[aria-pressed="true"],.l2-mode__b[aria-pressed="true"]:hover{
+    color:var(--ink);transition:color .08s ease .17s}
+  @media (prefers-reduced-motion:reduce){
+    .l2-mode__b,.l2-mode__b[aria-pressed="true"]{transition:none}}
   .l2-mode__b:focus-visible{outline:2px solid var(--panel);outline-offset:-3px}
 
   /* ── single-film mode: an explainer, one big search field, its results ── */
@@ -197,14 +222,22 @@
      Each is a labelled column, not a label-beside-control pair: side by side the
      two labels spent a third of the bar's width and squeezed the collection name
      down to a stub. Stacked, the label costs no width at all. */
-  .l2-filter{display:flex;flex-direction:column;align-items:stretch;gap:.32rem;min-width:0}
+  /* min-content, not 0: the labels never wrap, so a column allowed to shrink
+     below its own label let that label spill sideways into the next group. The
+     label is the column's floor; past that the bar wraps instead. */
+  .l2-filter{display:flex;flex-direction:column;align-items:stretch;gap:.32rem;
+    min-width:min-content}
+  /* Never wrapped: "# OF FILMS:" is wider than the 5.5rem control under it, and
+     wrapping to two lines made that column taller than the rest — which, with
+     the groups bottom-aligned, pushed the switch's own label out of line with
+     the others. A label sets its column's minimum width instead. */
   .l2-filter__lbl{font-family:var(--mono);font-size:.58rem;letter-spacing:.14em;
-    text-transform:uppercase;color:var(--ink-2);padding-left:.1rem}
+    white-space:nowrap;text-transform:uppercase;color:var(--ink-2);padding-left:.1rem}
   .l2-filter .lg-dd{flex:0 1 17rem;min-width:8rem}
   /* The collection name is the one variable-length thing in the bar and the
      control that matters most, so it takes whatever width the fixed groups
      beside it leave rather than truncating at a set basis. */
-  .l2-bar__tools > .l2-filter:first-child{flex:1 1 auto;min-width:0}
+  .l2-bar__tools > .l2-filter:first-child{flex:1 1 auto;min-width:min-content}
   .l2-bar__tools > .l2-filter:first-child .lg-dd{flex:1 1 auto;max-width:26rem}
   /* the "# of films" dropdown is compact and never grows */
   .l2-count{flex:0 0 auto}
@@ -296,7 +329,7 @@
     .l2-modegrp{flex:1 0 100%}
     .l2-modegrp .l2-filter__lbl{text-align:left;padding:0 0 0 .1rem}
     .l2-mode{width:100%}
-    .l2-mode__b{flex:1;padding:.62rem .5rem}
+    .l2-mode__b{padding:.62rem .3rem}
     .l2-single{margin-top:1.4rem;padding:0 .2rem}
     .l2-single__h{font-size:1.25rem}
     .l2-single__p{font-size:.94rem}

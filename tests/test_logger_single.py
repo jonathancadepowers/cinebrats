@@ -116,7 +116,9 @@ class TestLoggerSearch:
         """So the list can say "Logged" before you click into it."""
         film = FilmFactory(tmdb_id=42)
         UserFilmFactory(user=member, film=film)
-        m_get.return_value = {"results": [{"id": 42, "title": "Solaris"}]}
+        m_get.return_value = {
+            "results": [{"id": 42, "title": "Solaris", "release_date": "1972-03-20"}]
+        }
         assert member_client.get(SEARCH, {"q": "solaris"}).json()["results"][0]["seen"]
 
     @patch("catalog.tmdb._get")
@@ -126,7 +128,9 @@ class TestLoggerSearch:
         """`seen` is per-viewer: someone else's log must not show as mine."""
         film = FilmFactory(tmdb_id=42)
         UserFilmFactory(film=film)  # a different user
-        m_get.return_value = {"results": [{"id": 42, "title": "Solaris"}]}
+        m_get.return_value = {
+            "results": [{"id": 42, "title": "Solaris", "release_date": "1972-03-20"}]
+        }
         row = member_client.get(SEARCH, {"q": "solaris"}).json()["results"][0]
         assert row["seen"] is False
 
@@ -139,10 +143,30 @@ class TestLoggerSearch:
         assert resp.json()["results"] == []
 
     @patch("catalog.tmdb._get")
+    def test_a_film_with_no_release_date_is_not_offered(self, m_get, member_client):
+        """sync_film refuses one (our ingestion rule), so a row for it could only
+        ever fail when clicked — it never reaches the list."""
+        m_get.return_value = {
+            "results": [
+                {"id": 1, "title": "Real Film", "release_date": "1960-01-01"},
+                {"id": 2, "title": "Undated Thing", "release_date": ""},
+                {"id": 3, "title": "No Date Key At All"},
+            ]
+        }
+        titles = [
+            r["title"]
+            for r in member_client.get(SEARCH, {"q": "film"}).json()["results"]
+        ]
+        assert titles == ["Real Film"]
+
+    @patch("catalog.tmdb._get")
     def test_results_are_capped(self, m_get, member_client):
         """One screenful — TMDB happily returns twenty."""
         m_get.return_value = {
-            "results": [{"id": i, "title": f"Film {i}"} for i in range(1, 31)]
+            "results": [
+                {"id": i, "title": f"Film {i}", "release_date": "1970-01-01"}
+                for i in range(1, 31)
+            ]
         }
         assert len(member_client.get(SEARCH, {"q": "film"}).json()["results"]) == 12
 
