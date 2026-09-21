@@ -34,9 +34,6 @@
   .film__body{min-width:0;display:flex;flex-direction:column;align-items:flex-start}
   .film__title{font-weight:600;font-size:1.42rem;letter-spacing:-.01em;line-height:1.22;color:var(--ink);
     overflow-wrap:break-word;overflow:visible}
-  .film__alt{font-family:var(--serif);font-style:italic;font-weight:400;font-size:1.02rem;line-height:1.3;
-    color:var(--ink-2);margin-top:.3rem;overflow-wrap:break-word}
-  .film__alt:empty{display:none}
   .film__meta{font-family:var(--mono);font-size:.74rem;letter-spacing:.02em;color:var(--ink-2);
     margin:.5rem 0 .5rem;display:flex;flex-wrap:wrap;gap:.35rem .7rem;align-items:center}
   .film__meta .sep{opacity:.4}
@@ -106,20 +103,18 @@
      line-height, so matching their boxes leaves the type visibly off. */
   .film__head{display:grid;grid-template-columns:minmax(0,1fr) auto;
     align-items:baseline;column-gap:1.5rem;width:100%;padding-bottom:3px}
-  /* Explicit placement, so the alternate title gets a row of its own and the
-     caption still lands beside the metadata rather than beside the alt. An
-     absent alt collapses its row to nothing (.film__alt:empty is display:none). */
+  /* Explicit placement, so the caption lands beside the metadata rather than
+     being auto-flowed alongside the title. */
   .film__title{grid-column:1;grid-row:1}
-  .film__alt{grid-column:1;grid-row:2}
   /* The metadata's top margin is what sets this row's depth — the caption beside
      it has none — so trimming it lifts both together, baselines intact. */
-  .film__head .film__meta{grid-column:1;grid-row:3;margin:1px 0 0}
+  .film__head .film__meta{grid-column:1;grid-row:2;margin:1px 0 0}
   /* Not a block of its own: its two lines are grid items, each baselined
      against the line it sits beside. */
   .film__pts{display:contents}
   .film__pts b{grid-column:2;grid-row:1;font-family:var(--sans);font-size:1.5rem;
     font-weight:700;line-height:1.22;text-align:right;color:var(--ink)}
-  .film__pts span{grid-column:2;grid-row:3;font-family:var(--mono);text-align:right;
+  .film__pts span{grid-column:2;grid-row:2;font-family:var(--mono);text-align:right;
     font-size:.58rem;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--ink-2)}
   .film__pts[hidden]{display:none}
   .act{display:inline-flex;flex:0 0 auto;align-items:center;gap:.38rem;font-family:var(--mono);
@@ -292,7 +287,7 @@
     /* One column on a phone: the points drop under the metadata rather than
        squeezing the title. */
     .film__head{grid-template-columns:minmax(0,1fr);row-gap:.3rem}
-    .film__pts b{grid-column:1;grid-row:4;font-size:1.25rem;text-align:left}
-    .film__pts span{grid-column:1;grid-row:5;text-align:left}
+    .film__pts b{grid-column:1;grid-row:3;font-size:1.25rem;text-align:left}
+    .film__pts span{grid-column:1;grid-row:4;text-align:left}
   }
 </style>

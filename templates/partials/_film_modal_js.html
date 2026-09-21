@@ -114,7 +114,7 @@ window.CBToast = (function(){
   });
   var el = {
     poster: document.getElementById('fm-poster'), plink: document.getElementById('fm-poster-link'),
-    title: document.getElementById('fm-title'), alt: document.getElementById('fm-alt'),
+    title: document.getElementById('fm-title'),
     meta: document.getElementById('fm-meta'), just: document.getElementById('fm-just'),
     points: document.getElementById('fm-points'),
     reviews: document.getElementById('fm-reviews'), credits: document.getElementById('fm-credits'),
@@ -137,7 +137,6 @@ window.CBToast = (function(){
     else { el.poster.removeAttribute('src'); el.poster.style.display = 'none'; }
     el.plink.href = d.tmdb || '#';
     el.title.textContent = d.title || '';
-    el.alt.textContent = (d.alt && d.alt !== d.title) ? d.alt : '';
     var bits = [];
     if (d.dir) bits.push('<span>' + esc(d.dir) + '</span>');
     if (d.country) bits.push('<span>' + esc(firstCountry(d.country)) + '</span>');
@@ -575,7 +574,6 @@ window.CBToast = (function(){
     var el = document.createElement('div');
     el.dataset.filmId = f.film_id != null ? f.film_id : '';
     el.dataset.title = f.title || '';
-    el.dataset.alt = f.alt || '';
     el.dataset.dir = f.director || '';
     el.dataset.country = f.country || '';
     el.dataset.year = f.year || '';
