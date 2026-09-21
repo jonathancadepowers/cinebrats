@@ -44,23 +44,36 @@ class TestLoggerPage:
         assert r.status_code == 200
         assert len(r.json()["films"]) == 20  # all available, not capped at 12
 
-    def test_hero_default_for_member_under_10_ratings(self, member, member_client):
+    def test_the_page_opens_straight_onto_its_tools(self, member, member_client):
+        """The marketing hero is gone — both variants of it. /logger is a tool a
+        member uses repeatedly, not a page that pitches at them, so it opens on
+        the control bar. Nothing about it varies by how many films they've rated.
+        """
         body = member_client.get("/logger/").content.decode()
-        assert "New here?" in body  # < 10 ratings → same as a newcomer
-        assert "More Ratings = Higher Score" not in body
+        assert 'class="l2-bar"' in body
+        for gone in (
+            "More Ratings = Higher Score",
+            "Quit watching movies",
+            "Rate more films",
+            "New here?",
+            "Change the filter below",
+        ):
+            assert gone not in body
 
-    def test_hero_switches_for_member_with_10_plus_ratings(self, member, member_client):
+    def test_the_page_reads_the_same_at_any_rating_count(self, member, member_client):
+        """It used to swap its whole header at ten ratings; it no longer does."""
+        before = member_client.get("/logger/").content.decode()
         UserFilmFactory.create_batch(10, user=member)
+        after = member_client.get("/logger/").content.decode()
+        assert 'class="l2-bar"' in before and 'class="l2-bar"' in after
+
+    def test_the_bar_carries_the_batch_single_switch(self, member, member_client):
+        """Both halves are always present — the switch is how a member reaches
+        Single Film mode, and batch is the one that starts pressed."""
         body = member_client.get("/logger/").content.decode()
-        assert "Rate more films" in body  # chip
-        assert (
-            "More Ratings = Higher Score &amp; Better Recommendations" in body
-        )  # hero
-        assert (
-            "Change the filter below to control which films are available to rate."
-            in body
-        )
-        assert "Quit watching movies" not in body  # the newcomer hero is gone
+        assert 'data-l2-mode-b="batch"' in body
+        assert 'data-l2-mode-b="single"' in body
+        assert '<div class="l2-mode" data-l2-mode data-mode="batch"' in body
 
     def test_includes_film_modal_overlay_css(self, member, member_client):
         # Regression: the Logger tiles open the shared film modal, which only
