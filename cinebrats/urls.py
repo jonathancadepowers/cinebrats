@@ -74,7 +74,9 @@ from catalog.views import (
     collection_poster_sample,
     guest_import,
     log_film,
+    logger_add_film,
     logger_films,
+    logger_search,
     recommend_goal,
     set_watch_date,
     toggle_goal,
@@ -168,6 +170,10 @@ urlpatterns = [
     # member-only page — not a per-view decorator here.
     path("logger/", LoggerView.as_view(), name="logger"),
     path("logger/films/", logger_films, name="logger_films"),
+    # Single Film mode: search all of TMDB, then ingest the pick so it can be
+    # logged like any canon film.
+    path("logger/search/", logger_search, name="logger_search"),
+    path("logger/add/", logger_add_film, name="logger_add_film"),
     # /logger2 moved to /logger — redirect any lingering links (public so a
     # logged-out visitor's bookmark still lands on the new page)
     path(

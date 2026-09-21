@@ -565,7 +565,35 @@ window.CBToast = (function(){
       if (!e.target.closest('[data-actions-more]') && !e.target.closest('[data-actions-extra]')) closeExtra();
     });
   }
+  // Open from a fetched payload rather than a rendered trigger. The modal reads
+  // an element's data-* attributes, and a payload's field names are NOT those
+  // attribute names (see accounts.views._film_modal_payload), so the mapping
+  // lives here once instead of being retyped by every caller that fetches a
+  // film — the canon's search/random tools and the Logger's Single Film mode.
+  function openPayload(f){
+    if (!f) return;
+    var el = document.createElement('div');
+    el.dataset.filmId = f.film_id != null ? f.film_id : '';
+    el.dataset.title = f.title || '';
+    el.dataset.alt = f.alt || '';
+    el.dataset.dir = f.director || '';
+    el.dataset.country = f.country || '';
+    el.dataset.year = f.year || '';
+    el.dataset.desc = f.desc || '';
+    el.dataset.points = f.points || '';
+    el.dataset.poster = f.poster || '';
+    el.dataset.tmdb = f.tmdb_url || '';
+    el.dataset.reviews = f.reviews_url || '';
+    el.dataset.trailer = f.trailer_url || '';
+    el.dataset.analysis = f.analysis_url || '';
+    el.dataset.watch = f.watch_url || '';
+    el.dataset.collections = f.collections_json || '[]';
+    if (f.seen) el.dataset.seen = '1';
+    if (f.rating != null) el.dataset.rating = f.rating;
+    open(el);
+    return el;
+  }
   // expose so other UIs (e.g. the Logger's "Films You've Logged" list) can open it
-  window.CBFilmModal = { open: open };
+  window.CBFilmModal = { open: open, openPayload: openPayload };
 })();
 </script>

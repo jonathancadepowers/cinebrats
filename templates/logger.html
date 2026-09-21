@@ -81,9 +81,11 @@
   .l2-row__worth .tip-rich li{font-size:.78rem}
   /* Save is grayed until the slider is moved, then goes active/red */
   .l2-rate__save:disabled{background:var(--faint);color:var(--ink-2);cursor:not-allowed}
-  /* /logger opens the shared film modal read-only — hide its "Log it" action */
+  /* The batch grid has its own rate-and-save row, so the modal it opens is
+     read-only — hide the modal's own "Log it" action there. */
   #film-modal .act--log{display:none}
-  /* …EXCEPT when opened from a pairing film chip: reveal "Log it" so it can be logged */
+  /* …EXCEPT in Single Film mode, where the modal IS how you log: the result
+     handler adds .allow-log before opening, and any batch tile strips it. */
   #film-modal.allow-log .act--log{display:inline-flex}
   /* the film modal must stack ABOVE the pairing modal (z-index:130), not under it */
   #film-modal{z-index:300}
@@ -106,6 +108,59 @@
     font-weight:700;font-size:.9rem;padding:.55rem 1.1rem;cursor:pointer;flex:0 0 auto}
   .l2-rate__save:hover{opacity:.92}
   .l2-grid__empty{text-align:center;color:var(--ink-2);padding:2rem 0}
+
+  /* ── mode switch: the batch grid, or one film looked up in TMDB ──
+     A segmented pair rather than two buttons: the two modes are exclusive and
+     one is always on, which is what a segment reads as. */
+  .l2-mode{margin-left:auto;display:inline-flex;flex:0 0 auto;padding:2px;gap:2px;
+    background:rgba(26,23,18,.05);border:1px solid var(--faint);border-radius:9px}
+  .l2-mode__b{font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--ink-2);background:none;border:0;border-radius:7px;
+    padding:.5rem .85rem;cursor:pointer;transition:background .14s,color .14s}
+  .l2-mode__b:hover{color:var(--ink)}
+  .l2-mode__b[aria-pressed="true"]{background:var(--canvas);color:var(--ink);
+    box-shadow:0 1px 3px rgba(0,0,0,.09)}
+  .l2-mode__b:focus-visible{outline:2px solid var(--ink-2);outline-offset:1px}
+
+  /* ── single-film mode: one big search field over its results ── */
+  .l2-single{max-width:1180px;margin:1.6rem auto 0}
+  .l2-single[hidden]{display:none}
+  .l2-single__lead{font-size:1rem;color:var(--ink-2);margin:0 0 .8rem}
+  .l2-single__field{position:relative}
+  .l2-single__in{width:100%;box-sizing:border-box;font-family:var(--sans);font-size:1.3rem;
+    color:var(--ink);background:var(--canvas);border:1px solid var(--faint);border-radius:11px;
+    padding:1.05rem 3rem 1.05rem 1.2rem;transition:border-color .15s}
+  .l2-single__in:focus{outline:none;border-color:var(--ink-2)}
+  .l2-single__in::placeholder{color:var(--ink-2);opacity:.7}
+  /* A spinner in the field's own right edge, so a slow lookup shows where it is. */
+  .l2-single__spin{position:absolute;right:1.1rem;top:50%;width:16px;height:16px;margin-top:-8px;
+    border:2px solid var(--faint);border-top-color:var(--ink-2);border-radius:50%;
+    animation:l2spin .7s linear infinite}
+  .l2-single__spin[hidden]{display:none}
+  @keyframes l2spin{to{transform:rotate(360deg)}}
+  .l2-single__note{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--ink-2);margin:.7rem 0 0}
+  .l2-res{list-style:none;margin:1.1rem 0 0;padding:0;display:flex;flex-direction:column;gap:.4rem}
+  .l2-res__i{display:flex;align-items:center;gap:.9rem;width:100%;text-align:left;
+    background:var(--canvas);border:1px solid var(--faint);border-radius:10px;
+    padding:.6rem .9rem;cursor:pointer;transition:border-color .14s,background .14s}
+  .l2-res__i:hover,.l2-res__i:focus-visible{outline:none;border-color:var(--ink-2)}
+  .l2-res__i[disabled]{cursor:progress;opacity:.6}
+  .l2-res__p{width:44px;height:66px;flex:0 0 auto;border-radius:4px;object-fit:cover;
+    background:rgba(26,23,18,.07)}
+  /* The row's spans are inside a <button>, whose default inline flow would run
+     the year onto the end of the title — each line is its own block. */
+  .l2-res__t{min-width:0;flex:1;display:flex;flex-direction:column;gap:.15rem}
+  .l2-res__n{display:block;font-size:1.02rem;font-weight:600;line-height:1.3;color:var(--ink)}
+  .l2-res__y{display:block;font-family:var(--mono);font-size:.7rem;color:var(--ink-2)}
+  .l2-res__o{font-size:.84rem;line-height:1.45;color:var(--ink-2);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .l2-res__seen{font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.11em;
+    text-transform:uppercase;color:var(--good,#1d6b4f);flex:0 0 auto}
+
+  /* `hidden` is a UA rule, so it loses to any class that sets a display —
+     the mode switch toggles these, so say it explicitly. */
+  .l2-grid[hidden],.l2-filter[hidden],.l2-refresh[hidden],.l2-vp[hidden]{display:none}
 
   /* ── controls: filter dropdown + subtle refresh ── */
   .l2-controls{max-width:1180px;margin:1.5rem auto .1rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
@@ -185,6 +240,19 @@
       background:linear-gradient(90deg,#9e1b1b 0%,#c9c3b6 50%,#1c6e62 100%)}
     /* let the widened slider win touches over the tucked-under scale labels */
     .l2-slider__ends{pointer-events:none}
+    /* The mode switch owns its own line on a phone rather than being squeezed
+       against the pool controls, and spans it so both halves are real targets. */
+    .l2-mode{margin-left:0;width:100%}
+    .l2-mode__b{flex:1;padding:.6rem .5rem}
+    .l2-single{margin-top:1.2rem;padding:0 .2rem}
+    /* 16px, or iOS zooms the page on focus. */
+    .l2-single__in{font-size:16px;padding:.9rem 2.6rem .9rem 1rem}
+    .l2-res__i{padding:.55rem .6rem;gap:.7rem}
+    .l2-res__p{width:38px;height:57px}
+    .l2-res__n{font-size:.95rem}
+    /* The blurb is what goes when the row gets narrow — the title, year and
+       whether it's already logged are what you pick from. */
+    .l2-res__o{display:none}
   }
 
   /* ── pairing modal ── */
@@ -451,9 +519,25 @@
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
     <span>Get 10 New Films</span>
   </button>
+  {% comment %}Two ways to log: rate a batch the canon hands you, or look one film up yourself. Batch is the default — it is what this page has always been.{% endcomment %}
+  <div class="l2-mode" data-l2-mode role="group" aria-label="Logging mode">
+    <button type="button" class="l2-mode__b" data-l2-mode-b="batch" aria-pressed="true" data-umami-event="logger-mode-batch">In Batch</button>
+    <button type="button" class="l2-mode__b" data-l2-mode-b="single" aria-pressed="false" data-umami-event="logger-mode-single">Single Film</button>
+  </div>
 </div>
 
 <div class="l2-grid" data-l2-grid aria-label="Films to rate"></div>
+
+{% comment %}Single Film mode. Searches all of TMDB, not just the canon, so a member can log anything they have seen; picking a result ingests the film if we do not hold it and opens the standard modal to rate and date it.{% endcomment %}
+<div class="l2-single" data-l2-single hidden>
+  <p class="l2-single__lead">Search every film on TMDB &mdash; not just the canon. Pick one to rate it, date it, and add it to your record.</p>
+  <div class="l2-single__field">
+    <input type="search" class="l2-single__in" data-l2-q placeholder="Search for a film&hellip;" autocomplete="off" spellcheck="false" aria-label="Search for a film to log">
+    <span class="l2-single__spin" data-l2-spin hidden aria-hidden="true"></span>
+  </div>
+  <p class="l2-single__note" data-l2-note hidden></p>
+  <ul class="l2-res" data-l2-res></ul>
+</div>
 
 <div class="toast" data-toast aria-live="polite"></div>
 
@@ -766,6 +850,145 @@
   }
   }
   // run after full parse so window.CBGuest (defined later in base.html) exists
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+
+{% comment %}Single Film mode: the TMDB lookup, and the mode switch that reveals it. Its own IIFE — it shares nothing with the batch grid above but the controls row it hides.{% endcomment %}
+<script>
+(function(){
+  function init(){
+    var modeBox = document.querySelector('[data-l2-mode]');
+    var pane = document.querySelector('[data-l2-single]');
+    var grid = document.querySelector('[data-l2-grid]');
+    if (!modeBox || !pane || !grid) return;
+    var input = pane.querySelector('[data-l2-q]');
+    var spin = pane.querySelector('[data-l2-spin]');
+    var note = pane.querySelector('[data-l2-note]');
+    var list = pane.querySelector('[data-l2-res]');
+    // What single mode has no use for: the pool controls, and the hero line
+    // that tells you to change the filter below. The mode switch lives in the
+    // same row as those controls and must stay.
+    var batchOnly = [].slice.call(document.querySelectorAll(
+      '.l2-controls .l2-filter, .l2-controls .l2-refresh, .lg-hero .l2-vp'));
+    var fm = document.getElementById('film-modal');
+    // A batch tile opens the modal read-only. Capture, so this lands before the
+    // modal's own delegated open handler whatever order the scripts ran in.
+    document.addEventListener('click', function(e){
+      if (fm && e.target.closest && e.target.closest('[data-film]')) fm.classList.remove('allow-log');
+    }, true);
+    function csrf(){ var m = document.cookie.match(/csrftoken=([^;]+)/); return m ? m[1] : ''; }
+    function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+    function setMode(mode){
+      var single = mode === 'single';
+      modeBox.querySelectorAll('[data-l2-mode-b]').forEach(function(b){
+        b.setAttribute('aria-pressed', String(b.dataset.l2ModeB === mode));
+      });
+      batchOnly.forEach(function(el){ el.hidden = single; });
+      grid.hidden = single;
+      pane.hidden = !single;
+      if (single) input.focus();
+    }
+    modeBox.addEventListener('click', function(e){
+      var b = e.target.closest('[data-l2-mode-b]'); if (!b) return;
+      setMode(b.dataset.l2ModeB);
+    });
+
+    function render(results, q){
+      list.innerHTML = '';
+      if (!results.length){
+        note.hidden = false;
+        note.textContent = q ? 'No films found for “' + q + '”' : '';
+        return;
+      }
+      note.hidden = true;
+      results.forEach(function(r){
+        var li = document.createElement('li');
+        var poster = r.poster_url
+          ? '<img class="l2-res__p" src="' + esc(r.poster_url) + '" alt="" loading="lazy">'
+          : '<span class="l2-res__p" aria-hidden="true"></span>';
+        li.innerHTML =
+          '<button type="button" class="l2-res__i" data-tmdb="' + esc(r.tmdb_id) + '">' +
+            poster +
+            '<span class="l2-res__t">' +
+              '<span class="l2-res__n">' + esc(r.title) + '</span>' +
+              (r.year ? '<span class="l2-res__y">' + esc(r.year) + '</span>' : '') +
+              (r.overview ? '<span class="l2-res__o">' + esc(r.overview) + '</span>' : '') +
+            '</span>' +
+            (r.seen ? '<span class="l2-res__seen">Logged</span>' : '') +
+          '</button>';
+        list.appendChild(li);
+      });
+    }
+
+    var seq = 0, timer = null;
+    function search(){
+      var q = input.value.trim();
+      if (q.length < 2){ list.innerHTML = ''; note.hidden = true; spin.hidden = true; return; }
+      var mine = ++seq;
+      spin.hidden = false;
+      fetch('{% url "logger_search" %}?q=' + encodeURIComponent(q))
+        .then(function(r){ return r.ok ? r.json() : { results: [] }; })
+        .then(function(j){
+          // A slower earlier request must not overwrite a newer one's results.
+          if (mine !== seq) return;
+          spin.hidden = true;
+          render(j.results || [], q);
+        })
+        .catch(function(){ if (mine === seq){ spin.hidden = true; render([], q); } });
+    }
+    input.addEventListener('input', function(){
+      clearTimeout(timer);
+      timer = setTimeout(search, 300);   // one TMDB call per pause, not per keystroke
+    });
+
+    // Picking a result ingests the film (if we don't already hold it) and opens
+    // the standard modal, where Log it / rate / date work as they do anywhere.
+    list.addEventListener('click', function(e){
+      var b = e.target.closest('[data-tmdb]'); if (!b || b.disabled) return;
+      b.disabled = true;
+      var body = new URLSearchParams({ tmdb_id: b.dataset.tmdb });
+      fetch('{% url "logger_add_film" %}', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+      })
+        .then(function(r){ return r.json().catch(function(){ return null; }); })
+        .then(function(j){
+          b.disabled = false;
+          if (!j || !j.ok || !window.CBFilmModal){
+            if (window.CBToast) CBToast('That film could not be added.', 'error');
+            return;
+          }
+          // The modal is the log UI here, unlike the batch grid — see .allow-log.
+          fm.classList.add('allow-log');
+          window.CBFilmModal.openPayload(j.film);
+          if (window.cbTrack) cbTrack('logger_single_add', { tmdb_id: b.dataset.tmdb });
+        })
+        .catch(function(){
+          b.disabled = false;
+          if (window.CBToast) CBToast('That film could not be added.', 'error');
+        });
+    });
+
+    // A log from the modal marks its row, so the list tells the truth without
+    // a re-search. The row is found by title — the payload the event carries
+    // has no TMDB id — which is enough for a list of at most twelve.
+    document.addEventListener('cb:film-logged', function(e){
+      var title = (e.detail && e.detail.resp && e.detail.resp.title) || '';
+      if (!title) return;
+      list.querySelectorAll('.l2-res__i').forEach(function(btn){
+        var n = btn.querySelector('.l2-res__n');
+        if (!n || n.textContent !== title || btn.querySelector('.l2-res__seen')) return;
+        var tag = document.createElement('span');
+        tag.className = 'l2-res__seen';
+        tag.textContent = 'Logged';
+        btn.appendChild(tag);
+      });
+    });
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>

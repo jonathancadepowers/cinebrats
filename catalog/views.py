@@ -42,6 +42,7 @@ from accounts.views import (
     TOP_TEN,
     _normalize_letterboxd,
     _normalize_twitter,
+    film_modal_payload_for,
 )
 from scoring.scoring import (
     catalog_index,
@@ -53,6 +54,7 @@ from scoring.scoring import (
 )
 
 from .models import Collection, CollectionFilm, Film, HeroImage, Lens
+from .tmdb import TMDBError, search_movie, sync_film
 
 # Rotating hero media for the landing page's left frame. These are the built-in,
 # committed public-domain stills/clips (referenced as static files). Admins can
@@ -1677,6 +1679,84 @@ def logger_films(request):
     films = _pick_unseen(request.user, n, collection_id, exclude)
     coll_map, coll_ids = _logger_collections([f.id for f in films])
     return JsonResponse({"films": _logger_payload(films, idx, coll_map, coll_ids)})
+
+
+@require_GET
+def logger_search(request):
+    """JSON: TMDB title search for the Logger's Single Film mode.
+
+    The batch grid can only offer films the canon already holds; this searches
+    all of TMDB so a member can log anything they've seen. ONE TMDB call per
+    query — the search payload alone, no per-result detail fetches, which would
+    turn a keystroke into a dozen round trips. Each hit is annotated with
+    whether we already hold the film and whether this member has logged it, both
+    from a single query apiece, so the list can say so before you click.
+
+    Signed-in only, same as /logger/ itself. A TMDB failure degrades to an empty
+    result list rather than an error — the same contract favorites_search uses.
+    """
+    q = (request.GET.get("q") or "").strip()
+    if len(q) < 2:
+        return JsonResponse({"results": []})
+    try:
+        raw = search_movie(q)
+    except Exception:
+        return JsonResponse({"results": []})
+    hits = [m for m in raw[:12] if m.get("id")]
+    tmdb_ids = [m["id"] for m in hits]
+    held = dict(Film.objects.filter(tmdb_id__in=tmdb_ids).values_list("tmdb_id", "id"))
+    seen = set(
+        UserFilm.objects.filter(
+            user=request.user, film_id__in=held.values()
+        ).values_list("film_id", flat=True)
+    )
+    results = []
+    for m in hits:
+        poster = m.get("poster_path")
+        film_id = held.get(m["id"])
+        results.append(
+            {
+                "tmdb_id": m["id"],
+                "title": m.get("title") or m.get("original_title") or "",
+                "year": (m.get("release_date") or "")[:4],
+                "overview": m.get("overview") or "",
+                "poster_url": f"https://image.tmdb.org/t/p/w92{poster}"
+                if poster
+                else "",
+                "seen": film_id in seen,
+            }
+        )
+    return JsonResponse({"results": results})
+
+
+@require_POST
+def logger_add_film(request):
+    """Resolve one TMDB id into a Film and hand back the film-modal payload.
+
+    The point of Single Film mode: a film the canon has never held is INGESTED
+    here (``sync_film`` create-or-update, so a film we already hold keeps its
+    pk and its ratings), and then opens in the standard modal where logging,
+    rating and dating work exactly as they do anywhere else. Logging routes
+    through the usual ``log_film`` endpoint, so a film that IS in the canon
+    scores like any other and one that isn't writes its zero-delta ledger item.
+
+    Signed-in only. ``sync_film`` refuses a film with no release date (our
+    ingestion rule), which surfaces as a plain error rather than a 500.
+    """
+    try:
+        tmdb_id = int(request.POST.get("tmdb_id", ""))
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False, "error": "bad_input"}, status=400)
+    try:
+        film, _created = sync_film(tmdb_id)
+    except TMDBError:
+        return JsonResponse({"ok": False, "error": "unresolvable"}, status=502)
+    # The same builder the by-pk modal endpoint uses (points, collections, the
+    # viewer's own rating and watch date) rather than a second copy that could
+    # drift — see accounts.views.film_modal_payload_for.
+    return JsonResponse(
+        {"ok": True, "film": film_modal_payload_for(request.user, film)}
+    )
 
 
 def _collection_tiles(collection, user):

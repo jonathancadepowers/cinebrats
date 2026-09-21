@@ -694,33 +694,14 @@ modal it opens. A returning member (cb_member cookie) is spared both.{% endcomme
     // way clicking its card does.
     window.CBCanonShow = function (slug) { show(slug, true); };
     // Shared by the Search and Random tools: opens the film modal from a
-    // fetched payload — the field names are the modal's own data-* payload
-    // shape (see accounts.views._film_modal_payload), not the raw JSON keys,
-    // so they're mapped explicitly rather than copied through.
+    // fetched payload. The payload -> data-* mapping lives in the shared modal
+    // partial (CBFilmModal.openPayload), so this only has to fetch.
     window.CBOpenCanonFilm = function (id) {
       fetch('/film/' + encodeURIComponent(id) + '/data/')
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
           if (!j || !j.ok || !window.CBFilmModal) return;
-          var f = j.film, el = document.createElement('div');
-          el.dataset.filmId = f.film_id != null ? f.film_id : '';
-          el.dataset.title = f.title || '';
-          el.dataset.alt = f.alt || '';
-          el.dataset.dir = f.director || '';
-          el.dataset.country = f.country || '';
-          el.dataset.year = f.year || '';
-          el.dataset.desc = f.desc || '';
-          el.dataset.points = f.points || '';
-          el.dataset.poster = f.poster || '';
-          el.dataset.tmdb = f.tmdb_url || '';
-          el.dataset.reviews = f.reviews_url || '';
-          el.dataset.trailer = f.trailer_url || '';
-          el.dataset.analysis = f.analysis_url || '';
-          el.dataset.watch = f.watch_url || '';
-          el.dataset.collections = f.collections_json || '[]';
-          if (f.seen) el.dataset.seen = '1';
-          if (f.rating != null) el.dataset.rating = f.rating;
-          window.CBFilmModal.open(el);
+          window.CBFilmModal.openPayload(j.film);
         })
         .catch(function () {});
     };

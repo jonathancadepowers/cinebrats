@@ -2378,25 +2378,20 @@ def _home_completions(profile, seen_ids, maps):
     return rows
 
 
-@require_GET
-def film_modal_data(request, film_id):
-    """One film's modal payload.
+def film_modal_payload_for(user, film):
+    """One film's modal payload as seen by ``user`` — the film's own metadata
+    plus the three per-viewer fields (seen, rating, watch date), which are
+    simply empty for an anonymous viewer.
 
-    The Canon Progress tick strips carry only a film id — inlining the full
-    payload on ~1,450 marks would add close to a megabyte to the page — so a
-    tick fetches its data the first time it's clicked and then opens the shared
-    modal like any other trigger.
-
-    Public, because a member page is public: a logged-out visitor clicking a
-    film must be able to open it. The film metadata here is the same data the
-    public /canon tiles already carry; the only per-viewer fields are seen and
-    rating, which are simply empty for an anonymous viewer.
+    Split out of ``film_modal_data`` so a non-GET caller can build the same
+    payload without going through that view (which is ``require_GET``) — the
+    Logger's Single Film mode POSTs a TMDB id and needs this back in the same
+    response. Keep the two in step by having exactly one builder.
     """
-    film = get_object_or_404(Film, pk=film_id)
     rating, watch_date, logged = None, None, False
-    if request.user.is_authenticated:
+    if getattr(user, "is_authenticated", False):
         row = (
-            UserFilm.objects.filter(user=request.user, film=film)
+            UserFilm.objects.filter(user=user, film=film)
             .values("rating", "watch_date")
             .first()
         )
@@ -2412,7 +2407,27 @@ def film_modal_data(request, film_id):
     # remember"). The modal fetches this when its log panel opens rather than
     # every tile carrying it — only a logged film has one, and only then.
     payload["watch_date"] = watch_date.isoformat() if watch_date else ""
-    return JsonResponse({"ok": True, "film": payload})
+    return payload
+
+
+@require_GET
+def film_modal_data(request, film_id):
+    """One film's modal payload.
+
+    The Canon Progress tick strips carry only a film id — inlining the full
+    payload on ~1,450 marks would add close to a megabyte to the page — so a
+    tick fetches its data the first time it's clicked and then opens the shared
+    modal like any other trigger.
+
+    Public, because a member page is public: a logged-out visitor clicking a
+    film must be able to open it. The film metadata here is the same data the
+    public /canon tiles already carry; the only per-viewer fields are seen and
+    rating, which are simply empty for an anonymous viewer.
+    """
+    film = get_object_or_404(Film, pk=film_id)
+    return JsonResponse(
+        {"ok": True, "film": film_modal_payload_for(request.user, film)}
+    )
 
 
 @require_GET
