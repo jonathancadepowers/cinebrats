@@ -297,6 +297,21 @@ def film_reorder(request, slug):
 
 @login_required
 @require_POST
+def tracks_reorder(request):
+    """Set the member's own top-down order of their whole track list — what
+    dragging the collapsed tracks around produces. Not scoped to one track, so
+    it takes no slug in the path; the body carries every slug in its new order.
+    """
+    data = _parse(request) or {}
+    slugs = data.get("slugs")
+    if not isinstance(slugs, list) or not all(isinstance(x, str) for x in slugs):
+        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
+    services.reorder_tracks(request.user, slugs)
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@require_POST
 def film_check(request, slug):
     """Tick / untick a film. Deliberately does NOT remove it from the track."""
     track = _own(request, slug)

@@ -358,7 +358,11 @@ class TestRunImport:
         assert row.lists_total == 1
         assert row.lists_imported == 1
         track = Track.objects.get(user=member, title="My Favorites")
-        assert track.is_ranked is True
+        # A Letterboxd export carries NO ranked flag — every list exports
+        # sequential Positions whether or not it is a ranking — so an imported
+        # list is NOT presented as one. The order still comes across, so a
+        # member whose list really was ranked just ticks "Ranked order".
+        assert track.is_ranked is False
         assert track.description == "A short description, with a comma"
         entries = list(TrackFilm.objects.filter(track=track).order_by("position"))
         assert [e.film for e in entries] == [film_a, film_b]

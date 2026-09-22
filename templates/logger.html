@@ -1101,8 +1101,10 @@ what this page has always been.{% endcomment %}
             return;
           }
           // The modal is the log UI here, unlike the batch grid — see .allow-log.
+          // Opened expanded: picking a search result IS the intent to log it, so
+          // making you then click "Log it" is a step that says nothing.
           fm.classList.add('allow-log');
-          window.CBFilmModal.openPayload(j.film);
+          window.CBFilmModal.openPayload(j.film, { expand: true });
           if (window.cbTrack) cbTrack('logger_single_add', { tmdb_id: b.dataset.tmdb });
         })
         .catch(function(){

@@ -1703,6 +1703,18 @@ def _home_watched_group_rows(profile, maps, key, offset):
 
 _LOG_HEAD = 9  # rows shown as "Recently Watched" blocks, ahead of the grouped table
 
+# How the Activity diary orders every row it shows. The watch date is the diary's
+# chronology, but most films share a date with several others — everything logged
+# in one sitting lands on today — and a sort on watch_date ALONE leaves their
+# order up to the query plan, so a film just logged could surface anywhere inside
+# its own day instead of at the top. log_date is the tiebreaker that fixes it:
+# insert-only, "when they told us", so the newest log leads its day. The pk
+# settles the rest (a Letterboxd import writes a whole day in one transaction, so
+# those share a log_date too), which also makes the order stable across the first
+# paint and the on-demand group fetch — they must agree or paging a group would
+# repeat or drop rows.
+_DIARY_ORDER = ("-watch_date", "-log_date", "-id")
+
 
 def _log_group_key_label(watch_date, this_year):
     """(key, label) for one watch date's group in the Activity log table.
@@ -1776,7 +1788,7 @@ def _home_log(profile, maps):
     all_rows = list(
         UserFilm.objects.filter(user=profile)
         .exclude(film__orphaned_via_campaign=True)
-        .order_by("-watch_date")
+        .order_by(*_DIARY_ORDER)
         .values_list("id", "watch_date")
     )
     undated_count = sum(1 for _id, d in all_rows if d is None)
@@ -1859,7 +1871,7 @@ def _home_log_group_rows(profile, maps, key):
     qs = (
         qs.exclude(film__orphaned_via_campaign=True)
         .select_related("film")
-        .order_by("-watch_date")
+        .order_by(*_DIARY_ORDER)
     )
     return [_log_row(uf, maps, now) for uf in qs]
 
@@ -1927,7 +1939,10 @@ def _home_tracks(profile, maps=None):
     for t in (
         Track.objects.filter(user=profile)
         .prefetch_related("entries__film")
-        .order_by("-created_at", "-id")
+        # The member's own order (Track.Meta.ordering: position, then newest
+        # first for the ones they have never moved). Spelling an order out here
+        # instead is what made dragging a track look like it had not saved.
+        .order_by(*Track._meta.ordering)
     ):
         films = [
             # The full modal payload, so a poster/title in a track opens the

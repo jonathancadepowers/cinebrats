@@ -569,7 +569,7 @@ window.CBToast = (function(){
   // attribute names (see accounts.views._film_modal_payload), so the mapping
   // lives here once instead of being retyped by every caller that fetches a
   // film — the canon's search/random tools and the Logger's Single Film mode.
-  function openPayload(f){
+  function openPayload(f, opts){
     if (!f) return;
     var el = document.createElement('div');
     el.dataset.filmId = f.film_id != null ? f.film_id : '';
@@ -589,6 +589,12 @@ window.CBToast = (function(){
     if (f.seen) el.dataset.seen = '1';
     if (f.rating != null) el.dataset.rating = f.rating;
     open(el);
+    // `expand` opens the rating panel straight away, for a caller where picking
+    // the film IS the intent to log it (the Logger's Any Film search). Distinct
+    // from data-autolog, which a tile uses and which deliberately skips a film
+    // already logged; here an already-logged film should open on its rating so
+    // it can be changed.
+    if (opts && opts.expand) requestAnimationFrame(openFold);
     return el;
   }
   // expose so other UIs (e.g. the Logger's "Films You've Logged" list) can open it

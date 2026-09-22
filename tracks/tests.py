@@ -5,6 +5,8 @@ row-count rule, same reasoning as the per-user caps), so that is where the real
 coverage sits: the view and the UI both route through ``add_film``.
 """
 
+import json
+
 import pytest
 
 from tests.factories import FilmFactory
@@ -181,3 +183,118 @@ class TestAddToTrackFromTheFilmModal:
         )
         assert r.status_code == 200
         assert not TrackFilm.objects.filter(track=track, film=film).exists()
+
+
+@pytest.mark.django_db
+class TestTrackOrder:
+    """A member's own top-down order of their tracks, set by dragging.
+
+    ``Track.position`` is a STORED display-order column — normally forbidden —
+    allowed on the same grounds as ``TrackFilm.position``: the order is the
+    member's arbitrary choice and follows from no natural key.
+    """
+
+    def test_untouched_tracks_list_newest_first(self, member):
+        """Every track starts at position 0, so the created_at tiebreak decides
+        — a brand-new track still turns up at the top."""
+        first = services.create_track(member, "First")
+        second = services.create_track(member, "Second")
+        third = services.create_track(member, "Third")
+        assert [t.pk for t in Track.objects.filter(user=member)] == [
+            third.pk,
+            second.pk,
+            first.pk,
+        ]
+
+    def test_reorder_sets_the_given_order(self, member):
+        a = services.create_track(member, "A")
+        b = services.create_track(member, "B")
+        c = services.create_track(member, "C")
+        services.reorder_tracks(member, [b.slug, c.slug, a.slug])
+        assert [t.title for t in Track.objects.filter(user=member)] == ["B", "C", "A"]
+
+    def test_a_track_left_out_keeps_its_place_after_the_rest(self, member):
+        """A client working from a stale page must not silently drop a track it
+        never knew about."""
+        a = services.create_track(member, "A")
+        b = services.create_track(member, "B")
+        services.create_track(member, "C")  # not mentioned in the reorder
+        services.reorder_tracks(member, [b.slug, a.slug])
+        titles = [t.title for t in Track.objects.filter(user=member)]
+        assert titles[:2] == ["B", "A"]
+        assert titles[2] == "C"
+
+    def test_another_members_track_is_ignored(self, member, django_user_model):
+        """Slugs are globally unique, so a stray one must not be reorderable by
+        whoever posts it."""
+        mine = services.create_track(member, "Mine")
+        other = django_user_model.objects.create_user(
+            email="other@example.test", password="x"
+        )
+        theirs = services.create_track(other, "Theirs")
+        before = Track.objects.get(pk=theirs.pk).position
+        services.reorder_tracks(member, [theirs.slug, mine.slug])
+        assert Track.objects.get(pk=theirs.pk).position == before
+        assert Track.objects.get(pk=mine.pk).position == 0
+
+    def test_positions_are_compacted_with_no_gaps(self, member):
+        a = services.create_track(member, "A")
+        b = services.create_track(member, "B")
+        c = services.create_track(member, "C")
+        services.reorder_tracks(member, [c.slug, a.slug, b.slug])
+        assert sorted(
+            Track.objects.filter(user=member).values_list("position", flat=True)
+        ) == [0, 1, 2]
+
+
+@pytest.mark.django_db
+class TestTrackReorderEndpoint:
+    URL = "/tracks/reorder/"
+
+    def test_it_persists_the_posted_order(self, member, member_client):
+        a = services.create_track(member, "A")
+        b = services.create_track(member, "B")
+        resp = member_client.post(
+            self.URL,
+            data=json.dumps({"slugs": [b.slug, a.slug]}),
+            content_type="application/json",
+        )
+        assert resp.status_code == 200 and resp.json()["ok"] is True
+        assert [t.title for t in Track.objects.filter(user=member)] == ["B", "A"]
+
+    def test_a_non_list_body_is_rejected(self, member_client):
+        resp = member_client.post(
+            self.URL,
+            data=json.dumps({"slugs": "nope"}),
+            content_type="application/json",
+        )
+        assert resp.status_code == 400
+
+    def test_anonymous_visitors_cannot_reorder(self, member, anon_client):
+        a = services.create_track(member, "A")
+        b = services.create_track(member, "B")
+        resp = anon_client.post(
+            self.URL,
+            data=json.dumps({"slugs": [a.slug, b.slug]}),
+            content_type="application/json",
+        )
+        assert resp.status_code == 302  # bounced to sign-in, nothing written
+        # Untouched: still the default newest-first, not the posted A-then-B.
+        assert [t.title for t in Track.objects.filter(user=member)] == ["B", "A"]
+
+    def test_one_member_cannot_reorder_anothers(
+        self, member, member_client, django_user_model
+    ):
+        """The endpoint takes no slug in its path, so ownership is enforced
+        inside the service rather than by a lookup."""
+        other = django_user_model.objects.create_user(
+            email="other2@example.test", password="x"
+        )
+        x = services.create_track(other, "X")
+        y = services.create_track(other, "Y")
+        member_client.post(
+            self.URL,
+            data=json.dumps({"slugs": [x.slug, y.slug]}),
+            content_type="application/json",
+        )
+        assert [t.title for t in Track.objects.filter(user=other)] == ["Y", "X"]

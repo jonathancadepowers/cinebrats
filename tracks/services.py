@@ -146,6 +146,32 @@ def reorder(track, film_ids):
         pos += 1
 
 
+@transaction.atomic
+def reorder_tracks(user, slugs):
+    """Set this member's own top-down order of their tracks to exactly ``slugs``
+    (first to last). Slugs that aren't theirs are ignored, and any track the
+    caller left out keeps its relative order after the ones given — so a client
+    working from a stale page can't silently drop a track it never knew about.
+    """
+    tracks = {t.slug: t for t in Track.objects.filter(user=user)}
+    pos = 0
+    for slug in slugs:
+        t = tracks.pop(slug, None)
+        if t is None:
+            continue
+        if t.position != pos:
+            t.position = pos
+            t.save(update_fields=["position"])
+        pos += 1
+    for t in sorted(
+        tracks.values(), key=lambda x: (x.position, -x.created_at.timestamp())
+    ):
+        if t.position != pos:
+            t.position = pos
+            t.save(update_fields=["position"])
+        pos += 1
+
+
 def _renumber(track):
     """Compact positions to 0..n-1 so there are never gaps."""
     for i, e in enumerate(

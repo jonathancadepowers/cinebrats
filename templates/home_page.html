@@ -749,6 +749,15 @@
      except the controls inside it, which keep their own behaviour: the title is
      an editable field once the track is open, and the gear opens settings. */
   .trk__top{display:flex;align-items:center;gap:.5rem;min-width:0;cursor:pointer}
+  /* Dragging a COLLAPSED track to reorder the list. The lifted track is taken
+     out of the flow and follows the pointer; a spacer of the same height holds
+     its place so nothing below jumps, and the gap the spacer leaves as it moves
+     IS the drop preview. */
+  .trk.is-tdrag{position:fixed;z-index:60;margin:0;pointer-events:none;
+    box-shadow:0 12px 32px rgba(26,23,18,.22);opacity:.97}
+  .trk__tgap{border:1px dashed var(--faint);border-radius:10px;
+    background:rgba(26,23,18,.03)}
+  [data-tracks-list].is-sorting .trk__top{cursor:grabbing}
   .trk.is-open .trk__title{cursor:text}
   .trk__spacer{flex:1}
   /* No fixed cap: the title takes the width its text needs and only shrinks
@@ -1524,7 +1533,7 @@
           </span>
         </div>
 
-        <div data-tracks-list>
+        <div data-tracks-list{% if is_owner %} data-owner="1"{% endif %}>
         {% for t in tracks %}
         <section class="trk{% if not t.films %} is-empty{% endif %}{% if t.max_films and t.count >= t.max_films %} is-full{% endif %}" data-track="{{ t.slug }}" data-ranked="{{ t.is_ranked|yesno:'1,0' }}" data-public="{{ t.is_public|yesno:'1,0' }}" data-hide-desc="{{ t.hide_description|yesno:'1,0' }}" data-hide-notes="{{ t.hide_notes|yesno:'1,0' }}" data-max-films="{{ t.max_films|default_if_none:'' }}" data-icon="{{ t.icon }}">
           <div class="trk__top">
@@ -2897,6 +2906,74 @@
       restripe(d.sec);
       commitOrder(d.sec);
     });
+
+    // ---- reordering the TRACKS themselves ---------------------------------
+    // Drag a COLLAPSED track's bar to move it up or down the list. The bar is
+    // also the expand/collapse target, so a drag only begins once the pointer
+    // has travelled past a few pixels — below that it is a click, and the
+    // track just opens. The whole order is POSTed once, on drop.
+    var TDRAG_SLOP = 5;
+    var tdrag = null, tdragged = false;
+    function commitTrackOrder(list) {
+      var slugs = Array.prototype.map.call(
+        list.querySelectorAll('.trk'),
+        function (sec) { return sec.getAttribute('data-track'); });
+      post('/tracks/reorder/', { slugs: slugs });
+    }
+    document.addEventListener('pointerdown', function (e) {
+      if (e.button) return;
+      var head = e.target.closest && e.target.closest('.trk__top');
+      if (!head) return;
+      var sec = head.closest('.trk'), list = sec && sec.parentNode;
+      if (!list || list.getAttribute('data-owner') !== '1') return;  // visitors don't reorder
+      if (sec.classList.contains('is-open')) return;                 // collapsed only
+      if (e.target.closest('[data-trk-settings]')) return;           // the gear keeps its click
+      tdrag = { sec: sec, list: list, head: head, pid: e.pointerId,
+                startY: e.clientY, lifted: false };
+    });
+    document.addEventListener('pointermove', function (e) {
+      if (!tdrag) return;
+      if (!tdrag.lifted) {
+        if (Math.abs(e.clientY - tdrag.startY) < TDRAG_SLOP) return;  // still a click
+        var r = tdrag.sec.getBoundingClientRect();
+        tdrag.grabDY = tdrag.startY - r.top;
+        tdrag.gap = document.createElement('div');
+        tdrag.gap.className = 'trk__tgap';
+        tdrag.gap.style.height = r.height + 'px';
+        tdrag.sec.parentNode.insertBefore(tdrag.gap, tdrag.sec.nextSibling);
+        tdrag.sec.style.left = r.left + 'px';
+        tdrag.sec.style.width = r.width + 'px';
+        tdrag.sec.classList.add('is-tdrag');
+        tdrag.list.classList.add('is-sorting');
+        tdrag.head.setPointerCapture(tdrag.pid);
+        tdrag.lifted = true;
+      }
+      tdrag.sec.style.top = (e.clientY - tdrag.grabDY) + 'px';
+      // The spacer moves to whichever join the track would drop into, so the
+      // list reflows live and the opening gap previews the result.
+      var others = Array.prototype.filter.call(
+        tdrag.list.querySelectorAll('.trk'), function (x) { return x !== tdrag.sec; });
+      var after = null;
+      for (var i = 0; i < others.length; i++) {
+        var b = others[i].getBoundingClientRect();
+        if (e.clientY > b.top + b.height / 2) after = others[i]; else break;
+      }
+      if (after) { if (after.nextSibling !== tdrag.gap) tdrag.list.insertBefore(tdrag.gap, after.nextSibling); }
+      else if (tdrag.list.firstElementChild !== tdrag.gap) tdrag.list.insertBefore(tdrag.gap, tdrag.list.firstElementChild);
+    });
+    document.addEventListener('pointerup', function () {
+      if (!tdrag) return;
+      var d = tdrag; tdrag = null;
+      if (!d.lifted) return;                 // never moved — leave the click alone
+      d.gap.parentNode.insertBefore(d.sec, d.gap);
+      d.gap.remove();
+      d.sec.classList.remove('is-tdrag');
+      d.sec.style.left = d.sec.style.top = d.sec.style.width = '';
+      d.list.classList.remove('is-sorting');
+      tdragged = true;                       // the click that follows must not toggle
+      commitTrackOrder(d.list);
+    });
+
     document.addEventListener('keydown', function (e) {
       var grip = e.target.closest && e.target.closest('[data-trk-grip]');
       if (!grip) return;
@@ -2941,6 +3018,9 @@
         else if (hsec.classList.contains('is-open') && e.target.closest('[data-trk-title]')) head = null;
       }
       if (chev || head) {
+        // A drag of the bar ends in a click too — that one must not also
+        // expand the track it just moved.
+        if (tdragged) { tdragged = false; return; }
         var tsec = sectionOf(chev || head);
         setOpen(tsec, !tsec.classList.contains('is-open'));
         return;

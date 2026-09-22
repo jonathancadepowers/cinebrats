@@ -62,12 +62,23 @@ class Track(models.Model):
     # "Add a note..." fields on every row reads as unfinished. A member who
     # wants them turns them on in the track's settings.
     hide_notes = models.BooleanField(default=True)
+    # Where this track sits in the member's own top-down order, which they set
+    # by dragging the collapsed tracks around. A STORED display-order column,
+    # normally forbidden — allowed here on the same grounds as TrackFilm.position
+    # and campaigns.CampaignReason.position: the order is the member's arbitrary
+    # choice and follows from no natural key, so there is nothing to derive it
+    # from. Newest-first stays the tiebreak, so a brand-new track (position 0,
+    # like every other untouched one) still appears at the top.
+    position = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-created_at", "-id"]
-        indexes = [models.Index(fields=["user", "-created_at"])]
+        ordering = ["position", "-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["user", "-created_at"]),
+            models.Index(fields=["user", "position"]),
+        ]
 
     def __str__(self):
         return self.title

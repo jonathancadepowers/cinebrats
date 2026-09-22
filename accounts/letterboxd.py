@@ -485,7 +485,15 @@ def _import_lists(import_id, user, lists):
                         user,
                         lst["title"],
                         description=lst["description"],
-                        is_ranked=True,
+                        # Unranked. A Letterboxd export gives NO ranked flag —
+                        # every list, ordered or not, exports sequential
+                        # Positions starting at 1 — so importing them all as
+                        # ranked put numbers down the side of lists that were
+                        # never rankings. The order still comes across (it is
+                        # kept in TrackFilm.position), so a member who did
+                        # import a real ranking just ticks "Ranked order" on
+                        # that track and the numbering is already right.
+                        is_ranked=False,
                     )
                 except TrackError:
                     tracks_capped = True
