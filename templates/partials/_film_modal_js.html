@@ -349,7 +349,9 @@ window.CBToast = (function(){
     fold.classList.remove('is-open');
     if (logBtn) logBtn.classList.remove('is-open');
   }
-  var SAVE_LABEL = 'Log Film and Recalculate My Cinephilia Score';
+  // Must match the button's server-rendered text — this is what restores it
+  // after a save puts it back from its disabled state.
+  var SAVE_LABEL = 'Log & Rate Film';
   var UPDATE_LABEL = 'Save Changes';
   function saveLabel(){ return curSeen ? UPDATE_LABEL : SAVE_LABEL; }
   var CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></svg>',
