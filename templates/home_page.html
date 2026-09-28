@@ -251,35 +251,8 @@
      vertically, a member with fifteen years of history got fifteen headers and
      an empty right half of the page. The month rows inside the table are still
      the machinery (collapse, lazy load, paging) — hidden, and driven by this. */
-  .log2{display:grid;grid-template-columns:minmax(11rem,16rem) 1fr;gap:1.9rem;align-items:start}
-  /* Chronological | Alphabetical, sitting on the rule above the index. Same
-     switch as the Logger's: one dark track, equal halves, a sliding knob. */
-  /* Carries the rule that used to sit on .log2, so the switch rides it at the
-     right rather than floating in the gap above it. */
-  .log2sw{display:flex;justify-content:flex-end;
-    margin:2.4rem 0 1.3rem;padding-top:1.5rem;border-top:1px solid var(--faint)}
-  .log2sw__t{position:relative;display:flex;width:17rem;box-sizing:border-box;padding:3px;
-    overflow:hidden;background:var(--ink);border-radius:999px}
-  .log2sw__knob{position:absolute;top:3px;left:3px;width:calc(50% - 3px);height:calc(100% - 6px);
-    background:#fff;border-radius:999px;box-shadow:0 1px 3px rgba(0,0,0,.28);
-    transition:transform .24s cubic-bezier(.4,0,.2,1)}
-  .log2sw__t[data-sort="alpha"] .log2sw__knob{transform:translateX(100%)}
-  @media (prefers-reduced-motion:reduce){ .log2sw__knob{transition:none} }
-  .log2sw__b{position:relative;z-index:1;flex:1 1 50%;min-width:0;text-align:center;white-space:nowrap;
-    box-sizing:border-box;font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.11em;
-    text-transform:uppercase;color:rgba(244,243,241,.6);background:none;border:0;border-radius:999px;
-    padding:.5rem .3rem;cursor:pointer;transition:color .1s ease}
-  .log2sw__b:hover{color:rgba(244,243,241,.85)}
-  /* The arriving label waits for the knob, or it is dark type on a dark track
-     for a quarter-second while the knob is still travelling. */
-  .log2sw__b[aria-pressed="true"],.log2sw__b[aria-pressed="true"]:hover{
-    color:var(--ink);transition:color .08s ease .17s}
-  @media (prefers-reduced-motion:reduce){
-    .log2sw__b,.log2sw__b[aria-pressed="true"]{transition:none}}
-  .log2__index[hidden]{display:none}
-  /* A-Z is a short list of short labels, so it reads as a column of letters
-     rather than the wide period rows. */
-  .log2__index--alpha .log2__name{font-variant-numeric:tabular-nums}
+  .log2{display:grid;grid-template-columns:minmax(11rem,16rem) 1fr;gap:1.9rem;align-items:start;
+    margin-top:2.4rem;padding-top:2.1rem;border-top:1px solid var(--faint)}
   .log2__index{display:flex;flex-direction:column;border-right:1px solid var(--faint);padding-right:1.2rem}
   /* Set like a film title (.log__title), so the index reads as a list of things
      rather than as a row of labels. */
@@ -306,10 +279,6 @@
       border-bottom:1px solid var(--faint);padding-bottom:.5rem}
     .log2__item{width:auto;flex:0 0 auto}
     .log2__name{white-space:nowrap}
-    /* The switch spans the line here so both halves are real tap targets. */
-    .log2sw{margin:1.6rem 0 1rem;padding-top:1.2rem}
-    .log2sw__t{width:100%}
-    .log2sw__b{padding:.62rem .3rem}
   }
 
   /* Tab explainer: what this section is for. A light warm grey a shade off the
@@ -1418,16 +1387,8 @@
         month rows inside the table are still the machinery — collapse state,
         lazy loading and paging all key off them — but they are hidden now, and
         the index drives them. See the "Activity log — period index" script.{% endcomment %}
-        {% comment %}Two ways through the same films: by when they were watched, or by title. Chronological is the default — it is what this log has always been.{% endcomment %}
-        <div class="log2sw">
-          <div class="log2sw__t" data-log2-sort data-sort="chrono" role="group" aria-label="Sort the log">
-            <span class="log2sw__knob" aria-hidden="true"></span>
-            <button type="button" class="log2sw__b" data-log2-sort-b="chrono" aria-pressed="true">Chronological</button>
-            <button type="button" class="log2sw__b" data-log2-sort-b="alpha" aria-pressed="false">Alphabetical</button>
-          </div>
-        </div>
         <div class="log2">
-          <nav class="log2__index" data-log2-index data-log2-for="chrono" aria-label="Choose a period">
+          <nav class="log2__index" data-log2-index aria-label="Choose a period">
             {% for grp in log_groups %}
             <button type="button" class="log2__item{% if forloop.first %} is-on{% endif %}" data-log2="{{ grp.key }}" data-log2-label="{{ grp.label }}">
               <span class="log2__name">{{ grp.label }}</span><em class="log2__n">{{ grp.count|commas }}</em>
@@ -1438,14 +1399,6 @@
               <span class="log2__name">Unknown Watch Date</span><em class="log2__n">{{ log_undated_count|commas }}</em>
             </button>
             {% endif %}
-          </nav>
-          {% comment %}The A-Z index. Every letter's rows load on demand through the same endpoint the periods use, so none of them ship with the page.{% endcomment %}
-          <nav class="log2__index log2__index--alpha" data-log2-index data-log2-for="alpha" aria-label="Choose a letter" hidden>
-            {% for grp in log_alpha_groups %}
-            <button type="button" class="log2__item{% if forloop.first %} is-on{% endif %}" data-log2="{{ grp.key }}" data-log2-label="{{ grp.label }}">
-              <span class="log2__name">{{ grp.label }}</span><em class="log2__n">{{ grp.count|commas }}</em>
-            </button>
-            {% endfor %}
           </nav>
           <div class="log2__pane">
             <h3 class="log2__head"><span data-log2-title>{% if log_groups %}{{ log_groups.0.label }}{% else %}Unknown Watch Date{% endif %}</span> <em data-log2-count>({% if log_groups %}{{ log_groups.0.count|commas }}{% else %}{{ log_undated_count|commas }}{% endif %})</em></h3>
@@ -1480,14 +1433,6 @@
           </tbody>
         </table>
         {% endif %}
-        {% comment %}One bare header per letter — the lazy loader fills it the first time that letter is chosen, exactly as it does a period.{% endcomment %}
-        <table class="log log--alpha" data-log-alpha hidden>
-          <tbody>
-            {% for grp in log_alpha_groups %}
-            <tr class="log__month is-collapsed" data-log-sec="{{ grp.key }}"><td colspan="3"><button type="button" class="log__monthbtn">{{ grp.label }}<span class="log__mcount" data-mcount>({{ grp.count }})</span></button></td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
           </div>
         </div>
         {% endif %}
@@ -3516,36 +3461,6 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openFirst);
     else openFirst();
-
-    // Chronological | Alphabetical. Both modes are the same machinery — an
-    // index of bare section headers that the lazy loader fills on demand — so
-    // switching is just a matter of which index and which table are live, then
-    // selecting the first entry of the one now showing.
-    function setSort(mode) {
-      var sw = document.querySelector('[data-log2-sort]');
-      if (!sw) return;
-      sw.setAttribute('data-sort', mode);
-      sw.querySelectorAll('[data-log2-sort-b]').forEach(function (b) {
-        b.setAttribute('aria-pressed', String(b.getAttribute('data-log2-sort-b') === mode));
-      });
-      document.querySelectorAll('.log2 [data-log2-index]').forEach(function (nav) {
-        nav.hidden = nav.getAttribute('data-log2-for') !== mode;
-      });
-      var alphaTable = document.querySelector('[data-log-alpha]');
-      // The chronological tables are every .log in the pane that isn't the A-Z one.
-      document.querySelectorAll('.log2__pane table.log').forEach(function (t) {
-        t.hidden = (t === alphaTable) !== (mode === 'alpha');
-      });
-      var nav = document.querySelector('.log2 [data-log2-index][data-log2-for="' + mode + '"]');
-      var first = nav && nav.querySelector('[data-log2]');
-      if (first) select(first.getAttribute('data-log2'), first.getAttribute('data-log2-label'),
-                        first.querySelector('.log2__n').textContent);
-    }
-    document.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('[data-log2-sort-b]');
-      if (!b) return;
-      setSort(b.getAttribute('data-log2-sort-b'));
-    });
   })();
 
   // Activity log — lazy-loaded groups. Only the first (already-expanded)
@@ -3578,11 +3493,8 @@
       var meta = (f.director || f.year)
         ? esc(f.director) + (f.director && f.year ? ' · ' : '') + f.year + ' · '
         : '';
-      // Keyed off the ROW, not the group: an alphabetical letter mixes films
-      // that have a watch date with films that don't, and asking fmtMonthDay
-      // for a missing one renders "Watched NaN".
       var rate = '<span class="log__rating log__rating--' + f.rating_band + '">' + (f.rating || '') + '</span>'
-        + (f.logged_dt ? '<span class="log__when">Watched ' + fmtMonthDay(f.logged_dt) + '</span>' : '');
+        + (isUndated ? '' : '<span class="log__when">Watched ' + fmtMonthDay(f.logged_dt) + '</span>');
       return '<tr class="log__row' + (idx > 50 ? ' hp-hidden' : '') + '" data-log-group="' + groupKey + '" data-idx="' + idx
         + '" data-film role="button" tabindex="0" data-tip="' + esc(tip) + '" data-film-id="' + f.film_id
         + '" data-seen="1" data-rating="' + (f.rating || '') + '" data-title="' + esc(f.title) + '" data-alt="' + esc(f.alt)

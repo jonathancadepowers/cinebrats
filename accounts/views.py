@@ -1,6 +1,5 @@
 import json
 import re
-import unicodedata
 from collections import Counter, defaultdict
 from datetime import date
 from decimal import Decimal
@@ -1835,86 +1834,6 @@ _GROUP_KEY_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 _GROUP_KEY_YEAR_RE = re.compile(r"^\d{4}$")
 
 
-# Titles file under their first letter with a leading article ignored, the way
-# a library shelves them — "The Piano Teacher" under P. Only the English
-# articles: stripping other languages' would shelve Die Hard under H.
-_ALPHA_ARTICLE_RE = re.compile(r"^(?:the|a|an)\s+", re.IGNORECASE)
-# One catch-all for everything that doesn't begin with a Latin letter — digits
-# ("8½", "12 Angry Men") and any other script alike.
-_ALPHA_OTHER = "num"
-_GROUP_KEY_ALPHA_RE = re.compile(r"^al-(?:[A-Z]|num)$")
-
-
-def _alpha_sort_title(title):
-    """The title as it should FILE: leading article dropped, accents folded
-    away (so "Amélie" sits with the A's), lowercased."""
-    t = _ALPHA_ARTICLE_RE.sub("", (title or "").strip(), count=1) or (title or "")
-    # NFD, not NFKD: canonical decomposition folds the accent off "Amélie"
-    # while leaving "8½" alone. NFKD also expands ½ to "1⁄2", which made 8½
-    # sort as the number 81.
-    folded = unicodedata.normalize("NFD", t)
-    plain = "".join(c for c in folded if not unicodedata.combining(c)).lower()
-    # Leading punctuation is skipped for sorting too, or "¡Three Amigos!" would
-    # sort ahead of every other T instead of among them.
-    return plain.lstrip("".join(c for c in plain if not c.isalnum())) or plain
-
-
-def _alpha_sort_key(title):
-    """Sort key for a title within its bucket. A leading number sorts NUMERICALLY
-    so the catch-all reads 8½, 10, 12, 1922 rather than 10, 12, 1922, 8½ — the
-    letter buckets never begin with a digit, so this only ever bites there."""
-    t = _alpha_sort_title(title)
-    m = re.match(r"^(\d+)(.*)$", t, re.DOTALL)
-    if m:
-        return (0, int(m.group(1)), m.group(2))
-    return (1, 0, t)
-
-
-def _alpha_bucket(title):
-    """Which index letter a title belongs under — its first LETTER, skipping
-    any leading punctuation ("¡Three Amigos!" files under T). A digit, or any
-    character outside A-Z once accents are folded, goes to the catch-all."""
-    for ch in _alpha_sort_title(title):
-        if ch.isalpha():
-            up = ch.upper()
-            return up if "A" <= up <= "Z" else _ALPHA_OTHER
-        if ch.isdigit():
-            return _ALPHA_OTHER
-    return _ALPHA_OTHER
-
-
-def _alpha_titles(profile):
-    """(UserFilm id, title) for every film this member has logged — the one
-    cheap pass both the index counts and a single letter's rows are built from.
-    Bucketing depends on the article rule, which no index can express, so it
-    happens here rather than in SQL."""
-    return list(
-        UserFilm.objects.filter(user=profile)
-        .exclude(film__orphaned_via_campaign=True)
-        .values_list("id", "film__title")
-    )
-
-
-def _home_log_alpha(profile):
-    """The A-Z index: one entry per letter that actually has films, in order,
-    with the catch-all last. Counts only — every letter's rows load on demand
-    through the same endpoint the chronological groups use.
-    """
-    counts = {}
-    for _id, title in _alpha_titles(profile):
-        counts[_alpha_bucket(title)] = counts.get(_alpha_bucket(title), 0) + 1
-    groups = [
-        {"key": f"al-{letter}", "label": letter, "count": counts[letter]}
-        for letter in map(chr, range(ord("A"), ord("Z") + 1))
-        if letter in counts
-    ]
-    if _ALPHA_OTHER in counts:
-        groups.append(
-            {"key": f"al-{_ALPHA_OTHER}", "label": "#", "count": counts[_ALPHA_OTHER]}
-        )
-    return groups
-
-
 def _home_log_group_rows(profile, maps, key):
     """Full payload rows for one Activity-log group, identified by the same
     key ``_home_log`` hands to the template — "YYYY-MM" (a current-year
@@ -1924,14 +1843,6 @@ def _home_log_group_rows(profile, maps, key):
     — the view turns that into a 400 rather than silently returning everything
     or nothing."""
     now = timezone.now()
-    if _GROUP_KEY_ALPHA_RE.match(key):
-        want = key[3:]
-        ids = [i for i, title in _alpha_titles(profile) if _alpha_bucket(title) == want]
-        qs = UserFilm.objects.filter(id__in=ids).select_related("film")
-        rows = [_log_row(uf, maps, now) for uf in qs]
-        rows.sort(key=lambda r: _alpha_sort_key(r["title"]))
-        return rows
-
     if key == "bd":
         qs = (
             UserFilm.objects.filter(user=profile, watch_date__isnull=True)
@@ -2720,7 +2631,6 @@ def member_page(request, slug):
             "watched_groups": _home_watched_groups(profile, maps),
             "log_head": log_head,
             "log_groups": log_groups,
-            "log_alpha_groups": _home_log_alpha(profile),
             "log_undated_count": log_undated_count,
             "completions": _home_completions(profile, seen_ids, maps),
             "top_ten": _home_top_ten(profile),
