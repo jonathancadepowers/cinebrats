@@ -237,6 +237,24 @@ class TestActiveBuildsGate:
         )
         assert CLEAR in _run()  # non-build kinds are irrelevant to the gate
 
+    def test_it_prints_a_machine_readable_count_when_clear(self):
+        """`heroku run --no-tty` exits 0 even when the remote command raises, so
+        a caller over it cannot see the exit code. This line is the only thing
+        the pre-push hook and /deploy can act on — see scripts/
+        pre_push_active_builds.sh, which fails CLOSED when it is absent."""
+        assert "ACTIVE_BUILDS=0" in _run()
+
+    def test_it_prints_the_count_even_while_blocking(self):
+        """The sentinel has to come BEFORE the raise, or the one caller that
+        needs it most — the remote one, mid-block — never sees it."""
+        _make(Orchestration.Status.CURATING)
+        _make(Orchestration.Status.CURATING)
+        out = StringIO()
+        with pytest.raises(CommandError):
+            call_command("active_builds", stdout=out)
+        assert "ACTIVE_BUILDS=2" in out.getvalue()
+        assert "ACTIVE_BUILDS=0" not in out.getvalue()
+
 
 @pytest.mark.django_db
 class TestFilmResolution:

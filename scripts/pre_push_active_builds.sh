@@ -29,10 +29,22 @@ fi
 
 echo "pre-push: checking prod ($app) for in-flight AI collection builds…" >&2
 out="$(heroku run --no-tty -a "$app" -- python manage.py active_builds 2>&1)"
-rc=$?
-if [ "$rc" -eq 0 ]; then
+
+# NOT the exit code: `heroku run --no-tty` exits 0 even when the remote command
+# raises, so this guard trusted a status it could never see and waved every
+# deploy through — including one that killed a live build. The command prints
+# ACTIVE_BUILDS=<n> for exactly this reason. Fail CLOSED: no sentinel means the
+# check did not complete (dyno wouldn't start, auth expired), which is not the
+# same as "no builds running".
+if printf '%s' "$out" | grep -q '^ACTIVE_BUILDS=0$'; then
   echo "pre-push: no active builds — deploy allowed." >&2
   exit 0
+fi
+if ! printf '%s' "$out" | grep -q '^ACTIVE_BUILDS='; then
+  echo "pre-push: BLOCKED — could not read prod build state:" >&2
+  printf '%s\n' "$out" | tail -5 >&2
+  echo "Override with 'git push --no-verify' only if you are certain no build is running." >&2
+  exit 1
 fi
 
 echo "pre-push: BLOCKED — a deploy now would kill an in-flight build (or prod couldn't be checked):" >&2

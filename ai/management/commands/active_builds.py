@@ -3,8 +3,16 @@
 Collection builds run in-process on a web-dyno thread (no worker/queue), so any
 restart of that dyno — a deploy, or a ``heroku config:set`` — kills a build
 mid-run. This command lets the deploy pipeline refuse to ship while a build is
-actually running: it exits non-zero (``CommandError``) when a genuinely-active
-build exists, and 0 when the coast is clear.
+actually running.
+
+It reports the answer TWICE, because the two callers can only see one each:
+
+* a ``CommandError`` (non-zero exit) for anything running it directly, and
+* a machine-readable ``ACTIVE_BUILDS=<n>`` line on stdout, because
+  ``heroku run --no-tty`` exits 0 even when the remote command fails — so a
+  caller over ``heroku run`` CANNOT see the exit code, and a gate that trusted
+  it would wave every deploy through. Callers must read the sentinel and treat
+  its absence as "blocked" (the dyno may not have started at all).
 
 It first reaps stalled builds so a long-dead zombie (e.g. one a *previous*
 restart already killed, still sitting in a non-terminal status) can't block a
@@ -35,9 +43,13 @@ class Command(BaseCommand):
             ).order_by("pk")
         )
         if not active:
+            self.stdout.write("ACTIVE_BUILDS=0")
             self.stdout.write("No active collection builds — safe to deploy.")
             return
 
+        # Before the raise: over `heroku run` the exit code is lost, so this
+        # line is the only thing a remote caller can act on.
+        self.stdout.write(f"ACTIVE_BUILDS={len(active)}")
         lines = "\n".join(
             f"  • Build #{o.pk}: {o.status} (updated {o.updated_at:%Y-%m-%d %H:%M:%SZ})"
             for o in active
