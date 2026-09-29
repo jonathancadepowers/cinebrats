@@ -886,7 +886,8 @@
              data-score="{{ simulator.current_score|floatformat:4 }}"
              data-max="{{ simulator.max_score|floatformat:4 }}"
              data-pct="{{ simulator.current_pct }}"
-             data-avg="{{ simulator.avg_film_value|floatformat:4 }}">
+             data-avg="{{ simulator.avg_film_value|floatformat:4 }}"
+             data-unseen="{{ simulator.films_unseen }}">
 
           <p class="sim__now">Right now: <b data-sim-score></b> <span data-sim-pct></span></p>
 
@@ -1665,6 +1666,17 @@
       });
     }
     function films(n){ return n + (n === 1 ? ' more film' : ' more films'); }
+    // Films left in the canon. No target can take more films than remain, and
+    // without this "100% of the canon" asked for more films than the canon has.
+    var unseenFilms = parseInt(root.getAttribute('data-unseen'), 10);
+    if (isNaN(unseenFilms)) unseenFilms = Infinity;
+    function filmsNeeded(gap){ return Math.min(Math.ceil(gap / avg), unseenFilms); }
+    // At the cap the answer is exact, not a ballpark — every remaining film.
+    function needPhrase(n){
+      return n >= unseenFilms
+        ? [{ t: 'All ' }, { t: n + ' remaining films', b: 1 }]
+        : [{ t: 'About ' }, { t: films(n), b: 1 }];
+    }
 
     var elScore = root.querySelector('[data-sim-score]'),
         elPct   = root.querySelector('[data-sim-pct]'),
@@ -1707,11 +1719,10 @@
         return;
       }
       if (avg <= 0){ scoreOut.textContent = ''; return; }
-      var need = Math.ceil((target - cur) / avg);
-      out(scoreOut, [
-        { t: 'About ' }, { t: films(need), b: 1 },
+      var need = filmsNeeded(target - cur);
+      out(scoreOut, needPhrase(need).concat([
         { t: ' to reach a score of ' }, { t: fmt(target), b: 1 }, { t: '.' }
-      ]);
+      ]));
     });
 
     // C — target % of the canon: convert to a score, then films needed.
@@ -1728,12 +1739,11 @@
         return;
       }
       if (avg <= 0){ pctOut.textContent = ''; return; }
-      var need = Math.ceil((target - cur) / avg);
-      out(pctOut, [
-        { t: 'About ' }, { t: films(need), b: 1 },
+      var need = filmsNeeded(target - cur);
+      out(pctOut, needPhrase(need).concat([
         { t: ' to reach ' }, { t: p + '% of the canon', b: 1 },
         { t: ' (a score of ' }, { t: fmt(target), b: 1 }, { t: ').' }
-      ]);
+      ]));
     });
   })();
 </script>

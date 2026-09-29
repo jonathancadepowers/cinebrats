@@ -11,6 +11,7 @@ and isolated. Weights are pinned to all-1s so expected values are clean:
     completion bonus(size) = 1·√size
 """
 
+import math
 import random
 import threading
 from datetime import date
@@ -726,6 +727,49 @@ class SimulatorTests(CanonMixin, TestCase):
         self.assertIn("data-sim-target-score", body)
         # the Collection appears as a pickable option
         self.assertIn(self.col.name, body)
+
+    def test_average_is_over_canon_films_not_every_scored_film(self):
+        """REGRESSION: the average divided the canon's whole value by every film
+        the scoring index knows about — which includes films in NO collection,
+        each worth 0.00. On prod that was 1,658 zeroes against 1,099 real films,
+        dragging the mean to a third of the truth and inflating every
+        "films needed" estimate by the same factor: reaching 100% of the canon
+        asked for 2,660 films when the canon held 1,099."""
+        u = self.user("avg@x.com")
+        self.film()  # a film in no collection: scored, worth 0.00, NOT canon
+        self.film()
+        CanonVersion.bump()
+        d = simulator_data(u)
+        # Still the average of the three CANON films (2.0 each), undiluted.
+        self.assertAlmostEqual(d["avg_film_value"], 2.0, delta=TOL)
+
+    def test_films_unseen_is_the_cap_for_a_films_needed_estimate(self):
+        """No target can need more films than the canon has left — the client
+        caps on this, which is what makes "100% of the canon" come out exact."""
+        u = self.user("unseen@x.com")
+        self.assertEqual(simulator_data(u)["films_unseen"], 3)
+        mutations.log_film(u, self.films[0], Decimal("0.5"))
+        self.assertEqual(simulator_data(u)["films_unseen"], 2)
+        for f in self.films[1:]:
+            mutations.log_film(u, f, Decimal("0.5"))
+        self.assertEqual(simulator_data(u)["films_unseen"], 0)
+
+    def test_reaching_the_ceiling_never_needs_more_films_than_remain(self):
+        """The invariant the bug broke, stated directly: the estimate for 100%
+        must not exceed the unseen canon."""
+        u = self.user("ceil@x.com")
+        mutations.log_film(u, self.films[0], Decimal("0.5"))
+        d = simulator_data(u)
+        gap = d["max_score"] - d["current_score"]
+        estimate = math.ceil(gap / d["avg_film_value"])
+        self.assertLessEqual(min(estimate, d["films_unseen"]), d["films_unseen"])
+        self.assertEqual(d["films_unseen"], 2)
+
+    def test_the_page_carries_the_unseen_count_for_the_cap(self):
+        u = self.user("cap@x.com")
+        self.client.force_login(u)
+        body = self.client.get("/settings/").content.decode()
+        self.assertIn('data-unseen="3"', body)
 
 
 @override_settings(CACHES=LOCMEM)

@@ -287,9 +287,16 @@ def simulator_data(user, idx=None, seen=None):
     here is persisted — it's purely a calculator the user plays with:
 
     - ``current_score`` / ``max_score`` / ``current_pct`` — where they stand now.
-    - ``avg_film_value`` — the mean value of a canon film (Σ value ÷ film count),
-      used to estimate "how many films to reach a target" (a linear estimate that
-      deliberately ignores completion bonuses — the caller notes this).
+    - ``avg_film_value`` — the mean value of a CANON film, used to estimate "how
+      many films to reach a target" (a linear estimate that deliberately ignores
+      completion bonuses — the caller notes this). Averaged over
+      ``canon_film_ids``, NOT over ``value``: the latter carries every scored
+      film, including the ~1,600 in no collection that are worth 0.00, which
+      dragged the mean down to a third of the truth and inflated every estimate
+      by the same factor.
+    - ``films_unseen`` — canon films this user hasn't seen. The estimates cap at
+      it: no target can need more films than are left to watch, and without the
+      cap "100% of the canon" asked for more films than the canon contains.
     - ``collections`` — every Collection with films, each carrying the exact score
       ``gain`` from finishing it (``points_to_finish``: unseen-film values + the
       completion bonus) so the UI can show a precise per-Collection delta.
@@ -298,8 +305,9 @@ def simulator_data(user, idx=None, seen=None):
     seen = seen if seen is not None else _seen_ids(user)
     t = user_totals(user, idx, seen)
     value = idx["value"]
-    n = len(value)
-    avg = (sum(value.values()) / n) if n else 0.0
+    canon_ids = idx["canon_film_ids"]
+    n = len(canon_ids)
+    avg = (sum(value.get(fid, 0.0) for fid in canon_ids) / n) if n else 0.0
 
     names = {
         c["id"]: c
@@ -332,6 +340,7 @@ def simulator_data(user, idx=None, seen=None):
         "avg_film_value": avg,
         "seen_count": t["seen_count"],
         "film_count": t["film_count"],
+        "films_unseen": max(t["film_count"] - t["seen_count"], 0),
         "collections": colls,
     }
 
