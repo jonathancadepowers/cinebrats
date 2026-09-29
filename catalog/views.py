@@ -612,8 +612,12 @@ def goals_context(
             recs[col.pk] = {
                 "name": col.name,
                 "slug": col.slug,
-                # Lens + size + a poster run, for the goals table's columns. The
-                # strip is ordered seen-first so progress reads left to right.
+                # Lens + size + a poster run, for the goals table's columns.
+                # Chronological by release date, left to right — the strip reads
+                # as the collection's own shape. It used to be re-sorted
+                # seen-first, which split it into a colour block and a grey
+                # block and lost the chronology; seen/unseen is already carried
+                # by each poster, and the client greys them from live state.
                 "lens": col.lens.singular if col.lens else "",
                 "size": total,
                 "posters": [
@@ -623,7 +627,7 @@ def goals_context(
                         "title": m.film.title,
                         "seen": m.film_id in seen_ids,
                     }
-                    for m in sorted(ordered, key=lambda m: m.film_id not in seen_ids)
+                    for m in ordered
                     if m.film.poster_url
                 ][:24],
                 "pct": round(100 * seen_ct / total) if total else 0,
@@ -1503,17 +1507,32 @@ def guest_import(request):
 
 
 def _logger_collections(film_ids):
-    """(names, ids) for the given films — the real memberships. ``names`` is
-    ``{film_id: ["Name (LensSingular)", ...]}`` for the Logger info panel; ``ids``
-    is ``{film_id: [collection_id, ...]}`` so the client can deplete the right
-    collections as films are logged/dismissed (the "exhausted" dropdown state)."""
+    """(names, ids) for the given films — the real memberships.
+
+    ``names`` is ``{film_id: [{"name", "lens", "slug"}, ...]}`` and ``ids`` is
+    ``{film_id: [collection_id, ...]}``, the latter so the client can deplete
+    the right collections as films are logged/dismissed (the "exhausted"
+    dropdown state).
+
+    The slug matters: the shared film modal turns each collection into a link
+    to it, and anything without one renders as dead plain text. These used to
+    be bare "Name (Lens)" STRINGS, so every modal opened from the Logger — and
+    from the profile timeline, which shares this builder — listed its
+    collections unlinked while the rest of the site linked them.
+    """
     names, ids = defaultdict(list), defaultdict(list)
     for cf in CollectionFilm.objects.filter(film_id__in=list(film_ids)).select_related(
         "collection", "collection__lens"
     ):
         lens = cf.collection.lens.name
         sing = lens[:-1] if lens.endswith("s") else lens
-        names[cf.film_id].append(f"{cf.collection.name} ({sing})")
+        names[cf.film_id].append(
+            {
+                "name": cf.collection.name,
+                "lens": sing,
+                "slug": cf.collection.slug,
+            }
+        )
         ids[cf.film_id].append(cf.collection_id)
     return names, ids
 
@@ -1539,8 +1558,14 @@ def _modal_payload(f, idx, coll_map, rating="", seen=False, coll_ids=None):
         "trailer_url": f.trailer_search_url,
         "analysis_url": f.analysis_search_url,
         "watch_url": f.watch_url,
+        # Two shapes, two consumers: the Logger's own "Belongs to N Collections"
+        # tooltip wants the lens alongside the name, while the shared modal
+        # takes the site-wide {name, slug} contract and links each one.
         "collections": names,
-        "collections_json": json.dumps(names, ensure_ascii=False),
+        "collections_json": json.dumps(
+            [{"name": c["name"], "slug": c["slug"]} for c in names],
+            ensure_ascii=False,
+        ),
         "collection_ids": (coll_ids or {}).get(f.id, []),
         "rating": str(rating) if rating not in (None, "") else "",
         "seen": seen,

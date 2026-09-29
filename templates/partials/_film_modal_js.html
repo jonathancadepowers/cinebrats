@@ -149,17 +149,22 @@ window.CBToast = (function(){
     var others = [];
     try { others = JSON.parse(d.collections || '[]'); } catch (e) {}
     if (others.length) {
-      // Each collection is a link. By default href="#slug" — which scrolls to +
-      // expands its box in the canon drill-in — and data-cdx is picked up by the
-      // Canon Progress drill-down where that exists. The public /canon/ page
-      // sets CB_COLLECTION_LINKS='canon' instead, since its drill-in is
-      // addressed by a URL hash (#/c/<slug>), not a same-page anchor — there
-      // is no standalone /c/<slug>/ page to link to any more.
-      var toCanonHash = window.CB_COLLECTION_LINKS === 'canon';
+      // A collection's address is /canon/#/c/<slug> — there is no standalone
+      // /c/<slug>/ page any more — and that is the DEFAULT here, so the link
+      // works from wherever the modal was opened. Only /canon itself overrides
+      // it (CB_COLLECTION_LINKS='canon') to a same-page hash, because its own
+      // drill-in is already listening for one.
+      //
+      // The member page intercepts data-cdx and preventDefaults, so it never
+      // follows the href; it is the fallback if that ever stops firing. This
+      // used to default to a bare "#slug" anchor, which resolved on exactly
+      // those two pages and was DEAD everywhere else — from /logger the modal
+      // just closed and nothing happened.
+      var sameCanonPage = window.CB_COLLECTION_LINKS === 'canon';
       el.alsoChips.innerHTML = others.map(function(o){
         var name = (o && o.name) ? o.name : o, slug = (o && o.slug) ? o.slug : '';
         if (!slug) return esc(name);
-        var href = toCanonHash ? ('#/c/' + esc(slug)) : ('#' + esc(slug));
+        var href = (sameCanonPage ? '' : '/canon/') + '#/c/' + encodeURIComponent(slug);
         return '<a class="fm-also__link" href="' + href + '" data-cdx="' + esc(slug) + '">' + esc(name) + '</a>';
       }).join(', ');
       el.also.hidden = false;

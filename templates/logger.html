@@ -155,32 +155,35 @@
      slightly wider than the knob (a font swapping in late, a different metric)
      would leave the knob short of the label it is meant to sit under.
      overflow:hidden means nothing can paint outside the track whatever happens. */
-  .l2-mode{position:relative;display:flex;flex:0 0 auto;width:19.5rem;box-sizing:border-box;
-    padding:3px;overflow:hidden;background:var(--ink);border-radius:999px}
-  /* White, not --panel: --panel is a hair off the page ground, so a knob at the
-     track's end read as a gap in the track rather than as a knob. */
-  .l2-mode__knob{position:absolute;top:3px;left:3px;width:calc(50% - 3px);height:calc(100% - 6px);
-    background:#fff;border-radius:999px;box-shadow:0 1px 3px rgba(0,0,0,.28);
-    transition:transform .24s cubic-bezier(.4,0,.2,1)}
-  .l2-mode[data-mode="single"] .l2-mode__knob{transform:translateX(100%)}
-  @media (prefers-reduced-motion:reduce){ .l2-mode__knob{transition:none} }
-  .l2-mode__b{position:relative;z-index:1;flex:1 1 50%;min-width:0;text-align:center;
-    white-space:nowrap;box-sizing:border-box;
+  /* Two squared segments in one ruled box, each carrying its own radio mark:
+     the chosen half inverts to ink, the other stays on the page's own paper.
+     No sliding knob — each half simply IS its state, so there is no travelling
+     part for a label to be caught out of step with. */
+  /* Wide enough for the longer half plus its radio mark — the dot and its gap
+     cost ~16px a side that the old sliding version didn't spend. */
+  .l2-mode{display:flex;flex:0 0 auto;width:22rem;box-sizing:border-box;
+    overflow:hidden;background:var(--panel);
+    border:2px solid var(--ink);border-radius:3px}
+  .l2-mode__b{flex:1 1 50%;min-width:0;display:flex;align-items:center;
+    justify-content:center;gap:.5rem;white-space:nowrap;box-sizing:border-box;
     font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
-    text-transform:uppercase;color:rgba(244,243,241,.6);background:none;border:0;
-    border-radius:999px;padding:.55rem .3rem;cursor:pointer;
-    /* Leaving: lighten at once, since the knob is sliding out from under it. */
-    transition:color .1s ease}
-  .l2-mode__b:hover{color:rgba(244,243,241,.85)}
-  /* Arriving: hold the light colour until the knob is actually underneath. Both
-     labels used to cross-fade the moment you clicked, so for a quarter-second
-     the incoming one was dark type sitting on the black track with the knob
-     still on its way — which reads as a broken switch, and photographs as one. */
+    text-transform:uppercase;color:var(--ink);background:var(--panel);border:0;
+    padding:.58rem .3rem;cursor:pointer;transition:background .12s,color .12s}
+  /* The divider belongs to the pair, so it is drawn once, on the second half. */
+  .l2-mode__b + .l2-mode__b{border-left:2px solid var(--ink)}
+  /* A hollow ring unselected, filled when chosen — the dot says which is on
+     even where the inversion doesn't read (print, high contrast, a squint). */
+  .l2-mode__b::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;
+    border:1.5px solid currentColor;background:transparent;transition:background .12s}
+  .l2-mode__b:hover{background:rgba(26,23,18,.06)}
   .l2-mode__b[aria-pressed="true"],.l2-mode__b[aria-pressed="true"]:hover{
-    color:var(--ink);transition:color .08s ease .17s}
+    background:var(--ink);color:var(--panel)}
+  .l2-mode__b[aria-pressed="true"]::before{background:currentColor}
   @media (prefers-reduced-motion:reduce){
     .l2-mode__b,.l2-mode__b[aria-pressed="true"]{transition:none}}
-  .l2-mode__b:focus-visible{outline:2px solid var(--panel);outline-offset:-3px}
+  /* currentColor, so the ring reads on both halves — the selected one is
+     light type on ink, the other dark type on paper. */
+  .l2-mode__b:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
 
   /* ── single-film mode: one big search field over its results. Its title is
      in the bar above, so the pane starts at the field. ── */
@@ -637,11 +640,10 @@ what this page has always been.{% endcomment %}
      <span class="l2-bar__sub">Only films in the <a href="{{ canon_faq_url }}">CineBrats canon</a> contribute to your <a href="{{ score_faq_url }}">Cinephilia Score</a>.</span>
    </span>
  </div>
- {% comment %}Equal halves with a sliding knob behind them, so it reads as a switch rather than two buttons. data-mode drives the knob; the buttons carry the state for assistive tech. It is a labelled column like the controls beside it, which also keeps the bar the same height when those are hidden — so the switch never moves as you flip it.{% endcomment %}
+ {% comment %}Two squared segments in one ruled box, each carrying a radio mark; the chosen half inverts to ink. aria-pressed carries the state for assistive tech AND drives the styling, so there is one source of truth. It is a labelled column like the controls beside it, which keeps the bar the same height when those are hidden — so the switch never moves as you flip it.{% endcomment %}
  <div class="l2-filter l2-modegrp">
    <span class="l2-filter__lbl" id="l2-mode-lbl">Log:</span>
    <div class="l2-mode" data-l2-mode data-mode="batch" role="group" aria-labelledby="l2-mode-lbl">
-     <span class="l2-mode__knob" aria-hidden="true"></span>
      <button type="button" class="l2-mode__b" data-l2-mode-b="batch" aria-pressed="true" data-umami-event="logger-mode-batch">From CineBrats Canon</button>
      <button type="button" class="l2-mode__b" data-l2-mode-b="single" aria-pressed="false" data-umami-event="logger-mode-single">Any Film</button>
    </div>
@@ -708,7 +710,10 @@ what this page has always been.{% endcomment %}
     if (f.points) out.push('<span class="l2-tag">Worth <b>' + esc(f.points) + '</b> Points</span>');
     var colls = f.collections || [];
     if (colls.length){
-      var items = colls.map(function(n){ return '<li>' + esc(n) + '</li>'; }).join('');
+      var items = colls.map(function(c){
+        var nm = (c && c.name) ? c.name : c;           // {name, lens, slug}
+        return '<li>' + esc(nm) + (c && c.lens ? ' (' + esc(c.lens) + ')' : '') + '</li>';
+      }).join('');
       out.push('<span class="l2-tag tip-rich__wrap" tabindex="0">Belongs to <b>' +
         colls.length + '</b> Collection' + (colls.length === 1 ? '' : 's') +
         '<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Collections</span><ul>' +
@@ -1008,7 +1013,7 @@ what this page has always been.{% endcomment %}
 
     function setMode(mode){
       var single = mode === 'single';
-      modeBox.dataset.mode = mode;          // slides the knob
+      modeBox.dataset.mode = mode;          // the mode the bar is in (CSS reads aria-pressed)
       modeBox.querySelectorAll('[data-l2-mode-b]').forEach(function(b){
         b.setAttribute('aria-pressed', String(b.dataset.l2ModeB === mode));
       });
