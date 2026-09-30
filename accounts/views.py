@@ -2082,9 +2082,12 @@ def _home_canon(profile, seen_ids):
     Each row carries a TICK LIST — one mark per film, filled for the ones seen —
     so a single device shows both the collection's size and the share consumed.
     A mark always stands for exactly ONE film and names it on hover, so a
-    collection longer than ``TICKS_MAX`` shows the first ``TICKS_MAX`` (seen
-    ones first) and stops. The exact count is printed beside the strip either
-    way, so nothing is lost by the truncation.
+    collection longer than ``TICKS_MAX`` shows the first ``TICKS_MAX`` and
+    stops. The exact count is printed beside the strip either way, so nothing
+    is lost by the truncation.
+
+    Marks run CHRONOLOGICALLY by release date, so the strip has the shape of
+    the collection itself and a gap shows you which era you have missed.
     """
     from catalog import badge as badge_art
     from scoring.scoring import get_canon_index
@@ -2094,7 +2097,12 @@ def _home_canon(profile, seen_ids):
     TICKS_MAX = 60
     idx = get_canon_index()
     metas = {c.id: c for c in Collection.objects.select_related("lens")}
-    titles = dict(Film.objects.values_list("id", "title"))
+    films_meta = {
+        fid: (title, released)
+        for fid, title, released in Film.objects.values_list(
+            "id", "title", "release_date"
+        )
+    }
 
     rows, films_total, films_seen = [], 0, 0
     for cid, size in idx["coll_size"].items():
@@ -2105,25 +2113,33 @@ def _home_canon(profile, seen_ids):
         pct = round(100 * seen / size)
         films_total += size
         films_seen += seen
-        # Seen films first, then unseen — so the filled run reads left to right
-        # and every tick can name the film it stands for.
+        # Oldest first. This used to bunch the seen films at the front, which
+        # made the filled run read left to right but threw away the chronology
+        # — and meant the strip told you how MUCH you had seen without ever
+        # showing you WHERE the gaps were.
         members = idx["coll_films"][cid]
-        got = sorted(
-            ((f, titles.get(f, "")) for f in members & seen_ids),
-            key=lambda x: x[1].lower(),
+        ordered = sorted(
+            members,
+            key=lambda f: (
+                films_meta.get(f, ("", None))[1] or date.max,
+                films_meta.get(f, ("", ""))[0].lower(),
+            ),
         )
-        left = sorted(
-            ((f, titles.get(f, "")) for f in members - seen_ids),
-            key=lambda x: x[1].lower(),
-        )
-        ordered = got + left
         # Every mark stands for exactly one film and names it. A collection
         # with more films than there are marks simply stops at the last one
         # that fits — a scaled strip whose marks stood for ~N films each could
         # not name anything, which made hovering a long row useless.
+        #
+        # `on` is per-FILM, never positional: it was `i < seen`, which only
+        # held while every seen film sat at the front. Ordered by date they are
+        # interleaved, and a positional flag would light the wrong marks.
         ticks = [
-            {"on": i < seen, "tip": t, "film_id": fid}
-            for i, (fid, t) in enumerate(ordered[:TICKS_MAX])
+            {
+                "on": fid in seen_ids,
+                "tip": films_meta.get(fid, ("", None))[0],
+                "film_id": fid,
+            }
+            for fid in ordered[:TICKS_MAX]
         ]
         rows.append(
             {
