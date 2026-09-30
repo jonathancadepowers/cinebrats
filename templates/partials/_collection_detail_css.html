@@ -93,11 +93,17 @@
     font-family:var(--mono);font-size:.55rem;color:var(--ink-2)}
   /* title + director · year */
   .cfilm__main{min-width:0}
+  /* Underlined by TEXT DECORATION, not border-bottom: the button's box fills
+     the line once a title wraps, so a bottom border ran the full column width
+     under a short last line ("Ignorance)"). A decoration follows the glyphs,
+     on every line the title takes. */
   .cfilm__title{font-size:1.09rem;font-weight:600;color:var(--ink);cursor:pointer;
     background:none;border:0;padding:0;text-align:left;letter-spacing:-.01em;
-    border-bottom:1px solid color-mix(in srgb,var(--ink) 28%,transparent);
-    transition:border-color .12s}
-  .cfilm__title:hover,.cfilm__title:focus-visible{border-bottom-color:var(--ink);outline:none}
+    text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;
+    text-decoration-color:color-mix(in srgb,var(--ink) 28%,transparent);
+    transition:text-decoration-color .12s}
+  .cfilm__title:hover,.cfilm__title:focus-visible{
+    text-decoration-color:var(--ink);outline:none}
   /* Title line: the seen tick sits beside the title rather than inside the
      button, so it stays clear of the title's underline and hover state. */
   .cfilm__line{display:flex;align-items:center;gap:.42rem;min-width:0}

@@ -2235,6 +2235,37 @@
         });
     }
 
+    // Re-render the OPEN collection in place after a log/unlog. The page-level
+    // refresh only swaps #live-top / #live-allfilms / #live-activity /
+    // #live-tracks — the Canon panel is not one of them, so a drill-in kept
+    // showing the ratings, ticks and "my % complete" it was built with while
+    // the rest of the page moved on. No animation and no history write: the
+    // same collection simply restates itself.
+    function refreshDetail() {
+      if (!openSlug || detail.hidden || busy) return;
+      var slug = openSlug;
+      fetch('/c/' + slug + '/fragment/')
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          // Bail if the member navigated away while this was in flight.
+          if (!d || !d.ok || openSlug !== slug || detail.hidden) return;
+          body.innerHTML = d.html;
+          var title = body.querySelector('.coll__title');
+          if (backbar) {
+            backbar.hidden = false;
+            if (title && title.parentNode) title.parentNode.insertBefore(backbar, title.nextSibling);
+            else body.insertBefore(backbar, body.firstChild);
+          }
+          syncTools();
+          if (window.CBCampaignsInit) window.CBCampaignsInit();
+          if (window.CBTip) window.CBTip.refresh();
+          if (window.CBLocalize) window.CBLocalize();
+        })
+        .catch(function () {});
+    }
+    document.addEventListener('cb:film-logged', refreshDetail);
+    document.addEventListener('cb:film-unlogged', refreshDetail);
+
     function toList(opts) {
       if (busy) return;
       opts = opts || {};
