@@ -83,7 +83,8 @@
       {% endif %}
       <div class="cfilm__main">
         <div class="cfilm__line">
-          <button type="button" class="cfilm__title" data-film {% include 'partials/_film_data_attrs.html' %}>{{ f.title }}</button>
+          {% comment %}A span, not a <button>: Blink normalises display:inline back to inline-block on form controls, so a button box could not fragment across lines — it filled the line and stranded the seen tick at the far right. role/tabindex give it the same semantics, and the shared modal's delegated click AND Enter/Space handlers both key off [data-film], so nothing else changes.{% endcomment %}
+          <span class="cfilm__title" role="button" tabindex="0" data-film {% include 'partials/_film_data_attrs.html' %}>{{ f.title }}</span>
           {% if show_viewer_data and f.seen %}
             <svg class="cfilm__seen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Seen"><path d="M20 6 9 17l-5-5"/></svg>
           {% endif %}

@@ -98,16 +98,22 @@
      under a short last line ("Ignorance)"). A decoration follows the glyphs,
      on every line the title takes. */
   .cfilm__title{font-size:1.09rem;font-weight:600;color:var(--ink);cursor:pointer;
-    background:none;border:0;padding:0;text-align:left;letter-spacing:-.01em;
+    letter-spacing:-.01em;
     text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;
     text-decoration-color:color-mix(in srgb,var(--ink) 28%,transparent);
     transition:text-decoration-color .12s}
   .cfilm__title:hover,.cfilm__title:focus-visible{
     text-decoration-color:var(--ink);outline:none}
   /* Title line: the seen tick sits beside the title rather than inside the
-     button, so it stays clear of the title's underline and hover state. */
-  .cfilm__line{display:flex;align-items:center;gap:.42rem;min-width:0}
-  .cfilm__seen{width:13px;height:13px;flex:0 0 auto;color:var(--goal);opacity:.7}
+     button, so it stays clear of the title's underline and hover state.
+     NOT a flex row — as a flex item the title box fills the line once the
+     title wraps, which stranded the tick at the far right of the row, a
+     column's width from the last word. Inline flow puts it right after the
+     text, on whichever line the text ends. */
+  .cfilm__line{min-width:0}
+  .cfilm__title{display:inline}
+  .cfilm__seen{display:inline-block;width:13px;height:13px;margin-left:.42rem;
+    vertical-align:-1px;color:var(--goal);opacity:.7}
   .cfilm__sub{margin-top:.2rem;font-size:.8rem;color:var(--ink-2);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* points */
