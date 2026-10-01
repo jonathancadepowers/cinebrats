@@ -143,10 +143,13 @@ def _node(kind):
 
 
 def _subject_link(ev):
-    """``(title, url, film_id)`` for the event's subject. A **film** subject
-    carries its ``film_id`` (the view enriches it into a film-modal trigger, so a
-    click opens the modal — never TMDB); a **collection** subject carries a url to
-    its expanded box on /canon. Title is snapshotted (survives deletion)."""
+    """``(title, url, film_id, slug)`` for the event's subject. A **film**
+    subject carries its ``film_id`` (the view enriches it into a film-modal
+    trigger, so a click opens the modal — never TMDB); a **collection**
+    subject carries both its ``slug``, which the member page turns into an
+    in-page drill-in via ``data-cdx``, and a ``url`` as the fallback for
+    anywhere that doesn't intercept. Title is snapshotted (survives deletion).
+    """
     d = ev.detail or {}
     k, K = ev.kind, ScoreEvent.Kind
     film_subject = k in (K.FILM_LOGGED, K.FILM_UNLOGGED, K.MEMBERSHIP_REMOVED) or (
@@ -159,18 +162,18 @@ def _subject_link(ev):
     ) or (k == K.MEMBERSHIP_ADDED and d.get("created"))
     if film_subject:
         title = d.get("film") or (ev.film.title if ev.film_id and ev.film else "")
-        return title, "", (ev.film_id if ev.film_id and ev.film else None)
+        return title, "", (ev.film_id if ev.film_id and ev.film else None), ""
     if coll_subject:
         title = d.get("collection") or (
             ev.collection.name if ev.collection_id and ev.collection else ""
         )
-        url = (
-            f"{reverse('canon')}#{ev.collection.slug}"
-            if (ev.collection_id and ev.collection)
-            else ""
-        )
-        return title, url, None
-    return "", "", None  # weights_changed, reconcile
+        # A collection's address is /canon/#/c/<slug>. This used to build
+        # "#<slug>", the pre-drill-in anchor form, so the link both left the
+        # page AND landed on a /canon that no longer reads that hash.
+        slug = ev.collection.slug if (ev.collection_id and ev.collection) else ""
+        url = f"{reverse('canon')}#/c/{slug}" if slug else ""
+        return title, url, None, slug
+    return "", "", None, ""  # weights_changed, reconcile
 
 
 def _row_display(kind, items):
@@ -187,19 +190,22 @@ def _row_display(kind, items):
     # the score delta still sums over every item separately.)
     subjects, _by_title = [], {}
     for it in items:
-        t, u, fid = _subject_link(it.event)
+        t, u, fid, slug = _subject_link(it.event)
         if not t:
             continue
         if t in _by_title:
             i = _by_title[t]
-            _, ku, kfid = subjects[i]
+            _, ku, kfid, _ks = subjects[i]
             if not ku and not kfid and (u or fid):  # upgrade to the linked copy
-                subjects[i] = (t, u, fid)
+                subjects[i] = (t, u, fid, slug)
             continue
         _by_title[t] = len(subjects)
-        subjects.append((t, u, fid))
-    shown = [{"title": t, "url": u, "film_id": fid} for t, u, fid in subjects[:3]]
-    rest = [t for t, _, _ in subjects[3:]]
+        subjects.append((t, u, fid, slug))
+    shown = [
+        {"title": t, "url": u, "film_id": fid, "slug": slug}
+        for t, u, fid, slug in subjects[:3]
+    ]
+    rest = [t for t, _, _, _ in subjects[3:]]
     # Cap the tooltip text so a very large batch can't build an off-screen tooltip
     # (the "and N more" label below still reflects the full count).
     if len(rest) > _TIP_MAX_TITLES:
