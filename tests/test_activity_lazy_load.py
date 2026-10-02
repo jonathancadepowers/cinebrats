@@ -136,6 +136,69 @@ class TestFilmsWatchedLazyLoad:
         assert data["ok"] is True
         assert len(data["rows"]) == 10
 
+    def test_a_perfect_rating_is_not_lost_by_the_expander(self, client):
+        """REGRESSION: the top band's upper bound is the sentinel 1.001, and
+        Django quantizes a lookup value to the field's 2 decimal places — so
+        the expander's ``rating__lt=1.001`` became ``rating < 1.00`` and
+        excluded every film rated exactly 1.00. Those sort first, so they
+        filled the 50 the page shows, and the expander then sliced [50:] out
+        of a set that did not contain them: it returned films that were never
+        next, and for a member with under 50 films rated 0.75-0.99 it returned
+        nothing at all — the button appeared dead.
+        """
+        owner = UserFactory(profile_slug="perfect-rating-owner")
+        # 55 at a perfect 1.00, 5 just below. The page shows 50 (all 1.00s),
+        # leaving 5 more 1.00s and the 5 lower ones for the expander.
+        for i in range(55):
+            UserFilmFactory(
+                user=owner,
+                film=FilmFactory(title=f"Perfect {i:02d}"),
+                rating=Decimal("1.00"),
+            )
+        for i in range(5):
+            UserFilmFactory(
+                user=owner,
+                film=FilmFactory(title=f"Near {i:02d}"),
+                rating=Decimal("0.80"),
+            )
+        body = client.get(f"/{owner.profile_slug}/").content.decode()
+        assert "Show all 60 films" in body
+
+        resp = client.get(
+            f"/{owner.profile_slug}/activity-watched-group/?group=0&offset=50"
+        )
+        rows = resp.json()["rows"]
+        # Every one of the 60 is reachable: 50 on the page + 10 from here.
+        assert len(rows) == 10
+        # And it continues where the page stopped rather than restarting
+        # inside a differently-filtered set — the 5 unshown 1.00s come first.
+        assert [r["title"] for r in rows[:5]] == [
+            f"Perfect {i:02d}" for i in range(50, 55)
+        ]
+        assert {r["title"] for r in rows[5:]} == {f"Near {i:02d}" for i in range(5)}
+
+    def test_the_page_and_the_expander_bucket_identically(self, client):
+        """They are one pass now (``_watched_band_ids``). Two implementations
+        of "which band is this film in" is what drifted in the first place."""
+        from accounts.views import (
+            _canon_maps,
+            _home_watched_group_rows,
+            _home_watched_groups,
+        )
+
+        owner = UserFactory(profile_slug="bucket-parity-owner")
+        for rating in ("1.00", "0.75", "0.50", "0.25", "0.00"):
+            for i in range(3):
+                UserFilmFactory(
+                    user=owner,
+                    film=FilmFactory(title=f"{rating}-{i}"),
+                    rating=Decimal(rating),
+                )
+        maps = _canon_maps()
+        for g in _home_watched_groups(owner, maps):
+            rest = _home_watched_group_rows(owner, maps, g["key"], len(g["films"]))
+            assert len(g["films"]) + len(rest) == g["total"], g["phrase"]
+
     def test_endpoint_rejects_an_unknown_band_key(self, client):
         owner = self._owner_with_deep_resonance_films(1)
         resp = client.get(

@@ -1585,22 +1585,15 @@ def _film_modal_payload(f, rating, maps):
     }
 
 
-def _home_watched_groups(profile, maps, shown=50):
-    """Every film the user has logged, bucketed into resonance bands (high→low),
-    each capped at ``shown`` — the rest is loaded lazily by
-    ``activity_watched_group`` when a member actually clicks "Show all" on
-    that band (see ``_home_log``'s docstring for the same reasoning: a member
-    can have thousands of logged films, so building a full film-modal payload
-    for every single one on every page load doesn't scale). A film with no
-    rating (a Letterboxd import that had none) falls into its own trailing
-    "Not Yet Rated" group rather than a resonance band — there's nothing to
-    band it by yet.
+def _watched_band_ids(profile):
+    """(bucket_ids, unrated_ids) — every film this member has logged, bucketed
+    into the resonance bands, each bucket in DISPLAY order.
 
-    Each group's ``key`` is what ``activity_watched_group`` expects back: the
-    band's index into ``_RATING_BANDS`` as a string, or ``"unrated"``.
+    The single source of truth for "which band is this film in", shared by the
+    page and its "Show all" expander. Both used to decide it independently —
+    this Python pass and a SQL range — and they disagreed on the top band; see
+    ``_home_watched_group_rows``. Cheap: film id + rating only, no Film join.
     """
-    # Cheap pass: film id + rating only, no Film join/payload — just enough to
-    # bucket every row and know each band's true size and ordering.
     rows = list(
         UserFilm.objects.filter(user=profile)
         .exclude(film__orphaned_via_campaign=True)
@@ -1618,6 +1611,24 @@ def _home_watched_groups(profile, maps, shown=50):
             if band[0] <= r < band[1]:
                 bucket_ids[bi].append(fid)
                 break
+    return bucket_ids, unrated_ids
+
+
+def _home_watched_groups(profile, maps, shown=50):
+    """Every film the user has logged, bucketed into resonance bands (high→low),
+    each capped at ``shown`` — the rest is loaded lazily by
+    ``activity_watched_group`` when a member actually clicks "Show all" on
+    that band (see ``_home_log``'s docstring for the same reasoning: a member
+    can have thousands of logged films, so building a full film-modal payload
+    for every single one on every page load doesn't scale). A film with no
+    rating (a Letterboxd import that had none) falls into its own trailing
+    "Not Yet Rated" group rather than a resonance band — there's nothing to
+    band it by yet.
+
+    Each group's ``key`` is what ``activity_watched_group`` expects back: the
+    band's index into ``_RATING_BANDS`` as a string, or ``"unrated"``.
+    """
+    bucket_ids, unrated_ids = _watched_band_ids(profile)
 
     # One targeted query (with the Film join) for exactly the rows that need a
     # full payload: the first `shown` of each band.
@@ -1681,24 +1692,47 @@ def _home_watched_groups(profile, maps, shown=50):
 def _home_watched_group_rows(profile, maps, key, offset):
     """Full payload rows for one "Films Watched" band, beyond the first
     ``offset`` already rendered on the page — fetched only once a member
-    clicks "Show all" on that band (see ``_home_watched_groups``). Ordering
-    matches it exactly, so ``offset`` lines up with what's already shown.
+    clicks "Show all" on that band (see ``_home_watched_groups``).
+
+    It buckets through ``_watched_band_ids``, the SAME pass the page uses,
+    rather than re-expressing the bands as a SQL range. Two implementations of
+    "which band is this film in" had already drifted: the top band's upper
+    bound is the sentinel 1.001, and Django quantizes a lookup value to the
+    field's 2 decimal places, so ``rating__lt=1.001`` became ``rating < 1.00``
+    and dropped every film rated exactly 1.00. Those sort first, so they filled
+    the 50 the page shows — and the expander then sliced [offset:] out of a set
+    that excluded them, returning films that were never meant to be next and,
+    for a member with under 50 films rated 0.75-0.99, returning nothing at all.
+
     Returns ``None`` for a key that doesn't parse (a 400, not everything or
     nothing)."""
-    qs = UserFilm.objects.filter(user=profile).exclude(film__orphaned_via_campaign=True)
+    bucket_ids, unrated_ids = _watched_band_ids(profile)
     if key == "unrated":
-        qs = qs.filter(rating__isnull=True).order_by("film__title")
+        ids = unrated_ids
     else:
         try:
             band_index = int(key)
         except ValueError:
             return None
-        if not 0 <= band_index < len(_RATING_BANDS):
+        if not 0 <= band_index < len(bucket_ids):
             return None
-        lo, hi = _RATING_BANDS[band_index][0], _RATING_BANDS[band_index][1]
-        qs = qs.filter(rating__gte=lo, rating__lt=hi).order_by("-rating", "film__title")
-    ufs = qs.select_related("film")[offset:]
-    return [_film_modal_payload(uf.film, uf.rating, maps) for uf in ufs]
+        ids = bucket_ids[band_index]
+    wanted = ids[offset:]
+    if not wanted:
+        return []
+    ufs = {
+        uf.film_id: uf
+        for uf in UserFilm.objects.filter(
+            user=profile, film_id__in=wanted
+        ).select_related("film")
+    }
+    # Rebuilt in the bucket's order — a film__in query returns whatever order
+    # the plan likes, and this list has to continue where the page left off.
+    return [
+        _film_modal_payload(ufs[fid].film, ufs[fid].rating, maps)
+        for fid in wanted
+        if fid in ufs
+    ]
 
 
 _LOG_HEAD = 9  # rows shown as "Recently Watched" blocks, ahead of the grouped table
