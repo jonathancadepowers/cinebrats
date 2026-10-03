@@ -291,9 +291,15 @@ large, and the film list at the foot.
 - **The badge prints the film list, so it must be re-minted whenever membership
   changes.** `catalog.badge.mint(collection)` is the single entry point, called
   from `Collection.save` (on create), from **`scoring.mutations.add_membership` /
-  `remove_membership`** (the single editorial write path — covers the AI pipeline,
-  campaign enactment and admin edits alike), and from the **`mint_badges`**
+  `remove_membership`** (campaign enactment and admin edits), from
+  **`scoring.mutations.sync_collection_created`**, and from the **`mint_badges`**
   management command (`--all` re-mints everything after a design change).
+  **The AI pipeline does NOT go through `add_membership`** — this note used to
+  claim it did. It writes `CollectionFilm` rows directly and then calls
+  `sync_collection_created` for the canon bump, ledger event and score fan-out,
+  so that is where its re-mint has to live. Without it every AI-built collection
+  kept the art `Collection.save` minted at create time, when it had no films:
+  "FILMS 0" and an empty list. Tested in `tests/test_badge_plate.py`.
   Re-mint failures are logged, never fatal — badge art must not break a scoring write.
 - **The member's name is per-viewer, not per-collection**, so the stored art keeps a
   `{MEMBER}` placeholder that `badge.render(collection, name)` substitutes.
