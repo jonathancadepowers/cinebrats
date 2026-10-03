@@ -138,3 +138,49 @@ def test_membership_changes_remint_the_plate():
         col.badge_svg.upper().count("SOLARIS") + col.badge_svg.upper().count("STALKER")
         == 1
     )
+
+
+@pytest.mark.django_db
+class TestBulkCreatedCollectionArt:
+    """A collection whose films are attached in bulk after it is created — the
+    AI build pipeline's shape — still ends up with art that lists them."""
+
+    def test_the_art_is_reminted_after_a_bulk_create(self):
+        """REGRESSION: Collection.save() mints the badge on CREATE, when the
+        collection has no films yet, and the pipeline then writes its
+        CollectionFilm rows directly rather than through add_membership (which
+        re-mints per film). Nothing re-minted afterwards, so every AI-built
+        collection carried a badge reading "FILMS 0" with an empty list."""
+        from scoring.mutations import sync_collection_created
+
+        col = CollectionFactory(name="Yorgos Lanthimos")
+        # Art minted at create, before any film exists (the count renders with
+        # a non-breaking space between the label and the number).
+        assert "FILMS &#160;0" in (col.badge_svg or "")
+
+        titles = ["Dogtooth", "The Lobster", "Poor Things"]
+        for t in titles:
+            CollectionFilmFactory(collection=col, film=FilmFactory(title=t))
+
+        sync_collection_created(col)
+
+        col.refresh_from_db()
+        art = col.badge_svg or ""
+        for t in titles:
+            assert t.upper() in art, f"{t} missing from the badge"
+        assert "FILMS &#160;0" not in art
+        assert "FILMS &#160;3" in art
+
+    def test_a_remint_failure_never_breaks_the_write(self, monkeypatch):
+        """Badge art must not be able to fail an editorial write."""
+        from scoring import mutations
+
+        col = CollectionFactory(name="Noah Baumbach")
+        CollectionFilmFactory(collection=col, film=FilmFactory(title="Frances Ha"))
+
+        def boom(_c):
+            raise RuntimeError("renderer exploded")
+
+        monkeypatch.setattr("catalog.badge.mint", boom)
+        event = mutations.sync_collection_created(col)  # must not raise
+        assert event is not None

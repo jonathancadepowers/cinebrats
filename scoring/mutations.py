@@ -397,7 +397,14 @@ def sync_collection_created(collection, actor=None):
     """Record the score impact of a collection whose memberships were just
     created in bulk (e.g. the AI build pipeline creates the collection + all its
     films in one shot). Bumps canon and fans out a single ``membership_added``
-    event to everyone who'd seen any of its films."""
+    event to everyone who'd seen any of its films, and re-mints the badge.
+
+    The re-mint matters here specifically: ``Collection.save()`` mints the art
+    on create, when the collection still has NO films, and this bulk path adds
+    them afterwards without going through ``add_membership`` (which re-mints
+    per film). Every AI-built collection therefore carried a badge reading
+    "FILMS 0" with an empty list until someone ran ``mint_badges``.
+    """
     _lock_canon("UPDATE")
     film_ids = list(
         CollectionFilm.objects.filter(collection=collection).values_list(
@@ -417,6 +424,7 @@ def sync_collection_created(collection, actor=None):
         detail={"collection": collection.name, "created": True, "films": len(film_ids)},
     )
     _fan_out(event, idx, candidates)
+    _remint_badge(collection)
     return event
 
 
