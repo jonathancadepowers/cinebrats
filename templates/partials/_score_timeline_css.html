@@ -1,0 +1,51 @@
+<style>
+  /* ---- Scoring Timeline (the /settings ledger of how a score was built) ---- */
+  .spine{list-style:none;margin:1.4rem 0 0;padding:0;position:relative}
+  .spine::before{content:"";position:absolute;left:11px;top:11px;bottom:11px;width:2px;
+    margin-left:-1px;background:var(--faint)}
+  .spine__row{position:relative;padding:0 0 1.25rem 2.5rem}
+  .spine__row:last-of-type{padding-bottom:0}
+  .spine__node{position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;
+    background:var(--canvas);border:1px solid var(--faint);box-sizing:border-box;
+    display:flex;align-items:center;justify-content:center;color:var(--ink-2)}
+  .spine__node svg{width:11px;height:11px;display:block}
+  .spine__row--log .spine__node{color:var(--ink)}
+  .spine__row--milestone .spine__node{width:24px;height:24px;left:-1px;top:-1px;
+    background:var(--accent);border-color:var(--accent);color:var(--canvas);
+    box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent)}
+  .spine__row--milestone .spine__node svg{width:12px;height:12px}
+  .spine__top{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+  .spine__label{font-size:.95rem;color:var(--ink);overflow-wrap:anywhere}
+  .spine__label a{color:inherit;text-decoration:underline;text-underline-offset:2px;
+    text-decoration-color:rgba(26,23,18,.32)}
+  .spine__label a:hover{text-decoration-color:var(--ink)}
+  .spine__flink{cursor:pointer}  /* a film subject: opens the film modal, not a link */
+  .spine__amt{white-space:nowrap;font-family:var(--mono);font-size:.8rem;color:var(--ink-2)}
+  .spine__arw{margin:0 .1rem}
+  .spine__new.is-pos{color:#1c6e62}
+  .spine__new.is-neg{color:var(--accent)}
+  .spine__more{text-decoration:underline dotted;text-underline-offset:2px;
+    text-decoration-color:var(--faint);color:var(--ink);outline:none}
+  .spine__more:hover,.spine__more:focus-visible{text-decoration-color:var(--ink-2)}
+  /* Editorial-row info icon — explains what the site did and its score impact. */
+  .spine__info{display:inline-flex;vertical-align:middle;line-height:0;color:var(--ink-2);
+    opacity:.6;outline:none;transition:opacity .12s;position:relative;left:2px}
+  .spine__info:hover,.spine__info:focus-visible{opacity:1}
+  .spine__info svg{width:11px;height:11px;display:block}
+  .spine__sub{margin-top:.18rem;font-family:var(--mono);font-size:.6rem;
+    text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+
+  .tl__more{margin-top:1.3rem;font-family:var(--mono);font-size:.66rem;font-weight:600;
+    text-transform:uppercase;letter-spacing:.1em;color:var(--ink);background:none;
+    border:1px solid var(--ink-2);border-radius:6px;padding:.5rem .95rem;cursor:pointer;
+    transition:background .15s,color .15s}
+  .tl__more:hover{background:var(--ink);color:var(--canvas)}
+  .tl__more:disabled{opacity:.5;cursor:default}
+
+  @media (max-width:640px){
+    /* The label wraps at this width, which stranded the score pair against a
+       half-empty line. Give each its own row. */
+    .spine__top{display:block}
+    .spine__amt{display:block;margin-top:.2rem}
+  }
+</style>

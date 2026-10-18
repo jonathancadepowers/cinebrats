@@ -25,7 +25,7 @@ class TestLoggerPage:
         assert r.status_code == 200
         body = r.content.decode()
         assert "data-l2-refresh" in body  # refresh button present
-        assert "Get 10 New Films" in body  # its label
+        assert "Get 10 new films" in body  # its label
         assert "data-lg-filter" in body  # filter dropdown present
 
     def test_count_dropdown_present(self, member_client):
@@ -33,7 +33,7 @@ class TestLoggerPage:
         body = member_client.get("/logger/").content.decode()
         assert "data-lg-count" in body
         assert 'data-cnt-opt="100"' in body
-        assert "# of films:" in body
+        assert "# of films" in body
 
     def test_logger_films_honors_large_n(self, member_client):
         # regression: /logger/films used to cap n at 12, so the 25/50/75/100 count

@@ -125,7 +125,7 @@ class TestFilmsWatchedLazyLoad:
         assert tiles_html.count("data-film-id=") == 50
         assert 'data-watch-more="0"' in body
         assert 'data-watch-offset="50"' in body
-        assert "Show all 60 films" in body
+        assert "Show All 60 Films" in body
 
     def test_endpoint_returns_the_remaining_tiles(self, client):
         owner = self._owner_with_deep_resonance_films(60)
@@ -162,7 +162,7 @@ class TestFilmsWatchedLazyLoad:
                 rating=Decimal("0.80"),
             )
         body = client.get(f"/{owner.profile_slug}/").content.decode()
-        assert "Show all 60 films" in body
+        assert "Show All 60 Films" in body
 
         resp = client.get(
             f"/{owner.profile_slug}/activity-watched-group/?group=0&offset=50"

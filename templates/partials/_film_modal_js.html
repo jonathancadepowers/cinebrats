@@ -125,7 +125,15 @@ window.CBToast = (function(){
   var curFilmId = null, curTitle = '', curSeen = false, curRating = NaN;
   var moreBtn = null, extra = null;   // the old toolbar's mobile menu; the bar needs none
   function closeExtra(){ if (extra) extra.classList.remove('is-open'); if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false'); }
-  function close(){ fm.hidden = true; closeFold(); closeExtra(); }
+  // Every way out of the modal funnels through here — the X, the backdrop,
+  // Escape, following a collection link, logging, unlogging — so this is the
+  // one place that can announce it. Whoever opened the modal listens for it
+  // and puts back whatever it was covering (the top bar's search restores
+  // its results this way).
+  function close(){
+    fm.hidden = true; closeFold(); closeExtra();
+    document.dispatchEvent(new CustomEvent('cb:film-modal-closed'));
+  }
   // Following a collection link leaves the film behind, so the modal goes with it.
   document.addEventListener('click', function (e) {
     if (e.target.closest && e.target.closest('.fm-also__link')) close();
@@ -607,4 +615,49 @@ window.CBToast = (function(){
   // expose so other UIs (e.g. the Logger's "Films You've Logged" list) can open it
   window.CBFilmModal = { open: open, openPayload: openPayload };
 })();
+
+  // Anything carrying only a film id — a Canon Progress tick, a Goals poster —
+  // opens that film. The full payload on ~1,450 marks would cost close to a
+  // megabyte, so the first click hydrates the element into a standard
+  // [data-film] trigger and lets the shared modal handler take it from there.
+  (function () {
+    document.addEventListener('click', function (e) {
+      // [data-cf] carries our Film pk; [data-cf-tmdb] carries a TMDB id (Taste
+      // answers and Top Ten store only that, and may name a film outside the
+      // canon). Both resolve to the same payload, so the modal opens either way.
+      var tick = e.target.closest && e.target.closest('[data-cf],[data-cf-tmdb]');
+      if (!tick || tick.hasAttribute('data-film')) {
+        // Already hydrated — the modal handler takes it. If the trigger is an
+        // anchor (Taste cards and Top Ten keep an href as a no-JS fallback),
+        // suppress the navigation or the browser leaves for TMDB the instant
+        // the modal opens.
+        if (tick && tick.tagName === 'A') e.preventDefault();
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      var byTmdb = !tick.hasAttribute('data-cf');
+      var url = byTmdb
+        ? '/film/tmdb/' + tick.getAttribute('data-cf-tmdb') + '/data/'
+        : '/film/' + tick.getAttribute('data-cf') + '/data/';
+      fetch(url)
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || !d.ok) throw new Error();
+          var f = d.film;
+          tick.setAttribute('data-film', '');
+          tick.setAttribute('data-seen', f.seen ? '1' : '');
+          [['rating','rating'],['title','title'],['alt','alt'],['dir','director'],
+           ['country','country'],['year','year'],['cent','centrality'],['desc','desc'],
+           ['points','points'],['poster','poster'],['tmdb','tmdb_url'],['reviews','reviews_url'],
+           ['trailer','trailer_url'],['analysis','analysis_url'],['watch','watch_url'],
+           ['collections','collections_json'],['film-id','film_id']
+          ].forEach(function (p) { tick.setAttribute('data-' + p[0], f[p[1]] == null ? '' : f[p[1]]); });
+          tick.click();          // now a normal trigger; the modal handler opens it
+        })
+        .catch(function () {
+          if (window.CBToast) CBToast('Could not open that film.', 'error');
+        });
+    }, true);   // capture, so we hydrate before the modal's own listener runs
+  })();
 </script>

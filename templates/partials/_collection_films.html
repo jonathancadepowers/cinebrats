@@ -1,10 +1,11 @@
 {% comment %}Metrics bar + films table for a collection. Rendered inline by both drill-ins (via partials/_collection_detail_body.html) and re-rendered on its own by the `catalog:collection_films` endpoint after a campaign enacts (so an added/removed film shows without a page reload). Carries no direct listeners — film tiles use the document-level delegated [data-film] handler; the description toggle uses a delegated handler in _collection_detail_js.html; tooltips are re-wired by CBTip.refresh() after a swap. Expects collection_films_context().{% endcomment %}
 {% load cb_markdown %}
+{% load cb_text %}
 <div class="coll-panel">
 <div class="coll__meta">
   <div class="cmeta">
     <span class="cmeta__label">Films in Collection</span>
-    <span class="cmeta__value">{{ meta.films_count }}</span>
+    <span class="cmeta__value">{{ meta.films_count|commas }}</span>
   </div>
   <div class="cmeta">
     <span class="cmeta__label">Span</span>

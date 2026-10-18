@@ -1,6 +1,7 @@
 import json
 import random
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from itertools import groupby
@@ -53,8 +54,9 @@ from scoring.scoring import (
     user_numbers,
 )
 
+from .canon_search import search as search_held
 from .models import Collection, CollectionFilm, Film, HeroImage, Lens
-from .tmdb import TMDBError, search_movie, sync_film
+from .tmdb import TMDBError, get_movie, search_movie, sync_film
 
 # Rotating hero media for the landing page's left frame. These are the built-in,
 # committed public-domain stills/clips (referenced as static files). Admins can
@@ -345,13 +347,6 @@ def _description_body(description):
 
 # Spell out small counts as words for the "My Goals" summary line (max goals is
 # 3, so this only ever needs the low integers).
-_NUM_WORDS = ["zero", "one", "two", "three", "four", "five"]
-
-
-def _num_word(n):
-    return _NUM_WORDS[n] if 0 <= n < len(_NUM_WORDS) else str(n)
-
-
 def _director_last(director):
     """Last name of the first credited director (e.g. 'François Truffaut' ->
     'Truffaut', 'F. W. Murnau' -> 'Murnau'). '' if unknown."""
@@ -589,7 +584,6 @@ def goals_context(
     percentage and the recommended film's payload shipped directly.
     """
     goal_columns = []
-    goals_desc = ""
     goals_full = False
     goal_recs = {}
     held = []
@@ -683,34 +677,7 @@ def goals_context(
                 goal_columns.append({"filled": False, "num": i})
         # For the client: slot i-1 holds a collection id, or null if empty.
         held = [slot_map.get(i) for i in range(1, MAX_GOALS + 1)]
-        set_n = len(goal_col_ids)
-        rem_n = MAX_GOALS - set_n
-        goals_full = set_n >= MAX_GOALS
-
-        # Spelled-out counts wrapped in an accent chip so they pop. Values
-        # come from the fixed _num_word list, so marking this safe is fine.
-        def _num_chip(n):
-            return f'<span class="goals__num">{_num_word(n)}</span>'
-
-        if set_n == 0:
-            goals_desc = mark_safe(
-                "I have not yet set any goals. A goal declares my "
-                "intention to complete a Collection."
-            )
-        else:
-            # Films watched across the set goals (union; honorable mentions
-            # excluded, per goal_film_ids above).
-            goal_total = len(goal_film_ids)
-            goal_seen = len(goal_film_ids & seen_ids)
-            scope = "within my goal" if set_n == 1 else "across my goals"
-            progress = f" I've watched <strong>{goal_seen}</strong> of <strong>{goal_total}</strong> films {scope}."
-            if set_n >= MAX_GOALS:
-                goals_desc = mark_safe(f"I've set {_num_chip(set_n)} goals." + progress)
-            else:
-                goals_desc = mark_safe(
-                    f"I've set {_num_chip(set_n)} goal{'' if set_n == 1 else 's'}. "
-                    f"I can set {_num_chip(rem_n)} more." + progress
-                )
+        goals_full = len(goal_col_ids) >= MAX_GOALS
     else:
         # Guest mode: ship recs for EVERY Collection (any can become a goal) so
         # the My Goals box renders client-side off CBGuest's local goals. The
@@ -729,10 +696,13 @@ def goals_context(
 
     return {
         "goal_columns": goal_columns,
-        "goals_desc": goals_desc,
         "goals_full": goals_full,
         "goal_recs": goal_recs,
         "goal_slots": held,
+        # ``held`` is MAX_GOALS long and carries a None per empty slot, so its
+        # length is the number of SLOTS, never the number of goals set. The
+        # Lens picker's Goals box prints the latter.
+        "goals_set": sum(1 for x in held if x is not None),
         "goal_max": MAX_GOALS,
     }
 
@@ -937,27 +907,6 @@ def canon_search(request):
             ],
         }
     )
-
-
-@require_GET
-def canon_random_films(request):
-    """A small random sample of canon films for the Random tool's film spin.
-
-    Intentionally NOT the full ~1,090-title canon — the public page ships no
-    film data up front (same rationale as ``canon_search``), so this returns
-    just enough titles to cycle the spin reel through and land on one. The
-    landing pick is still genuinely random (``random.sample`` over every
-    canon film id, same scoping as ``canon_search``), it's just drawn from a
-    small server-picked batch rather than a client-side pool of everything.
-    """
-    film_ids = list(
-        Film.objects.filter(orphaned_via_campaign=False, memberships__isnull=False)
-        .distinct()
-        .values_list("id", flat=True)
-    )
-    sample_ids = random.sample(film_ids, min(24, len(film_ids)))
-    films = Film.objects.filter(id__in=sample_ids).values("id", "title")
-    return JsonResponse({"ok": True, "films": list(films)})
 
 
 @require_GET
@@ -1766,6 +1715,136 @@ def logger_search(request):
             }
         )
     return JsonResponse({"results": results})
+
+
+# A screenful. Long enough that a common word still reaches past the films we
+# hold into TMDB's half, short enough to scan without scrolling twice.
+_TOP_SEARCH_MAX = 16
+
+# A short is 40 minutes or under — the Academy's line, and the one that keeps
+# a 42-minute featurette out of the argument. TMDB's SEARCH payload carries
+# neither a runtime nor a short flag (and TMDB has no Short genre), so the
+# only honest way to tell is to ask each candidate for its details. That is a
+# call apiece, which is why the number we ask about is capped: a title search
+# returns a long tail of making-ofs, and we only need enough survivors to
+# fill the list.
+_FEATURE_MINUTES = 41
+_TMDB_DETAIL_MAX = 10
+
+
+def _features_only(hits):
+    """``hits`` minus the shorts, by runtime.
+
+    One detail call per hit, run together rather than in series — ten of them
+    end to end would be most of a second on their own. A call that fails, or
+    a film TMDB has no runtime for, is KEPT: missing data is not evidence
+    that something is a short, and losing a real film to a hiccup is the
+    worse error here.
+    """
+    if not hits:
+        return []
+
+    def runtime(hit):
+        try:
+            return (get_movie(hit["id"]) or {}).get("runtime")
+        except Exception:
+            return None
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        runtimes = list(pool.map(runtime, hits))
+    return [h for h, r in zip(hits, runtimes) if not r or r >= _FEATURE_MINUTES]
+
+
+def _tmdb_half(query, already_held, room):
+    """The TMDB side of ``top_search``: result rows for films we do NOT hold.
+
+    ``already_held`` is the set of TMDB ids the local half already returned —
+    the same film must appear once, and it appears as the copy with a real pk.
+    ``room`` is how many rows are left in the answer; at or below zero the
+    whole TMDB call is skipped, since nothing it returned could be shown.
+
+    An outage returns nothing rather than raising: the local half is still a
+    useful answer, and the client has no better move than showing it.
+    """
+    if room <= 0:
+        return []
+    try:
+        hits = search_movie(query)
+    except Exception:
+        return []
+
+    candidates = []
+    for hit in hits:
+        if len(candidates) >= _TMDB_DETAIL_MAX:
+            break
+        tmdb_id = hit.get("id")
+        if not tmdb_id or tmdb_id in already_held:
+            continue
+        # No release date means sync_film will refuse it, so the row could
+        # only ever fail when clicked — the same filter logger_search uses.
+        if not (hit.get("release_date") or "").strip():
+            continue
+        already_held.add(tmdb_id)
+        candidates.append(hit)
+
+    return [
+        {
+            "id": None,
+            "tmdb_id": hit["id"],
+            "title": hit.get("title") or hit.get("original_title") or "",
+            "year": (hit.get("release_date") or "")[:4],
+            "canon": False,
+        }
+        for hit in _features_only(candidates)[:room]
+    ]
+
+
+@require_GET
+def top_search(request):
+    """JSON for the top bar's search: collections and films, from us and TMDB.
+
+    Two halves in one list. The local half is a cached, viewer-free index of
+    every collection and every film we hold (``catalog.canon_search``); the
+    other is ONE TMDB title search, so a member can reach a film the canon has
+    never carried. A TMDB hit we already hold is dropped — it is in the local
+    half already, with a real film id — and the rest come back with a bare
+    ``tmdb_id`` for the client to ingest on the way into the modal.
+
+    Titles only, both halves. Every film says whether it is in the canon, so
+    the answer to "do I get points for this" is in the list rather than behind
+    a click.
+
+    Signed-in only (the control is member chrome). A TMDB failure degrades to
+    the local half alone rather than an error — the same contract
+    ``logger_search`` keeps.
+    """
+    q = (request.GET.get("q") or "").strip()
+    if len(q) < 2:
+        return JsonResponse({"ok": True, "collections": [], "films": []})
+
+    collections, held = search_held(q)
+    films = [
+        {
+            "id": f["i"],
+            "tmdb_id": f["x"],
+            "title": f["t"],
+            "year": f["y"],
+            "canon": f["c"],
+        }
+        for f in held
+    ]
+    already = {f["tmdb_id"] for f in films if f["tmdb_id"]}
+    films.extend(_tmdb_half(q, already, _TOP_SEARCH_MAX - len(films)))
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "collections": [
+                {"name": c["n"], "slug": c["s"], "lens": c["l"]} for c in collections
+            ],
+            "films": films,
+        }
+    )
 
 
 @require_POST

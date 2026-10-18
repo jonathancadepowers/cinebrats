@@ -38,9 +38,11 @@ class TestMemberPageEmptyStates:
     def test_activity_tab_stubs_link_somewhere(self, member, member_client):
         body = self._page(member_client, member)
         assert "No films logged yet." in body
-        assert "No collections completed yet." in body
         assert 'href="/logger/"' in body
-        assert "Set a goal" in body
+        # The Activity tab is the watch diary and nothing else — its
+        # "Collections Completed" half (and the toggle between them) is gone.
+        assert "No collections completed yet." not in body
+        assert "act-toggle" not in body
 
     def test_taste_tab_nudges_each_empty_section(self, member, member_client):
         body = self._page(member_client, member)
@@ -65,12 +67,6 @@ class TestMemberPageEmptyStates:
         """A master plate certifying "expert in 0 collections" is worse than none."""
         body = self._page(member_client, member)
         assert 'class="badgecard"' not in body
-
-    def test_timeline_section_renders_when_nothing_scored(self, member, member_client):
-        """The section used to disappear entirely rather than explain itself."""
-        body = self._page(member_client, member)
-        assert "Scoring Timeline" in body
-        assert "Nothing has moved your score yet." in body
 
     def test_about_me_asks_once_while_anything_is_blank(self, member, member_client):
         """The box is a fixed slab, so it carries ONE task line, not one per
@@ -109,12 +105,17 @@ class TestMemberPageEmptyStates:
         UserFilmFactory(user=member, film=film)
         body = self._page(member_client, member)
         assert "No films logged yet." not in body
-        # (the timeline nudge is keyed to the ledger, which the factory bypasses,
-        # so it legitimately still shows here — covered by its own test above)
 
 
 @pytest.mark.django_db
 class TestOtherEmptyStates:
+    def test_settings_timeline_explains_itself_when_nothing_scored(self, member_client):
+        """The Scoring Timeline card used to disappear entirely rather than say
+        what would fill it. It lives on /settings now, so the nudge does too."""
+        body = member_client.get("/settings/").content.decode()
+        assert "Scoring Timeline" in body
+        assert "Nothing has moved your score yet." in body
+
     @override_settings(SHOW_COMMUNITY_FEATURES=True)
     def test_settings_tracking_groups_each_say_their_own_thing(self, member_client):
         """One generic line repeated down the card tells a member nothing, so each

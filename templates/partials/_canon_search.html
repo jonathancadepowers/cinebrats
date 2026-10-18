@@ -1,0 +1,20 @@
+{% comment %}The top bar's search overlay. It answers from two places at once — the collections and films we hold, and TMDB — so the results come from the server rather than an index shipped inline with every page.{% endcomment %}
+<div class="cpsearch" data-cp-overlay hidden role="dialog" aria-modal="true" aria-label="Search films and collections">
+  <div class="cpsearch__box">
+    <div class="cpsearch__head">
+      <span class="cpsearch__mast">Search the canon</span>
+      <button type="button" class="cpsearch__x" data-cp-close aria-label="Close search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="cpsearch__field">
+      <svg class="cpsearch__glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.9-4.9"/></svg>
+      <input class="cpsearch__in" type="text" data-cp-input autocomplete="off"
+             placeholder="A film or a collection&hellip;"
+             aria-label="Search films and collections"
+             role="combobox" aria-expanded="false" aria-controls="cp-results" aria-autocomplete="list">
+    </div>
+    <div class="cpsearch__count" data-cp-count></div>
+    <div class="cpsearch__results" id="cp-results" data-cp-results role="listbox"></div>
+  </div>
+</div>

@@ -91,6 +91,21 @@
     .bar__bc span{flex:1 1 auto;background:var(--canvas);transition:opacity .9s ease,filter .9s ease}
 
     .topbar__right{display:flex;align-items:center;gap:1.1rem;flex:0 0 auto}
+    /* Canon search. A ring rather than a bare glyph, so it reads as a control
+       on the black bar and sits at the same weight as the avatar beside it. */
+    .barsearch{display:inline-flex;align-items:center;justify-content:center;
+      width:30px;height:30px;padding:0;cursor:pointer;border-radius:50%;
+      color:rgba(244,239,230,.72);background:rgba(244,239,230,.08);
+      border:1.5px solid rgba(244,239,230,.28);
+      transition:color .15s,border-color .15s,box-shadow .15s}
+    .barsearch svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;
+      stroke-width:2;stroke-linecap:round}
+    .barsearch:hover,.barsearch:focus-visible{color:var(--canvas);border-color:var(--accent);
+      box-shadow:0 0 0 3px rgba(158,27,27,.25);outline:none}
+    /* The two rings close up into one cluster — they are the bar's controls,
+       where the score between them is a reading. Pulled in rather than given
+       the row a smaller gap, which would have closed up the score as well. */
+    .barsearch + .menu{margin-left:-.6rem}
     .scoremeta{display:flex;align-items:center;gap:.7rem}
     /* matches the .topnav links (Canon / FAQ): mono, .7rem, same tint */
     .scorelabel{font-family:var(--mono);font-size:.7rem;line-height:1.25;letter-spacing:.14em;
@@ -184,7 +199,7 @@
       .topbar{padding:.5rem .9rem;gap:.55rem}
       .topbar__left{gap:.85rem}
       .chip{font-size:.64rem;letter-spacing:.12em;padding:.5rem .55rem .5rem .7rem}
-      .topnav{gap:1rem}
+      .topnav{gap:.8rem}
       .topnav a{font-size:.64rem;letter-spacing:.1em}
       /* barcode is pure decoration — dropped on phones. The Cinephilia Score DOES
          show (score value only, no % chip); hide its verbose label and the Guide
@@ -194,7 +209,13 @@
       .scorelabel{display:none}
       .scoreband .pct{display:none}
       .topnav a[data-umami-event="nav-guide"]{display:none}
-      .topbar__right{gap:.6rem}
+      /* The search ring is new chrome on an already-tight bar — trim it (and
+         the gaps, just above) so "Logger" is not touching it. */
+      .barsearch{width:26px;height:26px}
+      .barsearch svg{width:13px;height:13px}
+      .topbar__right{gap:.5rem}
+      /* the row's gap is already down to .5rem here, so the pull-in is too */
+      .barsearch + .menu{margin-left:-.2rem}
       /* keep the avatar dropdown within the viewport on the narrowest phones */
       .menu__panel{min-width:min(250px,calc(100vw - 1.6rem))}
     }
@@ -230,6 +251,11 @@
     .cb-empty__link{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
     .cb-empty__link:hover,.cb-empty__link:focus-visible{color:var(--accent)}
   </style>
+  {% comment %}The film modal is the site's one film component, so it lives in
+  the chrome rather than being re-included per page — the canon search in the
+  top bar can open a film from anywhere.{% endcomment %}
+  {% include 'partials/_film_modal_css.html' %}
+  {% if user.is_authenticated %}{% include 'partials/_canon_search_css.html' %}{% endif %}
   {% block head %}{% endblock %}
   {% include 'partials/_analytics.html' %}
 </head>
@@ -257,6 +283,16 @@
           <span class="val" data-tip="Every film/collection you complete increases your score. Not all are equal." data-tip-nomobile>{{ user_score }}</span><span class="pct" data-tip="Your percentage of the max possible score." data-tip-nomobile>{{ user_pct }}</span>
         </a>
       </div>
+      {% comment %}Search the whole canon from anywhere — films, collections and
+      directors. The overlay and its index ride in the chrome too (below). It
+      sits against the avatar rather than out beyond the score: both are round
+      controls that act on the whole site, where the score between them is a
+      reading, so the two rings belong in one cluster at the end of the bar.
+      {% endcomment %}
+      <button type="button" class="barsearch" data-cp-search aria-haspopup="dialog"
+              aria-label="Search the canon" data-tip="Search the canon" data-tip-below>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.9-4.9"/></svg>
+      </button>
       <details class="menu">
         <summary class="avatar">
           <span class="avatar__badge">
@@ -289,6 +325,9 @@
   <div class="wrap">
     {% block content %}{% endblock %}
   </div>
+
+  {% include 'partials/_film_modal.html' %}
+  {% if user.is_authenticated %}{% include 'partials/_canon_search.html' %}{% endif %}
 
   <div class="footbar">
     {% include 'partials/_tmdb_attribution.html' %}
@@ -327,6 +366,15 @@
     }
     burst();
   })();
+
+  // Thousands separators for a whole-number count a script writes into the
+  // page — the client-side twin of the `commas` template filter, so a figure
+  // reads the same whether the server printed it or JS did. Points keep going
+  // through CBScore/fmt_points; this is for plain counts.
+  window.CBNum = function (n) {
+    var v = Number(n);
+    return isFinite(v) ? v.toLocaleString('en-US') : String(n);
+  };
 
   // Top-bar Cinephilia Score: roll like a slot machine, then settle on the new
   // value. window.CBScore.roll("140.31", "72%").
@@ -535,6 +583,11 @@
     })();
   </script>
   {% endif %}
+  {% comment %}Before the page's own scripts, so anything building on
+  CBFilmModal (canon's CBOpenCanonFilm, the logger's openPayload) finds it.
+  {% endcomment %}
+  {% include 'partials/_film_modal_js.html' %}
+  {% if user.is_authenticated %}{% include 'partials/_canon_search_js.html' %}{% endif %}
   {% block scripts %}{% endblock %}
   <script>
   // Toast stacking: every bottom-left toast (.cb-onb-toast + .toast — the latter

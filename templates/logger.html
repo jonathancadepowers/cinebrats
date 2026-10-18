@@ -101,24 +101,53 @@
      giving way. Wrapping is what actually holds at every width. */
   /* Little top margin: the page wrapper already clears the fixed nav, and with
      no hero above it a further 22px just read as dead space. */
-  .l2-bar{max-width:1180px;margin:.2rem auto 0;display:flex;align-items:flex-end;
-    flex-wrap:wrap;gap:.9rem;padding:.7rem .7rem .75rem 1.1rem;
-    background:var(--panel);border:1px solid var(--faint);border-radius:12px}
+  /* A ticket: one stub per control, divided by a punched perforation. The
+     columns STRETCH rather than bottom-align so every perforation runs the
+     same full height — each stub then bottom-aligns its own control inside. */
+  /* One height in both modes, STATED rather than propped up. In batch it is
+     what the labelled columns come to anyway, so this is a floor that never
+     bites; in single, where there are no labels, it is what holds the bar at
+     that height. The sum is the bar's own recipe: padding (.95 + 1rem), a
+     label line (.6rem type at normal leading), the .5rem gap under it, a
+     40px control, and the two borders. */
+  .l2-bar{max-width:1180px;margin:.2rem auto 0;display:flex;align-items:stretch;
+    flex-wrap:wrap;gap:1.25rem;padding:.95rem 1.2rem 1rem;
+    min-height:calc(1.95rem + .9rem + .5rem + 40px + 2px);
+    background:var(--panel);border:1px solid var(--faint);border-radius:14px}
   /* A basis wide enough for the controls at their tightest: below it the group
      takes the whole line and the switch wraps under, rather than overlapping. */
-  .l2-bar__tools{display:flex;align-items:flex-end;flex-wrap:nowrap;gap:1.1rem;
-    min-width:min-content;flex:1 1 27rem}
+  /* min-width:0, not min-content: the pool's name is a nowrap line, so at
+     min-content this group could never measure less than that name in full —
+     which, once it was set in the serif, was wide enough to push the switch
+     onto a second row. The stubs carry their own floors instead (below) and
+     the name ellipsises when the bar really is too narrow for it. */
+  .l2-bar__tools{display:flex;align-items:stretch;flex-wrap:nowrap;gap:1.25rem;
+    min-width:0;flex:1 1 27rem}
   .l2-bar__tools[hidden]{display:none}
-  /* Hairlines between the groups, drawn in the gaps rather than added as markup. */
-  .l2-bar__tools > * + *{position:relative}
-  .l2-bar__tools > * + *::before{content:"";position:absolute;left:-.58rem;bottom:.1rem;
-    height:2rem;border-left:1px solid var(--faint)}
+  /* Perforations between the stubs, drawn in the gaps rather than added as
+     markup: a dashed tear line from edge to edge, punched at the top by a
+     notch the colour of the page behind the card. The offsets are the bar's
+     own padding, so the line meets both borders exactly. */
+  .l2-bar__tools > * + *,.l2-modegrp{position:relative}
+  .l2-bar__tools > * + *::before,.l2-modegrp::before{content:"";position:absolute;
+    left:-.625rem;top:-.95rem;bottom:-1rem;border-left:1px dashed var(--faint)}
+  .l2-bar__tools > * + *::after,.l2-modegrp::after{content:"";position:absolute;
+    left:calc(-.625rem - 8px);top:-1.45rem;width:16px;height:16px;border-radius:50%;
+    background:var(--canvas)}
+  /* Single Film mode has one control in the bar, so there is nothing to
+     divide — and a tear line beside the page title would read as a seam. */
+  .l2-bar:has(.l2-bar__tools[hidden]) .l2-modegrp::before,
+  .l2-bar:has(.l2-bar__tools[hidden]) .l2-modegrp::after{display:none}
   /* Single mode fills the same bar with the page's title, where the pool
      controls sit in batch mode — one object in both modes, never an empty frame.
      Batch bottom-aligns its labelled columns; single has no labels, so it
      centres instead and the title sits level with the switch. */
   .l2-bar:has(.l2-bar__tools[hidden]){align-items:center}
-  /* No label over the switch here — there is nothing to distinguish it from. */
+  /* No label over the switch here — there is nothing to distinguish it from.
+     REMOVED, not just made invisible: kept in the flow it still took its line
+     at the top of the group, which pushed the switch a half-label below the
+     bar's centre while the title beside it sat on the centre. The bar's own
+     min-height holds the height the label used to. */
   .l2-bar:has(.l2-bar__tools[hidden]) .l2-modegrp .l2-filter__lbl{display:none}
   /* A basis, not `auto`: at `auto` the head's full max-content (title + the
      whole caveat) had to fit or the BAR wrapped, dropping the switch to a second
@@ -146,44 +175,28 @@
   .l2-modegrp{flex:0 0 auto;margin-left:auto}
 
   /* ── mode switch: the batch grid, or one film looked up in TMDB ──
-     A switch, not two buttons: one black track, equal halves, and a knob that
-     slides between them. The two modes are exclusive and one is always on,
-     which is exactly what a switch says. */
+     A switch, not two buttons: the two modes are exclusive and one is always
+     on, which is exactly what a switch says. The chosen half IS the knob — a
+     dark pill inside a quiet track — so there is no separate travelling part
+     that could be caught out of step with the label it sits under. (An earlier
+     version did animate a knob behind the labels, and a half that measured even
+     slightly wider than the knob left it short of its own label.) */
   /* The TRACK owns the width and each half takes exactly 50% of it, rather than
-     the track sizing itself to whatever the two labels happen to measure. The
-     knob is also 50%, so the two can never disagree — a half that rendered even
-     slightly wider than the knob (a font swapping in late, a different metric)
-     would leave the knob short of the label it is meant to sit under.
-     overflow:hidden means nothing can paint outside the track whatever happens. */
-  /* Two squared segments in one ruled box, each carrying its own radio mark:
-     the chosen half inverts to ink, the other stays on the page's own paper.
-     No sliding knob — each half simply IS its state, so there is no travelling
-     part for a label to be caught out of step with. */
-  /* Wide enough for the longer half plus its radio mark — the dot and its gap
-     cost ~16px a side that the old sliding version didn't spend. */
-  .l2-mode{display:flex;flex:0 0 auto;width:22rem;box-sizing:border-box;
-    overflow:hidden;background:var(--panel);
-    border:2px solid var(--ink);border-radius:3px}
+     the track sizing itself to whatever the two labels happen to measure. */
+  .l2-mode{display:flex;flex:0 0 auto;width:18rem;box-sizing:border-box;
+    padding:3px;background:rgba(26,23,18,.055);border:0;border-radius:999px}
   .l2-mode__b{flex:1 1 50%;min-width:0;display:flex;align-items:center;
-    justify-content:center;gap:.5rem;white-space:nowrap;box-sizing:border-box;
-    font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
-    text-transform:uppercase;color:var(--ink);background:var(--panel);border:0;
-    padding:.58rem .3rem;cursor:pointer;transition:background .12s,color .12s}
-  /* The divider belongs to the pair, so it is drawn once, on the second half. */
-  .l2-mode__b + .l2-mode__b{border-left:2px solid var(--ink)}
-  /* A hollow ring unselected, filled when chosen — the dot says which is on
-     even where the inversion doesn't read (print, high contrast, a squint). */
-  .l2-mode__b::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;
-    border:1.5px solid currentColor;background:transparent;transition:background .12s}
-  .l2-mode__b:hover{background:rgba(26,23,18,.06)}
+    justify-content:center;white-space:nowrap;box-sizing:border-box;
+    font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--ink-2);background:transparent;border:0;
+    border-radius:999px;padding:.62rem .4rem;cursor:pointer;
+    transition:background-color .14s,color .14s}
+  .l2-mode__b:hover{color:var(--ink)}
   .l2-mode__b[aria-pressed="true"],.l2-mode__b[aria-pressed="true"]:hover{
     background:var(--ink);color:var(--panel)}
-  .l2-mode__b[aria-pressed="true"]::before{background:currentColor}
   @media (prefers-reduced-motion:reduce){
     .l2-mode__b,.l2-mode__b[aria-pressed="true"]{transition:none}}
-  /* currentColor, so the ring reads on both halves — the selected one is
-     light type on ink, the other dark type on paper. */
-  .l2-mode__b:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
+  .l2-mode__b:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
   /* ── single-film mode: one big search field over its results. Its title is
      in the bar above, so the pane starts at the field. ── */
@@ -246,33 +259,46 @@
   /* min-content, not 0: the labels never wrap, so a column allowed to shrink
      below its own label let that label spill sideways into the next group. The
      label is the column's floor; past that the bar wraps instead. */
-  .l2-filter{display:flex;flex-direction:column;align-items:stretch;gap:.32rem;
-    min-width:min-content}
+  .l2-filter{display:flex;flex-direction:column;align-items:stretch;
+    justify-content:flex-end;gap:.5rem;min-width:min-content}
   /* Never wrapped: "# OF FILMS:" is wider than the 5.5rem control under it, and
      wrapping to two lines made that column taller than the rest — which, with
      the groups bottom-aligned, pushed the switch's own label out of line with
      the others. A label sets its column's minimum width instead. */
-  .l2-filter__lbl{font-family:var(--mono);font-size:.58rem;letter-spacing:.14em;
-    white-space:nowrap;text-transform:uppercase;color:var(--ink-2);padding-left:.1rem}
+  /* One height for every control in the bar. They each sized to their own
+     type before, which left the stubs a pixel or two apart — and since Single
+     Film mode drops all of them but the switch, the bar changed height as you
+     flipped it. */
+  .l2-filter .lg-dd__btn,.l2-refresh,.l2-mode{min-height:40px;box-sizing:border-box}
+  .l2-filter__lbl{font-family:var(--mono);font-size:.6rem;letter-spacing:.17em;
+    white-space:nowrap;text-transform:uppercase;color:var(--ink-2);padding-left:.15rem}
   .l2-filter .lg-dd{flex:0 1 17rem;min-width:8rem}
   /* The collection name is the one variable-length thing in the bar and the
      control that matters most, so it takes whatever width the fixed groups
      beside it leave rather than truncating at a set basis. */
-  .l2-bar__tools > .l2-filter:first-child{flex:1 1 auto;min-width:min-content}
-  .l2-bar__tools > .l2-filter:first-child .lg-dd{flex:1 1 auto;max-width:26rem}
+  /* An explicit floor — wide enough for the label above it — rather than
+     min-content, which the name itself would set. */
+  .l2-bar__tools > .l2-filter:first-child{flex:1 1 auto;min-width:11rem}
+  .l2-bar__tools > .l2-filter:first-child .lg-dd{flex:1 1 auto;min-width:0;max-width:26rem}
   /* the "# of films" dropdown is compact and never grows */
   .l2-count{flex:0 0 auto}
-  .l2-count .lg-dd{flex:0 0 auto;width:5.5rem}
+  .l2-count .lg-dd{flex:0 0 auto;width:6rem;min-width:0}
+  /* A figure, not a name — the mono sets it as the quantity it is. */
+  .l2-count .lg-dd__btn{font-family:var(--mono);font-size:.88rem;font-weight:500}
 
   /* the /logger custom "Show films from" dropdown, ported verbatim */
   .lg-dd{position:relative;font-family:var(--sans)}
-  .lg-dd__btn{display:flex;align-items:center;justify-content:space-between;gap:.6rem;width:100%;
-    font-family:var(--sans);font-size:.92rem;color:var(--ink);background:var(--canvas);text-align:left;
-    border:1px solid var(--faint);border-radius:8px;padding:.55rem .8rem;cursor:pointer;transition:border-color .15s}
-  .lg-dd__btn:hover,.lg-dd.is-open .lg-dd__btn{border-color:var(--ink-2)}
-  .lg-dd__btn:focus-visible{outline:none;border-color:var(--ink-2)}
+  /* A filled well rather than an outlined box: inside an already-bordered card
+     a second border per control read as a form. The collection name is the one
+     editorial value in the bar, so it is set in the serif at reading size. */
+  .lg-dd__btn{display:flex;align-items:center;justify-content:space-between;gap:.9rem;width:100%;
+    font-family:var(--serif);font-size:1rem;color:var(--ink);background:rgba(26,23,18,.055);
+    text-align:left;border:0;border-radius:10px;padding:.62rem .95rem;min-width:0;
+    cursor:pointer;transition:background-color .15s}
+  .lg-dd__btn:hover,.lg-dd.is-open .lg-dd__btn{background:rgba(26,23,18,.1)}
+  .lg-dd__btn:focus-visible{outline:2px solid var(--ink-2);outline-offset:2px}
   .lg-dd__val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-  .lg-dd__chev{width:15px;height:15px;flex:0 0 auto;color:var(--ink-2);transition:transform .18s}
+  .lg-dd__chev{width:17px;height:17px;flex:0 0 auto;color:var(--ink-2);transition:transform .18s}
   .lg-dd.is-open .lg-dd__chev{transform:rotate(180deg)}
   .lg-dd__menu{position:fixed;z-index:220;background:var(--panel);border:1px solid var(--faint);
     border-radius:10px;box-shadow:0 16px 38px rgba(26,23,18,.2);padding:.4rem;max-height:20rem;overflow-y:auto}
@@ -286,15 +312,16 @@
   .lg-dd__opt.is-selected{background:rgba(28,110,98,.1);color:var(--goal);font-weight:600}
   .lg-dd__opt.is-selected::after{content:'✓';margin-left:auto;padding-left:.7rem;color:var(--goal)}
   .lg-dd__star{color:#e2b866;margin-right:.35rem}   /* gold star marking the spine (Greatest Films of All Time) */
-  /* Filled like the dropdowns beside it — as a bare button it read as a lesser
-     thing than the two controls it sits with. Never wraps: a two-line button
-     would make the whole bar taller. */
+  /* The one thing in the bar that DOES something — the others only say what
+     the grid is drawn from — so it is the one thing wearing the accent. Never
+     wraps: a two-line button would make the whole bar taller. */
   .l2-cycle{flex:0 0 auto}
-  .l2-refresh{flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:.4rem;
-    background:var(--canvas);border:1px solid var(--faint);
-    border-radius:8px;font-family:var(--sans);font-size:.92rem;color:var(--ink-2);padding:.55rem .8rem;cursor:pointer;
-    transition:color .15s,border-color .15s}
-  .l2-refresh:hover{color:var(--ink);border-color:var(--ink-2)}
+  .l2-refresh{flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;
+    justify-content:center;gap:.5rem;background:var(--accent);border:0;border-radius:10px;
+    font-family:var(--sans);font-size:.88rem;font-weight:600;color:#fff;
+    padding:.72rem 1.15rem;cursor:pointer;transition:background-color .15s}
+  .l2-refresh:hover{background:#7d1515}
+  .l2-refresh:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   .l2-refresh.is-busy{opacity:.5;pointer-events:none}
   .l2-refresh svg{transition:transform .5s ease}
   .l2-refresh.is-busy svg{transform:rotate(360deg)}
@@ -344,8 +371,9 @@
     .l2-bar{margin:.9rem .2rem 0;padding:.7rem;gap:.7rem;flex-wrap:wrap;align-items:stretch}
     .l2-bar__tools{flex:1 0 100%;gap:.7rem;flex-wrap:wrap;align-items:stretch}
     .l2-filter{flex:1 0 100%}
-    /* Stacked, so the vertical hairlines between groups make no sense. */
-    .l2-bar__tools > * + *::before{display:none}
+    /* Stacked, so the perforations between the stubs make no sense. */
+    .l2-bar__tools > * + *::before,.l2-bar__tools > * + *::after,
+    .l2-modegrp::before,.l2-modegrp::after{display:none}
     /* The switch spans the line here. */
     .l2-modegrp{flex:1 0 100%}
     .l2-mode{width:100%}
@@ -590,7 +618,7 @@ what this page has always been.{% endcomment %}
 <div class="l2-bar">
  <div class="l2-bar__tools" data-l2-tools>
   <div class="l2-filter">
-    <span class="l2-filter__lbl" id="l2-dd-lbl">Show films from:</span>
+    <span class="l2-filter__lbl" id="l2-dd-lbl">Show films from</span>
     <div class="lg-dd" data-lg-filter data-value="{{ default_filter_id }}">
       <button type="button" class="lg-dd__btn" data-dd-btn aria-haspopup="listbox" aria-expanded="false" aria-labelledby="l2-dd-lbl">
         <span class="lg-dd__val" data-dd-label>{{ default_filter_name }}</span>
@@ -609,7 +637,7 @@ what this page has always been.{% endcomment %}
   </div>
   {% comment %}"# of films" — how many films the grid shows at once (desktop only).{% endcomment %}
   <div class="l2-filter l2-count">
-    <span class="l2-filter__lbl" id="l2-cnt-lbl"># of films:</span>
+    <span class="l2-filter__lbl" id="l2-cnt-lbl"># of films</span>
     <div class="lg-dd" data-lg-count data-value="10">
       <button type="button" class="lg-dd__btn" data-cnt-btn aria-haspopup="listbox" aria-expanded="false" aria-labelledby="l2-cnt-lbl">
         <span class="lg-dd__val" data-cnt-label>10</span>
@@ -625,10 +653,10 @@ what this page has always been.{% endcomment %}
     </div>
   </div>
   <div class="l2-filter l2-cycle">
-    <span class="l2-filter__lbl" id="l2-cyc-lbl">Cycle:</span>
+    <span class="l2-filter__lbl" id="l2-cyc-lbl">Cycle</span>
     <button type="button" class="l2-refresh" data-l2-refresh aria-labelledby="l2-cyc-lbl" aria-label="Show 10 new films">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-      <span>Get 10 New Films</span>
+      <span>Get 10 new films</span>
     </button>
   </div>
  </div>
@@ -642,9 +670,9 @@ what this page has always been.{% endcomment %}
  </div>
  {% comment %}Two squared segments in one ruled box, each carrying a radio mark; the chosen half inverts to ink. aria-pressed carries the state for assistive tech AND drives the styling, so there is one source of truth. It is a labelled column like the controls beside it, which keeps the bar the same height when those are hidden — so the switch never moves as you flip it.{% endcomment %}
  <div class="l2-filter l2-modegrp">
-   <span class="l2-filter__lbl" id="l2-mode-lbl">Log:</span>
+   <span class="l2-filter__lbl" id="l2-mode-lbl">Log</span>
    <div class="l2-mode" data-l2-mode data-mode="batch" role="group" aria-labelledby="l2-mode-lbl">
-     <button type="button" class="l2-mode__b" data-l2-mode-b="batch" aria-pressed="true" data-umami-event="logger-mode-batch">From CineBrats Canon</button>
+     <button type="button" class="l2-mode__b" data-l2-mode-b="batch" aria-pressed="true" data-umami-event="logger-mode-batch">CineBrats Canon</button>
      <button type="button" class="l2-mode__b" data-l2-mode-b="single" aria-pressed="false" data-umami-event="logger-mode-single">Any Film</button>
    </div>
  </div>
@@ -969,7 +997,7 @@ what this page has always been.{% endcomment %}
       });
       cOpen(false);
       // keep the refresh control's label in sync with the chosen count
-      var s = refreshBtn && refreshBtn.querySelector('span'); if (s) s.textContent = 'Get ' + SHOW_N + ' New Films';
+      var s = refreshBtn && refreshBtn.querySelector('span'); if (s) s.textContent = 'Get ' + SHOW_N + ' new films';
       if (refreshBtn) refreshBtn.setAttribute('aria-label', 'Show ' + SHOW_N + ' new films');
       if (window.cbTrack) cbTrack('logger_count', { n: SHOW_N });
       // reset the session-shown set: a count change should show up to SHOW_N films
@@ -1139,9 +1167,5 @@ what this page has always been.{% endcomment %}
 </script>
 
 
-{# the film title opens the standard modal (its "Log it" action is hidden via CSS above) #}
-{% include 'partials/_film_modal_css.html' %}
-{% include 'partials/_film_modal.html' %}
-{% include 'partials/_film_modal_js.html' %}
 {% include 'partials/_back_to_top.html' %}
 {% endblock %}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load cb_avatars %}
+{% load cb_text %}
 {% block title %}Community · CineBrats{% endblock %}
 
 {% block head %}
@@ -275,7 +276,7 @@
           <span class="cav act__ava">{% avatar_svg a.avatar "cav__ic" %}</span>
           <div class="act__body">
             <div class="act__line">
-              <a class="act__name" href="{% url 'profile' slug=a.slug %}">{{ a.name }}</a>{% if a.n_films %} logged <span class="tip-rich__wrap" tabindex="0">{{ a.n_films }} film{{ a.n_films|pluralize }}<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Films logged</span><ul>{% for t in a.films %}<li>{{ t }}</li>{% endfor %}</ul></span></span>{% if a.posters and not a.n_collections %}<span class="act__posters" aria-hidden="true">{% for p in a.posters %}{% if p.poster_url %}<img class="pz" src="{{ p.poster_url }}" alt="" loading="lazy">{% else %}<span class="pz pz--ph"></span>{% endif %}{% endfor %}</span>{% endif %}{% endif %}{% if a.n_films and a.n_collections %} and{% endif %}{% if a.n_collections %} completed <span class="tip-rich__wrap" tabindex="0">{{ a.n_collections }} collection{{ a.n_collections|pluralize }}<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Collections completed</span><ul>{% for c in a.collections %}<li>{{ c }}</li>{% endfor %}</ul></span></span>{% endif %}
+              <a class="act__name" href="{% url 'profile' slug=a.slug %}">{{ a.name }}</a>{% if a.n_films %} logged <span class="tip-rich__wrap" tabindex="0">{{ a.n_films|commas }} film{{ a.n_films|pluralize }}<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Films logged</span><ul>{% for t in a.films %}<li>{{ t }}</li>{% endfor %}</ul></span></span>{% if a.posters and not a.n_collections %}<span class="act__posters" aria-hidden="true">{% for p in a.posters %}{% if p.poster_url %}<img class="pz" src="{{ p.poster_url }}" alt="" loading="lazy">{% else %}<span class="pz pz--ph"></span>{% endif %}{% endfor %}</span>{% endif %}{% endif %}{% if a.n_films and a.n_collections %} and{% endif %}{% if a.n_collections %} completed <span class="tip-rich__wrap" tabindex="0">{{ a.n_collections|commas }} collection{{ a.n_collections|pluralize }}<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Collections completed</span><ul>{% for c in a.collections %}<li>{{ c }}</li>{% endfor %}</ul></span></span>{% endif %}
             </div>
             <div class="act__date">{{ a.day|date:"Mj" }}</div>
           </div>
@@ -306,7 +307,7 @@
       {% if rows %}
       <ol class="lb" data-lb-list data-lb-top="{{ top_n }}">
         {% for r in rows %}
-        <li class="lb__row" data-score="{{ r.score_value }}" data-films="{{ r.films }}"
+        <li class="lb__row" data-score="{{ r.score_value }}" data-films="{{ r.films|commas }}"
             data-collections="{{ r.collections }}"
             data-score-display="{{ r.score_display }}" data-name="{{ r.name|lower }}"
             {% if not r.top_score %}hidden{% endif %}>

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load socialaccount %}
+{% load cb_text %}
 {% load cb_avatars %}
 
 {% block title %}Get Started · CineBrats{% endblock %}
@@ -1154,8 +1155,8 @@ leave if they want to.{% endcomment %}
         <div class="obd-canon__head">
           <h2 class="obd-canon__h">The <a href="{% url 'canon' %}" target="_blank" rel="noopener">CineBrats Canon</a>: Obsessively Curated</h2>
           <div class="obd-metrics">
-            <div class="obd-metric"><b>{{ canon_film_count }}</b><span>Films</span></div>
-            <div class="obd-metric"><b>{{ canon_collection_count }}</b><span>Collections</span></div>
+            <div class="obd-metric"><b>{{ canon_film_count|commas }}</b><span>Films</span></div>
+            <div class="obd-metric"><b>{{ canon_collection_count|commas }}</b><span>Collections</span></div>
             <div class="obd-metric"><b>{{ canon_span }}</b><span>Years Covered</span></div>
           </div>
         </div>
@@ -1170,7 +1171,7 @@ leave if they want to.{% endcomment %}
                style="background:{{ c.bg }};color:{{ c.ink }}">
               <span class="obd-cc__lens">{{ c.lens_name }}</span>
               <span class="obd-cc__n">{{ c.name_first }}{% if c.name_rest %}<br>{{ c.name_rest }}{% endif %}</span>
-              <span class="obd-cc__m">{{ c.films }} film{{ c.films|pluralize }}{% if c.span %} &middot; {{ c.span }}{% endif %}</span>
+              <span class="obd-cc__m">{{ c.films|commas }} film{{ c.films|pluralize }}{% if c.span %} &middot; {{ c.span }}{% endif %}</span>
               <span class="obd-cc__p">{% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}</span>
             </a>
             {% endfor %}
@@ -1179,7 +1180,7 @@ leave if they want to.{% endcomment %}
                style="background:{{ c.bg }};color:{{ c.ink }}">
               <span class="obd-cc__lens">{{ c.lens_name }}</span>
               <span class="obd-cc__n">{{ c.name_first }}{% if c.name_rest %}<br>{{ c.name_rest }}{% endif %}</span>
-              <span class="obd-cc__m">{{ c.films }} film{{ c.films|pluralize }}{% if c.span %} &middot; {{ c.span }}{% endif %}</span>
+              <span class="obd-cc__m">{{ c.films|commas }} film{{ c.films|pluralize }}{% if c.span %} &middot; {{ c.span }}{% endif %}</span>
               <span class="obd-cc__p">{% for p in c.posters %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}</span>
             </a>
             {% endfor %}

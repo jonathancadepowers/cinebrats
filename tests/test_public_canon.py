@@ -12,9 +12,13 @@ import pytest
 @pytest.mark.django_db
 class TestGoalsCopyCapitalization:
     def test_canon_uses_capital_collection_in_goals_copy(self, member, member_client):
+        """A Collection is a named thing on this site, so the goals copy says
+        "Collection", never "collection". (The sentence this used to guard —
+        "intention to complete a Collection" — moved into the set-a-goal
+        modal when the running commentary above the table was dropped.)"""
         body = member_client.get(f"/{member.profile_slug}/").content.decode()
-        assert "intention to complete a Collection" in body
-        assert "intention to complete a collection" not in body  # no lowercase left
+        assert "A goal is a Collection you&rsquo;re committing to finish" in body
+        assert "is a collection you" not in body  # no lowercase left
 
 
 @pytest.mark.django_db

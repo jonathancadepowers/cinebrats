@@ -1,41 +1,11 @@
 {% comment %}
-  The My Goals box — shared by /canon and the Canon Progress tab on
-  /home-preview, so both render the same component from one source.
+  Styles for the My Goals body — see partials/_goals_body.html.
 {% endcomment %}
 <style>
-  /* ---- My Goals box (above the Lenses) ---- */
-  .goals{border:1px solid var(--faint);border-left:3px solid var(--goal);
-    border-radius:8px;padding:clamp(1.5rem,3vw,2.2rem);margin-top:2.8rem}
-  /* temporary attention pulse when deep-linked open from the Canon onboarding link */
-  .goals--pulse{animation:goalsPulse 1s ease-in-out 3}
-  @keyframes goalsPulse{0%,100%{box-shadow:0 0 0 0 rgba(28,110,98,0)}
-    50%{box-shadow:0 0 0 3px rgba(28,110,98,.45),0 0 16px 2px rgba(28,110,98,.32)}}
-  @media (prefers-reduced-motion:reduce){.goals--pulse{animation:none}}
-  summary.goals__bar{list-style:none;cursor:pointer;user-select:none;
-    display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap}
-  summary.goals__bar::-webkit-details-marker{display:none}
-  /* The summary row + chevron are shared with the lens boxes on /canon, whose
-     rules live in that page's own stylesheet. Restate them here (scoped to
-     .goals) so this partial is self-contained on any host page — without them
-     the chevron SVG is unsized and paints at container height. */
-  .goals summary.lensdef__row{list-style:none;cursor:pointer;user-select:none}
-  .goals summary.lensdef__row::-webkit-details-marker{display:none}
-  .goals .lensdef__row{display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap}
-  .goals .lensdef__chev{width:14px;height:14px;stroke:var(--ink-2);stroke-width:1.8;fill:none;
-    stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;margin-left:auto;transition:transform .2s}
-  .goals[open] .lensdef__chev{transform:rotate(180deg)}
-  /* chip matches the Lens chips + the CineBrats Canon chip (mono) — red fill */
-  .goals__chip{display:inline-flex;align-items:center;gap:.36rem;
-    font-family:var(--mono);font-weight:600;text-transform:uppercase;letter-spacing:.16em;
-    line-height:1;font-size:clamp(.454rem,1.385vw,.673rem);margin:0;flex:0 0 auto;
-    color:var(--canvas);background:var(--goal);padding:.42rem .6rem;border-radius:0}
-  .goals__ico{display:inline-flex;line-height:0;flex:0 0 auto}
-  .goals__ico svg{width:.82rem;height:.82rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
-  .goals__desc{font-size:.95rem;line-height:1.6;color:var(--ink);flex:1 1 320px;min-width:0;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  /* spelled-out counts, simply bolded */
-  .goals__num{font-weight:700;color:var(--ink)}
-  /* one column per goal slot, divided vertically */
+  /* ---- My Goals: the Goals panel of the Canon Progress Lens picker ----
+     It has no frame of its own — the panel it sits in is already inside a
+     .favbox, and the picker's Goals box is its header, so the chip, the
+     summary bar and the chevron this used to carry are all gone. */
   /* Goals table: one row per slot. The poster run fills whatever width is left
      and clips rather than wrapping, so every row stays exactly one line tall. */
   .gtab{width:100%;border-collapse:collapse;margin-top:.9rem;table-layout:fixed}
@@ -64,6 +34,13 @@
   /* Drop-goal control: its own unlabelled column at the far right. Always
      visible — hover-only would hide the one way to free a slot, and would not
      exist at all on a touch screen. */
+  /* An open slot's chip: the one way into the set-a-goal modal, so it reads
+     as an action rather than the em-dash placeholder it replaced. */
+  .gtab__set{font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--goal);background:none;cursor:pointer;
+    border:1px dashed var(--goal);border-radius:999px;padding:.4rem .8rem;
+    transition:background .13s,color .13s}
+  .gtab__set:hover,.gtab__set:focus-visible{background:var(--goal);color:var(--canvas);outline:none}
   .gtab__c-x{width:2.4rem}
   .gtab__x{text-align:right}
   .gtab__drop{display:inline-flex;align-items:center;justify-content:center;
@@ -90,26 +67,28 @@
   /* The open slot spans from the Lens column onward, so the chip starts exactly
      where a row's lens label would — the leftmost content edge of the table. */
   .gtab__slot{padding-left:0}
-  .gtab__dash{color:var(--ink-2);opacity:.5}
-  /* Said once, above the table — not repeated per open row. */
-  .gtab__tip[hidden]{display:none}
-  .gtab__tip{margin:1.4rem 0 0;font-family:var(--sans);font-size:.92rem;line-height:1.5;
-    color:var(--ink-2)}
-  .gtab__tip b{color:var(--ink);font-weight:700}
-  /* The star is the same mark as the Canon Progress goal control, set inline at
-     text size so the sentence names the actual thing to click — in its unset
-     (grey) state, which is what the reader will be looking for in the rows. */
-  .gtab__star{display:inline-flex;vertical-align:-.16em;color:var(--ink-2);opacity:.45}
-  .gtab__star svg{width:1.05em;height:1.05em;display:block}
-  .gtab__reclink{padding:0;border:0;background:none;cursor:pointer;font:inherit;
-    color:var(--ink);text-decoration:underline;text-underline-offset:2px;
-    text-decoration-color:var(--faint);transition:color .12s,text-decoration-color .12s}
-  .gtab__reclink:hover,.gtab__reclink:focus-visible{color:var(--accent);
-    text-decoration-color:currentColor;outline:none}
   .cb-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   @media (max-width:760px){
     .gtab__c-lens,.gtab__lens{display:none}
     .gtab__c-name{width:auto}
+  }
+  /* On a phone the fixed numeric columns and the poster strip left the
+     collection name about 70px, so every title wrapped and the headers
+     collided. The strip is the column that survives dropping — one clipped
+     poster says nothing — and the rest tighten around the name. */
+  @media (max-width:640px){
+    .gtab__c-strip,.gtab__strip{display:none}
+    .gtab__h{font-size:.5rem;letter-spacing:.07em}
+    .gtab__c-n{width:1.6rem}
+    /* An explicit share, not `auto`: with table-layout:fixed an auto column
+       next to fixed ones resolves far narrower than the space left over, and
+       the title wrapped to two lines inside a 36px cell. */
+    .gtab__c-name{width:44%}
+    .gtab__c-num{width:3.7rem}
+    .gtab__c-x{width:1.9rem}
+    .gtab__row td{padding-right:.4rem}
+    .gtab__link{font-size:.88rem}
+    .gtab__num{font-size:.82rem}
   }
   .goals__cols{margin-top:1.7rem;padding-top:1.6rem;border-top:1px solid var(--faint);
     display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -169,8 +148,8 @@
      ============================================================ */
   @media (max-width:640px){
     /* --- page frame: tighter padding, no sideways scroll --- */
-    .statbox,.lensdef,.goals{padding:1.2rem 1.05rem}
-    .lensdef,.goals{margin-top:1.8rem}
+    .statbox,.lensdef{padding:1.2rem 1.05rem}
+    .lensdef{margin-top:1.8rem}
     /* reserve room on the title for the fixed top-right tools so they don't
        overlap it (the tools stay pinned; the heading just wraps clear of them) */
     .disco__title{font-size:clamp(1.7rem,7.5vw,2.4rem);padding-right:8rem}
@@ -192,9 +171,9 @@
     .fact dd{font-size:1.6rem}
 
     /* --- lens / goal chips: legible on small screens --- */
-    .lensdef__title,.goals__chip{font-size:.6rem}
+    .lensdef__title{font-size:.6rem}
     /* box-header descriptions wrap in full instead of truncating to one line */
-    .lensdef__body,.goals__desc{white-space:normal;overflow:visible;text-overflow:clip}
+    .lensdef__body{white-space:normal;overflow:visible;text-overflow:clip}
 
     /* --- collection cards: tighter, and tiles WRAP so a long title can never
        force the page to scroll sideways (they're nowrap on desktop) --- */
@@ -257,6 +236,7 @@
     font-size:1.5rem;line-height:1;color:var(--ink-2);cursor:pointer;border-radius:6px}
   .grec__x:hover{background:var(--faint);color:var(--ink)}
   .grec__pane{display:none}
+  .grec__card[data-grec-stage="choose"] .grec__pane--choose,
   .grec__card[data-grec-stage="intro"] .grec__pane--intro,
   .grec__card[data-grec-stage="limited"] .grec__pane--limited,
   .grec__card[data-grec-stage="waiting"] .grec__pane--waiting,
@@ -277,6 +257,23 @@
   /* Intro pane: the CTA sits between the lead and the note, so match the gap
      below the button to the lead's margin above it — otherwise it reads as
      hanging high. */
+  /* The manual route: a label, a native select (grouped by Lens, so ~90
+     collections stay navigable on a phone) and its confirm button. */
+  .grec__own{display:flex;flex-direction:column;gap:.6rem;margin-top:1.3rem}
+  .grec__label{font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .grec__select{font-family:var(--sans);font-size:1rem;color:var(--ink);background:var(--panel);
+    border:1px solid var(--faint);border-radius:8px;padding:.7rem .8rem;width:100%}
+  .grec__select:focus-visible{outline:2px solid var(--goal);outline-offset:1px}
+  .grec__own .grec__btn{width:100%;justify-content:center}
+  .grec__btn[disabled]{opacity:.42;cursor:not-allowed}
+  /* A hairline with the word sitting in it — the two routes are alternatives,
+     not a sequence. */
+  .grec__or{display:flex;align-items:center;gap:.8rem;margin:1.3rem 0;
+    font-family:var(--mono);font-size:.56rem;font-weight:600;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .grec__or::before,.grec__or::after{content:"";flex:1;height:1px;background:var(--faint)}
+  .grec__aibtn{width:100%;justify-content:center;display:inline-flex}
   .grec__pane--intro .grec__cta{gap:1rem}
   .grec__btn--primary{display:inline-flex;align-items:center;gap:.5rem}
   .grec__cta .grec__btn--primary{width:100%;justify-content:center}

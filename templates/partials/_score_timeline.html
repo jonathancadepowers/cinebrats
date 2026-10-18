@@ -1,0 +1,27 @@
+{% comment %}The Scoring Timeline rows — the ledger of how a Cinephilia Score was
+built, newest first. Page 1 is rendered here; the Load More button pages through
+the profile_timeline endpoint (see _score_timeline_js.html). Needs
+timeline_rows / timeline_has_more / timeline_slug in context.{% endcomment %}
+{% if timeline_rows %}
+<ol class="spine" data-timeline data-slug="{{ timeline_slug }}">
+  {% for r in timeline_rows %}
+  <li class="spine__row spine__row--{{ r.node }}">
+    <span class="spine__node" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor">{% include 'partials/_tl_icon.html' with icon=r.icon %}</svg></span>
+    <div class="spine__body">
+      <div class="spine__top">
+        <span class="spine__label">{{ r.verb }}{% if r.items %}: {% for it in r.items %}{% if not forloop.first %} · {% endif %}{% if it.film %}<a class="spine__flink" data-film role="button" tabindex="0" data-film-id="{{ it.film.film_id }}" data-seen="{% if it.film.seen %}1{% endif %}" data-rating="{{ it.film.rating }}" data-title="{{ it.film.title }}" data-alt="{{ it.film.alt }}" data-dir="{{ it.film.director }}" data-country="{{ it.film.country }}" data-year="{{ it.film.year }}" data-desc="{{ it.film.desc }}" data-points="{{ it.film.points }}" data-poster="{{ it.film.poster_url }}" data-tmdb="{{ it.film.tmdb_url }}" data-reviews="{{ it.film.reviews_url }}" data-trailer="{{ it.film.trailer_url }}" data-analysis="{{ it.film.analysis_url }}" data-watch="{{ it.film.watch_url }}" data-collections="{{ it.film.collections_json }}">{{ it.title }}</a>{% elif it.url %}<a href="{{ it.url }}">{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}{% endfor %}{% endif %}{% if r.more_count %} <span class="spine__more" data-tip="{{ r.more_titles }}" tabindex="0">and {{ r.more_count }} more</span>{% endif %}{% if r.node == 'editorial' and r.info %} <span class="spine__info" data-tip="{{ r.info }}" tabindex="0" aria-label="{{ r.info }}"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>{% endif %}</span>
+        <span class="spine__amt"><span class="spine__beg">{{ r.beg }}</span> <span class="spine__arw">&rarr;</span> <span class="spine__new {% if r.positive %}is-pos{% else %}is-neg{% endif %}">{{ r.new }}</span></span>
+      </div>
+      <div class="spine__sub">{{ r.when|date:"M j, Y" }}</div>
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{% if timeline_has_more %}
+<button type="button" class="tl__more" data-tl-more data-page="1">Load More</button>
+{% endif %}
+{% else %}
+{% comment %}Nothing has moved the score yet — say so rather than dropping the section.{% endcomment %}
+{% url 'logger' as timeline_logger_url %}
+{% include 'partials/_empty_state.html' with text_html='Nothing has moved your score yet. Log a canon film and this becomes the running record of every point you have earned towards your <a class="cb-empty__link" href="/guide/#what-is-a-cinephilia-score-and-how-is-it-calculate">Cinephilia Score</a>.' action_url=timeline_logger_url action_label="Open the Logger" %}
+{% endif %}

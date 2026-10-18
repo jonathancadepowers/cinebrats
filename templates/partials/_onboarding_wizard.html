@@ -1,4 +1,5 @@
 {% load socialaccount %}
+{% load cb_text %}
 {% load cb_avatars %}
 {% comment %}The five-step wizard body, included inside onboarding.html's
 .obd-letter box so the whole flow renders in place — see the "Stage
@@ -191,7 +192,7 @@ navigation" JS there for how it's shown/hidden.{% endcomment %}
               </div>
               <div class="ob-ring__text">
                 <span class="ob-ring__k">Canon Films<br>You&rsquo;ve Seen</span>
-                <span class="ob-ring__s">out of <b>{{ canon_film_count }}</b></span>
+                <span class="ob-ring__s">out of <b>{{ canon_film_count|commas }}</b></span>
               </div>
             </div>
             <div class="ob-ring ob-ring--row">
@@ -204,7 +205,7 @@ navigation" JS there for how it's shown/hidden.{% endcomment %}
               </div>
               <div class="ob-ring__text">
                 <span class="ob-ring__k">Collections<br>You&rsquo;ve Completed</span>
-                <span class="ob-ring__s">out of <b>{{ canon_collection_count }}</b></span>
+                <span class="ob-ring__s">out of <b>{{ canon_collection_count|commas }}</b></span>
               </div>
             </div>
           </div>
@@ -284,7 +285,7 @@ navigation" JS there for how it's shown/hidden.{% endcomment %}
           </div>
           <div class="ob-tile">
             <span class="ob-tile__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7.5" ry="2.6"/><path d="M4.5 6v5c0 1.4 3.4 2.6 7.5 2.6s7.5-1.2 7.5-2.6V6"/><path d="M4.5 11v5c0 1.4 3.4 2.6 7.5 2.6s7.5-1.2 7.5-2.6v-5"/></svg></span>
-            <span class="ob-tile__t">CineBrats Canon<br>{{ canon_film_count }} Films, {{ canon_collection_count }} Collections</span>
+            <span class="ob-tile__t">CineBrats Canon<br>{{ canon_film_count|commas }} Films, {{ canon_collection_count|commas }} Collections</span>
           </div>
           <div class="ob-tile">
             <span class="ob-tile__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6" fill="currentColor" stroke="none"/></svg></span>

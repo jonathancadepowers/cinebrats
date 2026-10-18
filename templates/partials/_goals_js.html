@@ -11,7 +11,10 @@
   var box = document.querySelector('[data-goals-box]');
   var colsWrap = document.querySelector('[data-goals-cols]');
   var rowsWrap = document.querySelector('[data-goals-rows]');
-  var descEl = document.querySelector('[data-goals-desc]');
+  // The Lens picker's Goals box doubles as this section's header, so its
+  // "N of M set" line has to move with the table rather than keep the count
+  // the page was rendered with.
+  var countEl = document.querySelector('[data-goals-count]');
   var toastEl = document.querySelector('[data-toast]');
   var cardButtons = Array.prototype.slice.call(document.querySelectorAll('[data-goal]'));
   if (!colsWrap) return;
@@ -114,9 +117,6 @@
   }
   // The set goals (non-empty slots), for counting.
   function goalIds(){ return slots.filter(function(x){ return x != null; }); }
-  var NUM = ['zero','one','two','three','four','five'];
-  function numWord(n){ return NUM[n] != null ? NUM[n] : String(n); }
-
   function el(tag, cls){ var e = document.createElement(tag); if (cls) e.className = cls; return e; }
   // One <tr> per goal slot, mirroring the server-rendered table exactly so a
   // re-render after add/remove is indistinguishable from a fresh page.
@@ -183,9 +183,13 @@
     row.appendChild(td('gtab__n', String(num)));
     var cell = el('td', 'gtab__slot');
     cell.setAttribute('colspan', '6');
-    var dash = el('span', 'gtab__dash');
-    dash.textContent = '\u2014';
-    cell.appendChild(dash);
+    // Mirrors the server-rendered empty row in _goals_body.html: the chip is
+    // the way into the set-a-goal modal.
+    var set = el('button', 'gtab__set');
+    set.type = 'button';
+    set.setAttribute('data-open-goalrec', '');
+    set.textContent = 'Set This Goal';
+    cell.appendChild(set);
     row.appendChild(cell);
     return row;
   }
@@ -204,35 +208,9 @@
       if (slots[i]) { into.appendChild(filledColumn(i + 1, slots[i])); continue; }
       into.appendChild(emptyColumn(i + 1));
     }
-    var set = goalIds().length, rem = MAX - set;
-    if (descEl){
-      if (set === 0){
-        descEl.innerHTML = 'I have not yet set any goals. A goal declares my intention to complete a Collection.';
-      } else {
-        // Films watched across the set goals (union; recs films already exclude
-        // honorable mentions). Recomputed live off tile seen-state.
-        var union = {}, gSeen = 0, gTotal = 0;
-        goalIds().forEach(function(id){
-          (((recs[id] && recs[id].films)) || []).forEach(function(fid){ union[fid] = true; });
-        });
-        Object.keys(union).forEach(function(fid){ gTotal++; if (isSeen(fid)) gSeen++; });
-        var scope = (set === 1) ? 'within my goal' : 'across my goals';
-        var progress = " I've watched <strong>" + gSeen + '</strong> of <strong>' + gTotal + '</strong> films ' + scope + '.';
-        var base;
-        if (set >= MAX){
-          base = "I've set <span class=\"goals__num\">" + numWord(set) + '</span> goals.';
-        } else {
-          base = "I've set <span class=\"goals__num\">" + numWord(set) + '</span> goal'
-            + (set === 1 ? '' : 's') + ". I can set <span class=\"goals__num\">" + numWord(rem) + '</span> more.';
-        }
-        descEl.innerHTML = base + progress;
-      }
-    }
+    var set = goalIds().length;
+    if (countEl) countEl.textContent = set + ' of ' + MAX + ' set';
     var full = set >= MAX;
-    // Nothing left to fill, so the how-to has nothing to tell you. Toggled
-    // rather than removed, so it comes back the moment a slot frees up.
-    var tip = document.querySelector('[data-goals-tip]');
-    if (tip) tip.hidden = full;
     cardButtons.forEach(function(bn){
       var on = bn.classList.contains('is-on');
       bn.hidden = full && !on;   // no spots left -> hide "Add to Goals" entirely
@@ -318,6 +296,10 @@
   // Re-evaluate every goal recommendation (e.g. after a film is logged seen, so
   // the just-seen film stops being recommended). Reads live tile seen-state.
   window.CBrefreshGoals = render;
+  // The set-a-goal modal's manual route goes through the SAME toggle the stars
+  // use, so one code path owns the request, the slot bookkeeping, the re-render
+  // and the toast.
+  window.CBSetGoal = post;
   // Without the /canon grid there are no .coll__tile elements to read, so the
   // seen set came from the server payload and stayed frozen for the life of the
   // page — the box re-rendered after a log but recomputed the same numbers. Keep
@@ -392,16 +374,73 @@
       }
       tick(); cdTimer = setInterval(tick, 1000);
     }
-    function open(){
-      modal.hidden = false; document.body.style.overflow = 'hidden';
+    // The AI route is rate-limited; picking a collection yourself never is.
+    // So the budget is checked when you ask for a recommendation, not when
+    // the modal opens — a spent budget must not block setting a goal by hand.
+    function aiRoute(){
       var nextIso = modal.getAttribute('data-grec-next') || '';
       if (nextIso && new Date(nextIso) > new Date()){ stage('limited'); startCountdown(nextIso); }
       else stage('intro');
     }
+    function open(){
+      modal.hidden = false; document.body.style.overflow = 'hidden';
+      fillPicker();
+      stage('choose');
+    }
+
+    // The picker's pool is every collection you could still commit to: the
+    // ones you already hold as goals are out (you have them), and so are the
+    // ones you have finished (a goal you have already met is not a goal).
+    // Built from the #goal-recs island, which the goals box already ships and
+    // which carries every collection's name, Lens and percentage.
+    var selectEl = modal.querySelector('[data-grec-select]');
+    var setOwnBtn = modal.querySelector('[data-grec-setown]');
+    function heldIds(){
+      try { return (JSON.parse(document.getElementById('goal-slots').textContent) || [])
+        .filter(function(x){ return x != null; }).map(String); }
+      catch (err) { return []; }
+    }
+    function fillPicker(){
+      if (!selectEl) return;
+      var all = {};
+      try { all = JSON.parse(document.getElementById('goal-recs').textContent) || {}; }
+      catch (err) { all = {}; }
+      var held = heldIds();
+      var byLens = {};
+      Object.keys(all).forEach(function(id){
+        var r = all[id];
+        if (held.indexOf(String(id)) !== -1) return;
+        if ((r.pct || 0) >= 100) return;
+        var lens = r.lens || 'Collections';
+        (byLens[lens] = byLens[lens] || []).push({ id: id, name: r.name || '' });
+      });
+      selectEl.innerHTML = '';
+      var ph = document.createElement('option');
+      ph.value = ''; ph.textContent = 'Select a collection\u2026';
+      selectEl.appendChild(ph);
+      Object.keys(byLens).sort().forEach(function(lens){
+        var g = document.createElement('optgroup');
+        g.label = lens;
+        byLens[lens]
+          .sort(function(a, b){ return a.name.localeCompare(b.name); })
+          .forEach(function(c){
+            var o = document.createElement('option');
+            o.value = c.id; o.textContent = c.name;
+            g.appendChild(o);
+          });
+        selectEl.appendChild(g);
+      });
+      selectEl.value = '';
+      if (setOwnBtn) setOwnBtn.disabled = true;
+    }
+    if (selectEl && setOwnBtn){
+      selectEl.addEventListener('change', function(){ setOwnBtn.disabled = !selectEl.value; });
+    }
     function close(){
       modal.hidden = true; document.body.style.overflow = '';
       if (cdTimer){ clearInterval(cdTimer); cdTimer = null; }
-      if (didSet) window.location.reload();   // show the freshly-set goal in My Goals
+      if (didSet) window.location.reload();   // the AI route set one server-side
+      didSet = false;
     }
     function renderPick(p){
       if (!pickEl) return;
@@ -451,7 +490,16 @@
     document.addEventListener('click', function(e){
       if (e.target.closest('[data-open-goalrec]')){ e.preventDefault(); open(); return; }
       if (e.target.closest('[data-grec-close]')){ close(); return; }
+      if (e.target.closest('[data-grec-ai]')){ aiRoute(); return; }
       if (e.target.closest('[data-grec-go]')){ run(); return; }
+      if (e.target.closest('[data-grec-setown]')){
+        if (!selectEl || !selectEl.value) return;
+        // Reuse the one write path the stars use, so the table, the picker
+        // box's count and the server all move together.
+        if (window.CBSetGoal) window.CBSetGoal(selectEl.value);
+        close();
+        return;
+      }
     });
     document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !modal.hidden) close(); });
   })();

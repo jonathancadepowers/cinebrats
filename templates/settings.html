@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load cb_avatars %}
+{% load cb_text %}
 {% block title %}Settings · CineBrats{% endblock %}
 
 {% block head %}
@@ -510,6 +511,7 @@
     .lbimp__panel{padding:1.2rem}
   }
 </style>
+{% include 'partials/_score_timeline_css.html' %}
 {% endblock %}
 
 {% block content %}
@@ -887,7 +889,7 @@
              data-max="{{ simulator.max_score|floatformat:4 }}"
              data-pct="{{ simulator.current_pct }}"
              data-avg="{{ simulator.avg_film_value|floatformat:4 }}"
-             data-unseen="{{ simulator.films_unseen }}">
+             data-unseen="{{ simulator.films_unseen|commas }}">
 
           <p class="sim__now">Right now: <b data-sim-score></b> <span data-sim-pct></span></p>
 
@@ -931,6 +933,21 @@
           <p class="sim__note">Film estimates use the canon-wide average of <b data-sim-avg></b> per film
             and don&rsquo;t count completion bonuses, so they&rsquo;re a ballpark.</p>
         </div>
+      </div>
+    </section>
+
+    {# ---- Scoring Timeline: the ledger of how the score was built ---- #}
+    <section class="setcard" id="scoring-timeline">
+      <h2 class="setcard__h">
+        <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 1.9"/>
+        </svg>
+        Scoring Timeline
+      </h2>
+      <p class="setcard__desc">How your Cinephilia Score was built &mdash; every scoring event, newest first.</p>
+      <div class="setcard__body">
+        {% include 'partials/_score_timeline.html' %}
       </div>
     </section>
 
@@ -1748,6 +1765,7 @@
   })();
 </script>
 {% include 'partials/_back_to_top.html' %}
+<div class="toast" data-toast aria-live="polite"></div>
 
 <div class="lbimp" id="lbimport-modal" hidden>
   <div class="lbimp__back"></div>
@@ -2009,11 +2027,11 @@
         var name = document.createElement('span');
         name.textContent = it.title;
         var n = document.createElement('em');
-        n.textContent = it.count + (it.count === 1 ? ' film' : ' films');
+        n.textContent = CBNum(it.count) + (it.count === 1 ? ' film' : ' films');
         row.appendChild(cb); row.appendChild(name); row.appendChild(n);
         listBox.appendChild(row);
       });
-      listCount.textContent = '(' + items.length + ')';
+      listCount.textContent = '(' + CBNum(items.length) + ')';
     }
     function loadLists(){
       var file = fileInput.files[0];
@@ -2186,4 +2204,5 @@
     });
   })();
 </script>
+{% include 'partials/_score_timeline_js.html' %}
 {% endblock %}

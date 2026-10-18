@@ -1,0 +1,87 @@
+<script>
+  // Scoring Timeline "Load more" — delegated, so the button keeps working
+  // wherever the list is re-rendered.
+  (function(){
+    var ICONS = {
+      film: '<path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/>',
+      collection: '<path d="M2.5.5A.5.5 0 0 1 3 0h10a.5.5 0 0 1 .5.5c0 .538-.012 1.05-.034 1.536a3 3 0 1 1-1.133 5.89c-.79 1.865-1.878 2.777-2.833 3.011v2.173l1.425.356c.194.048.377.135.537.255L13.3 15.1a.5.5 0 0 1-.3.9H3a.5.5 0 0 1-.3-.9l1.838-1.379c.16-.12.343-.207.537-.255L6.5 13.11v-2.173c-.955-.234-2.043-1.146-2.833-3.012a3 3 0 1 1-1.132-5.89A33 33 0 0 1 2.5.5m.099 2.54a2 2 0 0 0 .72 3.935c-.333-1.05-.588-2.346-.72-3.935m10.083 3.935a2 2 0 0 0 .72-3.935c-.133 1.59-.388 2.885-.72 3.935"/>',
+      editorial: '<path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325"/>'
+    };
+    document.addEventListener('click', function(e){
+      var btn = e.target.closest && e.target.closest('[data-tl-more]');
+      if(!btn || btn.disabled) return;
+      var box = document.querySelector('[data-timeline]');
+      if(!box) return;
+      var slug = box.getAttribute('data-slug');
+      var next = parseInt(btn.getAttribute('data-page'), 10) + 1;
+      btn.disabled = true;
+      fetch('/timeline/' + encodeURIComponent(slug) + '/?page=' + next,
+            {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          (j.rows || []).forEach(function(r){
+            var li = document.createElement('li');
+            li.className = 'spine__row spine__row--' + r.node;
+            li.innerHTML = '<span class="spine__node" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor">' + (ICONS[r.icon] || ICONS.editorial) + '</svg></span>'
+              + '<div class="spine__body"><div class="spine__top">'
+              + '<span class="spine__label"></span>'
+              + '<span class="spine__amt"><span class="spine__beg"></span> <span class="spine__arw">→</span> <span class="spine__new ' + (r.positive ? 'is-pos' : 'is-neg') + '"></span></span>'
+              + '</div><div class="spine__sub"></div></div>';
+            var labelEl = li.querySelector('.spine__label');
+            labelEl.appendChild(document.createTextNode(r.verb));
+            (r.items || []).forEach(function(it, i){
+              labelEl.appendChild(document.createTextNode(i === 0 ? ': ' : ' · '));
+              if(it.film){
+                var fm = it.film, a = document.createElement('a');
+                a.className = 'spine__flink';
+                a.setAttribute('data-film', ''); a.setAttribute('role', 'button'); a.tabIndex = 0;
+                a.dataset.filmId = fm.film_id; a.dataset.title = fm.title || ''; a.dataset.alt = fm.alt || '';
+                a.dataset.seen = fm.seen ? '1' : ''; a.dataset.rating = fm.rating || '';
+                a.dataset.dir = fm.director || ''; a.dataset.country = fm.country || ''; a.dataset.year = fm.year || '';
+                a.dataset.desc = fm.desc || ''; a.dataset.points = fm.points || ''; a.dataset.poster = fm.poster_url || '';
+                a.dataset.tmdb = fm.tmdb_url || ''; a.dataset.reviews = fm.reviews_url || ''; a.dataset.trailer = fm.trailer_url || '';
+                a.dataset.analysis = fm.analysis_url || ''; a.dataset.watch = fm.watch_url || ''; a.dataset.collections = fm.collections_json || '[]';
+                a.textContent = it.title;
+                labelEl.appendChild(a);
+              } else if(it.url){
+                var link = document.createElement('a');
+                // a collection subject: /canon/#/c/<slug>, which drills in there.
+                link.href = it.url;
+                link.textContent = it.title;
+                labelEl.appendChild(link);
+              } else {
+                labelEl.appendChild(document.createTextNode(it.title));
+              }
+            });
+            if(r.more_count){
+              var more = document.createElement('span');
+              more.className = 'spine__more';
+              more.setAttribute('tabindex', '0');
+              more.setAttribute('data-tip', r.more_titles);
+              more.textContent = 'and ' + r.more_count + ' more';
+              labelEl.appendChild(document.createTextNode(' '));
+              labelEl.appendChild(more);
+            }
+            if(r.node === 'editorial' && r.info){
+              var info = document.createElement('span');
+              info.className = 'spine__info';
+              info.setAttribute('tabindex', '0');
+              info.setAttribute('data-tip', r.info);
+              info.setAttribute('aria-label', r.info);
+              info.innerHTML = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg>';
+              labelEl.appendChild(document.createTextNode(' '));
+              labelEl.appendChild(info);
+            }
+            li.querySelector('.spine__beg').textContent = r.beg;
+            li.querySelector('.spine__new').textContent = r.new;
+            li.querySelector('.spine__sub').textContent = r.when;
+            box.appendChild(li);
+          });
+          if(window.CBTip){ window.CBTip.refresh(); }   // wire tooltips on new "and N more"
+          btn.setAttribute('data-page', j.page);
+          if(j.has_more){ btn.disabled = false; } else { btn.remove(); }
+        })
+        .catch(function(){ btn.disabled = false; });
+    });
+  })();
+</script>

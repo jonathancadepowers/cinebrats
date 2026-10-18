@@ -67,7 +67,6 @@ from catalog.views import (
     LabView,
     LoggerView,
     NavDemoView,
-    canon_random_films,
     canon_search,
     collection_films,
     collection_fragment,
@@ -80,6 +79,7 @@ from catalog.views import (
     recommend_goal,
     set_watch_date,
     toggle_goal,
+    top_search,
     unlog_film,
 )
 from editorial.views import cast_vote as editorial_cast_vote
@@ -200,7 +200,10 @@ urlpatterns = [
     path("guest/import/", guest_import, name="guest_import"),
     path("canon/recommend-goal/", recommend_goal, name="recommend_goal"),
     path("canon/search/", canon_search, name="canon_search"),
-    path("canon/random-films/", canon_random_films, name="canon_random_films"),
+    # The top bar's search. Distinct from canon/search/ above, which is the
+    # /canon page's own film finder: this one answers with collections AND
+    # films, reaches past the canon into TMDB, and is member-only.
+    path("search/", top_search, name="top_search"),
     path("guide/", FaqListView.as_view(), name="guide"),
     path("community/", community, name="community"),
     path("campaigns/", include("campaigns.urls")),

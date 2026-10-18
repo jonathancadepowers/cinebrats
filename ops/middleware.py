@@ -70,7 +70,6 @@ class LoginRequiredMiddleware:
         "canon_search",
         # Film half of the Random tool on /canon/ — same rationale as
         # canon_search: no film data ships up front on the public page.
-        "canon_random_films",
         "welcome",
         # The public sign-up wizard, plus its two anonymous-safe TMDB search
         # endpoints (Taste + Top Ten steps need a live search while logged out).
@@ -82,11 +81,10 @@ class LoginRequiredMiddleware:
         "onboarding_letterboxd_stash",
         "onboarding_letterboxd_discard",
         "profile",
-        "profile_timeline",
         # Activity log's lazy-loaded groups — a public profile page ships only
         # the first section's rows up front (see accounts.views._home_log),
         # so a logged-out visitor opening any other section needs this to
-        # fetch it, same rationale as profile_timeline above.
+        # fetch it.
         "activity_log_group",
         # Same rationale, for the "Films Watched" resonance bands' "Show all"
         # expander (see accounts.views._home_watched_groups).
@@ -182,7 +180,6 @@ class ReturningMemberMiddleware:
     EXEMPT_URL_NAMES = frozenset(
         {
             "profile",
-            "profile_timeline",
             "profile_card",
             "profile_card_instagram",
             # The public canon page is the breadcrumb target from every

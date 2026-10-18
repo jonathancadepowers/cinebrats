@@ -205,16 +205,26 @@ class TestItIsPublic:
             f"lenses clumped: {seq}"
         )
 
-    def test_it_offers_the_five_canon_tools(self, anon_client, canon):
-        """Criteria / Search / Random / Recommend / Filter, each a tooltipped
-        control opening a dialog. The tools themselves are still placeholders."""
+    def test_it_offers_the_four_canon_tools(self, anon_client, canon):
+        """Criteria / Search / Recommend / Filter, each a tooltipped control
+        opening a dialog. Random was retired — see test_random_is_gone."""
         body = anon_client.get("/canon/").content.decode()
         tools = re.findall(r'data-cntool="([a-z]+)"', body)
-        assert tools == ["criteria", "search", "random", "recommend", "filter"]
+        assert tools == ["criteria", "search", "recommend", "filter"]
         for button in re.findall(r"<button[^>]*data-cntool=.*?</button>", body, re.S):
             assert "data-tip=" in button  # named by tooltip, not a label
             assert 'aria-haspopup="dialog"' in button
         assert "data-cnmodal" in body
+
+    def test_random_is_gone(self, anon_client, canon):
+        """The "pick something at random" tool was retired across the site:
+        the /canon tool, its modal pane and the endpoint that fed its spin
+        reel. A leftover reference means part of it survived the removal."""
+        body = anon_client.get("/canon/").content.decode()
+        assert "cnrnd" not in body
+        assert "data-cnmodal-random" not in body
+        assert "/canon/random-films/" not in body
+        assert anon_client.get("/canon/random-films/").status_code == 404
 
     def test_a_returning_member_is_not_bounced_to_welcome(self, anon_client, canon):
         anon_client.cookies["cb_member"] = "true"
@@ -350,35 +360,6 @@ class TestCanonSearch:
         film = FilmFactory(title="Stalker")
         CollectionFilmFactory(collection=canon["movements"], film=film)
         resp = anon_client.get("/canon/search/?q=stalk")
-        assert resp.status_code == 200
-
-
-class TestCanonRandomFilms:
-    """The film half of the Random tool — /canon/random-films/. A small random
-    sample of canon films for the spin reel, not the full canon."""
-
-    def test_it_returns_canon_films_only(self, anon_client, canon):
-        film = FilmFactory(title="Stalker")
-        CollectionFilmFactory(collection=canon["movements"], film=film)
-        orphan = FilmFactory(title="Never In A Collection")
-        bump_canon_version()
-        body = anon_client.get("/canon/random-films/").json()
-        assert body["ok"] is True
-        ids = {f["id"] for f in body["films"]}
-        assert film.id in ids
-        assert orphan.id not in ids
-
-    def test_it_caps_the_sample(self, anon_client, canon):
-        for i in range(30):
-            CollectionFilmFactory(
-                collection=canon["movements"], film=FilmFactory(title=f"Film {i}")
-            )
-        bump_canon_version()
-        body = anon_client.get("/canon/random-films/").json()
-        assert len(body["films"]) <= 24
-
-    def test_it_works_logged_out(self, anon_client, canon):
-        resp = anon_client.get("/canon/random-films/")
         assert resp.status_code == 200
 
 

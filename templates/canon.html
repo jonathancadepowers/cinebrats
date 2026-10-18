@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load cb_markdown %}
+{% load cb_text %}
 {% comment %}
   /canon/ — the public introduction to the canon.
 
@@ -21,9 +22,8 @@
 <meta name="twitter:title" content="{{ share_title }}">
 <meta name="twitter:description" content="{{ meta_description }}">
 <script type="application/ld+json">{{ jsonld|safe }}</script>
-{% comment %}The drill-in injects the real collection body, so it needs that page's styles and the shared film modal.{% endcomment %}
+{% comment %}The drill-in injects the real collection body, so it needs that page's styles.{% endcomment %}
 {% include 'partials/_collection_detail_css.html' %}
-{% include 'partials/_film_modal_css.html' %}
 <style>
   .cn__title{font-weight:700;text-transform:uppercase;letter-spacing:-.01em;line-height:1.02;
     font-size:clamp(2.2rem,5.5vw,3.8rem);margin:0}
@@ -158,72 +158,11 @@
   .cnsrch__yr{color:var(--ink-2);font-weight:400}
   .cnsrch__none{padding:.65rem .6rem;color:var(--ink-2);font-size:.9rem}
 
-  /* Random — the third tool with real content. Same "kind → (lens) → spin →
-     result" flow as the Canon Progress random picker, centered rather than
-     left-aligned like Criteria/Search since it's a single focal moment, not
-     a document to read. */
-  .cnrnd__q{margin:1.1rem 0 1rem;text-align:center;font-family:var(--mono);
-    font-size:.6rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
-    color:var(--ink-2)}
-  /* The opening step's copy is a real sentence, not a short mono label like
-     the other steps — normal case, readable body type, a touch narrower than
-     the panel so it doesn't run edge to edge. */
-  .cnrnd__intro{margin:.9rem auto 1.2rem;max-width:26rem;text-align:center;
-    font-size:.95rem;line-height:1.5;color:var(--ink-2)}
-  .cnrnd__opts{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center}
-  .cnrnd__opt{cursor:pointer;padding:.6rem 1rem;border:1px solid var(--faint);
-    border-radius:999px;background:none;color:var(--ink);
-    font-family:var(--sans);font-size:.92rem;font-weight:600;
-    transition:color .12s,border-color .12s,background .12s}
-  .cnrnd__opt:hover,.cnrnd__opt:focus-visible{border-color:var(--ink);
-    background:var(--canvas);outline:none}
-  .cnrnd__reel{height:2.6rem;display:flex;align-items:center;justify-content:center;
-    font-family:var(--serif);font-size:1.25rem;color:var(--ink);
-    overflow:hidden;white-space:nowrap;padding:0 .3rem;text-align:center}
-  .cnrnd__reel.is-spinning{color:var(--ink-2)}
-  .cnrnd__back{margin-top:.9rem;display:block;margin-left:auto;margin-right:auto;
-    padding:0;border:0;background:none;cursor:pointer;font-family:var(--mono);
-    font-size:.58rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
-    color:var(--ink-2)}
-  .cnrnd__back:hover{color:var(--ink)}
-  .cnrnd__kicker{margin:1.1rem 0 .3rem;text-align:center;font-family:var(--mono);
-    font-size:.56rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
-    color:var(--ink-2)}
-  .cnrnd__name{text-align:center;font-family:var(--serif);font-size:1.45rem;
-    line-height:1.25;color:var(--ink)}
-  /* Clamped to 6 lines — some film overviews run to several paragraphs,
-     which would otherwise stretch the modal a long way down. */
-  .cnrnd__desc{margin:.7rem 0 0;text-align:center;font-size:.9rem;line-height:1.55;
-    color:var(--ink-2);display:-webkit-box;-webkit-box-orient:vertical;
-    -webkit-line-clamp:6;overflow:hidden}
-  .cnrnd__desc[hidden]{display:none}
-  /* A full-bleed action, not a pill — deliberately squared off to read as the
-     one thing to do next, with "Spin again" a quiet, smaller second choice
-     beneath it rather than a sibling of equal weight. */
-  .cnrnd__go{display:block;width:100%;margin-top:1.3rem;cursor:pointer;
-    padding:.85rem 1rem;border:0;border-radius:0;background:var(--accent);color:#fff;
-    font-family:var(--mono);font-size:.68rem;font-weight:700;letter-spacing:.14em;
-    text-transform:uppercase;text-align:center}
-  .cnrnd__go:hover{opacity:.92}
-  .cnrnd__again{display:flex;align-items:center;justify-content:center;gap:.4rem;
-    width:100%;margin-top:.9rem;padding:0;border:0;background:none;cursor:pointer;
-    font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.1em;
-    text-transform:uppercase;color:var(--ink-2)}
-  .cnrnd__again:hover{color:var(--ink)}
-  .cnrnd__again svg{width:13px;height:13px;flex:0 0 auto;fill:none;stroke:currentColor;
-    stroke-width:1.8;stroke-linejoin:round}
-  @media (prefers-reduced-motion:reduce){.cnrnd__reel{transition:none}}
-  /* A toggled-on chip — shared by the Filter tool (a persistent selection,
-     unlike Random's one-shot picks above, which never set this). */
-  .cnrnd__opt.is-on{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
-  .cnrnd__opt.is-on:hover,.cnrnd__opt.is-on:focus-visible{background:var(--accent);
-    border-color:var(--accent)}
-
-  /* Filter — Lens Type as small, subtle toggle chips (deliberately quieter
-     than Random's .cnrnd__opt — this is a background refinement, not a
-     choice being made), Decade as two plain dropdowns rather than a chip
-     for every decade. Both filter the grid live as they change; no Apply
-     step, no result count cluttering the panel. */
+  /* Filter — Lens Type as small, subtle toggle chips (deliberately quiet:
+     this is a background refinement, not a choice being made), Decade as two
+     plain dropdowns rather than a chip for every decade. Both filter the grid
+     live as they change; no Apply step, no result count cluttering the
+     panel. */
   .cnflt__group{margin-top:1.2rem}
   .cnflt__label{margin:0 0 .55rem;font-family:var(--mono);font-size:.6rem;
     font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
@@ -278,9 +217,9 @@
      (same treatment as the tool bar under the stat figures), since the two
      read as one instrument — "here's where you are, here's what's in it". */
   .cn-backbar{display:flex;align-items:center;gap:.7rem;width:100%;margin:0 0 .6rem;
-    padding:.95rem 1.2rem;border:0;border-radius:10px;background:var(--ink);
+    padding:.95rem 1.2rem;border:0;border-radius:10px;background:var(--accent);
     color:var(--canvas);cursor:pointer;text-align:left;transition:background .12s}
-  .cn-backbar:hover,.cn-backbar:focus-visible{background:var(--accent);outline:none}
+  .cn-backbar:hover,.cn-backbar:focus-visible{background:var(--ink);outline:none}
   .cn-backbar svg{width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;
     stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .cn-backbar span{font-family:var(--mono);font-size:.66rem;font-weight:600;
@@ -402,14 +341,14 @@
   <div class="cn__fig cn__fig--viz">
     <span class="cn__fig__l">CineBrats Collections</span>
     <div class="cn__viz">
-      <span class="cn__fig__v cn__viz__n">{{ collection_count }}</span>
+      <span class="cn__fig__v cn__viz__n">{{ collection_count|commas }}</span>
       <span class="cn__viz__rule" aria-hidden="true"></span>
-      <span class="cn__viz__bar" role="img" aria-label="{{ collection_count }} collections: {% for l in lens_breakdown %}{{ l.count }} {{ l.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">
-        {% for l in lens_breakdown %}<span class="cn__viz__seg" style="width:{{ l.pct }}%;background:{{ l.color }}" data-tip="{{ l.name }} &mdash; {{ l.count }}"></span>{% endfor %}
+      <span class="cn__viz__bar" role="img" aria-label="{{ collection_count|commas }} collections: {% for l in lens_breakdown %}{{ l.count|commas }} {{ l.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+        {% for l in lens_breakdown %}<span class="cn__viz__seg" style="width:{{ l.pct }}%;background:{{ l.color }}" data-tip="{{ l.name }} &mdash; {{ l.count|commas }}"></span>{% endfor %}
       </span>
     </div>
   </div>
-  <div class="cn__fig"><span class="cn__fig__l">Films in the CineBrats Canon</span><span class="cn__fig__v">{{ film_count }}</span></div>
+  <div class="cn__fig"><span class="cn__fig__l">Films in the CineBrats Canon</span><span class="cn__fig__v">{{ film_count|commas }}</span></div>
   <div class="cn__fig"><span class="cn__fig__l">Time Frame Covered</span><span class="cn__fig__v">{{ canon_span }}</span></div>
   <div class="cn__fig"><span class="cn__fig__l">Max Cinephilia Points Available</span><span class="cn__fig__v">{{ max_points }}</span></div>
 </div>
@@ -424,11 +363,6 @@
             data-tip="Search the canon by film, collection or director" data-tip-below aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.9-4.9"/></svg>
       <span class="cntools__lbl">Search</span>
-    </button>
-    <button type="button" class="cntools__btn" data-cntool="random"
-            data-tip="Send me somewhere at random" data-tip-below aria-haspopup="dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="9" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>
-      <span class="cntools__lbl">Random</span>
     </button>
     <button type="button" class="cntools__btn" data-cntool="recommend"
             data-tip="Recommend a collection for me" data-tip-below aria-haspopup="dialog">
@@ -453,7 +387,7 @@
        style="background:{{ c.bg }};color:{{ c.ink }}">
       <span class="cn__card__lens" data-lens="{{ c.lens }}">{{ c.lens_name }}</span>
       <span class="cn__card__n"><span class="cn__card__n1">{{ c.name_first }}</span>{% if c.name_rest %}<span class="cn__card__n2">{{ c.name_rest }}</span>{% endif %}</span>
-      <span class="cn__card__m">{{ c.films }} film{{ c.films|pluralize }}{% if c.span %} &middot; {{ c.span }}{% endif %}</span>
+      <span class="cn__card__m">{{ c.films|commas }} film{{ c.films|pluralize }}{% if c.span %} &middot; {{ c.span }}{% endif %}</span>
       <span class="cn__card__fill" data-cn-fill></span>
     </a>
   {% endfor %}
@@ -501,7 +435,7 @@
       <a class="cnmodal__more" href="{% url 'guide' %}">To learn more, check out our Guide</a>
     </div>
     <div data-cnmodal-search hidden>
-      <p class="cnsrch__intro">Our canon contains {{ collection_count }} collections and {{ film_count }} films. Looking for something specific?</p>
+      <p class="cnsrch__intro">Our canon contains {{ collection_count|commas }} collections and {{ film_count|commas }} films. Looking for something specific?</p>
       <div class="cnsrch__bar">
         <svg class="cnsrch__ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.9-4.9"/></svg>
         <input type="search" class="cnsrch__input" data-cnsrch-input
@@ -509,34 +443,6 @@
                autocomplete="off" spellcheck="false" aria-label="Search the canon">
       </div>
       <div class="cnsrch__results" data-cnsrch-results role="listbox"></div>
-    </div>
-    <div data-cnmodal-random hidden>
-      <div data-cnrnd-step="kind">
-        <p class="cnrnd__intro">Let chance pick your next cinematic adventure.<br>Spins as many times as you like.</p>
-        <div class="cnrnd__opts">
-          <button type="button" class="cnrnd__opt" data-cnrnd-kind="film">A film</button>
-          <button type="button" class="cnrnd__opt" data-cnrnd-kind="collection">A collection</button>
-        </div>
-      </div>
-      <div data-cnrnd-step="lens" hidden>
-        <p class="cnrnd__q">From which Lens?</p>
-        <div class="cnrnd__opts" data-cnrnd-lenses></div>
-        <button type="button" class="cnrnd__back" data-cnrnd-back>&larr; Back</button>
-      </div>
-      <div data-cnrnd-step="spin" hidden>
-        <p class="cnrnd__q" data-cnrnd-scope></p>
-        <div class="cnrnd__reel" data-cnrnd-reel>&nbsp;</div>
-      </div>
-      <div data-cnrnd-step="result" hidden>
-        <p class="cnrnd__kicker" data-cnrnd-kicker></p>
-        <div class="cnrnd__name" data-cnrnd-name></div>
-        <p class="cnrnd__desc" data-cnrnd-desc hidden></p>
-        <button type="button" class="cnrnd__go" data-cnrnd-open></button>
-        <button type="button" class="cnrnd__again" data-cnrnd-again>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none"/><circle cx="16" cy="8" r="1.4" fill="currentColor" stroke="none"/><circle cx="8" cy="16" r="1.4" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>
-          Spin again
-        </button>
-      </div>
     </div>
     <div data-cnmodal-recommend hidden>
       <p class="cnmodal__body">CineBrats hands you a personalized path through the deep corners of essential cinema. Based on the films you love, we&rsquo;ll pair you with Collections: the most important film Movements, Auteurs, and landmark Lists. You can also use CineBrats to track your total film consumption, create personalized cinema goals and lists, and more. It&rsquo;s free!</p>
@@ -564,7 +470,6 @@
   </div>
 </div>
 
-{% include 'partials/_film_modal.html' %}
 <div class="toast" data-toast aria-live="polite"></div>
 {% include 'partials/_back_to_top.html' %}
 {% if not user.is_authenticated and request.COOKIES.cb_member != 'true' %}
@@ -585,7 +490,6 @@ modal it opens. A returning member (cb_member cookie) is spared both.{% endcomme
   (function(){ if (window.cbTrack) cbTrack('public_canon_view'); })();
 </script>
 {% endif %}
-{% include 'partials/_film_modal_js.html' %}
 {% include 'partials/_collection_detail_js.html' %}
 <script>
   // Drill-in: clicking a card swaps the grid for the collection's own body,
@@ -798,129 +702,6 @@ modal it opens. A returning member (cb_member cookie) is spared both.{% endcomme
       if (window.CBOpenCanonFilm) window.CBOpenCanonFilm(id);
     }
 
-    // ---- Random: kind → (lens, collections only) → spin → result ----------
-    var random = modal.querySelector('[data-cnmodal-random]');
-    var rndSteps = {};
-    random.querySelectorAll('[data-cnrnd-step]').forEach(function (el) {
-      rndSteps[el.getAttribute('data-cnrnd-step')] = el;
-    });
-    var rndReel = random.querySelector('[data-cnrnd-reel]');
-    var rndScope = random.querySelector('[data-cnrnd-scope]');
-    var rndLensesWrap = random.querySelector('[data-cnrnd-lenses]');
-    var rndKicker = random.querySelector('[data-cnrnd-kicker]');
-    var rndNameEl = random.querySelector('[data-cnrnd-name]');
-    var rndDescEl = random.querySelector('[data-cnrnd-desc]');
-    var rndOpenBtn = random.querySelector('[data-cnrnd-open]');
-    var rndKind = null, rndLens = null, rndPool = [], rndLanded = null, rndTimer = null;
-
-    function rndShow(step) {
-      Object.keys(rndSteps).forEach(function (k) { rndSteps[k].hidden = k !== step; });
-    }
-    function rndLabel(it) { return rndKind === 'film' ? it.title : it.name; }
-    function rndStop() {
-      if (rndTimer) { clearTimeout(rndTimer); rndTimer = null; }
-      rndReel.classList.remove('is-spinning');
-    }
-    function openRandom() {
-      rndKind = null; rndLens = null; rndLanded = null;
-      rndStop(); rndReel.textContent = ' ';
-      rndDescEl.hidden = true; rndDescEl.textContent = '';
-      rndShow('kind');
-    }
-    function rndToLens() {
-      // Lens options come from the card grid itself — a new Lens needs no code.
-      var seen = [];
-      collections.forEach(function (c) {
-        if (c.lens && seen.indexOf(c.lens) === -1) seen.push(c.lens);
-      });
-      seen.sort();
-      rndLensesWrap.innerHTML =
-        '<button type="button" class="cnrnd__opt" data-cnrnd-lens="">All Lenses</button>' +
-        seen.map(function (l) {
-          return '<button type="button" class="cnrnd__opt" data-cnrnd-lens="' + escHtml(l) + '">' +
-                 escHtml(l) + 's</button>';
-        }).join('');
-      rndShow('lens');
-    }
-    // Straight into the cycling — there is nothing to decide on the way for a film.
-    function rndToSpin() {
-      rndReel.textContent = ' ';
-      rndScope.textContent = rndKind === 'film' ? 'Picking a film…' : 'Picking a collection…';
-      rndShow('spin');
-      if (rndKind === 'collection') {
-        rndPool = collections.filter(function (c) { return !rndLens || c.lens === rndLens; });
-        rndSpin();
-        return;
-      }
-      // Films aren't shipped client-side on this page (unlike the member
-      // Canon Progress index) — a small random sample comes from the server,
-      // same rationale as the Search tool's film half.
-      fetch('/canon/random-films/')
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) { rndPool = (j && j.ok) ? j.films : []; rndSpin(); })
-        .catch(function () { rndPool = []; rndSpin(); });
-    }
-    function rndFirstPara(text) {
-      var parts = String(text || '').split(/\n\s*\n/);
-      for (var i = 0; i < parts.length; i++) { if (parts[i].trim()) return parts[i].trim(); }
-      return '';
-    }
-    function rndSetDesc(text) {
-      var t = rndFirstPara(text);
-      rndDescEl.textContent = t;
-      rndDescEl.hidden = !t;
-    }
-    function rndLand() {
-      rndStop();
-      rndKicker.textContent = rndKind === 'film' ? 'Film' : (rndLanded.lens || 'Collection');
-      rndNameEl.textContent = rndLabel(rndLanded);
-      rndOpenBtn.textContent = rndKind === 'film' ? 'Check out this film' : 'Check out this collection';
-      rndShow('result');
-      rndDescEl.hidden = true; rndDescEl.textContent = '';
-      if (rndKind !== 'film') return;   // no blurb shipped client-side for collections
-      var want = rndLanded.id;
-      fetch('/film/' + want + '/data/')
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) {
-          if (!j || !j.ok || !rndLanded || rndLanded.id !== want) return;   // a re-spin won
-          rndSetDesc(j.film.desc);
-        })
-        .catch(function () {});
-    }
-    function rndSpin() {
-      if (!rndPool.length) { rndReel.textContent = 'Nothing to pick from.'; return; }
-      rndLanded = rndPool[Math.floor(Math.random() * rndPool.length)];
-      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
-      if (reduce || rndPool.length === 1) { rndReel.textContent = rndLabel(rndLanded); return rndLand(); }
-      rndReel.classList.add('is-spinning');
-      // Cycle fast, then ease out — the slowdown is what sells the landing.
-      var ticks = 0, total = 22, delay = 55;
-      (function step() {
-        rndReel.textContent = rndLabel(rndPool[Math.floor(Math.random() * rndPool.length)]);
-        ticks++;
-        if (ticks >= total) { rndReel.textContent = rndLabel(rndLanded); return rndLand(); }
-        if (ticks > total - 7) delay += 42;
-        rndTimer = setTimeout(step, delay);
-      })();
-    }
-    random.addEventListener('click', function (e) {
-      var k = e.target.closest('[data-cnrnd-kind]');
-      if (k) { rndKind = k.getAttribute('data-cnrnd-kind'); return rndKind === 'film' ? rndToSpin() : rndToLens(); }
-      var l = e.target.closest('[data-cnrnd-lens]');
-      if (l) { rndLens = l.getAttribute('data-cnrnd-lens') || null; return rndToSpin(); }
-      if (e.target.closest('[data-cnrnd-back]')) { rndShow('kind'); return; }
-      if (e.target.closest('[data-cnrnd-again]')) { rndToSpin(); return; }
-      if (e.target.closest('[data-cnrnd-open]')) {
-        var it = rndLanded;
-        // Same reasoning as the Search results: attention moves on to the
-        // drill-in/film modal, so skip restoring focus to the Random button.
-        close(true);
-        if (!it) return;
-        if (rndKind === 'film') { if (window.CBOpenCanonFilm) window.CBOpenCanonFilm(it.id); }
-        else if (window.CBCanonShow) window.CBCanonShow(it.slug);
-      }
-    });
-
     // ---- Filter: Lens Type (chips) + Decade (a From/To range), filtering
     // the grid live as either changes. No Apply step, no result count.
     var filterEl = modal.querySelector('[data-cnmodal-filter]');
@@ -1024,15 +805,13 @@ modal it opens. A returning member (cb_member cookie) is spared both.{% endcomme
     function open(btn) {
       var key = btn.getAttribute('data-cntool');
       var isCriteria = key === 'criteria', isSearch = key === 'search',
-          isRandom = key === 'random', isRecommend = key === 'recommend',
-          isFilter = key === 'filter';
+          isRecommend = key === 'recommend', isFilter = key === 'filter';
       last = document.activeElement;
       tag.textContent = btn.querySelector('.cntools__lbl').textContent;
       panel.classList.toggle('cnmodal__panel--lg', isCriteria || isSearch);
-      placeholder.hidden = isCriteria || isSearch || isRandom || isRecommend || isFilter;
+      placeholder.hidden = isCriteria || isSearch || isRecommend || isFilter;
       criteria.hidden = !isCriteria;
       search.hidden = !isSearch;
-      random.hidden = !isRandom;
       recommend.hidden = !isRecommend;
       filterEl.hidden = !isFilter;
       modal.hidden = false;
@@ -1043,9 +822,6 @@ modal it opens. A returning member (cb_member cookie) is spared both.{% endcomme
         // the first focus as the modal reveals.
         searchInput.focus();
         requestAnimationFrame(function () { searchInput.focus(); });
-      } else if (isRandom) {
-        openRandom();
-        modal.querySelector('.cnmodal__x').focus();
       } else {
         modal.querySelector('.cnmodal__x').focus();
       }

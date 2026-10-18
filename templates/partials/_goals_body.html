@@ -1,16 +1,12 @@
 {% comment %}
-  The My Goals box — shared by /canon and the Canon Progress tab on
-  /home-preview, so both render the same component from one source.
+  The My Goals body — the Goals panel of the Canon Progress Lens picker. It
+  used to be a collapsible box of its own above the canon; the picker's Goals
+  box is now its header, so the chrome (chip, summary bar, chevron) is gone
+  and only the description, the how-to tip and the table remain.
 {% endcomment %}
   {{ goal_recs|json_script:"goal-recs" }}
   {{ goal_slots|json_script:"goal-slots" }}
-  <details class="goals" id="goals" data-goals-box data-goal-max="{{ goal_max }}" open>
-    <summary class="goals__bar">
-      <h2 class="goals__chip"><span class="goals__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg></span>My Goals</h2>
-      <span class="goals__desc" data-goals-desc>{{ goals_desc }}</span>
-      <svg class="lensdef__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-    </summary>
-    <p class="gtab__tip" data-goals-tip{% if goals_full %} hidden{% endif %}><b>Tip:</b> To set a goal, browse the canon below, find a collection, and <span class="gtab__star" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg></span> it. Or, <button type="button" class="gtab__reclink" data-open-goalrec>get an AI recommended goal.</button></p>
+  <div class="goals" data-goals-box data-goal-max="{{ goal_max }}">
     <table class="gtab" data-goals-cols>
       <thead>
         <tr>
@@ -40,18 +36,37 @@
         {% else %}
         <tr class="gtab__row gtab__row--empty">
           <td class="gtab__n">{{ col.num }}</td>
-          <td class="gtab__slot" colspan="6"><span class="gtab__dash" aria-label="No collection set">&mdash;</span></td>
+          {% comment %}An open slot is an invitation, not a blank: the chip is
+          the way into the set-a-goal modal. Keep in sync with emptyColumn in
+          _goals_js.html.{% endcomment %}
+          <td class="gtab__slot" colspan="6"><button type="button" class="gtab__set" data-open-goalrec>Set This Goal</button></td>
         </tr>
         {% endif %}
         {% endfor %}
       </tbody>
     </table>
-  </details>
+  </div>
 
   <div class="grec" data-goalrec data-grec-next="{% if ai_next_available %}{{ ai_next_available|date:'c' }}{% endif %}" hidden role="dialog" aria-modal="true" aria-label="Recommend a goal">
     <div class="grec__scrim" data-grec-close></div>
     <div class="grec__card" data-grec-stage="intro">
       <button type="button" class="grec__x" data-grec-close aria-label="Close">&times;</button>
+      {% comment %}The entry pane. Picking a collection yourself is always
+      available — the AI budget gates only the recommendation route, and a
+      spent budget must not block setting a goal by hand.{% endcomment %}
+      <div class="grec__pane grec__pane--choose">
+        <h2 class="grec__title">Set a Goal</h2>
+        <p class="grec__lead">A goal is a Collection you&rsquo;re committing to finish. Choose one yourself, or let CineBrats pick for you.</p>
+        <div class="grec__own">
+          <label class="grec__label" for="grec-own">Choose a collection</label>
+          <select class="grec__select" id="grec-own" data-grec-select>
+            <option value="">Select a collection&hellip;</option>
+          </select>
+          <button type="button" class="grec__btn grec__btn--primary" data-grec-setown disabled>Set This Goal</button>
+        </div>
+        <div class="grec__or"><span>or</span></div>
+        <button type="button" class="grec__btn grec__btn--ghost grec__aibtn" data-grec-ai>Recommend a Goal for Me</button>
+      </div>
       <div class="grec__pane grec__pane--intro">
         <h2 class="grec__title">Recommend My Next Goal</h2>
         <p class="grec__lead">You&rsquo;ve rated <b data-grec-films>{{ films_rated_count }}</b> film{{ films_rated_count|pluralize }}. The <a href="/logger/">more you rate</a>, the sharper your recommendations.</p>

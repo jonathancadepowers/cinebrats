@@ -654,12 +654,17 @@ def community(request):
 
 @require_GET
 def profile_timeline(request, slug):
-    """JSON page of a profile's score timeline (the "Load more" endpoint)."""
+    """JSON page of the member's own score timeline (the "Load more" endpoint).
+
+    The timeline lives on /settings, so it is the member's private record and
+    nobody else's — a request for another member's slug 404s whether or not
+    their profile is public.
+    """
     from django.template.defaultfilters import date as date_filter
 
     User = get_user_model()
     profile = get_object_or_404(User, profile_slug=slug)
-    if profile.profile_private and request.user.pk != profile.pk:
+    if request.user.pk != profile.pk:
         raise Http404()
     try:
         page = int(request.GET.get("page") or 1)
@@ -1092,6 +1097,9 @@ def account_settings(request):
             }
         )
 
+    timeline_rows, timeline_has_more = user_timeline(user, page=1)
+    _enrich_timeline_films(timeline_rows, user)
+
     return render(
         request,
         "settings.html",
@@ -1137,6 +1145,11 @@ def account_settings(request):
             "ai_next_available": user.ai_next_available_at(),
             # Outbound webhooks (Integrations card).
             "webhooks": list(user.webhooks.all()),
+            # Scoring Timeline — the ledger of how this score was built. Page 1
+            # here; "Load more" pages through the profile_timeline endpoint.
+            "timeline_rows": timeline_rows,
+            "timeline_has_more": timeline_has_more,
+            "timeline_slug": user.profile_slug,
         },
     )
 
@@ -2069,68 +2082,43 @@ def _home_goals(profile, seen_ids):
     return ctx
 
 
-def _home_search_index():
-    """Compact index for the Canon Progress search: every canon collection, and
-    every canon film with its director. Titles and directors only — a match
-    resolves to a slug or a film id, and the film modal hydrates from there, so
-    the payload stays small enough to ship inline.
+def _home_canon(seen_ids):
+    """Canon Progress: every collection, grouped by the Lens it belongs to.
 
-    Orphaned films are excluded, per the canon rule.
-    """
-    from catalog.models import Collection, Film
-
-    def _first_para(text):
-        for block in (text or "").split("\n\n"):
-            block = block.strip()
-            if block:
-                return block
-        return ""
-
-    collections = [
-        {
-            "n": c.name,
-            "s": c.slug,
-            "l": c.lens.singular if c.lens else "",
-            # First paragraph only — enough to say what it is without shipping
-            # the whole editorial description for all 87.
-            "d": _first_para(c.short_description or c.description),
-        }
-        for c in Collection.objects.select_related("lens").order_by("name")
-    ]
-    films = [
-        {"t": title, "d": director or "", "i": fid}
-        for fid, title, director in (
-            Film.objects.filter(orphaned_via_campaign=False)
-            .filter(memberships__isnull=False)
-            .distinct()
-            .order_by("title")
-            .values_list("id", "title", "director")
-        )
-    ]
-    return {"collections": collections, "films": films}
-
-
-def _home_canon(profile, seen_ids):
-    """Canon Progress: every collection, grouped by how far through it you are.
-
-    Each row carries a TICK LIST — one mark per film, filled for the ones seen —
-    so a single device shows both the collection's size and the share consumed.
-    A mark always stands for exactly ONE film and names it on hover, so a
-    collection longer than ``TICKS_MAX`` shows the first ``TICKS_MAX`` and
-    stops. The exact count is printed beside the strip either way, so nothing
-    is lost by the truncation.
+    Each row carries a TICK LIST — one mark per film, filled for the ones seen.
+    A mark always stands for exactly ONE film and names it on hover, and every
+    mark on the page is the same size, so a collection with more films than the
+    track can hold at that size ships a SAMPLE of ``TICKS_MAX`` rather than a
+    smaller mark. The sample is drawn against the collection's own id, so it is
+    the same set on every load; the true counts print beside the strip, so the
+    row still says how big the collection really is.
 
     Marks run CHRONOLOGICALLY by release date, so the strip has the shape of
     the collection itself and a gap shows you which era you have missed.
+
+    Takes no ``profile``, unlike its sibling ``_home_*`` builders: the only
+    viewer-dependent thing left on a row is which marks are filled, and that
+    comes from ``seen_ids``.
     """
-    from catalog import badge as badge_art
+    from random import Random
+
+    from catalog.sorting import collection_sort_key
     from scoring.scoring import get_canon_index
 
-    member_name = profile.get_full_name().strip() or profile.profile_slug
-    profile_url = f"cinebrats.com/{profile.profile_slug}"
-    TICKS_MAX = 60
+    # As many full-size marks as the widest Progress track holds. The page
+    # caps at 1120px, which leaves the strip 478px once the cell's padding and
+    # the gap before the dissolve come off — 43 marks at the strip's 11px
+    # pitch. Past that the marks would have to shrink, and a mark that is a
+    # different size in one table than another claims a difference that isn't
+    # there. Narrower windows show fewer of the same 43 (the CSS cuts to a
+    # whole mark); they are a sample either way. Re-measure this if a column
+    # is added to or taken off that table — dropping the View column moved it
+    # from 37.
+    TICKS_MAX = 43
     idx = get_canon_index()
     metas = {c.id: c for c in Collection.objects.select_related("lens")}
+    # A tick needs the film's name (it is the mark's label) and its release
+    # date (the marks run in chronological order) — nothing else.
     films_meta = {
         fid: (title, released)
         for fid, title, released in Film.objects.values_list(
@@ -2151,12 +2139,21 @@ def _home_canon(profile, seen_ids):
         # made the filled run read left to right but threw away the chronology
         # — and meant the strip told you how MUCH you had seen without ever
         # showing you WHERE the gaps were.
+        # Over the ceiling, the marks that show are a random sample of the
+        # collection rather than its first N — the head of a chronological
+        # list is the oldest films, so truncating it would quietly turn every
+        # long row into a strip about the 1930s. Seeded on the collection, so
+        # the sample holds still between loads.
         members = idx["coll_films"][cid]
+        if len(members) > TICKS_MAX:
+            pool = sorted(members)
+            Random(cid).shuffle(pool)
+            members = set(pool[:TICKS_MAX])
         ordered = sorted(
             members,
             key=lambda f: (
                 films_meta.get(f, ("", None))[1] or date.max,
-                films_meta.get(f, ("", ""))[0].lower(),
+                films_meta.get(f, ("", None))[0].lower(),
             ),
         )
         # Every mark stands for exactly one film and names it. A collection
@@ -2173,13 +2170,23 @@ def _home_canon(profile, seen_ids):
                 "tip": films_meta.get(fid, ("", None))[0],
                 "film_id": fid,
             }
-            for fid in ordered[:TICKS_MAX]
+            for fid in ordered
         ]
+        lens_slug = c.lens.slug if c.lens else ""
+        # The track a short strip leaves over is filled in CSS now, by a
+        # halftone dissolve on the page's own dot grid. It used to carry a run
+        # of the collection's posters, which read as a second, louder index of
+        # the same collection and pulled the eye off the strip that is the
+        # point of the column.
         rows.append(
             {
                 "name": c.name,
                 "slug": c.slug,
-                "lens": c.lens.slug if c.lens else "",
+                "lens": lens_slug,
+                # What the table's Collection column alphabetises by: an
+                # Auteur files under the director's family name, everything
+                # else under its name minus a leading article.
+                "sort_name": collection_sort_key(c.name, lens_slug),
                 "size": size,
                 "seen": seen,
                 "pct": pct,
@@ -2187,21 +2194,7 @@ def _home_canon(profile, seen_ids):
             }
         )
 
-    done = sorted([r for r in rows if r["pct"] >= 100], key=lambda r: r["name"].lower())
-    if done:
-        by_slug = {
-            c.slug: c
-            for c in Collection.objects.filter(
-                slug__in=[r["slug"] for r in done]
-            ).select_related("lens")
-        }
-        for r in done:
-            c = by_slug.get(r["slug"])
-            r["badge_svg"] = (
-                mark_safe(badge_art.render(c, member_name, profile_url))  # noqa: S308
-                if c
-                else ""
-            )
+    done = [r for r in rows if r["pct"] >= 100]
     started = sorted(
         [r for r in rows if 0 < r["pct"] < 100],
         key=lambda r: (-r["pct"], r["name"].lower()),
@@ -2216,6 +2209,9 @@ def _home_canon(profile, seen_ids):
     segments = [
         {
             "name": r["name"],
+            # Each segment IS its collection, so it drills in like any other
+            # handle on one — the shared [data-cdx] handler takes the slug.
+            "slug": r["slug"],
             "pct": r["pct"],
             "seen": r["seen"],
             "size": r["size"],
@@ -2224,49 +2220,38 @@ def _home_canon(profile, seen_ids):
         for r in sorted(rows, key=lambda r: (-r["pct"], -r["size"]))
     ]
 
-    def by_lens(bucket):
-        """Order a bucket by lens (the canon's own order), tagging the FIRST row
-        of each run so the table can print the lens name once and let shading
-        carry it down the rest of the run."""
-        out = []
-        for slug, label in (
-            ("movements", "Movements"),
-            ("auteurs", "Auteurs"),
-            ("lists", "Lists"),
-        ):
-            run = [r for r in bucket if r["lens"] == slug]
-            for i, r in enumerate(run):
-                out.append({**r, "lens_label": label, "lens_first": i == 0})
-        return out
+    # The canon is browsed by LENS, not by how far through a collection you
+    # are: three boxes, one per Lens, each opening the same table. Within a
+    # Lens the most-finished collections lead, so the rows read as a run of
+    # descending progress and the untouched ones collect at the foot.
+    lenses = []
+    for slug, label in (
+        ("movements", "Movements"),
+        ("auteurs", "Auteurs"),
+        ("lists", "Lists"),
+    ):
+        run = sorted(
+            (r for r in rows if r["lens"] == slug),
+            key=lambda r: (-r["pct"], r["sort_name"]),
+        )
+        lens_total = sum(r["size"] for r in run)
+        lens_seen = sum(r["seen"] for r in run)
+        lenses.append(
+            {
+                "slug": slug,
+                "label": label,
+                "rows": run,
+                "count": len(run),
+                "n_done": sum(1 for r in run if r["pct"] >= 100),
+                "films_seen": lens_seen,
+                "films_total": lens_total,
+                "pct": round(100 * lens_seen / lens_total) if lens_total else 0,
+                "empty": f"No {label} collections in the canon yet.",
+            }
+        )
 
     return {
-        # ``show_pct`` only where a percentage says anything: a completed
-        # collection is always 100 and an untouched one always 0, so the column
-        # would be a blank rail in those two sections.
-        "groups": [
-            {
-                "label": "Completed",
-                "count": len(done),
-                "rows": by_lens(done),
-                "empty": "Finish every film in a collection to complete it.",
-                "show_pct": False,
-                "show_badge": True,
-            },
-            {
-                "label": "In progress",
-                "count": len(started),
-                "rows": by_lens(started),
-                "empty": "Log a film from any collection to start one.",
-                "show_pct": True,
-            },
-            {
-                "label": "Not started",
-                "count": len(untouched),
-                "rows": by_lens(untouched),
-                "empty": "You've started every collection. Remarkable.",
-                "show_pct": False,
-            },
-        ],
+        "lenses": lenses,
         "segments": segments,
         "n_done": len(done),
         "n_started": len(started),
@@ -2350,97 +2335,6 @@ def _home_badges(profile, seen_ids):
         ),
     }
     return summary, rows
-
-
-def _home_completions(profile, seen_ids, maps):
-    """The Activity 'Collections Completed' view: every Collection the user has
-    fully seen, newest completion first. Completion date = when they logged the
-    last (most recent) of its member films. Each row carries the collection's
-    total worth (film values + completion bonus), the user's average rating across
-    its films, a wide member-poster filmstrip (each poster a film-modal trigger),
-    and a link to the collection on /canon."""
-    from scoring.scoring import collection_worth, get_canon_index
-
-    idx = get_canon_index()
-    completed_cids = [
-        cid
-        for cid, size in idx["coll_size"].items()
-        if size and idx["coll_films"][cid] <= seen_ids
-    ]
-    if not completed_cids:
-        return []
-
-    # One pass over the user's logs → {film_id: UserFilm} (for date + poster).
-    user_logs = {
-        uf.film_id: uf
-        for uf in UserFilm.objects.filter(user=profile).select_related("film")
-    }
-    metas = {
-        c.id: c
-        for c in Collection.objects.filter(id__in=completed_cids).select_related("lens")
-    }
-    now = timezone.now()
-    rows = []
-    for cid in completed_cids:
-        c = metas.get(cid)
-        if c is None:
-            continue
-        member_ids = idx["coll_films"][cid]
-        # Member films newest-logged first (all are seen → all in user_logs).
-        # Completion is a SCORING event, so it is dated by when the last film was
-        # LOGGED, not watched — a collection finished entirely from films watched
-        # years ago still completed the day it was told to us.
-        logs = sorted(
-            (user_logs[fid] for fid in member_ids if fid in user_logs),
-            key=lambda uf: uf.log_date,
-            reverse=True,
-        )
-        if not logs:
-            continue
-        done_dt = logs[0].log_date
-        # Each poster is a full film-modal trigger; capped so a huge List (e.g.
-        # the spine) can't balloon a row — the strip clips to fit anyway.
-        strip = [_film_modal_payload(uf.film, uf.rating, maps) for uf in logs[:30]]
-        # Some members of a completed collection may carry no rating (a
-        # Letterboxd import with none) — average only over the ones that have
-        # one; an all-unrated collection has no average to show at all.
-        ratings = [float(uf.rating) for uf in logs if uf.rating is not None]
-        avg_shown = round(sum(ratings) / len(ratings), 2) if ratings else None
-        worth = collection_worth(idx, cid)
-        days = (now - done_dt).days
-        if days <= 0:
-            days_ago = "Today"
-        elif days == 1:
-            days_ago = "1 day ago"
-        else:
-            days_ago = f"{days} days ago"
-        rows.append(
-            {
-                "title": c.name,
-                "slug": c.slug,
-                "lens": c.lens.name if c.lens else "",
-                "size": len(member_ids),
-                "points": fmt_points(worth),
-                # Band on the ROUNDED value, so the mark always agrees with the
-                # number printed beside it (a raw 0.4995 shows as "0.50").
-                "avg": f"{avg_shown:.2f}" if avg_shown is not None else "",
-                "avg_band": (
-                    "unrated"
-                    if avg_shown is None
-                    else "high"
-                    if avg_shown >= 0.75
-                    else "low"
-                    if avg_shown < 0.25
-                    else "mid"
-                ),
-                "strip": strip,
-                "done_dt": done_dt,
-                "days_ago": days_ago,
-                "month": done_dt.strftime("%b %Y"),
-            }
-        )
-    rows.sort(key=lambda r: r["done_dt"], reverse=True)
-    return rows
 
 
 def film_modal_payload_for(user, film):
@@ -2612,9 +2506,6 @@ def member_page(request, slug):
         .count()
     )
 
-    timeline_rows, timeline_has_more = user_timeline(profile, page=1)
-    _enrich_timeline_films(timeline_rows, request.user)
-
     return render(
         request,
         "home_page.html",
@@ -2665,24 +2556,18 @@ def member_page(request, slug):
                 "Badges",
             ],
             "tracks": _home_tracks(profile, maps),
-            "canon": _home_canon(profile, seen_ids),
+            "canon": _home_canon(seen_ids),
             **_home_goals(profile, seen_ids),
             "track_icons": _track_icon_library(),
             "badge_summary": badge_summary,
             "badges": badge_list,
             "taste": _home_taste(profile),
             "moments": _home_moments(profile),
-            "search_index": _home_search_index(),
-            # Score timeline — the ledger of how this score was built. Page 1
-            # here; "Load more" pages through the profile_timeline endpoint.
-            "timeline_rows": timeline_rows,
-            "timeline_has_more": timeline_has_more,
             "decades": _home_decades(profile),
             "watched_groups": _home_watched_groups(profile, maps),
             "log_head": log_head,
             "log_groups": log_groups,
             "log_undated_count": log_undated_count,
-            "completions": _home_completions(profile, seen_ids, maps),
             "top_ten": _home_top_ten(profile),
         },
     )

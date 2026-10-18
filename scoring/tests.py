@@ -583,15 +583,30 @@ class TimelineTests(CanonMixin, TestCase):
         self.assertEqual(len(rows3), 5)
         self.assertFalse(more3)
 
-    def test_endpoint_returns_json(self):
+    def test_endpoint_returns_json_to_the_owner(self):
         from django.test import Client
 
         mutations.log_film(self.u, self.f1, Decimal("0.5"))
-        r = Client().get(f"/timeline/{self.u.profile_slug}/?page=1")
+        c = Client()
+        c.force_login(self.u)
+        r = c.get(f"/timeline/{self.u.profile_slug}/?page=1")
         self.assertEqual(r.status_code, 200)
         data = r.json()
         self.assertGreaterEqual(len(data["rows"]), 1)
         self.assertIn("has_more", data)
+
+    def test_endpoint_is_closed_to_everyone_else(self):
+        """The timeline lives on /settings now, so it is the member's own
+        private record — not something another member or a visitor can read."""
+        from django.test import Client
+
+        mutations.log_film(self.u, self.f1, Decimal("0.5"))
+        other = self.user("other@x.com")
+        c = Client()
+        c.force_login(other)
+        self.assertEqual(
+            c.get(f"/timeline/{self.u.profile_slug}/?page=1").status_code, 404
+        )
 
 
 @override_settings(CACHES=LOCMEM)
