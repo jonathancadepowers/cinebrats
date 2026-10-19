@@ -58,6 +58,7 @@ from scoring.scoring import (
 
 from .canon_search import search as search_held
 from .models import Collection, CollectionFilm, Film, HeroImage, Lens
+from .sorting import film_sort_key
 from .tmdb import TMDBError, get_movie, movie_directors, search_movie, sync_film
 
 # Rotating hero media for the landing page's left frame. These are the built-in,
@@ -1526,11 +1527,14 @@ def _logger_payload(films, idx, coll_map, coll_ids=None):
     return [_modal_payload(f, idx, coll_map, coll_ids=coll_ids) for f in films]
 
 
-def _pick_unseen(user, n, collection_id=None, exclude_ids=()):
-    """n random films (with a poster) the user has NOT logged as seen. Only films
-    that are a member of at least one Collection — films with no membership
-    aren't part of the canon, so they never appear here. Optionally restricted
-    to one Collection; excludes ids already in play."""
+def _unseen(user, collection_id=None, exclude_ids=()):
+    """The films the batch grid may draw from: posters only, in at least one
+    Collection (a film in none is not in the canon), not already logged by
+    this member, and not one of ``exclude_ids``.
+
+    "Haven't seen" skips are client-side only (in-memory, reset on refresh);
+    the Logger passes them here as ``exclude_ids``. Nothing is persisted.
+    """
     members = CollectionFilm.objects.all()
     if collection_id:
         members = members.filter(collection_id=collection_id)
@@ -1542,11 +1546,14 @@ def _pick_unseen(user, n, collection_id=None, exclude_ids=()):
         .exclude(poster_path="")
         .exclude(seen_by__user=user)
     )
-    # "Haven't seen" skips are client-side only (in-memory, reset on refresh); the
-    # Logger passes them here as exclude_ids. Nothing is persisted per-user.
     if exclude_ids:
         qs = qs.exclude(id__in=list(exclude_ids))
-    return list(qs.order_by("?")[:n])
+    return qs
+
+
+def _pick_unseen(user, n, collection_id=None, exclude_ids=()):
+    """``n`` random unseen films — one batch of the grid."""
+    return list(_unseen(user, collection_id, exclude_ids).order_by("?")[:n])
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -1556,7 +1563,10 @@ class LoggerView(TemplateView):
     ops.middleware.LoginRequiredMiddleware, same as every other member-only page."""
 
     template_name = "logger.html"
-    POOL = 10
+    # One batch. The grid used to let a member choose 10/25/50/75/100 before
+    # they could log anything — a question about pagination asked ahead of
+    # the work. It shows a batch and offers Load more, like the editor.
+    POOL = 25
     # The dropdown always pre-selects the spine — the list every member is most
     # likely to have seen films from; they can switch to any Collection or
     # "All films".
@@ -1579,12 +1589,19 @@ class LoggerView(TemplateView):
         idx = catalog_index()
         default_coll = self._first_default_collection()
         default_filter_id = default_coll.id if default_coll else None
-        films = _pick_unseen(user, self.POOL, default_filter_id)
+        unseen = _unseen(user, default_filter_id)
+        films = list(unseen.order_by("?")[: self.POOL])
         coll_map, coll_ids = _logger_collections([f.id for f in films])
         pool = _logger_payload(films, idx, coll_map, coll_ids)
         ctx["pool_films"] = pool
         ctx["pool_json"] = mark_safe(json.dumps(pool, ensure_ascii=False))
         ctx["pool_size"] = self.POOL
+        # What Load more has left to offer, so the button can say so on the
+        # first paint rather than only after the first fetch. (For a guest it
+        # ignores the films they rated in localStorage, which the server
+        # cannot see; every later count comes back from the endpoint, which
+        # is told about them.)
+        ctx["pool_remaining"] = max(0, unseen.count() - len(films))
         # collections grouped by Lens for the custom "Show films from" dropdown,
         # ordered Lists → Movements → Auteurs (the canonical lens order).
         colls = sorted(
@@ -1651,7 +1668,8 @@ def logger_films(request):
     the pool after a rating and to repopulate it when the filter changes.
     Signed-in only, same as /logger/ itself."""
     try:
-        # Cap matches the largest "# of films" option on the Logger (100).
+        # A generous ceiling on one request; the grid asks for ``POOL`` at a
+        # time and the modal's replenish asks for one.
         n = max(1, min(int(request.GET.get("n", 1)), 100))
     except (TypeError, ValueError):
         n = 1
@@ -1659,9 +1677,17 @@ def logger_films(request):
     collection_id = int(coll) if coll.isdigit() else None
     exclude = [int(x) for x in request.GET.getlist("exclude") if x.isdigit()]
     idx = catalog_index()
-    films = _pick_unseen(request.user, n, collection_id, exclude)
+    unseen = _unseen(request.user, collection_id, exclude)
+    films = list(unseen.order_by("?")[:n])
     coll_map, coll_ids = _logger_collections([f.id for f in films])
-    return JsonResponse({"films": _logger_payload(films, idx, coll_map, coll_ids)})
+    return JsonResponse(
+        {
+            "films": _logger_payload(films, idx, coll_map, coll_ids),
+            # What is left AFTER this batch, so Load more can say how many
+            # more there are rather than only whether there are any.
+            "remaining": max(0, unseen.count() - len(films)),
+        }
+    )
 
 
 # One screenful of the member's own log. A Letterboxd import can leave
@@ -1714,10 +1740,12 @@ def logger_logged(request):
     member's own rows, so a control can never offer a choice that would
     return nothing.
 
-    Ordered newest-watched first, with the undated films LAST. That differs
-    from ``accounts.views._DIARY_ORDER`` on purpose: Postgres sorts NULLs first
-    under a plain ``-watch_date``, which would open the editor on the films
-    that have no date at all rather than on the ones most recently seen.
+    ``sort`` picks one of ``_EDIT_SORTS`` — one sort, not a stack. It
+    defaults to newest-watched first with the undated LAST, which differs
+    from ``accounts.views._DIARY_ORDER`` on purpose: Postgres sorts NULLs
+    first under a plain ``-watch_date``, which would open the editor on the
+    films that have no date at all rather than on the ones most recently
+    seen. Every sort puts its own missing values last for the same reason.
     """
     rows = UserFilm.objects.filter(user=request.user).select_related("film")
 
@@ -1746,15 +1774,22 @@ def logger_logged(request):
         if rmax is not None:
             rows = rows.filter(rating__lte=rmax)
 
-    rows = rows.order_by(F("watch_date").desc(nulls_last=True), "-log_date", "-id")
+    sort = (request.GET.get("sort") or "").strip()
+    if sort not in _EDIT_SORTS:
+        sort = _EDIT_SORT_DEFAULT
 
-    total = rows.count()
     try:
         page = max(1, int(request.GET.get("page", 1)))
     except (TypeError, ValueError):
         page = 1
     start = (page - 1) * _EDIT_PAGE
-    window = list(rows[start : start + _EDIT_PAGE])
+
+    if sort == "title":
+        total, window = _title_page(rows, start)
+    else:
+        rows = rows.order_by(*_EDIT_SORTS[sort])
+        total = rows.count()
+        window = list(rows[start : start + _EDIT_PAGE])
 
     canon_ids = get_canon_index()["canon_film_ids"]
     payload = {
@@ -1791,7 +1826,54 @@ def logger_logged(request):
         payload["unrated"] = UserFilm.objects.filter(
             user=request.user, rating__isnull=True
         ).count()
+        payload["sorts"] = [
+            {"value": key, "label": label} for key, label in _EDIT_SORT_LABELS
+        ]
     return JsonResponse(payload)
+
+
+# One sort, not a stack — picking a second would mean explaining precedence
+# in a control that exists to be used without thinking. Each ends with a
+# tiebreak that cannot itself tie (the pk), so a page boundary never repeats
+# or drops a row; and each puts its own missing values LAST, because a member
+# opening the editor wants the films it can tell them about first.
+_EDIT_SORTS = {
+    "watched": (F("watch_date").desc(nulls_last=True), "-log_date", "-id"),
+    "rating": (F("rating").desc(nulls_last=True), "film__title", "id"),
+    "released": (F("film__release_date").desc(nulls_last=True), "film__title", "id"),
+    # Sorted in Python — see _title_page.
+    "title": (),
+}
+_EDIT_SORT_DEFAULT = "watched"
+_EDIT_SORT_LABELS = [
+    ("watched", "Watch date (newest)"),
+    ("title", "Title (A–Z)"),
+    ("rating", "Rating (highest)"),
+    ("released", "Release date (newest)"),
+]
+
+
+def _title_page(rows, start):
+    """``(total, window)`` for the title sort, ordered in PYTHON.
+
+    Alphabetical order here is ``catalog.sorting.film_sort_key`` — a leading
+    article set aside and the title accent-folded, the same rule the canon's
+    own names follow. That rule knows about forty articles across six
+    languages and does not survive translation into a SQL expression, so the
+    choice is between one definition of the alphabet and two. This reads id +
+    title for the member's own log (a few thousand rows at most, no join) and
+    pages the sorted ids.
+    """
+    ordered = sorted(
+        rows.values_list("id", "film__title"), key=lambda r: film_sort_key(r[1])
+    )
+    page_ids = [pk for pk, _title in ordered[start : start + _EDIT_PAGE]]
+    at = {pk: i for i, pk in enumerate(page_ids)}
+    window = sorted(
+        UserFilm.objects.filter(id__in=page_ids).select_related("film"),
+        key=lambda uf: at[uf.id],
+    )
+    return len(ordered), window
 
 
 def _rating_bound(raw):

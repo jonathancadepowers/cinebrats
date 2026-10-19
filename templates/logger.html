@@ -21,7 +21,12 @@
   @media (max-width:640px){ .l2-prog__msg{font-size:.54rem;letter-spacing:.05em;padding:0 .6rem} }
 
   /* ── the 10-film grid ── */
-  .l2-grid{max-width:1180px;margin:1.6rem auto 4rem;display:flex;flex-direction:column;gap:.9rem}
+  .l2-grid{max-width:1180px;margin:1.6rem auto 0;display:flex;flex-direction:column;gap:.9rem}
+  /* The foot holds the page's bottom gap whether or not Load more is in
+     it (an empty block's margins collapse to the larger of the two), so
+     the space under the last row does not jump when the button goes. */
+  .l2-gridfoot{max-width:1180px;margin:1rem auto 4rem;padding:0 .1rem}
+  .l2-gridfoot[hidden]{display:none}
   .l2-row{position:relative;display:flex;gap:1.1rem;align-items:stretch;background:var(--panel);border:1px solid var(--faint);
     border-radius:12px;padding:.7rem 1rem;transition:opacity .38s ease,transform .38s ease}
   /* subtle "haven't seen it" skip in the top-right corner */
@@ -233,11 +238,6 @@
      min-content, which the name itself would set. */
   .l2-bar__tools > .l2-filter:first-child{flex:1 1 auto;min-width:11rem}
   .l2-bar__tools > .l2-filter:first-child .lg-dd{flex:1 1 auto;min-width:0;max-width:26rem}
-  /* the "# of films" dropdown is compact and never grows */
-  .l2-count{flex:0 0 auto}
-  .l2-count .lg-dd{flex:0 0 auto;width:6rem;min-width:0}
-  /* A figure, not a name — the mono sets it as the quantity it is. */
-  .l2-count .lg-dd__btn{font-family:var(--mono);font-size:.88rem;font-weight:500}
 
   /* the /logger custom "Show films from" dropdown, ported verbatim */
   .lg-dd{position:relative;font-family:var(--sans)}
@@ -281,7 +281,6 @@
   @media (max-width:640px){
     .l2-filter{flex:1 1 100%}
     .l2-filter .lg-dd{flex:1 1 auto}
-    .l2-count{display:none}   /* # of films is desktop-only */
     .l2-refresh{margin-left:0;white-space:normal}
     .lg-dd__btn{font-size:16px}
     .lg-dd__opt{font-size:16px;padding:.6rem .7rem}
@@ -298,7 +297,8 @@
   /* toast reuses the shared .toast styles from base.html */
 
   @media (max-width:640px){
-    .l2-grid{margin:1.2rem auto 3rem;gap:.7rem}
+    .l2-grid{margin:1.2rem auto 0;gap:.7rem}
+    .l2-gridfoot{margin:.8rem auto 3rem;padding:0 .2rem}
     .l2-row{padding:.7rem .8rem;gap:.8rem}
     .l2-row__poster{flex-basis:56px;width:56px;height:84px}
     .l2-row__title{font-size:1.08rem}
@@ -602,6 +602,13 @@
      NAME — the range it stands for prints in the menu, where the choice is
      actually made, and would only truncate here. */
   .l2-edit__head .l2-filter--rated{width:13rem}
+  /* Wide enough for "Release date (newest)" — a sort that will not say which
+     way it sorts is a sort you have to try to find out. */
+  .l2-edit__head .l2-filter--wide{width:15rem}
+  /* Sort answers a different question from the three beside it, so it takes
+     the rule the bar uses between its own control groups rather than
+     sitting in the row as a fourth filter. */
+  .l2-edit__head .l2-filter--sort{padding-left:1.25rem;border-left:1px solid var(--hair)}
   .l2-edit__count{margin-left:auto;font-family:var(--mono);font-size:.6rem;
     font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);
     white-space:nowrap;padding-bottom:.55rem}
@@ -616,12 +623,19 @@
     align-items:center;column-gap:1rem;padding:.55rem .35rem;
     border-bottom:1px solid var(--hair)}
   .l2-erow.is-going{opacity:.4}
+  .l2-erow__p[data-cf],.l2-erow__t[data-cf]{cursor:pointer}
+  .l2-erow__t[data-cf]:hover,.l2-erow__t[data-cf]:focus-visible{text-decoration:underline;
+    text-underline-offset:3px}
+  .l2-erow__p[data-cf]:focus-visible,.l2-erow__t[data-cf]:focus-visible{outline:2px solid var(--ink);
+    outline-offset:2px}
   .l2-erow__p{width:34px;height:50px;border-radius:3px;object-fit:cover;
     background:rgba(26,23,18,.07);display:block}
   .l2-erow__main{min-width:0}
   .l2-erow__t{font-family:var(--serif);font-size:.95rem;font-weight:600;color:var(--ink);
     line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .l2-erow__f{margin-top:.1rem;font-family:var(--mono);font-size:.58rem;
+  /* The year and the canon mark are a second line, not a subtitle crowded
+     under the first — they need the air to read as their own row. */
+  .l2-erow__f{margin-top:.3rem;font-family:var(--mono);font-size:.58rem;
     letter-spacing:.07em;color:var(--ink-2);display:flex;align-items:center;gap:.45rem}
   .l2-erow__canon{font-size:.5rem;font-weight:600;letter-spacing:.1em;
     text-transform:uppercase;padding:.14rem .34rem;border-radius:3px;
@@ -736,12 +750,16 @@
   @media (prefers-reduced-motion:reduce){
     .l2-dp__d,.l2-dp__q,.l2-dp__arrow,.l2-dp__unknown{transition:none} }
 
-  .l2-edit__more[hidden]{display:none}
-  .l2-edit__more{display:block;width:100%;margin-top:1rem;padding:.7rem;
+  /* ONE Load more, shared by both lists on this page — the batch grid and
+     the editor. They ask the same question of the same member a few rows
+     apart, so they cannot be allowed to answer it differently. */
+  .l2-more[hidden]{display:none}
+  .l2-more{display:block;width:100%;margin-top:1rem;padding:.7rem;
     font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
     text-transform:uppercase;color:var(--ink-2);background:none;
     border:1px solid var(--faint);border-radius:10px;cursor:pointer}
-  .l2-edit__more:hover{color:var(--ink);border-color:var(--ink-2)}
+  .l2-more:hover{color:var(--ink);border-color:var(--ink-2)}
+  .l2-more.is-busy{opacity:.5;pointer-events:none}
   .l2-edit__empty{padding:2.4rem .4rem;text-align:center;font-family:var(--sans);
     font-size:.95rem;color:var(--ink-2)}
 
@@ -759,7 +777,12 @@
     /* Stacked, the three filters are three full-width rows — the
        desktop widths are sized to their labels and would leave a
        ragged right edge down the column. */
-    .l2-edit__head .lg-dd,.l2-edit__head .l2-filter--rated{width:100%}
+    .l2-edit__head .lg-dd,.l2-edit__head .l2-filter--rated,
+    .l2-edit__head .l2-filter--wide{width:100%}
+    /* Stacked, the divider that separates sort from the filters is a rule
+       ABOVE it, not a rule down its side. */
+    .l2-edit__head .l2-filter--sort{padding:.4rem 0 0;border-left:0;
+      border-top:1px solid var(--hair)}
     .l2-edit__count{margin-left:0;padding-bottom:0;flex:1 0 100%}
     /* The row stops being a table and becomes two lines: the film over its
        controls. Six columns of 34px-to-10rem cannot survive a phone, and
@@ -832,28 +855,11 @@
       </div>
     </div>
   </div>
-  {% comment %}"# of films" — how many films the grid shows at once (desktop only).{% endcomment %}
-  <div class="l2-filter l2-count">
-    <span class="l2-filter__lbl" id="l2-cnt-lbl"># of films</span>
-    <div class="lg-dd" data-lg-count data-value="10">
-      <button type="button" class="lg-dd__btn" data-cnt-btn aria-haspopup="listbox" aria-expanded="false" aria-labelledby="l2-cnt-lbl">
-        <span class="lg-dd__val" data-cnt-label>10</span>
-        <svg class="lg-dd__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-      </button>
-      <div class="lg-dd__menu" data-cnt-menu role="listbox" hidden>
-        <button type="button" class="lg-dd__opt is-selected" role="option" aria-selected="true" data-cnt-opt="10">10</button>
-        <button type="button" class="lg-dd__opt" role="option" aria-selected="false" data-cnt-opt="25">25</button>
-        <button type="button" class="lg-dd__opt" role="option" aria-selected="false" data-cnt-opt="50">50</button>
-        <button type="button" class="lg-dd__opt" role="option" aria-selected="false" data-cnt-opt="75">75</button>
-        <button type="button" class="lg-dd__opt" role="option" aria-selected="false" data-cnt-opt="100">100</button>
-      </div>
-    </div>
-  </div>
   <div class="l2-filter l2-cycle">
     <span class="l2-filter__lbl" id="l2-cyc-lbl">Cycle</span>
-    <button type="button" class="l2-refresh" data-l2-refresh aria-labelledby="l2-cyc-lbl" aria-label="Show 10 new films">
+    <button type="button" class="l2-refresh" data-l2-refresh aria-labelledby="l2-cyc-lbl" aria-label="Show {{ pool_size }} new films">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-      <span>Get 10 new films</span>
+      <span>Get {{ pool_size }} new films</span>
     </button>
   </div>
  </div>
@@ -868,6 +874,10 @@
 </div>
 
 <div class="l2-grid" data-l2-grid aria-label="Films to rate"></div>
+{% comment %}The grid shows a batch at a time and asks for the next one through the same Load more the editor uses — one control, one behaviour, two lists.{% endcomment %}
+<div class="l2-gridfoot" data-l2-gridfoot>
+  <button type="button" class="l2-more" data-l2-more hidden>Load more</button>
+</div>
 
 {% comment %}Single Film mode. Searches all of TMDB, not just the canon, so a member can log anything they have seen; picking a result ingests the film if we do not hold it and opens the standard modal to rate and date it.{% endcomment %}
 <div class="l2-single" data-l2-single hidden>
@@ -897,11 +907,16 @@
       <span class="l2-filter__lbl" id="l2-ea-lbl">Rated</span>
       <div class="lg-dd l2-filter--rated" data-l2-frated data-value=""></div>
     </div>
+    {% comment %}Sort is not a filter — it sits last, after the three controls that narrow, and it is a single sort rather than a stack.{% endcomment %}
+    <div class="l2-filter l2-filter--sort">
+      <span class="l2-filter__lbl" id="l2-es-lbl">Sort by</span>
+      <div class="lg-dd l2-filter--wide" data-l2-fsort data-value=""></div>
+    </div>
     <span class="l2-edit__count" data-l2-ecount></span>
   </div>
   <div class="l2-edit__rows" data-l2-erows></div>
   <p class="l2-edit__empty" data-l2-eempty hidden></p>
-  <button type="button" class="l2-edit__more" data-l2-emore hidden>Load more</button>
+  <button type="button" class="l2-more" data-l2-emore hidden>Load more</button>
 </div>
 
 {% comment %}The watch-date picker. One modal for the whole editor, opened with whichever row you clicked — the browser's own calendar is a different widget on every machine and cannot say "I don't remember", which on an imported log is the answer for most films.{% endcomment %}
@@ -944,9 +959,12 @@
   if (!grid) return;
   var filterEl = document.querySelector('[data-lg-filter]');
   var refreshBtn = document.querySelector('[data-l2-refresh]');
-  var countEl = document.querySelector('[data-lg-count]');
-  // how many films the grid shows at once (the "# of films" dropdown; default 10)
-  var SHOW_N = countEl ? (parseInt(countEl.dataset.value, 10) || 10) : 10;
+  var moreBtn = document.querySelector('[data-l2-more]');
+  // One batch is a screenful and a bit; past that the grid asks rather than
+  // assumes, through the same Load more the editor uses. There is no
+  // batch-size control any more — it made the member answer a question
+  // about pagination before they could log anything.
+  var SHOW_N = {{ pool_size }};
   function currentFilter(){ return filterEl ? (filterEl.dataset.value || '') : ''; }
   var pool;
   try { pool = JSON.parse(document.getElementById('l2-pool').textContent) || []; } catch (e) { pool = []; }
@@ -1104,6 +1122,7 @@
           grid.innerHTML = '';
           if (!films.length){ grid.innerHTML = '<p class="l2-grid__empty">No unrated films to show for this filter — try another.</p>'; }
           else { var frag = document.createDocumentFragment(); films.forEach(function(f){ if (!shown[f.film_id]) frag.appendChild(makeRow(f)); }); grid.appendChild(frag); }
+          setMore(j && j.remaining);
           if (refreshBtn) refreshBtn.classList.remove('is-busy');
         }, 360);
       })
@@ -1157,8 +1176,38 @@
   if (!grid.querySelectorAll('.l2-row').length) {
     grid.innerHTML = '<p class="l2-grid__empty">You\'ve rated everything here. Pick another collection in <b>Show films from</b> above.</p>';
   }
-  // refresh: swap all 10
+  // refresh: swap the whole batch for fresh films
   if (refreshBtn) refreshBtn.addEventListener('click', function(){ loadBatch(false); });
+
+  // ---- Load more ----------------------------------------------------
+  // The button says how many are left, so a member can tell a long pool from
+  // the last handful before they commit to a scroll. Nothing left to give
+  // and it goes: a button that cannot do anything is worse than no button,
+  // which is the bug its sibling in the editor once had.
+  function setMore(left){
+    if (!moreBtn) return;
+    moreBtn.hidden = !left;
+    moreBtn.textContent = left ? 'Load more · ' + CBNum(left) + ' remaining' : 'Load more';
+  }
+  setMore({{ pool_remaining }});
+  if (moreBtn) moreBtn.addEventListener('click', function(){
+    moreBtn.classList.add('is-busy');
+    var p = new URLSearchParams({ n: SHOW_N });
+    var cf = currentFilter(); if (cf) p.set('collection', cf);
+    excludeAll(p);
+    fetch('/logger/films/?' + p.toString(), { headers: { 'X-Requested-With': 'fetch' } })
+      .then(function(r){ return r.json().catch(function(){ return {}; }); })
+      .then(function(j){
+        var films = (j && j.films) || [];
+        var frag = document.createDocumentFragment();
+        films.forEach(function(f){ if (!shown[f.film_id]) frag.appendChild(makeRow(f)); });
+        grid.appendChild(frag);
+        setMore(j && j.remaining);
+        moreBtn.classList.remove('is-busy');
+        if (window.CBTip) window.CBTip.refresh();   // the new rows carry a data-tip
+      })
+      .catch(function(){ moreBtn.classList.remove('is-busy'); });
+  });
 
   // ---- custom "Show films from" dropdown (ported from /logger) ----
   if (filterEl){
@@ -1213,41 +1262,6 @@
     });
   }
 
-  // ---- "# of films" count dropdown (desktop only; hidden on mobile via CSS) ----
-  if (countEl){
-    var cBtn = countEl.querySelector('[data-cnt-btn]'),
-        cMenu = countEl.querySelector('[data-cnt-menu]'),
-        cLbl = countEl.querySelector('[data-cnt-label]');
-    document.body.appendChild(cMenu);   // portal so position:fixed is viewport-relative
-    function cPos(){ var r = cBtn.getBoundingClientRect(); cMenu.style.left = r.left + 'px'; cMenu.style.top = (r.bottom + 6) + 'px'; cMenu.style.minWidth = r.width + 'px'; }
-    function cOpen(open){
-      if (open) cPos();
-      cMenu.hidden = !open; countEl.classList.toggle('is-open', open);
-      cBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open){ window.addEventListener('scroll', cPos, true); window.addEventListener('resize', cPos); }
-      else { window.removeEventListener('scroll', cPos, true); window.removeEventListener('resize', cPos); }
-    }
-    cBtn.addEventListener('click', function(e){ e.stopPropagation(); cOpen(cMenu.hidden); });
-    document.addEventListener('click', function(e){ if (!countEl.contains(e.target) && !cMenu.contains(e.target)) cOpen(false); });
-    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') cOpen(false); });
-    cMenu.addEventListener('click', function(e){
-      var opt = e.target.closest('[data-cnt-opt]'); if (!opt) return;
-      SHOW_N = parseInt(opt.getAttribute('data-cnt-opt'), 10) || 10;
-      countEl.dataset.value = SHOW_N;
-      if (cLbl) cLbl.textContent = opt.textContent;
-      cMenu.querySelectorAll('.lg-dd__opt').forEach(function(o){
-        var on = (o === opt); o.classList.toggle('is-selected', on); o.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-      cOpen(false);
-      // keep the refresh control's label in sync with the chosen count
-      var s = refreshBtn && refreshBtn.querySelector('span'); if (s) s.textContent = 'Get ' + SHOW_N + ' new films';
-      if (refreshBtn) refreshBtn.setAttribute('aria-label', 'Show ' + SHOW_N + ' new films');
-      if (window.cbTrack) cbTrack('logger_count', { n: SHOW_N });
-      // reset the session-shown set: a count change should show up to SHOW_N films
-      // for the current filter from scratch, not exclude everything shown so far.
-      loadBatch(true);
-    });
-  }
   }
   // run after full parse so window.CBGuest (defined later in base.html) exists
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
@@ -1261,6 +1275,7 @@
     var modeBox = document.querySelector('[data-l2-mode]');
     var pane = document.querySelector('[data-l2-single]');
     var grid = document.querySelector('[data-l2-grid]');
+    var gridFoot = document.querySelector('[data-l2-gridfoot]');
     if (!modeBox || !pane || !grid) return;
     var input = pane.querySelector('[data-l2-q]');
     var spin = pane.querySelector('[data-l2-spin]');
@@ -1298,6 +1313,7 @@
       // nothing left to hold.
       if (bar) bar.hidden = edit;
       grid.hidden = single || edit;
+      if (gridFoot) gridFoot.hidden = single || edit;
       pane.hidden = !single;
       if (editPane) editPane.hidden = !edit;
       if (single) input.focus();
@@ -1421,6 +1437,7 @@
     var fWatch  = pane.querySelector('[data-l2-fwatched]');
     var fRel    = pane.querySelector('[data-l2-freleased]');
     var fRated  = pane.querySelector('[data-l2-frated]');
+    var fSort   = pane.querySelector('[data-l2-fsort]');
 
     var page = 1, total = 0, loading = false, loaded = false;
 
@@ -1511,9 +1528,13 @@
         rated.push({v: b.min + ':' + b.max, l: b.label + ' (' + b.range + ')', s: b.label});
       });
       if (d.unrated) rated.push({v:'none', l:'Not rated (' + CBNum(d.unrated) + ')'});
+      // The sorts come from the server too: it is the one that has to be
+      // able to perform them, so it is the one that says which exist.
+      var sorts = (d.sorts || []).map(function(o){ return {v:o.value, l:o.label}; });
       picker(fWatch, watched, reload);
       picker(fRel, released, reload);
       picker(fRated, rated, reload);
+      picker(fSort, sorts, reload);
     }
 
     function query(){
@@ -1523,6 +1544,7 @@
       var r = fRated && fRated.dataset.value;
       if (r === 'none') p.set('rated', 'none');
       else if (r) { var b = r.split(':'); p.set('rmin', b[0]); p.set('rmax', b[1]); }
+      if (fSort && fSort.dataset.value) p.set('sort', fSort.dataset.value);
       p.set('page', String(page));
       return LIST + '?' + p.toString();
     }
@@ -1638,15 +1660,22 @@
 
     // ── rows ───────────────────────────────────────────────────────────
     function rowHtml(f){
+      // The title and the poster open the shared film modal. They carry the
+      // film's id and NOTHING else — the shared [data-cf] handler fetches the
+      // payload on the first click and hydrates the element into an ordinary
+      // trigger. A list that can run to thousands of rows cannot afford to
+      // carry a modal payload per row, which is why `_logged_rows` is thin.
+      var open_ = ' data-cf="' + esc(f.film_id) + '" role="button" tabindex="0"' +
+        ' aria-label="Open ' + esc(f.title) + '"';
       var poster = f.poster_url
-        ? '<img class="l2-erow__p" src="' + esc(f.poster_url) + '" alt="" loading="lazy">'
+        ? '<img class="l2-erow__p" src="' + esc(f.poster_url) + '" alt="" loading="lazy"' + open_ + '>'
         : '<span class="l2-erow__p" aria-hidden="true"></span>';
       var undated = !f.watch_date;
       return '<div class="l2-erow' + (undated ? ' is-undated' : '') + '" data-erow' +
         ' data-film-id="' + esc(f.film_id) + '" data-watch="' + esc(f.watch_date) + '">' +
         poster +
         '<div class="l2-erow__main">' +
-          '<div class="l2-erow__t">' + esc(f.title) + '</div>' +
+          '<div class="l2-erow__t"' + open_ + '>' + esc(f.title) + '</div>' +
           '<div class="l2-erow__f">' + (f.year ? '<span>' + esc(f.year) + '</span>' : '') +
             (f.canon ? '<span class="l2-erow__canon">In canon</span>' : '') + '</div>' +
         '</div>' +
@@ -1685,7 +1714,11 @@
           if (!append) rowsEl.innerHTML = '';
           rowsEl.insertAdjacentHTML('beforeend', d.films.map(rowHtml).join(''));
           if (d.watch_years) buildFilters(d);
-          moreEl.hidden = !d.has_more;
+          // Same sentence as the grid's button, because it is the same
+          // question asked on the same page.
+          var left = Math.max(0, total - rowsEl.querySelectorAll('[data-erow]').length);
+          moreEl.hidden = !d.has_more || !left;
+          moreEl.textContent = 'Load more · ' + CBNum(left) + ' remaining';
           var none = total === 0;
           emptyEl.hidden = !none;
           if (none) emptyEl.textContent = 'No logged films match those filters.';

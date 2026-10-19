@@ -177,3 +177,13 @@ def collection_sort_key(name, lens_slug=""):
     # A key that is only punctuation/digits still has to compare as a string;
     # collapse runs of whitespace so " The  Thing" and "The Thing" agree.
     return re.sub(r"\s+", " ", key)
+
+
+def film_sort_key(title):
+    """The string a film title alphabetises by.
+
+    The same rule the canon's collection names follow: a leading article is
+    not part of the name, so "The Third Man" files under T-h-i-r-d. Shared so
+    /logger's editor and the canon cannot end up with two alphabets.
+    """
+    return collection_sort_key(title or "")

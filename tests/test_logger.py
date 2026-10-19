@@ -27,19 +27,12 @@ class TestLoggerPage:
         assert r.status_code == 200
         body = r.content.decode()
         assert "data-l2-refresh" in body  # refresh button present
-        assert "Get 10 new films" in body  # its label
+        assert "Get 25 new films" in body  # its label — one batch
         assert "data-lg-filter" in body  # filter dropdown present
 
-    def test_count_dropdown_present(self, member_client):
-        # the "# of films" dropdown (10/25/50/75/100) renders for members
-        body = member_client.get("/logger/").content.decode()
-        assert "data-lg-count" in body
-        assert 'data-cnt-opt="100"' in body
-        assert "# of films" in body
-
     def test_logger_films_honors_large_n(self, member_client):
-        # regression: /logger/films used to cap n at 12, so the 25/50/75/100 count
-        # options silently returned only 12 films. It now honors up to 100.
+        # regression: /logger/films used to cap n at 12, so a batch bigger than
+        # that silently came back short. It now honors up to 100.
         for _ in range(20):
             CollectionFilmFactory(film__poster_path="/p.jpg")
         r = member_client.get("/logger/films/?n=50", HTTP_X_REQUESTED_WITH="fetch")
@@ -241,3 +234,67 @@ class TestExhaustedDropdownData:
         pool = member_client.get("/logger/").context["pool_films"]
         assert pool  # a poster-bearing member is eligible
         assert col.id in pool[0]["collection_ids"]
+
+
+@pytest.mark.django_db
+class TestTheBatchGridPagesItself:
+    """The grid used to make a member answer "how many films?" before they
+    could log anything. It shows one batch and offers Load more, the same
+    control the editor uses a few rows down the page.
+    """
+
+    def test_the_count_control_is_gone(self, member_client):
+        html = member_client.get("/logger/").content.decode()
+
+        for gone in ("data-lg-count", "data-cnt-opt", "# of films"):
+            assert gone not in html, f"{gone} came back"
+
+    def test_the_button_says_how_many_are_left(self, member_client):
+        """A count is the difference between "a few more" and "a thousand
+        more" — the member cannot see the pool, only the screenful of it."""
+        for _ in range(30):
+            CollectionFilmFactory(film__poster_path="/p.jpg")
+
+        html = member_client.get("/logger/").content.decode()
+
+        # 30 in the pool, 25 in the batch.
+        assert "setMore(5);" in html
+
+    def test_the_endpoint_says_what_is_left_after_the_batch_it_returned(
+        self, member_client
+    ):
+        for _ in range(30):
+            CollectionFilmFactory(film__poster_path="/p.jpg")
+
+        body = member_client.get(
+            "/logger/films/?n=25", HTTP_X_REQUESTED_WITH="fetch"
+        ).json()
+
+        assert len(body["films"]) == 25
+        assert body["remaining"] == 5
+
+    def test_nothing_left_means_no_button(self, member_client):
+        for _ in range(3):
+            CollectionFilmFactory(film__poster_path="/p.jpg")
+
+        html = member_client.get("/logger/").content.decode()
+
+        assert "setMore(0);" in html
+
+    def test_the_grid_offers_the_same_load_more_the_editor_does(self, member_client):
+        html = member_client.get("/logger/").content.decode()
+
+        assert "data-l2-more" in html
+        # ONE button definition, shared by both lists.
+        assert 'class="l2-more"' in html
+        assert ".l2-more[hidden]{display:none}" in html
+
+    def test_a_batch_is_the_view_s_own_pool_size(self, member_client):
+        """The page's batch size and the JS's are the same number, or Load
+        more would hide itself on a full first batch (or never hide)."""
+        from catalog.views import LoggerView
+
+        html = member_client.get("/logger/").content.decode()
+
+        assert f"var SHOW_N = {LoggerView.POOL};" in html
+        assert LoggerView.POOL == 25

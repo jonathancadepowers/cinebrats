@@ -328,6 +328,138 @@ class TestTheBandsOffered:
         assert by_endpoint == [len(b) for b in buckets]
 
 
+class TestTheSort:
+    """One sort, not a stack. Each has to put its own missing values last —
+    the editor opens on the films it can tell you something about."""
+
+    def test_the_default_is_newest_watched_with_the_undated_last(self, client):
+        user = UserFactory()
+        _logged(user, "Older", watched=date(2025, 1, 1))
+        _logged(user, "No idea", watched=None)
+        _logged(user, "Newest", watched=date(2026, 6, 1))
+        client.force_login(user)
+
+        titles = [f["title"] for f in client.get(URL).json()["films"]]
+
+        assert titles == ["Newest", "Older", "No idea"]
+
+    def test_title_ignores_a_leading_article(self, client):
+        """A library catalogue files "The Third Man" under T-h-i-r-d, and so
+        does the canon — ``catalog.sorting`` is the one alphabet."""
+        user = UserFactory()
+        for t in ("Zodiac", "The Apartment", "An Education", "Barry Lyndon"):
+            _logged(user, t, watched=date(2026, 1, 1))
+        client.force_login(user)
+
+        titles = [
+            f["title"] for f in client.get(URL, {"sort": "title"}).json()["films"]
+        ]
+
+        assert titles == ["The Apartment", "Barry Lyndon", "An Education", "Zodiac"]
+
+    def test_title_sort_pages_without_repeating_or_dropping_a_row(self, client):
+        user = UserFactory()
+        for n in range(_EDIT_PAGE + 5):
+            _logged(user, f"Film {n:03d}", watched=date(2026, 1, 1))
+        client.force_login(user)
+
+        first = client.get(URL, {"sort": "title"}).json()
+        second = client.get(URL, {"sort": "title", "page": 2}).json()
+        titles = [f["title"] for f in first["films"] + second["films"]]
+
+        assert len(titles) == _EDIT_PAGE + 5
+        assert len(set(titles)) == len(titles)
+        assert titles == sorted(titles)
+
+    def test_rating_sorts_highest_first_with_the_unrated_last(self, client):
+        user = UserFactory()
+        _logged(user, "Middling", watched=date(2026, 1, 1), rating="0.50")
+        _logged(user, "No verdict", watched=date(2026, 1, 2), rating=None)
+        _logged(user, "Loved", watched=date(2026, 1, 3), rating="0.95")
+        client.force_login(user)
+
+        titles = [
+            f["title"] for f in client.get(URL, {"sort": "rating"}).json()["films"]
+        ]
+
+        assert titles == ["Loved", "Middling", "No verdict"]
+
+    def test_release_date_sorts_newest_first(self, client):
+        user = UserFactory()
+        _logged(user, "Old", watched=date(2026, 1, 1), released=1953)
+        _logged(user, "New", watched=date(2026, 1, 2), released=2021)
+        client.force_login(user)
+
+        titles = [
+            f["title"] for f in client.get(URL, {"sort": "released"}).json()["films"]
+        ]
+
+        assert titles == ["New", "Old"]
+
+    def test_the_sort_narrows_alongside_the_filters(self, client):
+        user = UserFactory()
+        _logged(user, "Kept", watched=date(2026, 1, 1), rating="0.90")
+        _logged(user, "Also kept", watched=date(2026, 1, 2), rating="0.80")
+        _logged(user, "Filtered out", watched=date(2026, 1, 3), rating="0.10")
+        client.force_login(user)
+
+        body = client.get(URL, {"sort": "title", "rmin": "0.75", "rmax": "1.00"}).json()
+
+        assert [f["title"] for f in body["films"]] == ["Also kept", "Kept"]
+        assert body["total"] == 2
+
+    def test_a_sort_that_does_not_exist_falls_back_rather_than_erroring(self, client):
+        user = UserFactory()
+        _logged(user, "Only one", watched=date(2026, 1, 1))
+        client.force_login(user)
+
+        assert client.get(URL, {"sort": "vibes"}).json()["total"] == 1
+
+    def test_the_control_only_offers_sorts_the_endpoint_performs(self, client):
+        from catalog.views import _EDIT_SORTS
+
+        client.force_login(UserFactory())
+
+        offered = [s["value"] for s in client.get(URL).json()["sorts"]]
+
+        assert set(offered) == set(_EDIT_SORTS)
+
+
+class TestTheLoadMoreButtonSaysWhatIsLeft:
+    def test_it_counts_the_rows_the_filter_still_has(self, client):
+        user = UserFactory()
+        for n in range(_EDIT_PAGE + 5):
+            _logged(user, f"Film {n:03d}", watched=date(2026, 1, 1))
+        client.force_login(user)
+
+        body = client.get(URL).json()
+
+        # The client subtracts what it has rendered from this.
+        assert body["total"] == _EDIT_PAGE + 5
+        assert body["has_more"] is True
+
+    def test_the_last_page_says_there_is_nothing_more(self, client):
+        user = UserFactory()
+        _logged(user, "Only one", watched=date(2026, 1, 1))
+        client.force_login(user)
+
+        assert client.get(URL).json()["has_more"] is False
+
+
+class TestTheRowOpensTheFilm:
+    def test_the_title_and_the_poster_carry_only_the_film_id(self, client):
+        """A list that runs to thousands of rows cannot carry a modal payload
+        per row — the shared ``[data-cf]`` handler hydrates on first click."""
+        client.force_login(UserFactory())
+
+        html = client.get("/logger/").content.decode()
+
+        assert "data-cf=\"' + esc(f.film_id) + '\"" in html
+        # ...and the row builder puts it on both the poster and the title.
+        assert '\'<img class="l2-erow__p"' in html
+        assert "'<div class=\"l2-erow__t\"' + open_ +" in html
+
+
 class TestPaging:
     def test_a_full_page_says_there_is_more_and_the_next_page_continues_it(
         self, client
@@ -386,7 +518,12 @@ class TestTheModeIsReachable:
 
         html = client.get("/logger/").content.decode()
 
-        for attr in ("data-l2-fwatched", "data-l2-freleased", "data-l2-frated"):
+        for attr in (
+            "data-l2-fwatched",
+            "data-l2-freleased",
+            "data-l2-frated",
+            "data-l2-fsort",
+        ):
             assert attr in html
 
     def test_the_edit_pane_ships_empty_and_fills_itself(self, client):
@@ -479,7 +616,7 @@ class TestTheHiddenAttributeIsNotShadowed:
         html = client.get("/logger/").content.decode()
 
         for rule in (
-            ".l2-edit__more[hidden]{display:none}",
+            ".l2-more[hidden]{display:none}",
             ".l2-edit[hidden]{display:none}",
             ".l2-bar[hidden]{display:none}",
             ".l2-dp[hidden]{display:none}",

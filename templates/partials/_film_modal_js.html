@@ -677,5 +677,15 @@ window.CBToast = (function(){
           if (window.CBToast) CBToast('Could not open that film.', 'error');
         });
     }, true);   // capture, so we hydrate before the modal's own listener runs
+    // These triggers are role="button" on elements that are not buttons, so
+    // the browser will not turn a keypress into a click for them. Without
+    // this they are focusable and inert, which is worse than not focusable.
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var t = e.target.closest && e.target.closest('[data-cf],[data-cf-tmdb]');
+      if (!t || t.tagName === 'A' || t.tagName === 'BUTTON') return;
+      e.preventDefault();
+      t.click();
+    });
   })();
 </script>
