@@ -298,3 +298,27 @@ class TestTheBatchGridPagesItself:
 
         assert f"var SHOW_N = {LoggerView.POOL};" in html
         assert LoggerView.POOL == 25
+
+
+class TestTheBatchGridCanShowTheWholePool:
+    """The grid's own Show all — the same second answer the editor offers."""
+
+    def _pool(self, n, tag):
+        lens = LensFactory(name=f"Lists {tag}", slug=f"lists-{tag}")
+        coll = CollectionFactory(name=f"Big {tag}", lens=lens)
+        for _ in range(n):
+            CollectionFilmFactory(collection=coll, film__poster_path="/p.jpg")
+
+    def test_all_lifts_the_per_request_ceiling(self, member_client):
+        self._pool(120, "showall")
+
+        j = member_client.get("/logger/films/", {"n": 1, "all": "1"}).json()
+
+        assert len(j["films"]) >= 120
+
+    def test_without_all_one_request_is_still_capped(self, member_client):
+        self._pool(120, "capped")
+
+        j = member_client.get("/logger/films/", {"n": 9999}).json()
+
+        assert len(j["films"]) == 100

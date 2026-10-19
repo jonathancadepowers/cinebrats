@@ -74,9 +74,11 @@ from catalog.views import (
     guest_import,
     log_film,
     logger_add_film,
+    logger_bulk,
     logger_films,
     logger_logged,
     logger_search,
+    logger_tracks,
     recommend_goal,
     set_watch_date,
     toggle_goal,
@@ -172,6 +174,9 @@ urlpatterns = [
     path("logger/", LoggerView.as_view(), name="logger"),
     path("logger/films/", logger_films, name="logger_films"),
     path("logger/logged/", logger_logged, name="logger_logged"),
+    # Edit mode's multi-select: one set of corrections applied to many rows.
+    path("logger/bulk/", logger_bulk, name="logger_bulk"),
+    path("logger/tracks/", logger_tracks, name="logger_tracks"),
     # Single Film mode: search all of TMDB, then ingest the pick so it can be
     # logged like any canon film.
     path("logger/search/", logger_search, name="logger_search"),

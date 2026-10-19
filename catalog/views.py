@@ -38,6 +38,7 @@ from accounts.models import (
     TasteQuestion,
     UserFilm,
 )
+from accounts.templatetags.cb_text import commas
 from accounts.views import (
     MIN_AGE,
     TASTE_ROW,
@@ -1602,6 +1603,11 @@ class LoggerView(TemplateView):
         # cannot see; every later count comes back from the endpoint, which
         # is told about them.)
         ctx["pool_remaining"] = max(0, unseen.count() - len(films))
+        # Edit mode's page size, rendered rather than written twice: its
+        # "Show all" hides itself when only one more page is left, and a
+        # page that disagreed with the endpoint would hide it a batch early
+        # or leave it offering nothing new. Same reasoning as ``pool_size``.
+        ctx["edit_page"] = _EDIT_PAGE
         # collections grouped by Lens for the custom "Show films from" dropdown,
         # ordered Lists → Movements → Auteurs (the canonical lens order).
         colls = sorted(
@@ -1667,6 +1673,11 @@ def logger_films(request):
     """JSON: a fresh batch of random unseen films (poster + info). Used to refill
     the pool after a rating and to repopulate it when the filter changes.
     Signed-in only, same as /logger/ itself."""
+    # "Show all" asks for the whole remaining pool in one go — the member said
+    # outright that they want the lot, so the per-request ceiling below (which
+    # exists to stop a stray `n=99999` costing a thousand rows nobody asked
+    # for) does not apply to it.
+    show_all = request.GET.get("all") == "1"
     try:
         # A generous ceiling on one request; the grid asks for ``POOL`` at a
         # time and the modal's replenish asks for one.
@@ -1678,7 +1689,7 @@ def logger_films(request):
     exclude = [int(x) for x in request.GET.getlist("exclude") if x.isdigit()]
     idx = catalog_index()
     unseen = _unseen(request.user, collection_id, exclude)
-    films = list(unseen.order_by("?")[:n])
+    films = list(unseen.order_by("?") if show_all else unseen.order_by("?")[:n])
     coll_map, coll_ids = _logger_collections([f.id for f in films])
     return JsonResponse(
         {
@@ -1697,7 +1708,27 @@ def logger_films(request):
 _EDIT_PAGE = 60
 
 
-def _logged_rows(qs, canon_ids):
+def _canon_tip(idx, film_id):
+    """What the "In canon" chip says when you point at it.
+
+    The chip states a fact with no size to it — a film in one collection and a
+    film in nine wear the same mark — so the tooltip is where the membership
+    count and the points it is worth live. Built here rather than in the page
+    because a points figure has exactly one format (``fmt_points``) and a
+    count has another (``commas``), and both of them already live on this
+    side of the wire.
+    """
+    n = idx["centrality"].get(film_id, 0)
+    points = fmt_points(idx["value"].get(film_id, 0))
+    return "Belongs to {} {} in the CineBrats canon. Worth {} {}.".format(
+        commas(n),
+        "collection" if n == 1 else "collections",
+        points,
+        "point" if points == "1.00" else "points",
+    )
+
+
+def _logged_rows(qs, idx):
     """Row dicts for edit mode: what one line of the editor needs and no more.
 
     Deliberately thinner than ``_modal_payload`` — this list can run to
@@ -1717,7 +1748,13 @@ def _logged_rows(qs, canon_ids):
             # "" is a real, meaningful value here: seen, but the member does
             # not remember when. It is not a missing field.
             "watch_date": uf.watch_date.isoformat() if uf.watch_date else "",
-            "canon": uf.film_id in canon_ids,
+            "canon": uf.film_id in idx["canon_film_ids"],
+            # Only a canon film has a chip to hang it on.
+            "canon_tip": (
+                _canon_tip(idx, uf.film_id)
+                if uf.film_id in idx["canon_film_ids"]
+                else ""
+            ),
         }
         for uf in qs
     ]
@@ -1784,17 +1821,24 @@ def logger_logged(request):
         page = 1
     start = (page - 1) * _EDIT_PAGE
 
+    # The editor's own "Show all": everything from here to the end of the log
+    # in one answer. A member with two thousand rows who wants to work through
+    # the lot should not have to click a button thirty times to be allowed to.
+    page_size = None if request.GET.get("all") == "1" else _EDIT_PAGE
+
     if sort == "title":
-        total, window = _title_page(rows, start)
+        total, window = _title_page(rows, start, page_size)
     else:
         rows = rows.order_by(*_EDIT_SORTS[sort])
         total = rows.count()
-        window = list(rows[start : start + _EDIT_PAGE])
+        window = list(
+            rows[start:] if page_size is None else rows[start : start + page_size]
+        )
 
-    canon_ids = get_canon_index()["canon_film_ids"]
+    idx = get_canon_index()
     payload = {
         "ok": True,
-        "films": _logged_rows(window, canon_ids),
+        "films": _logged_rows(window, idx),
         "total": total,
         "has_more": start + len(window) < total,
     }
@@ -1832,6 +1876,181 @@ def logger_logged(request):
     return JsonResponse(payload)
 
 
+# A bulk edit is sent in chunks rather than as one request for every row the
+# member has selected. Each film in a chunk is a separate transaction with its
+# own canon lock, so a single request holding a thousand of them would sit well
+# past the dyno's 30-second ceiling and die with nothing said. The client walks
+# the selection in slices of this size and accumulates the answers.
+_BULK_MAX = 100
+
+# "This field was not sent" — distinct from every value the field can hold,
+# including the empty one, which on a watch date is the real and common answer
+# "seen, but I don't remember when".
+_NO_CHANGE = object()
+
+
+@login_required
+@require_POST
+def logger_bulk(request):
+    """Apply one set of changes to many of the member's logged films at once.
+
+    Edit mode already fixes a rating, a date or a mistaken log one row at a
+    time. This is the same three corrections plus "put these in a Track",
+    applied to a selection — the point being an imported log, where the same
+    fix is owed to forty films and doing it forty times is the reason it never
+    gets done.
+
+    **What it means for the ledger** — the question CLAUDE.md says to answer
+    before any bulk write exists. It means nothing new, deliberately: every
+    film goes through the ordinary ``scoring.mutations`` calls, one at a time,
+    exactly as the single-row controls do, and there is no batched score
+    event. In practice that is quieter than it sounds, because every film here
+    is ALREADY LOGGED:
+
+    * a rating change is a re-rate, and ``log_film`` returns no event for one;
+    * a watch date has never been a scoring event;
+    * an unlog is, so forty unlogs put forty rows on the Scoring Timeline —
+      which is right. Forty separate things happened to the score, and a
+      single "bulk edit" row would hide which films they were.
+
+    Tracks never touch scoring at all (different table), so they add nothing
+    either way.
+
+    The body is JSON. A key that is absent means "leave this alone", which is
+    how an empty watch date ("I don't remember when", a real value on an
+    imported log) stays tellable from one that was never sent.
+    """
+    from tracks.models import Track
+
+    try:
+        data = json.loads(request.body.decode() or "{}")
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
+
+    raw_ids = data.get("film_ids")
+    if not isinstance(raw_ids, list) or not raw_ids:
+        return JsonResponse({"ok": False, "error": "no_films"}, status=400)
+    if len(raw_ids) > _BULK_MAX:
+        return JsonResponse({"ok": False, "error": "too_many"}, status=400)
+    try:
+        ids = {int(x) for x in raw_ids}
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
+
+    # The member's OWN logged rows and nothing else. An id that is not one of
+    # theirs is dropped rather than refused: the page it came from may simply
+    # be out of date, and failing the whole batch over one stale row would be
+    # the worse answer.
+    rows = list(
+        UserFilm.objects.filter(user=request.user, film_id__in=ids).select_related(
+            "film"
+        )
+    )
+    if not rows:
+        return JsonResponse({"ok": False, "error": "no_films"}, status=400)
+
+    unlog = bool(data.get("unlog"))
+
+    rating = None
+    if not unlog and data.get("rating") not in (None, ""):
+        try:
+            rating = Decimal(str(data["rating"])).quantize(Decimal("0.01"))
+        except (InvalidOperation, ValueError):
+            return JsonResponse({"ok": False, "error": "bad_rating"}, status=400)
+        if not (RATING_MIN <= rating <= RATING_MAX):
+            return JsonResponse({"ok": False, "error": "bad_rating"}, status=400)
+
+    # Absent means "leave it"; "unknown" (or "") means the member is saying
+    # they do not remember, which is a real value and stores as NULL.
+    watch = _NO_CHANGE
+    if not unlog and "watch_date" in data and data["watch_date"] is not None:
+        watch = _watch_date_param(str(data["watch_date"]))
+        if watch is _BAD_DATE:
+            return JsonResponse({"ok": False, "error": "bad_watch_date"}, status=400)
+
+    track_slugs = data.get("tracks")
+    tracks = []
+    if isinstance(track_slugs, list) and track_slugs:
+        tracks = list(Track.objects.filter(user=request.user, slug__in=track_slugs))
+
+    if rating is None and watch is _NO_CHANGE and not unlog and not tracks:
+        return JsonResponse({"ok": False, "error": "no_changes"}, status=400)
+
+    from scoring.mutations import log_film as _log_film
+    from scoring.mutations import unlog_film as _unlog_film
+    from tracks import services as track_services
+
+    done = {"rated": 0, "dated": 0, "unlogged": 0, "tracked": 0}
+    errors = []
+    # Tracks first: a film on its way out of the log may be exactly what the
+    # member wants kept in a list, and once it is unlogged the row this loop
+    # is holding describes something that is no longer there.
+    full = set()
+    for uf in rows:
+        for track in tracks:
+            if track.pk in full:
+                continue
+            try:
+                track_services.add_film(track, film=uf.film)
+                done["tracked"] += 1
+            except track_services.TrackError as exc:
+                # A cap is a fact about the track, not about this film — once
+                # it is hit, stop offering the rest of the selection to it and
+                # say so once.
+                full.add(track.pk)
+                errors.append(f"{track.title}: {exc}")
+            except Exception:
+                errors.append(f"{track.title}: that film could not be added.")
+
+        if unlog:
+            _unlog_film(request.user, uf.film)
+            done["unlogged"] += 1
+            continue
+        if rating is not None:
+            _log_film(request.user, uf.film, rating)
+            done["rated"] += 1
+        if watch is not _NO_CHANGE:
+            UserFilm.objects.filter(pk=uf.pk).update(watch_date=watch)
+            done["dated"] += 1
+
+    resp = {
+        "ok": True,
+        "film_ids": [uf.film_id for uf in rows],
+        # Echoed so the rows re-render from what the database took, not from
+        # what the page sent — the rule every single-row control here follows.
+        "rating": str(rating) if rating is not None else "",
+        "watch_date": "" if watch in (None, _NO_CHANGE) else watch.isoformat(),
+        "errors": errors,
+        **done,
+    }
+    resp.update(user_numbers(request.user))
+    return JsonResponse(resp)
+
+
+@login_required
+@require_GET
+def logger_tracks(request):
+    """The member's own tracks, for edit mode's bulk "Add to tracks" list.
+
+    ``tracks.views.tracks_for_film`` answers the same question for ONE film
+    (and flags which tracks already hold it); a selection has no single answer
+    to that, so this is the plain list.
+    """
+    from tracks.models import Track
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "tracks": [
+                {"slug": t.slug, "title": t.title, "count": t.entries.count()}
+                for t in Track.objects.filter(user=request.user)
+            ],
+        }
+    )
+
+
 # One sort, not a stack — picking a second would mean explaining precedence
 # in a control that exists to be used without thinking. Each ends with a
 # tiebreak that cannot itself tie (the pk), so a page boundary never repeats
@@ -1853,7 +2072,7 @@ _EDIT_SORT_LABELS = [
 ]
 
 
-def _title_page(rows, start):
+def _title_page(rows, start, page_size=_EDIT_PAGE):
     """``(total, window)`` for the title sort, ordered in PYTHON.
 
     Alphabetical order here is ``catalog.sorting.film_sort_key`` — a leading
@@ -1867,7 +2086,8 @@ def _title_page(rows, start):
     ordered = sorted(
         rows.values_list("id", "film__title"), key=lambda r: film_sort_key(r[1])
     )
-    page_ids = [pk for pk, _title in ordered[start : start + _EDIT_PAGE]]
+    rest = ordered[start:] if page_size is None else ordered[start : start + page_size]
+    page_ids = [pk for pk, _title in rest]
     at = {pk: i for i, pk in enumerate(page_ids)}
     window = sorted(
         UserFilm.objects.filter(id__in=page_ids).select_related("film"),

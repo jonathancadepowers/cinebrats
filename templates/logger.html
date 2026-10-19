@@ -619,7 +619,7 @@
      ran to ~40 characters of empty paper before the first control, which put
      a film and its own rating at opposite ends of the row; and the spare
      width is worth more to the slider, where it buys finer rating control. */
-  .l2-erow{display:grid;grid-template-columns:34px minmax(0,22rem) minmax(8rem,1fr) 3ch 10.5rem 28px;
+  .l2-erow{display:grid;grid-template-columns:22px 34px minmax(0,22rem) minmax(8rem,1fr) 3ch 10.5rem 28px;
     align-items:center;column-gap:1rem;padding:.55rem .35rem;
     border-bottom:1px solid var(--hair)}
   .l2-erow.is-going{opacity:.4}
@@ -640,6 +640,18 @@
   .l2-erow__canon{font-size:.5rem;font-weight:600;letter-spacing:.1em;
     text-transform:uppercase;padding:.14rem .34rem;border-radius:3px;
     background:var(--ink);color:var(--panel)}
+  /* The shared tooltip makes its trigger focusable, so the chip needs a focus
+     ring. No cursor change — a tooltip never claims to be a control. */
+  .l2-erow__canon:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  /* ── multi-select ──────────────────────────────────────────────────
+     The fix a member owes an imported log is usually owed to forty films
+     at once, which is why it never gets done one row at a time. The
+     checkbox column is ALWAYS present rather than appearing on a "select
+     films" toggle: a column that comes and goes shifts every row sideways
+     at the moment you reach for it. */
+  .l2-erow__sel{width:15px;height:15px;margin:0;accent-color:var(--ink);cursor:pointer}
+  .l2-erow__sel:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .l2-erow.is-picked{background:rgba(26,23,18,.05)}
   /* The slider commits on RELEASE, not on every pixel of the drag — one
      gesture, one write. The number beside it tracks the drag live so the
      hand knows what it is about to commit to. */
@@ -679,7 +691,7 @@
   .l2-erow.is-armed .l2-erow__x{width:auto;padding:0 .5rem;border-radius:6px;
     font-family:var(--mono);font-size:.55rem;font-weight:600;letter-spacing:.1em;
     text-transform:uppercase;color:#fff;background:var(--accent)}
-  .l2-erow.is-armed{grid-template-columns:34px minmax(0,22rem) minmax(8rem,1fr) 3ch 10.5rem auto}
+  .l2-erow.is-armed{grid-template-columns:22px 34px minmax(0,22rem) minmax(8rem,1fr) 3ch 10.5rem auto}
   /* A saved row says so for a moment and then stops saying it. It is a wash
      across the row rather than a badge, because a badge would have to take
      space the row does not have and would move the controls when it came. */
@@ -696,7 +708,10 @@
      every machine, lands mid-page in a style nothing else here shares, and
      has no way at all to say "I don't remember" — which on an imported log
      is the answer for most films. */
-  .l2-dp{position:fixed;inset:0;z-index:150;display:flex;align-items:center;
+  /* Above the bulk editor (1400), which is one of the two places this
+     picker is opened from — below it, picking a date would mean clicking
+     through a card you cannot see. */
+  .l2-dp{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;
     justify-content:center;padding:1.2rem}
   .l2-dp[hidden]{display:none}
   .l2-dp__back{position:absolute;inset:0;background:rgba(26,23,18,.5)}
@@ -753,13 +768,110 @@
   /* ONE Load more, shared by both lists on this page — the batch grid and
      the editor. They ask the same question of the same member a few rows
      apart, so they cannot be allowed to answer it differently. */
+  /* It is ONE control with two answers, not two controls: "a screenful
+     more" and "all of it" are the same question answered at two sizes, and
+     a member who knows they want the lot should not have to press the first
+     one thirty times to be allowed to. Show all sits inside the frame,
+     divided off by a hairline, so the pair reads as one object. */
   .l2-more[hidden]{display:none}
-  .l2-more{display:block;width:100%;margin-top:1rem;padding:.7rem;
-    font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
-    text-transform:uppercase;color:var(--ink-2);background:none;
-    border:1px solid var(--faint);border-radius:10px;cursor:pointer}
-  .l2-more:hover{color:var(--ink);border-color:var(--ink-2)}
+  .l2-more{display:flex;align-items:stretch;width:100%;margin-top:1rem;
+    border:1px solid var(--faint);border-radius:10px;overflow:hidden}
+  .l2-more:hover{border-color:var(--ink-2)}
   .l2-more.is-busy{opacity:.5;pointer-events:none}
+  .l2-more__b,.l2-more__all{font-family:var(--mono);font-size:.6rem;font-weight:600;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);background:none;
+    border:0;padding:.7rem;cursor:pointer}
+  .l2-more__b{flex:1 1 auto;min-width:0}
+  .l2-more__all{flex:0 0 auto;padding:.7rem 1.1rem;border-left:1px solid var(--faint)}
+  .l2-more__b:hover,.l2-more__all:hover{color:var(--ink);background:rgba(26,23,18,.04)}
+  .l2-more__b:focus-visible,.l2-more__all:focus-visible{outline:2px solid var(--ink);
+    outline-offset:-2px}
+  /* The bar only exists while a selection does, and it follows the list
+     down: on a log of two thousand rows the films you picked and the
+     button that acts on them are otherwise nowhere near each other. The
+     offset is the fixed top bar's own clearance — base.html's
+     `scroll-padding-top`; change one and change the other. */
+  .l2-selbar{position:sticky;top:5.5rem;z-index:30;
+    display:flex;align-items:center;flex-wrap:wrap;gap:.9rem;
+    margin:.9rem 0 -1px;padding:.6rem .8rem;border-radius:8px;
+    background:var(--ink);color:var(--panel);
+    box-shadow:0 6px 18px rgba(0,0,0,.16)}
+  .l2-selbar[hidden]{display:none}
+  .l2-selbar__n{font-family:var(--mono);font-size:.6rem;font-weight:600;
+    letter-spacing:.12em;text-transform:uppercase}
+  .l2-selbar__link{font-family:var(--mono);font-size:.58rem;letter-spacing:.08em;
+    text-transform:uppercase;color:rgba(236,235,232,.66);background:none;border:0;
+    padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .l2-selbar__link:hover{color:var(--panel)}
+  .l2-selbar__link:focus-visible{outline:2px solid var(--panel);outline-offset:3px}
+  .l2-selbar__go{margin-left:auto;font-family:var(--mono);font-size:.6rem;font-weight:600;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--ink);background:var(--panel);
+    border:0;border-radius:6px;padding:.5rem .9rem;cursor:pointer}
+  .l2-selbar__go:hover{background:#fff}
+  .l2-selbar__go:focus-visible{outline:2px solid var(--panel);outline-offset:2px}
+
+  /* ── the bulk edit modal ───────────────────────────────────────────
+     Four corrections on one screen, each one OPT-IN: a member who only
+     wants a date must not have to notice that a rating slider sitting at
+     0.50 is about to be applied to forty films. Nothing leaves this box
+     until the summary step has said, in words, what is about to happen. */
+  .l2-bulk{position:fixed;inset:0;z-index:1400;display:flex;align-items:flex-start;
+    justify-content:center;padding:8vh 1rem 2rem;overflow-y:auto;
+    background:rgba(26,23,18,.5)}
+  .l2-bulk[hidden]{display:none}
+  .l2-bulk__card{width:min(560px,100%);background:var(--panel);border:1px solid var(--faint);
+    border-radius:14px;padding:1.3rem 1.4rem 1.4rem;box-shadow:0 24px 64px rgba(0,0,0,.3)}
+  .l2-bulk__head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;
+    padding-bottom:.8rem;border-bottom:1px solid var(--hair)}
+  .l2-bulk__title{font-family:var(--serif);font-size:1.3rem;font-weight:600;color:var(--ink);
+    margin:0;line-height:1.2}
+  .l2-bulk__sub{margin:.25rem 0 0;font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .l2-bulk__x{flex:0 0 auto;width:28px;height:28px;display:inline-flex;align-items:center;
+    justify-content:center;margin:-4px -4px 0 0;padding:0;font-size:1.1rem;line-height:1;
+    background:none;border:0;border-radius:50%;color:var(--ink-2);cursor:pointer}
+  .l2-bulk__x:hover{color:var(--ink);background:rgba(26,23,18,.07)}
+  .l2-bulk__x:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .l2-bulk__act{padding:.85rem 0;border-bottom:1px solid var(--hair)}
+  .l2-bulk__pick{display:flex;align-items:center;gap:.55rem;font-family:var(--sans);
+    font-size:.86rem;font-weight:600;color:var(--ink);cursor:pointer}
+  .l2-bulk__pick input{width:15px;height:15px;margin:0;accent-color:var(--ink);cursor:pointer}
+  /* The body of an action stays in the flow but inert until its box is
+     ticked, so the card does not resize under the hand as you choose. */
+  .l2-bulk__body{margin-top:.7rem;padding-left:2.1rem;opacity:.38;pointer-events:none}
+  .l2-bulk__act.is-on .l2-bulk__body{opacity:1;pointer-events:auto}
+  .l2-bulk__row{display:flex;align-items:center;gap:.8rem}
+  .l2-bulk__slider{flex:1 1 auto;min-width:0;accent-color:var(--ink);cursor:pointer}
+  .l2-bulk__val{flex:0 0 auto;font-family:var(--mono);font-size:.85rem;font-weight:600;
+    color:var(--ink)}
+  .l2-bulk__date{font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;color:var(--ink);
+    background:rgba(26,23,18,.06);border:0;border-radius:6px;padding:.5rem .7rem;cursor:pointer}
+  .l2-bulk__warn{margin:.5rem 0 0;font-family:var(--sans);font-size:.78rem;color:var(--accent)}
+  .l2-bulk__tracks{display:flex;flex-direction:column;gap:.4rem;max-height:9rem;overflow-y:auto}
+  .l2-bulk__tr{display:flex;align-items:center;gap:.55rem;font-family:var(--sans);
+    font-size:.82rem;color:var(--ink);cursor:pointer}
+  .l2-bulk__tr input{width:14px;height:14px;margin:0;accent-color:var(--ink);cursor:pointer}
+  .l2-bulk__trn{color:var(--ink-2)}
+  .l2-bulk__none{font-family:var(--sans);font-size:.8rem;color:var(--ink-2);margin:0}
+  /* The summary is the whole point of the second step: it says what is
+     about to happen in sentences, to a count, before anything is written. */
+  .l2-bulk__sum{margin:0;padding:0 0 0 1.1rem;font-family:var(--sans);font-size:.88rem;
+    line-height:1.55;color:var(--ink)}
+  .l2-bulk__sum li{margin:.2rem 0}
+  .l2-bulk__foot{display:flex;align-items:center;gap:.7rem;margin-top:1.1rem}
+  .l2-bulk__go{margin-left:auto;font-family:var(--mono);font-size:.62rem;font-weight:600;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--panel);background:var(--ink);
+    border:0;border-radius:7px;padding:.6rem 1.1rem;cursor:pointer}
+  .l2-bulk__go[disabled]{opacity:.35;cursor:default}
+  .l2-bulk__go:not([disabled]):hover{background:#000}
+  .l2-bulk__go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .l2-bulk__go--danger{background:var(--accent)}
+  .l2-bulk__go--danger:not([disabled]):hover{background:#7d1515}
+  .l2-bulk__back{font-family:var(--mono);font-size:.6rem;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--ink-2);background:none;border:0;padding:.5rem 0;
+    cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .l2-bulk__back:hover{color:var(--ink)}
+  .l2-bulk__back:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   .l2-edit__empty{padding:2.4rem .4rem;text-align:center;font-family:var(--sans);
     font-size:.95rem;color:var(--ink-2)}
 
@@ -788,9 +900,10 @@
        controls. Six columns of 34px-to-10rem cannot survive a phone, and
        squeezing them would cost the thing the mode exists for — the tap
        targets. */
-    .l2-erow{grid-template-columns:34px minmax(0,1fr) 28px;
-      grid-template-areas:"p main x" "ctl ctl ctl";row-gap:.6rem;padding:.7rem .3rem}
-    .l2-erow.is-armed{grid-template-columns:34px minmax(0,1fr) auto}
+    .l2-erow{grid-template-columns:22px 34px minmax(0,1fr) 28px;
+      grid-template-areas:"sel p main x" "ctl ctl ctl ctl";row-gap:.6rem;padding:.7rem .3rem}
+    .l2-erow.is-armed{grid-template-columns:22px 34px minmax(0,1fr) auto}
+    .l2-erow__sel{grid-area:sel;width:18px;height:18px}
     .l2-erow__p{grid-area:p}
     .l2-erow__main{grid-area:main}
     .l2-erow__x{grid-area:x}
@@ -811,6 +924,20 @@
     .l2-erow__nodate{width:30px;height:30px}
     /* Thumb targets, not pointer targets. */
     .l2-erow__x{width:34px;height:34px}
+    /* Two answers on one phone-width line: the count can run to "1,875
+       remaining", so the pair tightens rather than wrapping the frame. */
+    .l2-more__b,.l2-more__all{font-size:.56rem;letter-spacing:.08em;padding:.7rem .4rem}
+    .l2-more__all{padding:.7rem .6rem}
+    /* The phone's own top-bar clearance — base.html again. */
+    .l2-selbar{top:4.75rem;padding:.6rem;gap:.6rem}
+    .l2-selbar__go{margin-left:0;flex:1 0 100%;padding:.6rem;font-size:.64rem}
+    .l2-bulk{padding:4vh .7rem 2rem}
+    .l2-bulk__card{padding:1.1rem 1rem 1.2rem}
+    .l2-bulk__body{padding-left:0}
+    .l2-bulk__slider{height:28px}
+    .l2-bulk__date{font-size:16px}
+    .l2-bulk__foot{flex-wrap:wrap}
+    .l2-bulk__go{flex:1 0 100%;margin-left:0;padding:.7rem;order:-1}
   }
   /* on results the user must sign up to continue — no X, no dismiss */
   @media (max-width:640px){ .l2-modal__card{padding:1.4rem 1.2rem} .l2-modal__title{font-size:1.35rem} }
@@ -876,7 +1003,10 @@
 <div class="l2-grid" data-l2-grid aria-label="Films to rate"></div>
 {% comment %}The grid shows a batch at a time and asks for the next one through the same Load more the editor uses — one control, one behaviour, two lists.{% endcomment %}
 <div class="l2-gridfoot" data-l2-gridfoot>
-  <button type="button" class="l2-more" data-l2-more hidden>Load more</button>
+  <div class="l2-more" data-l2-more hidden>
+    <button type="button" class="l2-more__b" data-l2-moreb>Load more</button>
+    <button type="button" class="l2-more__all" data-l2-moreall>Show all</button>
+  </div>
 </div>
 
 {% comment %}Single Film mode. Searches all of TMDB, not just the canon, so a member can log anything they have seen; picking a result ingests the film if we do not hold it and opens the standard modal to rate and date it.{% endcomment %}
@@ -914,9 +1044,91 @@
     </div>
     <span class="l2-edit__count" data-l2-ecount></span>
   </div>
+  {% comment %}Only ever on screen while a selection exists, and sticky, because on a log of thousands of rows the films you picked and the button that acts on them are otherwise nowhere near each other.{% endcomment %}
+  <div class="l2-selbar" data-l2-selbar hidden>
+    <span class="l2-selbar__n" data-l2-seln></span>
+    <button type="button" class="l2-selbar__link" data-l2-selall></button>
+    <button type="button" class="l2-selbar__link" data-l2-selnone>Clear</button>
+    <button type="button" class="l2-selbar__go" data-l2-selgo>Edit selected</button>
+  </div>
   <div class="l2-edit__rows" data-l2-erows></div>
   <p class="l2-edit__empty" data-l2-eempty hidden></p>
-  <button type="button" class="l2-more" data-l2-emore hidden>Load more</button>
+  <div class="l2-more" data-l2-emore hidden>
+    <button type="button" class="l2-more__b" data-l2-emoreb>Load more</button>
+    <button type="button" class="l2-more__all" data-l2-emoreall>Show all</button>
+  </div>
+</div>
+
+{% comment %}The bulk editor. Four corrections, each opt-in, then a summary that says in words what is about to happen before a single row is written.{% endcomment %}
+<div class="l2-bulk" data-l2-bulk hidden role="dialog" aria-modal="true" aria-labelledby="l2-bulk-title">
+  <div class="l2-bulk__card">
+    <div class="l2-bulk__head">
+      <div>
+        <h2 class="l2-bulk__title" id="l2-bulk-title">Edit selected films</h2>
+        <p class="l2-bulk__sub" data-l2-bsub></p>
+      </div>
+      <button type="button" class="l2-bulk__x" data-l2-bclose aria-label="Close">&times;</button>
+    </div>
+
+    <div data-l2-bstep1>
+      <div class="l2-bulk__act" data-l2-bact="rating">
+        <label class="l2-bulk__pick">
+          <input type="checkbox" data-l2-bon="rating"> Change their rating
+        </label>
+        <div class="l2-bulk__body">
+          <div class="l2-bulk__row">
+            <input type="range" class="l2-bulk__slider" min="0" max="1" step="0.01" value="0.50"
+                   data-l2-brating aria-label="The rating to give every selected film">
+            <span class="l2-bulk__val" data-l2-bratingval>0.50</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="l2-bulk__act" data-l2-bact="date">
+        <label class="l2-bulk__pick">
+          <input type="checkbox" data-l2-bon="date"> Change their watch date
+        </label>
+        <div class="l2-bulk__body">
+          <button type="button" class="l2-bulk__date" data-l2-bdate>Pick a date</button>
+        </div>
+      </div>
+
+      <div class="l2-bulk__act" data-l2-bact="tracks">
+        <label class="l2-bulk__pick">
+          <input type="checkbox" data-l2-bon="tracks"> Add them to tracks
+        </label>
+        <div class="l2-bulk__body">
+          <div class="l2-bulk__tracks" data-l2-btracks></div>
+        </div>
+      </div>
+
+      <div class="l2-bulk__act" data-l2-bact="unlog">
+        <label class="l2-bulk__pick">
+          <input type="checkbox" data-l2-bon="unlog"> Remove them from my log
+        </label>
+        <div class="l2-bulk__body">
+          <p class="l2-bulk__warn">Unlogging takes the films out of your log and your score
+            drops by what they were worth. The rating and date above are left alone,
+            since there would be nothing to apply them to.</p>
+        </div>
+      </div>
+
+      <div class="l2-bulk__foot">
+        <button type="button" class="l2-bulk__back" data-l2-bclose>Cancel</button>
+        <button type="button" class="l2-bulk__go" data-l2-breview disabled>Review changes</button>
+      </div>
+    </div>
+
+    <div data-l2-bstep2 hidden>
+      <div class="l2-bulk__act">
+        <ul class="l2-bulk__sum" data-l2-bsum></ul>
+      </div>
+      <div class="l2-bulk__foot">
+        <button type="button" class="l2-bulk__back" data-l2-bback>Back</button>
+        <button type="button" class="l2-bulk__go" data-l2-bconfirm>Apply</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 {% comment %}The watch-date picker. One modal for the whole editor, opened with whichever row you clicked — the browser's own calendar is a different widget on every machine and cannot say "I don't remember", which on an imported log is the answer for most films.{% endcomment %}
@@ -959,7 +1171,9 @@
   if (!grid) return;
   var filterEl = document.querySelector('[data-lg-filter]');
   var refreshBtn = document.querySelector('[data-l2-refresh]');
-  var moreBtn = document.querySelector('[data-l2-more]');
+  var moreBtn = document.querySelector('[data-l2-more]');       // the frame
+  var moreLbl = document.querySelector('[data-l2-moreb]');      // "Load more · N"
+  var moreAll = document.querySelector('[data-l2-moreall]');    // "Show all"
   // One batch is a screenful and a bit; past that the grid asks rather than
   // assumes, through the same Load more the editor uses. There is no
   // batch-size control any more — it made the member answer a question
@@ -1187,12 +1401,19 @@
   function setMore(left){
     if (!moreBtn) return;
     moreBtn.hidden = !left;
-    moreBtn.textContent = left ? 'Load more · ' + CBNum(left) + ' remaining' : 'Load more';
+    moreLbl.textContent = left ? 'Load more · ' + CBNum(left) + ' remaining' : 'Load more';
+    // Nothing to show beyond one more batch and the second answer is the
+    // same as the first, so it goes rather than standing there as a choice
+    // that isn't one.
+    moreAll.hidden = left <= SHOW_N;
   }
   setMore({{ pool_remaining }});
-  if (moreBtn) moreBtn.addEventListener('click', function(){
+  // One fetch behind both answers: `all` is the only difference between
+  // them, which is the point of them being one control.
+  function fetchMore(all){
     moreBtn.classList.add('is-busy');
     var p = new URLSearchParams({ n: SHOW_N });
+    if (all) p.set('all', '1');
     var cf = currentFilter(); if (cf) p.set('collection', cf);
     excludeAll(p);
     fetch('/logger/films/?' + p.toString(), { headers: { 'X-Requested-With': 'fetch' } })
@@ -1207,7 +1428,9 @@
         if (window.CBTip) window.CBTip.refresh();   // the new rows carry a data-tip
       })
       .catch(function(){ moreBtn.classList.remove('is-busy'); });
-  });
+  }
+  if (moreLbl) moreLbl.addEventListener('click', function(){ fetchMore(false); });
+  if (moreAll) moreAll.addEventListener('click', function(){ fetchMore(true); });
 
   // ---- custom "Show films from" dropdown (ported from /logger) ----
   if (filterEl){
@@ -1432,14 +1655,18 @@
     if (!pane) return;
     var rowsEl  = pane.querySelector('[data-l2-erows]');
     var emptyEl = pane.querySelector('[data-l2-eempty]');
-    var moreEl  = pane.querySelector('[data-l2-emore]');
+    var moreEl  = pane.querySelector('[data-l2-emore]');      // the frame
+    var moreLbl = pane.querySelector('[data-l2-emoreb]');     // "Load more · N"
+    var moreAll = pane.querySelector('[data-l2-emoreall]');   // "Show all"
     var countEl = pane.querySelector('[data-l2-ecount]');
     var fWatch  = pane.querySelector('[data-l2-fwatched]');
     var fRel    = pane.querySelector('[data-l2-freleased]');
     var fRated  = pane.querySelector('[data-l2-frated]');
     var fSort   = pane.querySelector('[data-l2-fsort]');
 
-    var page = 1, total = 0, loading = false, loaded = false;
+    // Rendered from the endpoint's own page size — see LoggerView.
+    var PAGE = {{ edit_page }};
+    var page = 1, total = 0, loading = false, loaded = false, wantAll = false;
 
     function csrf(){ var m = document.cookie.match(/csrftoken=([^;]+)/); return m ? m[1] : ''; }
     function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){
@@ -1546,6 +1773,9 @@
       else if (r) { var b = r.split(':'); p.set('rmin', b[0]); p.set('rmax', b[1]); }
       if (fSort && fSort.dataset.value) p.set('sort', fSort.dataset.value);
       p.set('page', String(page));
+      // "Show all" is the same query with the page size taken off, so the
+      // filters and the sort carry over exactly as they stand.
+      if (wantAll) p.set('all', '1');
       return LIST + '?' + p.toString();
     }
 
@@ -1673,11 +1903,13 @@
       var undated = !f.watch_date;
       return '<div class="l2-erow' + (undated ? ' is-undated' : '') + '" data-erow' +
         ' data-film-id="' + esc(f.film_id) + '" data-watch="' + esc(f.watch_date) + '">' +
+        '<input type="checkbox" class="l2-erow__sel" data-esel' +
+          ' aria-label="Select ' + esc(f.title) + '">' +
         poster +
         '<div class="l2-erow__main">' +
           '<div class="l2-erow__t"' + open_ + '>' + esc(f.title) + '</div>' +
           '<div class="l2-erow__f">' + (f.year ? '<span>' + esc(f.year) + '</span>' : '') +
-            (f.canon ? '<span class="l2-erow__canon">In canon</span>' : '') + '</div>' +
+            (f.canon ? '<span class="l2-erow__canon" data-tip="' + esc(f.canon_tip) + '">In canon</span>' : '') + '</div>' +
         '</div>' +
         '<span class="l2-erow__ctl">' +
           '<input type="range" class="l2-erow__slider" min="0" max="1" step="0.01" value="' + esc(f.rating) + '"' +
@@ -1704,11 +1936,12 @@
     function load(append){
       if (loading) return;
       loading = true;
-      moreEl.disabled = true;
+      moreEl.classList.add('is-busy');
       fetch(query(), {credentials: 'same-origin'})
         .then(function(r){ return r.json().catch(function(){ return null; }); })
         .then(function(d){
-          loading = false; moreEl.disabled = false;
+          loading = false; moreEl.classList.remove('is-busy');
+          wantAll = false;
           if (!d || !d.ok){ toast('Could not load your log.', 'error'); return; }
           total = d.total;
           if (!append) rowsEl.innerHTML = '';
@@ -1718,20 +1951,30 @@
           // question asked on the same page.
           var left = Math.max(0, total - rowsEl.querySelectorAll('[data-erow]').length);
           moreEl.hidden = !d.has_more || !left;
-          moreEl.textContent = 'Load more · ' + CBNum(left) + ' remaining';
+          moreLbl.textContent = 'Load more · ' + CBNum(left) + ' remaining';
+          // With only one batch left the two answers are the same answer.
+          moreAll.hidden = left <= PAGE;
           var none = total === 0;
           emptyEl.hidden = !none;
           if (none) emptyEl.textContent = 'No logged films match those filters.';
           tally();
+          // Rows arrive unticked, so a reload empties the selection and a
+          // "load more" leaves the earlier ticks standing — either way the
+          // bar has to be told what is actually on screen now.
+          syncSel();
           if (window.CBTip) CBTip.refresh();   // the new rows carry a data-tip
         })
         .catch(function(){
-          loading = false; moreEl.disabled = false;
+          loading = false; moreEl.classList.remove('is-busy');
+          wantAll = false;
           toast('Could not load your log.', 'error');
         });
     }
-    function reload(){ page = 1; load(false); }
-    moreEl.addEventListener('click', function(){ page += 1; load(true); });
+    function reload(){ page = 1; wantAll = false; load(false); }
+    // One screenful at a time, or the rest of the log in one answer — the
+    // same question at two sizes, so they are one control.
+    moreLbl.addEventListener('click', function(){ page += 1; load(true); });
+    moreAll.addEventListener('click', function(){ page += 1; wantAll = true; load(true); });
 
     // ── edits ──────────────────────────────────────────────────────────
     // Each one is a single write and a single visual confirmation. Nothing
@@ -1843,6 +2086,284 @@
     document.addEventListener('click', function(e){
       if (!e.target.closest('[data-ex]')) disarm();
     });
+
+    // ── multi-select, and the bulk editor behind it ────────────────────
+    // The same correction is usually owed to forty films at once — that is
+    // what an imported log looks like — and doing it forty times is the
+    // reason it never gets done. Selection lives only in the DOM: a row that
+    // leaves the list (a filter change, a reload) takes its tick with it,
+    // which is the honest answer, since the endpoint is only ever told about
+    // films the member can currently see.
+    var selbar  = pane.querySelector('[data-l2-selbar]');
+    var selNEl  = pane.querySelector('[data-l2-seln]');
+    var selAll  = pane.querySelector('[data-l2-selall]');
+    var selNone = pane.querySelector('[data-l2-selnone]');
+    var selGo   = pane.querySelector('[data-l2-selgo]');
+    var bulk    = document.querySelector('[data-l2-bulk]');
+
+    function allRows(){ return rowsEl.querySelectorAll('[data-erow]'); }
+    function pickedRows(){ return rowsEl.querySelectorAll('[data-erow].is-picked'); }
+    function pickedIds(){
+      return Array.prototype.map.call(pickedRows(), function(r){ return Number(r.dataset.filmId); });
+    }
+    function syncSel(){
+      var n = pickedRows().length, shown = allRows().length;
+      if (selbar) selbar.hidden = !n;
+      if (!n) return;
+      selNEl.textContent = CBNum(n) + (n === 1 ? ' film selected' : ' films selected');
+      selAll.hidden = n >= shown;
+      selAll.textContent = 'Select all ' + CBNum(shown) + ' shown';
+    }
+    function setPicked(row, on){
+      row.classList.toggle('is-picked', on);
+      var box = row.querySelector('[data-esel]');
+      if (box) box.checked = on;
+    }
+    rowsEl.addEventListener('change', function(e){
+      var box = e.target.closest('[data-esel]'); if (!box) return;
+      setPicked(box.closest('[data-erow]'), box.checked);
+      syncSel();
+    });
+    if (selAll) selAll.addEventListener('click', function(){
+      Array.prototype.forEach.call(allRows(), function(r){ setPicked(r, true); });
+      syncSel();
+    });
+    function clearSel(){
+      Array.prototype.forEach.call(pickedRows(), function(r){ setPicked(r, false); });
+      syncSel();
+    }
+    if (selNone) selNone.addEventListener('click', clearSel);
+
+    if (bulk) (function(){
+      var BULK   = '{% url "logger_bulk" %}';
+      var TRACKS = '{% url "logger_tracks" %}';
+      var CHUNK  = 50;      // the endpoint refuses more than 100 in one request
+
+      var sub      = bulk.querySelector('[data-l2-bsub]');
+      var step1    = bulk.querySelector('[data-l2-bstep1]');
+      var step2    = bulk.querySelector('[data-l2-bstep2]');
+      var sumEl    = bulk.querySelector('[data-l2-bsum]');
+      var slider   = bulk.querySelector('[data-l2-brating]');
+      var sliderV  = bulk.querySelector('[data-l2-bratingval]');
+      var dateBtn  = bulk.querySelector('[data-l2-bdate]');
+      var trackBox = bulk.querySelector('[data-l2-btracks]');
+      var reviewBt = bulk.querySelector('[data-l2-breview]');
+      var confirmB = bulk.querySelector('[data-l2-bconfirm]');
+      var ids = [], dateIso = '', dateSet = false, tracksLoaded = false, busy = false;
+
+      function on(name){
+        var box = bulk.querySelector('[data-l2-bon="' + name + '"]');
+        return !!(box && box.checked);
+      }
+      function chosenTracks(){
+        return Array.prototype.filter.call(
+          trackBox.querySelectorAll('input[type=checkbox]'), function(b){ return b.checked; });
+      }
+      // Unlogging is not a fifth thing you can do alongside the others: there
+      // would be nothing left to carry the rating or the date. It stays
+      // compatible with Tracks on purpose — "this doesn't belong in my log,
+      // but keep it in the list" is a real intention.
+      function syncActions(){
+        Array.prototype.forEach.call(bulk.querySelectorAll('[data-l2-bon]'), function(box){
+          box.closest('[data-l2-bact]').classList.toggle('is-on', box.checked);
+        });
+        var un = on('unlog');
+        ['rating', 'date'].forEach(function(name){
+          var box = bulk.querySelector('[data-l2-bon="' + name + '"]');
+          if (un && box.checked){ box.checked = false; box.closest('[data-l2-bact]').classList.remove('is-on'); }
+          box.disabled = un;
+          box.closest('[data-l2-bact]').style.opacity = un ? '.45' : '';
+        });
+        reviewBt.disabled = !(on('rating') || (on('date') && dateSet) || on('unlog') ||
+                              (on('tracks') && chosenTracks().length));
+      }
+      bulk.addEventListener('change', function(e){
+        if (e.target.closest('[data-l2-bon]') || e.target.closest('[data-l2-btracks]')) syncActions();
+      });
+      slider.addEventListener('input', function(){
+        sliderV.textContent = Number(slider.value).toFixed(2);
+      });
+      dateBtn.addEventListener('click', function(){
+        if (!DP) return;
+        DP.open({
+          title: CBNum(ids.length) + (ids.length === 1 ? ' film' : ' films'),
+          value: dateIso,
+          opener: dateBtn,
+          onPick: function(iso){
+            dateIso = iso || '';
+            dateSet = true;
+            dateBtn.textContent = whenLabel(dateIso);
+            syncActions();
+          },
+        });
+      });
+
+      function loadTracks(){
+        if (tracksLoaded) return;
+        tracksLoaded = true;
+        fetch(TRACKS, {credentials: 'same-origin'})
+          .then(function(r){ return r.json().catch(function(){ return null; }); })
+          .then(function(j){
+            if (!j || !j.ok || !j.tracks.length){
+              trackBox.innerHTML = '<p class="l2-bulk__none">You have no tracks yet. ' +
+                'Make one on your page and it will show up here.</p>';
+              return;
+            }
+            trackBox.innerHTML = j.tracks.map(function(t){
+              return '<label class="l2-bulk__tr"><input type="checkbox" value="' + esc(t.slug) +
+                '" data-title="' + esc(t.title) + '"> ' + esc(t.title) +
+                ' <span class="l2-bulk__trn">· ' + CBNum(t.count) + '</span></label>';
+            }).join('');
+          })
+          .catch(function(){
+            tracksLoaded = false;
+            trackBox.innerHTML = '<p class="l2-bulk__none">Your tracks could not be loaded.</p>';
+          });
+      }
+
+      function open_(){
+        ids = pickedIds();
+        if (!ids.length) return;
+        sub.textContent = CBNum(ids.length) + (ids.length === 1 ? ' film selected' : ' films selected');
+        Array.prototype.forEach.call(bulk.querySelectorAll('input[type=checkbox]'), function(b){
+          b.checked = false;
+        });
+        dateIso = ''; dateSet = false;
+        dateBtn.textContent = 'Pick a date';
+        slider.value = '0.50'; sliderV.textContent = '0.50';
+        step1.hidden = false; step2.hidden = true;
+        syncActions();
+        loadTracks();
+        bulk.hidden = false;
+        bulk.querySelector('[data-l2-bclose]').focus();
+      }
+      function close_(){ bulk.hidden = true; }
+
+      if (selGo) selGo.addEventListener('click', open_);
+      bulk.addEventListener('click', function(e){
+        if (e.target === bulk || e.target.closest('[data-l2-bclose]')){ close_(); return; }
+        if (e.target.closest('[data-l2-bback]')){ step2.hidden = true; step1.hidden = false; return; }
+        if (e.target.closest('[data-l2-breview]')){ review(); return; }
+        if (e.target.closest('[data-l2-bconfirm]')) apply();
+      });
+      document.addEventListener('keydown', function(e){
+        // Only when the date picker is not itself open on top of this card.
+        if (e.key === 'Escape' && !bulk.hidden && !(DP && DP.isOpen())) close_();
+      });
+
+      // Step two says, in sentences and to a count, exactly what is about to
+      // be written. Nothing has been sent at this point.
+      function review(){
+        var n = CBNum(ids.length) + (ids.length === 1 ? ' film' : ' films');
+        var lines = [];
+        if (on('rating')) lines.push('Rate ' + n + ' ' + Number(slider.value).toFixed(2) + '.');
+        if (on('date') && dateSet){
+          lines.push(dateIso
+            ? 'Set the watch date of ' + n + ' to ' + prettyDate(dateIso) + '.'
+            : 'Mark ' + n + ' as watched on a day you do not remember.');
+        }
+        if (on('tracks')){
+          chosenTracks().forEach(function(b){
+            lines.push('Add ' + n + ' to ' + b.getAttribute('data-title') + '.');
+          });
+        }
+        if (on('unlog')){
+          lines.push('Remove ' + n + ' from your log. Your Cinephilia Score drops by ' +
+            'what they were worth, and each one is recorded on your timeline.');
+        }
+        sumEl.innerHTML = lines.map(function(l){ return '<li>' + esc(l) + '</li>'; }).join('');
+        confirmB.textContent = on('unlog') ? 'Remove them' : 'Apply';
+        confirmB.classList.toggle('l2-bulk__go--danger', on('unlog'));
+        step1.hidden = true; step2.hidden = false;
+        confirmB.focus();
+      }
+
+      function payloadFor(chunk){
+        var body = {film_ids: chunk};
+        if (on('unlog')) body.unlog = true;
+        else {
+          if (on('rating')) body.rating = Number(slider.value).toFixed(2);
+          if (on('date') && dateSet) body.watch_date = dateIso || 'unknown';
+        }
+        if (on('tracks')) body.tracks = chosenTracks().map(function(b){ return b.value; });
+        return body;
+      }
+      // Sent in slices: each film in a chunk is its own transaction on the
+      // far side, so one request carrying a whole selection would sit past
+      // the dyno's ceiling and die having said nothing.
+      function apply(){
+        if (busy) return;
+        busy = true;
+        confirmB.disabled = true;
+        var chunks = [], i;
+        for (i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK));
+        var acc = {rated: 0, dated: 0, unlogged: 0, tracked: 0, errors: [], last: null};
+        (function next(k){
+          if (k >= chunks.length){ done(acc); return; }
+          fetch(BULK, {
+            method: 'POST', credentials: 'same-origin',
+            headers: {'X-CSRFToken': csrf(), 'Content-Type': 'application/json'},
+            body: JSON.stringify(payloadFor(chunks[k])),
+          })
+            .then(function(r){ return r.json().catch(function(){ return null; }); })
+            .then(function(j){
+              if (!j || !j.ok){ acc.errors.push('Some of those changes did not save.'); }
+              else {
+                ['rated', 'dated', 'unlogged', 'tracked'].forEach(function(key){ acc[key] += j[key] || 0; });
+                (j.errors || []).forEach(function(m){ if (acc.errors.indexOf(m) < 0) acc.errors.push(m); });
+                acc.last = j;
+              }
+              next(k + 1);
+            })
+            .catch(function(){
+              acc.errors.push('Some of those changes did not save.');
+              next(k + 1);
+            });
+        })(0);
+      }
+
+      function done(acc){
+        busy = false;
+        confirmB.disabled = false;
+        close_();
+        // Rendered from the server's answer, the same rule the single-row
+        // controls follow — a row must never claim a value the DB refused.
+        var rating = (acc.last && acc.last.rating) ? acc.last.rating : null;
+        var iso = (on('date') && dateSet) ? dateIso : null;
+        Array.prototype.forEach.call(pickedRows(), function(row){
+          if (acc.unlogged){ row.remove(); return; }
+          if (rating !== null){
+            var sl = row.querySelector('[data-erate]');
+            sl.value = rating; sl.defaultValue = rating;
+            row.querySelector('[data-eval]').textContent = rating;
+          }
+          if (iso !== null){
+            row.dataset.watch = iso;
+            row.querySelector('[data-ewhenlbl]').textContent = whenLabel(iso);
+            row.classList.toggle('is-undated', !iso);
+          }
+          setPicked(row, false);
+          saved(row);
+        });
+        if (acc.unlogged){
+          total = Math.max(0, total - acc.unlogged);
+          // The top bar owns the score and listens for this, exactly as it
+          // does for a single row's remove.
+          if (acc.last) document.dispatchEvent(
+            new CustomEvent('cb:film-unlogged', {detail: {resp: acc.last}}));
+        }
+        syncSel();
+        tally();
+        var said = [];
+        if (acc.rated) said.push('rated ' + CBNum(acc.rated));
+        if (acc.dated) said.push('re-dated ' + CBNum(acc.dated));
+        if (acc.tracked) said.push('added ' + CBNum(acc.tracked) + ' to tracks');
+        if (acc.unlogged) said.push('removed ' + CBNum(acc.unlogged) + ' from your log');
+        // Phrased from what the SERVER counted, never from what was sent.
+        if (said.length) toast('Done — ' + said.join(', ') + '.', 'ok');
+        acc.errors.slice(0, 2).forEach(function(m){ toast(m, 'error'); });
+      }
+    })();
 
     // Loaded the first time the tab is opened, not on page load: most visits
     // to /logger never touch this mode, and the list is the page's one

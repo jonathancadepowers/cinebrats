@@ -10,11 +10,13 @@ endpoints, already covered elsewhere, and reusing them is deliberate — a
 correction must score exactly as the original action did.
 """
 
+import json
 from datetime import date
 
 import pytest
 
-from catalog.views import _EDIT_PAGE
+from accounts.models import UserFilm
+from catalog.views import _BULK_MAX, _EDIT_PAGE, _canon_tip
 from tests.factories import (
     CollectionFilmFactory,
     FilmFactory,
@@ -25,6 +27,7 @@ from tests.factories import (
 pytestmark = pytest.mark.django_db
 
 URL = "/logger/logged/"
+BULK = "/logger/bulk/"
 
 
 # Film.release_date is NOT NULL, so a release year is always given; the tests
@@ -460,6 +463,70 @@ class TestTheRowOpensTheFilm:
         assert "'<div class=\"l2-erow__t\"' + open_ +" in html
 
 
+class TestTheCanonChipSaysWhatItIsWorth:
+    """The chip states a fact with no size to it — a film in one collection
+    and a film in nine wear the same mark. The tooltip is where the number of
+    collections and the points they are worth live."""
+
+    def test_the_sentence_names_both_numbers(self):
+        idx = {"centrality": {7: 4}, "value": {7: 2.5}}
+
+        assert _canon_tip(idx, 7) == (
+            "Belongs to 4 collections in the CineBrats canon. Worth 2.50 points."
+        )
+
+    @pytest.mark.parametrize(
+        ("colls", "value", "phrase"),
+        [
+            (1, 0.5, "Belongs to 1 collection in"),
+            (2, 0.5, "Belongs to 2 collections in"),
+            (1, 1.0, "Worth 1.00 point."),
+            (1, 2.0, "Worth 2.00 points."),
+        ],
+    )
+    def test_it_counts_in_english(self, colls, value, phrase):
+        assert phrase in _canon_tip({"centrality": {7: colls}, "value": {7: value}}, 7)
+
+    def test_a_big_number_still_carries_its_separator(self):
+        """Every number in a UI does — see ``accounts.templatetags.cb_text``."""
+        tip = _canon_tip({"centrality": {7: 1200}, "value": {7: 3.0}}, 7)
+
+        assert "1,200 collections" in tip
+
+    def test_the_row_carries_the_sentence_for_a_canon_film(self, client):
+        from scoring.scoring import fmt_points, get_canon_index
+
+        user = UserFactory()
+        film = FilmFactory(title="The Social Network", release_date=date(2010, 1, 1))
+        for _ in range(3):
+            CollectionFilmFactory(film=film)
+        UserFilmFactory(user=user, film=film, watch_date=date(2026, 1, 1))
+        client.force_login(user)
+
+        tip = client.get(URL).json()["films"][0]["canon_tip"]
+
+        assert tip.startswith("Belongs to 3 collections in the CineBrats canon.")
+        assert f"Worth {fmt_points(get_canon_index()['value'][film.id])} " in tip
+
+    def test_a_film_outside_the_canon_has_no_chip_and_so_no_tip(self, client):
+        user = UserFactory()
+        _logged(user, "Off canon", watched=date(2026, 1, 1))
+        client.force_login(user)
+
+        row = client.get(URL).json()["films"][0]
+
+        assert row["canon"] is False
+        assert row["canon_tip"] == ""
+
+    def test_the_chip_is_the_tooltip_trigger(self, client):
+        """Through the shared [data-tip] pill, never the native title=."""
+        client.force_login(UserFactory())
+
+        html = client.get("/logger/").content.decode()
+
+        assert 'class="l2-erow__canon" data-tip="\' + esc(f.canon_tip) + \'"' in html
+
+
 class TestPaging:
     def test_a_full_page_says_there_is_more_and_the_next_page_continues_it(
         self, client
@@ -622,3 +689,360 @@ class TestTheHiddenAttributeIsNotShadowed:
             ".l2-dp[hidden]{display:none}",
         ):
             assert rule in html, f"missing {rule}"
+
+
+class TestTheBulkEditor:
+    """One set of corrections applied to a selection. The reason it exists is
+    an imported log: the same fix is owed to forty films at once, and doing it
+    forty times is why it never gets done."""
+
+    def _two(self, user):
+        a = _logged(user, "A", watched=date(2026, 1, 1), rating="0.20")
+        b = _logged(user, "B", watched=date(2026, 2, 2), rating="0.30")
+        return a, b
+
+    def _post(self, client, body):
+        return client.post(BULK, data=json.dumps(body), content_type="application/json")
+
+    def test_a_logged_out_visitor_cannot_reach_it(self, client):
+        assert client.post(
+            BULK, data="{}", content_type="application/json"
+        ).status_code in (302, 403)
+
+    def test_it_rates_every_film_in_the_selection(self, client):
+        user = UserFactory()
+        a, b = self._two(user)
+        client.force_login(user)
+
+        j = self._post(
+            client, {"film_ids": [a.film_id, b.film_id], "rating": "0.75"}
+        ).json()
+
+        a.refresh_from_db(), b.refresh_from_db()
+        assert j["rated"] == 2
+        assert [str(a.rating), str(b.rating)] == ["0.75", "0.75"]
+
+    def test_it_re_dates_every_film_in_the_selection(self, client):
+        user = UserFactory()
+        a, b = self._two(user)
+        client.force_login(user)
+
+        self._post(
+            client, {"film_ids": [a.film_id, b.film_id], "watch_date": "2024-03-04"}
+        )
+
+        a.refresh_from_db(), b.refresh_from_db()
+        assert a.watch_date == b.watch_date == date(2024, 3, 4)
+
+    def test_an_empty_date_is_i_do_not_remember_not_a_missing_field(self, client):
+        """The commonest answer on an imported log, so it has to be sayable."""
+        user = UserFactory()
+        a, _b = self._two(user)
+        client.force_login(user)
+
+        self._post(client, {"film_ids": [a.film_id], "watch_date": "unknown"})
+
+        a.refresh_from_db()
+        assert a.watch_date is None
+
+    def test_a_field_that_was_not_sent_is_left_alone(self, client):
+        user = UserFactory()
+        a, _b = self._two(user)
+        client.force_login(user)
+
+        self._post(client, {"film_ids": [a.film_id], "rating": "0.90"})
+
+        a.refresh_from_db()
+        assert a.watch_date == date(2026, 1, 1)  # untouched by a rating-only edit
+
+    def test_it_unlogs_every_film_in_the_selection(self, client):
+        user = UserFactory()
+        a, b = self._two(user)
+        client.force_login(user)
+
+        j = self._post(
+            client, {"film_ids": [a.film_id, b.film_id], "unlog": True}
+        ).json()
+
+        assert j["unlogged"] == 2
+        assert not UserFilm.objects.filter(user=user).exists()
+
+    def test_unlogging_ignores_a_rating_there_would_be_nothing_to_hold(self, client):
+        user = UserFactory()
+        a, _b = self._two(user)
+        client.force_login(user)
+
+        j = self._post(
+            client, {"film_ids": [a.film_id], "unlog": True, "rating": "0.99"}
+        ).json()
+
+        assert (j["rated"], j["unlogged"]) == (0, 1)
+
+    def test_an_unlog_writes_the_ordinary_per_film_ledger_events(self, client):
+        """No batched event: forty unlogs are forty things that happened to the
+        score, and one 'bulk edit' row would hide which films they were."""
+        from scoring.models import ScoreEvent
+
+        user = UserFactory()
+        film_a = FilmFactory(release_date=date(1990, 1, 1))
+        film_b = FilmFactory(release_date=date(1990, 1, 1))
+        for film in (film_a, film_b):
+            CollectionFilmFactory(film=film)
+            UserFilmFactory(
+                user=user, film=film, rating="0.5", watch_date=date(2026, 1, 1)
+            )
+        client.force_login(user)
+
+        self._post(client, {"film_ids": [film_a.pk, film_b.pk], "unlog": True})
+
+        unlogged = ScoreEvent.objects.filter(
+            actor=user, kind=ScoreEvent.Kind.FILM_UNLOGGED
+        )
+        assert sorted(unlogged.values_list("film_id", flat=True)) == sorted(
+            [film_a.pk, film_b.pk]
+        )
+
+    def test_a_re_rate_is_not_a_score_event_even_in_bulk(self, client):
+        from scoring.models import ScoreEvent
+
+        user = UserFactory()
+        a, b = self._two(user)
+        client.force_login(user)
+        before = ScoreEvent.objects.filter(actor=user).count()
+
+        self._post(client, {"film_ids": [a.film_id, b.film_id], "rating": "0.75"})
+
+        assert ScoreEvent.objects.filter(actor=user).count() == before
+
+    def test_it_adds_the_selection_to_the_tracks_that_were_named(self, client):
+        from tracks.models import Track, TrackFilm
+
+        user = UserFactory()
+        a, b = self._two(user)
+        track = Track.objects.create(user=user, title="Noir")
+        client.force_login(user)
+
+        j = self._post(
+            client, {"film_ids": [a.film_id, b.film_id], "tracks": [track.slug]}
+        ).json()
+
+        assert j["tracked"] == 2
+        assert TrackFilm.objects.filter(track=track).count() == 2
+
+    def test_it_will_not_add_films_to_somebody_elses_track(self, client):
+        from tracks.models import Track, TrackFilm
+
+        user, other = UserFactory(), UserFactory()
+        a, _b = self._two(user)
+        theirs = Track.objects.create(user=other, title="Not yours")
+        client.force_login(user)
+
+        self._post(
+            client, {"film_ids": [a.film_id], "tracks": [theirs.slug], "rating": "0.6"}
+        )
+
+        assert not TrackFilm.objects.filter(track=theirs).exists()
+
+    def test_it_only_ever_touches_your_own_log(self, client):
+        user, other = UserFactory(), UserFactory()
+        mine, _ = self._two(user)
+        theirs = _logged(other, "Theirs", watched=date(2026, 1, 1), rating="0.10")
+        client.force_login(user)
+
+        j = self._post(
+            client, {"film_ids": [mine.film_id, theirs.film_id], "rating": "0.75"}
+        ).json()
+
+        theirs.refresh_from_db()
+        assert j["rated"] == 1
+        assert str(theirs.rating) == "0.10"
+
+    def test_it_refuses_a_request_that_changes_nothing(self, client):
+        user = UserFactory()
+        a, _b = self._two(user)
+        client.force_login(user)
+
+        r = self._post(client, {"film_ids": [a.film_id]})
+
+        assert r.status_code == 400
+        assert r.json()["error"] == "no_changes"
+
+    def test_it_refuses_more_films_than_one_request_may_carry(self, client):
+        """The client slices a selection; a request that ignored the cap would
+        sit past the dyno's ceiling and die having said nothing."""
+        user = UserFactory()
+        client.force_login(user)
+
+        r = self._post(client, {"film_ids": list(range(_BULK_MAX + 1)), "unlog": True})
+
+        assert r.status_code == 400
+        assert r.json()["error"] == "too_many"
+
+    def test_a_rating_outside_the_scale_is_refused_before_anything_is_written(
+        self, client
+    ):
+        user = UserFactory()
+        a, _b = self._two(user)
+        client.force_login(user)
+
+        r = self._post(client, {"film_ids": [a.film_id], "rating": "1.40"})
+
+        a.refresh_from_db()
+        assert r.status_code == 400
+        assert str(a.rating) == "0.20"
+
+    def test_it_echoes_the_rating_the_database_took(self, client):
+        user = UserFactory()
+        a, _b = self._two(user)
+        client.force_login(user)
+
+        j = self._post(client, {"film_ids": [a.film_id], "rating": "0.756"}).json()
+
+        assert j["rating"] == "0.76"
+
+    def test_it_hands_back_the_figures_the_top_bar_rolls_to(self, client):
+        user = UserFactory()
+        a, _b = self._two(user)
+        client.force_login(user)
+
+        j = self._post(client, {"film_ids": [a.film_id], "unlog": True}).json()
+
+        assert "score" in j and "pct" in j
+
+
+class TestTheTrackListForTheBulkEditor:
+    def test_it_lists_your_own_tracks_and_their_sizes(self, client):
+        from tracks.models import Track, TrackFilm
+
+        user = UserFactory()
+        track = Track.objects.create(user=user, title="Noir")
+        TrackFilm.objects.create(track=track, film=FilmFactory())
+        Track.objects.create(user=UserFactory(), title="Someone else's")
+        client.force_login(user)
+
+        j = client.get("/logger/tracks/").json()
+
+        assert [(t["title"], t["count"]) for t in j["tracks"]] == [("Noir", 1)]
+
+
+class TestTheSelectionIsOnThePage:
+    def test_every_row_carries_a_checkbox(self, client):
+        client.force_login(UserFactory())
+
+        html = client.get("/logger/").content.decode()
+
+        assert 'class="l2-erow__sel" data-esel' in html
+
+    def test_the_bar_and_the_modal_are_both_hidden_until_wanted(self, client):
+        client.force_login(UserFactory())
+
+        html = client.get("/logger/").content.decode()
+
+        assert 'class="l2-selbar" data-l2-selbar hidden' in html
+        assert 'class="l2-bulk" data-l2-bulk hidden' in html
+
+    def test_neither_is_shadowed_by_a_class_that_sets_display(self, client):
+        """The trap that has bitten this file four times — see CLAUDE.md."""
+        client.force_login(UserFactory())
+
+        html = client.get("/logger/").content.decode()
+
+        assert ".l2-selbar[hidden]{display:none}" in html
+        assert ".l2-bulk[hidden]{display:none}" in html
+
+    def test_the_modal_offers_all_four_corrections(self, client):
+        client.force_login(UserFactory())
+
+        html = client.get("/logger/").content.decode()
+
+        for name in ("rating", "date", "tracks", "unlog"):
+            assert f'data-l2-bon="{name}"' in html
+
+    def test_nothing_is_written_before_the_summary_step(self, client):
+        """The first screen can only reach the review; Apply lives on the second."""
+        client.force_login(UserFactory())
+
+        html = client.get("/logger/").content.decode()
+
+        assert "data-l2-breview" in html
+        assert "data-l2-bconfirm" in html
+        assert "data-l2-bsum" in html
+
+
+class TestShowAll:
+    """Load more's second answer. "A screenful more" and "all of it" are the
+    same question at two sizes, so they are one control — and a member with
+    two thousand rows should not have to press the first one thirty times."""
+
+    def test_it_returns_everything_past_what_is_rendered(self, client):
+        user = UserFactory()
+        for n in range(_EDIT_PAGE + 25):
+            _logged(user, f"Film {n:03d}", watched=date(2026, 1, 1))
+        client.force_login(user)
+
+        j = client.get(URL, {"page": 2, "all": "1"}).json()
+
+        assert len(j["films"]) == 25
+        assert j["has_more"] is False
+
+    def test_it_keeps_the_filters_and_the_sort_it_was_asked_under(self, client):
+        user = UserFactory()
+        for n in range(_EDIT_PAGE + 5):
+            _logged(user, f"Film {n:03d}", watched=date(2026, 1, 1), released=1990)
+        _logged(user, "Elsewhere", watched=date(2026, 1, 1), released=1972)
+        client.force_login(user)
+
+        j = client.get(URL, {"all": "1", "released": "1972"}).json()
+
+        assert [f["title"] for f in j["films"]] == ["Elsewhere"]
+
+    def test_the_title_sort_shows_all_in_its_own_alphabet(self, client):
+        user = UserFactory()
+        for title in ("The Birds", "Amarcord", "Les Diaboliques"):
+            _logged(user, title, watched=date(2026, 1, 1))
+        client.force_login(user)
+
+        j = client.get(URL, {"all": "1", "sort": "title"}).json()
+
+        assert [f["title"] for f in j["films"]] == [
+            "Amarcord",
+            "The Birds",
+            "Les Diaboliques",
+        ]
+
+    def test_without_it_the_page_size_still_holds(self, client):
+        user = UserFactory()
+        for n in range(_EDIT_PAGE + 25):
+            _logged(user, f"Film {n:03d}", watched=date(2026, 1, 1))
+        client.force_login(user)
+
+        j = client.get(URL).json()
+
+        assert len(j["films"]) == _EDIT_PAGE
+        assert j["has_more"] is True
+
+    def test_both_lists_offer_it_inside_the_same_frame(self, client):
+        """One control with two buttons, not two controls — on the batch grid
+        and in the editor alike."""
+        client.force_login(UserFactory())
+
+        html = client.get("/logger/").content.decode()
+
+        for attr in (
+            "data-l2-moreb",
+            "data-l2-moreall",
+            "data-l2-emoreb",
+            "data-l2-emoreall",
+        ):
+            assert attr in html
+        assert "data-l2-more hidden" in html
+        assert "data-l2-emore hidden" in html
+
+    def test_the_page_and_the_endpoint_agree_on_the_page_size(self, client):
+        """Show all hides itself when one page is left; a page that disagreed
+        would hide it a batch early or leave it offering nothing new."""
+        client.force_login(UserFactory())
+
+        html = client.get("/logger/").content.decode()
+
+        assert f"var PAGE = {_EDIT_PAGE};" in html
