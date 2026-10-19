@@ -154,6 +154,107 @@ class TestTheFilters:
 
         assert [f["title"] for f in body["films"]] == ["Both"]
 
+    def test_a_rating_band_narrows_to_its_own_bounds(self, client):
+        user = UserFactory()
+        _logged(user, "Loved", watched=date(2026, 1, 1), rating="0.90")
+        _logged(user, "Liked", watched=date(2026, 1, 2), rating="0.60")
+        _logged(user, "Shrugged", watched=date(2026, 1, 3), rating="0.10")
+        client.force_login(user)
+
+        body = client.get(URL, {"rmin": "0.50", "rmax": "0.74"}).json()
+
+        assert [f["title"] for f in body["films"]] == ["Liked"]
+        assert body["total"] == 1
+
+    def test_the_bands_partition_the_log_with_no_film_in_two_of_them(self, client):
+        """The written bands share their edges (0.75 is in both the top two),
+        so a film on one would be counted twice and the band counts would not
+        add up to the log. The bounds the endpoint takes do not overlap."""
+        user = UserFactory()
+        # One film on every band edge, where a double-count would show.
+        for i, r in enumerate(
+            ["1.00", "0.75", "0.74", "0.50", "0.49", "0.25", "0.24", "0.00"]
+        ):
+            _logged(user, f"Rated {r} #{i}", watched=date(2026, 1, 1), rating=r)
+        client.force_login(user)
+
+        bands = client.get(URL).json()["rating_bands"]
+        counted = sum(
+            client.get(URL, {"rmin": b["min"], "rmax": b["max"]}).json()["total"]
+            for b in bands
+        )
+
+        assert counted == 8
+
+    def test_a_perfect_rating_is_in_the_top_band(self, client):
+        """The bands used to end at a 1.001 sentinel, which Django quantizes
+        to the field's two decimals — ``rating__lt=1.001`` became
+        ``rating < 1.00`` and dropped every perfect rating on the floor."""
+        user = UserFactory()
+        _logged(user, "Perfect", watched=date(2026, 1, 1), rating="1.00")
+        client.force_login(user)
+
+        top = client.get(URL).json()["rating_bands"][0]
+        body = client.get(URL, {"rmin": top["min"], "rmax": top["max"]}).json()
+
+        assert [f["title"] for f in body["films"]] == ["Perfect"]
+
+    def test_the_unrated_pile_is_reachable_as_a_filter(self, client):
+        """Same reason the undated pile is: a Letterboxd import can carry
+        thousands of films watched but never rated, and they are exactly the
+        set a member sits down to work through."""
+        user = UserFactory()
+        _logged(user, "Rated", watched=date(2026, 1, 1), rating="0.50")
+        _logged(user, "No verdict", watched=date(2026, 1, 2), rating=None)
+        client.force_login(user)
+
+        body = client.get(URL, {"rated": "none"}).json()
+
+        assert [f["title"] for f in body["films"]] == ["No verdict"]
+        assert client.get(URL).json()["unrated"] == 1
+
+    def test_all_three_filters_narrow_together(self, client):
+        user = UserFactory()
+        _logged(
+            user, "All three", watched=date(2026, 1, 1), released=1975, rating="0.90"
+        )
+        _logged(
+            user,
+            "Wrong watched",
+            watched=date(2025, 1, 1),
+            released=1975,
+            rating="0.90",
+        )
+        _logged(
+            user,
+            "Wrong released",
+            watched=date(2026, 1, 1),
+            released=1999,
+            rating="0.90",
+        )
+        _logged(
+            user, "Wrong rating", watched=date(2026, 1, 1), released=1975, rating="0.10"
+        )
+        client.force_login(user)
+
+        body = client.get(
+            URL,
+            {"watched": "2026", "released": "1975", "rmin": "0.75", "rmax": "1.00"},
+        ).json()
+
+        assert [f["title"] for f in body["films"]] == ["All three"]
+
+    def test_a_rating_bound_that_is_not_a_number_is_ignored_rather_than_an_error(
+        self, client
+    ):
+        user = UserFactory()
+        _logged(user, "Anything", watched=date(2026, 1, 1), rating="0.50")
+        client.force_login(user)
+
+        body = client.get(URL, {"rmin": "deeply", "rmax": "9"}).json()
+
+        assert body["total"] == 1
+
     def test_a_filter_that_is_not_a_year_is_ignored_rather_than_an_error(self, client):
         user = UserFactory()
         _logged(user, "Anything", watched=date(2026, 1, 1))
@@ -190,6 +291,41 @@ class TestTheYearsOffered:
 
         assert body["total"] == 1
         assert body["watch_years"] == [2026, 2024]
+
+
+class TestTheBandsOffered:
+    """The RATED control's stops come from the server, because they are the
+    same bands the profile groups a member's films by. The two surfaces must
+    not be able to drift apart — that is what ``accounts.bands`` is for."""
+
+    def test_the_bands_are_the_ones_the_profile_groups_by(self, client):
+        from accounts.bands import RATING_BANDS
+
+        client.force_login(UserFactory())
+
+        bands = client.get(URL).json()["rating_bands"]
+
+        assert [b["label"] for b in bands] == [b[2] for b in RATING_BANDS]
+        assert [b["range"] for b in bands] == [b[3] for b in RATING_BANDS]
+
+    def test_the_endpoint_and_the_profile_band_a_log_identically(self, client):
+        """One in SQL, one in Python — the only reason that is safe is that
+        both read the same pair of exact two-decimal bounds."""
+        from accounts.views import _watched_band_ids
+
+        user = UserFactory()
+        for i, r in enumerate(["1.00", "0.80", "0.75", "0.60", "0.30", "0.24", "0.00"]):
+            _logged(user, f"Film {i}", watched=date(2026, 1, 1), rating=r)
+        client.force_login(user)
+
+        bands = client.get(URL).json()["rating_bands"]
+        by_endpoint = [
+            client.get(URL, {"rmin": b["min"], "rmax": b["max"]}).json()["total"]
+            for b in bands
+        ]
+        buckets, _unrated = _watched_band_ids(user)
+
+        assert by_endpoint == [len(b) for b in buckets]
 
 
 class TestPaging:
@@ -244,6 +380,14 @@ class TestTheModeIsReachable:
 
         assert 'data-l2-mode-b="edit"' in html
         assert "data-l2-edit" in html
+
+    def test_the_editor_offers_all_three_filters(self, client):
+        client.force_login(UserFactory())
+
+        html = client.get("/logger/").content.decode()
+
+        for attr in ("data-l2-fwatched", "data-l2-freleased", "data-l2-frated"):
+            assert attr in html
 
     def test_the_edit_pane_ships_empty_and_fills_itself(self, client):
         """The list is the page's one unbounded query and most visits never

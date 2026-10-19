@@ -26,6 +26,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import TemplateView
 
 from accounts import avatars
+from accounts.bands import RATING_BANDS
 from accounts.models import (
     LETTERBOXD_USERNAME_RE,
     MIN_BIRTH_YEAR,
@@ -1705,10 +1706,13 @@ def logger_logged(request):
     "what did I get wrong". It is the member's OWN rows only — there is no
     viewer parameter and no way to ask for anyone else's.
 
-    Two filters, both narrowing the same queryset: ``watched`` (a year, or
-    ``unknown`` for the films logged with no date) and ``released``. The years
-    offered come back with the first page, drawn from this member's own rows,
-    so the control can never offer a year that would return nothing.
+    Three filters, all narrowing the same queryset: ``watched`` (a year, or
+    ``unknown`` for the films logged with no date), ``released`` (a year), and
+    the rating, as a ``rmin``/``rmax`` pair of inclusive bounds (or
+    ``rated=none`` for the films logged without one). The years and the bands
+    the controls offer come back with the first page, drawn from this
+    member's own rows, so a control can never offer a choice that would
+    return nothing.
 
     Ordered newest-watched first, with the undated films LAST. That differs
     from ``accounts.views._DIARY_ORDER`` on purpose: Postgres sorts NULLs first
@@ -1726,6 +1730,21 @@ def logger_logged(request):
     released = (request.GET.get("released") or "").strip()
     if released.isdigit():
         rows = rows.filter(film__release_date__year=int(released))
+
+    # The rating filter is a MIN and a MAX, not a band name — the bands are
+    # the stops the control offers, and the endpoint only ever sees the pair
+    # of bounds they resolve to, so a different set of stops needs no change
+    # here. Both bounds are inclusive and exact to two decimals, which is the
+    # field's own precision: see ``accounts.bands`` for why that matters.
+    rmin = _rating_bound(request.GET.get("rmin"))
+    rmax = _rating_bound(request.GET.get("rmax"))
+    if (request.GET.get("rated") or "").strip() == "none":
+        rows = rows.filter(rating__isnull=True)
+    else:
+        if rmin is not None:
+            rows = rows.filter(rating__gte=rmin)
+        if rmax is not None:
+            rows = rows.filter(rating__lte=rmax)
 
     rows = rows.order_by(F("watch_date").desc(nulls_last=True), "-log_date", "-id")
 
@@ -1762,7 +1781,30 @@ def logger_logged(request):
         payload["undated"] = UserFilm.objects.filter(
             user=request.user, watch_date__isnull=True
         ).count()
+        # The bands are sent, not hardcoded in the page: they are the same
+        # bands the profile groups a member's films by, and one definition is
+        # the only way those two can still agree a year from now.
+        payload["rating_bands"] = [
+            {"min": f"{lo:.2f}", "max": f"{hi:.2f}", "label": phrase, "range": rng}
+            for lo, hi, phrase, rng in RATING_BANDS
+        ]
+        payload["unrated"] = UserFilm.objects.filter(
+            user=request.user, rating__isnull=True
+        ).count()
     return JsonResponse(payload)
+
+
+def _rating_bound(raw):
+    """A rating bound off the query string, or ``None`` for "no bound".
+
+    Anything that is not a number in 0–1 is dropped rather than erroring: a
+    filter control is not a place to 400 a member.
+    """
+    try:
+        v = Decimal(str(raw))
+    except (TypeError, ValueError, InvalidOperation):
+        return None
+    return v if Decimal(0) <= v <= Decimal(1) else None
 
 
 def _years(dates):

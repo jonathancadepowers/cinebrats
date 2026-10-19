@@ -23,6 +23,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django_countries import countries
 
 from accounts import avatars
+from accounts.bands import RATING_BANDS, band_index
 from accounts.card import render_card, render_instagram_card
 from accounts.models import (
     IMDB_NAME_ID_RE,
@@ -392,54 +393,20 @@ def person_imdb(request):
 PROFILE_HEADER_DEFAULT = "A Record of My Cinephilia"
 
 
-# "All films watched" grouped into resonance bands (high → low). Each band has
-# a name, a range label (higher number first), and a brand-aligned color set
-# (tile bg / text / mosaic bed). Bounds: lower inclusive, upper exclusive (top
-# band includes 1.0). Quartered — easy to retune here.
-_RATING_BANDS = [
-    # (lo, hi, phrase, range, tile_bg, text, bed, pattern) — Deep is white; the
-    # other three share one off-white, differentiated by a subtle tile pattern.
-    (
-        0.75,
-        1.001,
-        "Deep Resonance",
-        "1.00 – 0.75",
-        "#eee4c7",
-        "#1a1712",
-        "#d8ca9e",
-        "cross",
-    ),
-    (
-        0.50,
-        0.75,
-        "Strong Resonance",
-        "0.75 – 0.50",
-        "#f2f0ea",
-        "#1a1712",
-        "#d3d0ca",
-        "grid",
-    ),
-    (
-        0.25,
-        0.50,
-        "Faint Resonance",
-        "0.50 – 0.25",
-        "#f2f0ea",
-        "#1a1712",
-        "#d3d0ca",
-        "hatch",
-    ),
-    (
-        0.00,
-        0.25,
-        "Little Resonance",
-        "0.25 – 0.00",
-        "#f2f0ea",
-        "#1a1712",
-        "#d3d0ca",
-        "dots",
-    ),
+# "All films watched" grouped into resonance bands (high → low). The bands
+# themselves — name, printed range, and bounds — live in ``accounts.bands``,
+# because /logger's edit-mode RATED filter groups by exactly the same bands
+# and the two must not be able to drift. Only the colours are this page's own:
+# Deep is white; the other three share one off-white, differentiated by a
+# subtle tile pattern.
+_BAND_SKINS = [
+    ("#eee4c7", "#1a1712", "#d8ca9e", "cross"),
+    ("#f2f0ea", "#1a1712", "#d3d0ca", "grid"),
+    ("#f2f0ea", "#1a1712", "#d3d0ca", "hatch"),
+    ("#f2f0ea", "#1a1712", "#d3d0ca", "dots"),
 ]
+# (lo, hi, phrase, range, tile_bg, text, bed, pattern)
+_RATING_BANDS = [band + skin for band, skin in zip(RATING_BANDS, _BAND_SKINS)]
 
 
 def _enrich_timeline_films(rows, user):
@@ -1616,14 +1583,11 @@ def _watched_band_ids(profile):
     bucket_ids = [[] for _ in _RATING_BANDS]
     unrated_ids = []
     for fid, rating in rows:
-        if rating is None:
+        bi = band_index(rating)
+        if bi is None:
             unrated_ids.append(fid)
-            continue
-        r = float(rating)
-        for bi, band in enumerate(_RATING_BANDS):
-            if band[0] <= r < band[1]:
-                bucket_ids[bi].append(fid)
-                break
+        else:
+            bucket_ids[bi].append(fid)
     return bucket_ids, unrated_ids
 
 
