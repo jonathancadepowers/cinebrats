@@ -1889,6 +1889,118 @@ _BULK_MAX = 100
 _NO_CHANGE = object()
 
 
+class _BulkError(Exception):
+    """A bulk request that cannot be carried out, carrying the code to answer
+    with. Raised by the parser so the view stays one guard clause rather than
+    a dozen early returns threaded through the work itself."""
+
+    def __init__(self, code, status=400):
+        super().__init__(code)
+        self.code = code
+        self.status = status
+
+
+def _bulk_plan(request, data):
+    """Turn a bulk request body into ``(rows, rating, watch, tracks, unlog)``.
+
+    Everything that can be refused is refused HERE, before a single row is
+    written — which is the only way a partially-applied batch stays
+    impossible. ``_NO_CHANGE`` is the watch date that was never sent.
+    """
+    from tracks.models import Track
+
+    if not isinstance(data, dict):
+        raise _BulkError("bad_request")
+
+    raw_ids = data.get("film_ids")
+    if not isinstance(raw_ids, list) or not raw_ids:
+        raise _BulkError("no_films")
+    if len(raw_ids) > _BULK_MAX:
+        raise _BulkError("too_many")
+    try:
+        ids = {int(x) for x in raw_ids}
+    except (TypeError, ValueError) as exc:
+        raise _BulkError("bad_request") from exc
+
+    # The member's OWN logged rows and nothing else. An id that is not one of
+    # theirs is dropped rather than refused: the page it came from may simply
+    # be out of date, and failing the whole batch over one stale row would be
+    # the worse answer.
+    rows = list(
+        UserFilm.objects.filter(user=request.user, film_id__in=ids).select_related(
+            "film"
+        )
+    )
+    if not rows:
+        raise _BulkError("no_films")
+
+    # Unlogging is not a fifth thing you can do alongside the others: there
+    # would be nothing left to carry a rating or a date. Tracks still apply —
+    # "this doesn't belong in my log, but keep it in the list" is real.
+    unlog = bool(data.get("unlog"))
+    rating = None if unlog else _bulk_rating(data.get("rating"))
+    watch = _NO_CHANGE if unlog else _bulk_watch(data)
+
+    slugs = data.get("tracks")
+    tracks = (
+        list(Track.objects.filter(user=request.user, slug__in=slugs))
+        if isinstance(slugs, list) and slugs
+        else []
+    )
+
+    if rating is None and watch is _NO_CHANGE and not unlog and not tracks:
+        raise _BulkError("no_changes")
+    return rows, rating, watch, tracks, unlog
+
+
+def _bulk_rating(raw):
+    """The rating to give every selected film, or ``None`` for "leave them"."""
+    if raw in (None, ""):
+        return None
+    try:
+        rating = Decimal(str(raw)).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError) as exc:
+        raise _BulkError("bad_rating") from exc
+    if not (RATING_MIN <= rating <= RATING_MAX):
+        raise _BulkError("bad_rating")
+    return rating
+
+
+def _bulk_watch(data):
+    """The watch date to set, or ``_NO_CHANGE`` when the key was never sent.
+
+    Absent means "leave it"; ``"unknown"`` means the member is saying they do
+    not remember, which is a real value and stores as NULL. Those two are
+    different answers and the body can tell them apart.
+    """
+    if "watch_date" not in data or data["watch_date"] is None:
+        return _NO_CHANGE
+    watch = _watch_date_param(str(data["watch_date"]))
+    if watch is _BAD_DATE:
+        raise _BulkError("bad_watch_date")
+    return watch
+
+
+def _bulk_track(tracks, full, film, done, errors):
+    """Put one film in each chosen track, skipping any already known full."""
+    from tracks import services as track_services
+
+    for track in tracks:
+        if track.pk in full:
+            continue
+        try:
+            track_services.add_film(track, film=film)
+            done["tracked"] += 1
+        except track_services.TrackError as exc:
+            # A cap is a fact about the TRACK, not about this film — once it
+            # is hit, stop offering the rest of the selection to it and say
+            # so once rather than once per film.
+            full.add(track.pk)
+            errors.append(f"{track.title}: {exc}")
+        except Exception:
+            errors.append(f"{track.title}: that film could not be added.")
+
+
 @login_required
 @require_POST
 def logger_bulk(request):
@@ -1916,94 +2028,31 @@ def logger_bulk(request):
     Tracks never touch scoring at all (different table), so they add nothing
     either way.
 
-    The body is JSON. A key that is absent means "leave this alone", which is
-    how an empty watch date ("I don't remember when", a real value on an
-    imported log) stays tellable from one that was never sent.
+    The body is JSON, parsed and wholly validated by ``_bulk_plan`` before any
+    row is touched — a batch that would be refused must be refused before it
+    is half applied.
     """
-    from tracks.models import Track
+    from scoring.mutations import log_film as _log_film
+    from scoring.mutations import unlog_film as _unlog_film
 
     try:
         data = json.loads(request.body.decode() or "{}")
     except (ValueError, UnicodeDecodeError):
         return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
-    if not isinstance(data, dict):
-        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
-
-    raw_ids = data.get("film_ids")
-    if not isinstance(raw_ids, list) or not raw_ids:
-        return JsonResponse({"ok": False, "error": "no_films"}, status=400)
-    if len(raw_ids) > _BULK_MAX:
-        return JsonResponse({"ok": False, "error": "too_many"}, status=400)
     try:
-        ids = {int(x) for x in raw_ids}
-    except (TypeError, ValueError):
-        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
-
-    # The member's OWN logged rows and nothing else. An id that is not one of
-    # theirs is dropped rather than refused: the page it came from may simply
-    # be out of date, and failing the whole batch over one stale row would be
-    # the worse answer.
-    rows = list(
-        UserFilm.objects.filter(user=request.user, film_id__in=ids).select_related(
-            "film"
-        )
-    )
-    if not rows:
-        return JsonResponse({"ok": False, "error": "no_films"}, status=400)
-
-    unlog = bool(data.get("unlog"))
-
-    rating = None
-    if not unlog and data.get("rating") not in (None, ""):
-        try:
-            rating = Decimal(str(data["rating"])).quantize(Decimal("0.01"))
-        except (InvalidOperation, ValueError):
-            return JsonResponse({"ok": False, "error": "bad_rating"}, status=400)
-        if not (RATING_MIN <= rating <= RATING_MAX):
-            return JsonResponse({"ok": False, "error": "bad_rating"}, status=400)
-
-    # Absent means "leave it"; "unknown" (or "") means the member is saying
-    # they do not remember, which is a real value and stores as NULL.
-    watch = _NO_CHANGE
-    if not unlog and "watch_date" in data and data["watch_date"] is not None:
-        watch = _watch_date_param(str(data["watch_date"]))
-        if watch is _BAD_DATE:
-            return JsonResponse({"ok": False, "error": "bad_watch_date"}, status=400)
-
-    track_slugs = data.get("tracks")
-    tracks = []
-    if isinstance(track_slugs, list) and track_slugs:
-        tracks = list(Track.objects.filter(user=request.user, slug__in=track_slugs))
-
-    if rating is None and watch is _NO_CHANGE and not unlog and not tracks:
-        return JsonResponse({"ok": False, "error": "no_changes"}, status=400)
-
-    from scoring.mutations import log_film as _log_film
-    from scoring.mutations import unlog_film as _unlog_film
-    from tracks import services as track_services
+        rows, rating, watch, tracks, unlog = _bulk_plan(request, data)
+    except _BulkError as exc:
+        return JsonResponse({"ok": False, "error": exc.code}, status=exc.status)
 
     done = {"rated": 0, "dated": 0, "unlogged": 0, "tracked": 0}
     errors = []
-    # Tracks first: a film on its way out of the log may be exactly what the
-    # member wants kept in a list, and once it is unlogged the row this loop
-    # is holding describes something that is no longer there.
     full = set()
     for uf in rows:
-        for track in tracks:
-            if track.pk in full:
-                continue
-            try:
-                track_services.add_film(track, film=uf.film)
-                done["tracked"] += 1
-            except track_services.TrackError as exc:
-                # A cap is a fact about the track, not about this film — once
-                # it is hit, stop offering the rest of the selection to it and
-                # say so once.
-                full.add(track.pk)
-                errors.append(f"{track.title}: {exc}")
-            except Exception:
-                errors.append(f"{track.title}: that film could not be added.")
-
+        # Tracks first: a film on its way out of the log may be exactly what
+        # the member wants kept in a list, and once it is unlogged the row
+        # this loop is holding describes something that is no longer there.
+        if tracks:
+            _bulk_track(tracks, full, uf.film, done, errors)
         if unlog:
             _unlog_film(request.user, uf.film)
             done["unlogged"] += 1

@@ -15,20 +15,27 @@ from tests.factories import (
 
 @pytest.mark.django_db
 class TestLoggerPage:
-    def test_refresh_button_and_filter_render_even_during_onboarding(
-        self, member, member_client
-    ):
-        # A member on the (pairing) Logger always gets the "show 10 new films"
-        # refresh control and the "Show films from" filter dropdown, at any
-        # onboarding state (here state 2, the welcome-toast phase).
+    def test_the_filter_renders_even_during_onboarding(self, member, member_client):
+        # A member on the Logger always gets the "Show films from" filter
+        # dropdown, at any onboarding state (here state 2, the welcome-toast
+        # phase).
         member.onboarding_state = 2
         member.save(update_fields=["onboarding_state"])
         r = member_client.get("/logger/")
         assert r.status_code == 200
         body = r.content.decode()
-        assert "data-l2-refresh" in body  # refresh button present
-        assert "Get 25 new films" in body  # its label — one batch
         assert "data-lg-filter" in body  # filter dropdown present
+
+    def test_the_cycle_button_is_gone(self, member_client):
+        """ "Get N new films" dealt a fresh hand at random. With Load more and
+        Show all beneath the grid, the pool is walked through rather than
+        re-shuffled, and a button that threw away the screenful you were
+        working on was the one control here that could lose your place."""
+        body = member_client.get("/logger/").content.decode()
+
+        assert "data-l2-refresh" not in body
+        assert "new films" not in body
+        assert "l2-refresh" not in body
 
     def test_logger_films_honors_large_n(self, member_client):
         # regression: /logger/films used to cap n at 12, so a batch bigger than

@@ -36,14 +36,13 @@ class TestLoggerPage:
         # literal text — must stay single-line)
         assert "{#" not in body
 
-    def test_defaults_to_the_spine_with_filter_and_refresh(self, member_client):
+    def test_defaults_to_the_spine_and_says_so_in_the_filter(self, member_client):
         """The pool starts on the spine — the list a member is likeliest to have
         seen films from. Shown as the dropdown's own label AND as the selected
         menu option, so the control and the pool agree."""
         col = CollectionFactory(name="Greatest 250 Films of All Time")
         body = member_client.get("/logger/").content.decode()
         assert "data-lg-filter" in body  # the custom "Show films from" dropdown
-        assert "data-l2-refresh" in body  # the swap-all-10 refresh button
         assert f"data-dd-label>{col.name}</span>" in body
         assert f'aria-selected="true" data-dd-opt="{col.id}"' in body
 

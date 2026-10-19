@@ -227,7 +227,7 @@
      type before, which left the stubs a pixel or two apart — and since Single
      Film mode drops all of them but the switch, the bar changed height as you
      flipped it. */
-  .l2-filter .lg-dd__btn,.l2-refresh{min-height:40px;box-sizing:border-box}
+  .l2-filter .lg-dd__btn{min-height:40px;box-sizing:border-box}
   .l2-filter__lbl{font-family:var(--mono);font-size:.6rem;letter-spacing:.17em;
     white-space:nowrap;text-transform:uppercase;color:var(--ink-2);padding-left:.15rem}
   .l2-filter .lg-dd{flex:0 1 17rem;min-width:8rem}
@@ -265,23 +265,9 @@
   .lg-dd__opt.is-selected{background:rgba(28,110,98,.1);color:var(--goal);font-weight:600}
   .lg-dd__opt.is-selected::after{content:'✓';margin-left:auto;padding-left:.7rem;color:var(--goal)}
   .lg-dd__star{color:#e2b866;margin-right:.35rem}   /* gold star marking the spine (Greatest Films of All Time) */
-  /* The one thing in the bar that DOES something — the others only say what
-     the grid is drawn from — so it is the one thing wearing the accent. Never
-     wraps: a two-line button would make the whole bar taller. */
-  .l2-cycle{flex:0 0 auto}
-  .l2-refresh{flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;
-    justify-content:center;gap:.5rem;background:var(--accent);border:0;border-radius:10px;
-    font-family:var(--sans);font-size:.88rem;font-weight:600;color:#fff;
-    padding:.72rem 1.15rem;cursor:pointer;transition:background-color .15s}
-  .l2-refresh:hover{background:#7d1515}
-  .l2-refresh:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-  .l2-refresh.is-busy{opacity:.5;pointer-events:none}
-  .l2-refresh svg{transition:transform .5s ease}
-  .l2-refresh.is-busy svg{transform:rotate(360deg)}
   @media (max-width:640px){
     .l2-filter{flex:1 1 100%}
     .l2-filter .lg-dd{flex:1 1 auto}
-    .l2-refresh{margin-left:0;white-space:normal}
     .lg-dd__btn{font-size:16px}
     .lg-dd__opt{font-size:16px;padding:.6rem .7rem}
     /* promote the anchored menu to a full-width bottom sheet on phones (like /logger) */
@@ -982,13 +968,6 @@
       </div>
     </div>
   </div>
-  <div class="l2-filter l2-cycle">
-    <span class="l2-filter__lbl" id="l2-cyc-lbl">Cycle</span>
-    <button type="button" class="l2-refresh" data-l2-refresh aria-labelledby="l2-cyc-lbl" aria-label="Show {{ pool_size }} new films">
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-      <span>Get {{ pool_size }} new films</span>
-    </button>
-  </div>
  </div>
  {% comment %}Single Film mode's title lives in the bar, where the pool controls sit in batch mode — so the bar is the same object in both modes rather than an empty frame in one.{% endcomment %}
  <div class="l2-bar__head" data-l2-barhead hidden>
@@ -1170,7 +1149,6 @@
   var grid = document.querySelector('[data-l2-grid]');
   if (!grid) return;
   var filterEl = document.querySelector('[data-lg-filter]');
-  var refreshBtn = document.querySelector('[data-l2-refresh]');
   var moreBtn = document.querySelector('[data-l2-more]');       // the frame
   var moreLbl = document.querySelector('[data-l2-moreb]');      // "Load more · N"
   var moreAll = document.querySelector('[data-l2-moreall]');    // "Show all"
@@ -1320,10 +1298,11 @@
       })
       .catch(function(){ after(null); });
   }
-  // swap the whole batch (filter change → reset the session-shown set; refresh → keep it, so films are genuinely new)
+  // Swap the whole batch — what a filter change does. `resetShown` clears the
+  // session-shown set, since films excluded for being on screen under the
+  // last collection are perfectly new under this one.
   function loadBatch(resetShown){
     if (resetShown) shown = {};
-    if (refreshBtn) refreshBtn.classList.add('is-busy');
     Array.prototype.forEach.call(grid.querySelectorAll('.l2-row'), function(r){ r.classList.add('is-leaving'); });
     var p = new URLSearchParams({ n: SHOW_N });
     var cf = currentFilter(); if (cf) p.set('collection', cf);
@@ -1337,10 +1316,9 @@
           if (!films.length){ grid.innerHTML = '<p class="l2-grid__empty">No unrated films to show for this filter — try another.</p>'; }
           else { var frag = document.createDocumentFragment(); films.forEach(function(f){ if (!shown[f.film_id]) frag.appendChild(makeRow(f)); }); grid.appendChild(frag); }
           setMore(j && j.remaining);
-          if (refreshBtn) refreshBtn.classList.remove('is-busy');
         }, 360);
       })
-      .catch(function(){ if (refreshBtn) refreshBtn.classList.remove('is-busy'); });
+      .catch(function(){ /* the grid keeps what it has */ });
   }
 
   function saveRow(row, f, rating){
@@ -1390,8 +1368,6 @@
   if (!grid.querySelectorAll('.l2-row').length) {
     grid.innerHTML = '<p class="l2-grid__empty">You\'ve rated everything here. Pick another collection in <b>Show films from</b> above.</p>';
   }
-  // refresh: swap the whole batch for fresh films
-  if (refreshBtn) refreshBtn.addEventListener('click', function(){ loadBatch(false); });
 
   // ---- Load more ----------------------------------------------------
   // The button says how many are left, so a member can tell a long pool from
