@@ -265,11 +265,34 @@
   .lg-dd__opt.is-selected{background:rgba(28,110,98,.1);color:var(--goal);font-weight:600}
   .lg-dd__opt.is-selected::after{content:'✓';margin-left:auto;padding-left:.7rem;color:var(--goal)}
   .lg-dd__star{color:#e2b866;margin-right:.35rem}   /* gold star marking the spine (Greatest Films of All Time) */
+  /* The four bands are the stops this control offers; a typed pair is the
+     same answer without them. It lives UNDER the options behind a rule — it
+     is the menu's last row, not a second control floating inside it. Reads
+     high-first, like a band's own printed range. */
+  .lg-dd__cust{border-top:1px solid var(--hair);margin-top:.35rem;padding:.55rem .6rem .25rem}
+  .lg-dd__custlbl{font-family:var(--mono);font-size:.54rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--ink-2);margin-bottom:.4rem}
+  .lg-dd__custrow{display:flex;align-items:center;gap:.4rem}
+  .lg-dd__custin{flex:0 1 3.6rem;width:3.6rem;min-width:0;font-family:var(--mono);font-size:.78rem;
+    color:var(--ink);background:rgba(26,23,18,.055);border:1px solid transparent;border-radius:7px;
+    padding:.38rem .4rem;text-align:center}
+  .lg-dd__custin:focus{outline:none;border-color:var(--ink-2)}
+  .lg-dd__custin.is-bad{border-color:var(--accent)}
+  .lg-dd__custdash{color:var(--ink-2);font-size:.8rem}
+  .lg-dd__custgo{margin-left:auto;font-family:var(--sans);font-size:.72rem;font-weight:600;
+    letter-spacing:.04em;color:#fff;background:var(--goal);border:0;border-radius:7px;
+    padding:.4rem .7rem;cursor:pointer}
+  .lg-dd__custgo:hover{filter:brightness(1.08)}
+  .lg-dd__custgo:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   @media (max-width:640px){
     .l2-filter{flex:1 1 100%}
     .l2-filter .lg-dd{flex:1 1 auto}
     .lg-dd__btn{font-size:16px}
     .lg-dd__opt{font-size:16px;padding:.6rem .7rem}
+    /* 16px or iOS zooms the page on focus; the fields take the width the
+       phone has rather than the 3.6rem a desktop row can spare. */
+    .lg-dd__custin{font-size:16px;flex:1 1 auto;width:auto}
+    .lg-dd__custgo{font-size:.9rem;padding:.55rem .9rem}
     /* promote the anchored menu to a full-width bottom sheet on phones (like /logger) */
     .lg-dd__menu--sheet{left:0!important;right:0!important;top:auto!important;bottom:0!important;
       width:auto!important;max-height:72vh;border-radius:18px 18px 0 0;border-bottom:0;
@@ -832,7 +855,6 @@
     color:var(--ink)}
   .l2-bulk__date{font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;color:var(--ink);
     background:rgba(26,23,18,.06);border:0;border-radius:6px;padding:.5rem .7rem;cursor:pointer}
-  .l2-bulk__warn{margin:.5rem 0 0;font-family:var(--sans);font-size:.78rem;color:var(--accent)}
   .l2-bulk__tracks{display:flex;flex-direction:column;gap:.4rem;max-height:9rem;overflow-y:auto}
   .l2-bulk__tr{display:flex;align-items:center;gap:.55rem;font-family:var(--sans);
     font-size:.82rem;color:var(--ink);cursor:pointer}
@@ -1085,11 +1107,6 @@
         <label class="l2-bulk__pick">
           <input type="checkbox" data-l2-bon="unlog"> Remove them from my log
         </label>
-        <div class="l2-bulk__body">
-          <p class="l2-bulk__warn">Unlogging takes the films out of your log and your score
-            drops by what they were worth. The rating and date above are left alone,
-            since there would be nothing to apply them to.</p>
-        </div>
       </div>
 
       <div class="l2-bulk__foot">
@@ -1660,7 +1677,10 @@
     // ── the two year filters ───────────────────────────────────────────
     // One builder for both, rather than a third and fourth copy of the
     // dropdown wiring that the pool controls above already carry twice.
-    function picker(el, options, onPick){
+    // `foot` is an optional panel rendered as the menu's last row — the
+    // rating control's typed range is the one user of it. It is a parameter
+    // rather than a branch so the other three pickers stay what they were.
+    function picker(el, options, onPick, foot){
       if (!el) return;
       var current = options.filter(function(o){ return o.v === el.dataset.value; })[0] || options[0];
       // `s` is what the BUTTON says when an option is chosen, where `l` is
@@ -1678,6 +1698,7 @@
                    '" role="option" aria-selected="' + (o.v === current.v) + '" data-dd-opt="' + esc(o.v) +
                    '" data-dd-short="' + esc(short(o)) + '">' + esc(o.l) + '</button>';
           }).join('') +
+          (foot ? foot.html : '') +
         '</div>';
       var btn = el.querySelector('[data-dd-btn]'), menu = el.querySelector('[data-dd-menu]');
       function close(){ menu.hidden = true; btn.setAttribute('aria-expanded','false'); }
@@ -1704,6 +1725,77 @@
       });
       document.addEventListener('click', close);
       el.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
+      if (foot) foot.wire(el, menu, close);
+    }
+
+    // The bands are the stops this control offers, never the only answers it
+    // accepts: the endpoint has always taken a pair of bounds (rmin/rmax) and
+    // never learns a band's name, so the menu can simply offer the pair
+    // directly. Same value shape as a band — "min:max" — so query() needs
+    // nothing new.
+    function ratingRange(){
+      return {
+        html:
+          '<div class="lg-dd__cust" data-dd-cust>' +
+            '<div class="lg-dd__custlbl">Custom range</div>' +
+            '<div class="lg-dd__custrow">' +
+              '<input type="text" class="lg-dd__custin" data-dd-chi inputmode="decimal" ' +
+                'maxlength="4" placeholder="1.00" aria-label="Highest rating">' +
+              '<span class="lg-dd__custdash" aria-hidden="true">\u2013</span>' +
+              '<input type="text" class="lg-dd__custin" data-dd-clo inputmode="decimal" ' +
+                'maxlength="4" placeholder="0.00" aria-label="Lowest rating">' +
+              '<button type="button" class="lg-dd__custgo" data-dd-cgo>Apply</button>' +
+            '</div>' +
+          '</div>',
+        wire: function(el, menu, close){
+          var box = menu.querySelector('[data-dd-cust]');
+          var hi = box.querySelector('[data-dd-chi]'), lo = box.querySelector('[data-dd-clo]');
+          var val = el.querySelector('.lg-dd__val');
+          // Typing into a field is not a click on the page — without this the
+          // document-level close handler shuts the menu on the first focus.
+          box.addEventListener('click', function(e){ e.stopPropagation(); });
+          // An empty end is its own natural bound, not a missing answer:
+          // "0.60 and up" is a range a member means, and ratings stop at 1.
+          function bound(input, whenEmpty){
+            var raw = input.value.trim();
+            if (!raw) return whenEmpty;
+            var v = parseFloat(raw);
+            return (isFinite(v) && v >= 0 && v <= 1) ? v : null;
+          }
+          function apply(){
+            var a = bound(hi, 1), b = bound(lo, 0);
+            hi.classList.toggle('is-bad', a === null);
+            lo.classList.toggle('is-bad', b === null);
+            if (a === null || b === null) return;
+            // Typed the other way round is still a range, and plainly the one
+            // they meant — take it rather than make them type it again.
+            var max = Math.max(a, b).toFixed(2), min = Math.min(a, b).toFixed(2);
+            hi.value = max; lo.value = min;
+            el.dataset.value = min + ':' + max;
+            val.textContent = max + ' \u2013 ' + min;
+            el.querySelectorAll('[data-dd-opt]').forEach(function(o){
+              o.classList.remove('is-selected');
+              o.setAttribute('aria-selected', 'false');
+            });
+            close();
+            reload();
+          }
+          box.querySelector('[data-dd-cgo]').addEventListener('click', apply);
+          [hi, lo].forEach(function(input){
+            input.addEventListener('keydown', function(e){
+              if (e.key === 'Enter'){ e.preventDefault(); apply(); }
+            });
+            input.addEventListener('input', function(){ input.classList.remove('is-bad'); });
+          });
+          // A band supersedes a typed range, so the numbers go with it —
+          // left standing they would name a filter that is not in force.
+          el.addEventListener('click', function(e){
+            if (!e.target.closest('[data-dd-opt]')) return;
+            hi.value = ''; lo.value = '';
+            hi.classList.remove('is-bad'); lo.classList.remove('is-bad');
+          });
+        },
+      };
     }
 
     // Built ONCE. The year lists describe the whole log, so they do not change
@@ -1736,7 +1828,7 @@
       var sorts = (d.sorts || []).map(function(o){ return {v:o.value, l:o.label}; });
       picker(fWatch, watched, reload);
       picker(fRel, released, reload);
-      picker(fRated, rated, reload);
+      picker(fRated, rated, reload, ratingRange());
       picker(fSort, sorts, reload);
     }
 

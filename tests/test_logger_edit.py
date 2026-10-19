@@ -331,6 +331,63 @@ class TestTheBandsOffered:
         assert by_endpoint == [len(b) for b in buckets]
 
 
+class TestACustomRatingRange:
+    """The four bands are the stops the control offers, not the only answers
+    it takes — the endpoint has always read a pair of bounds and never learns
+    a band's name, so a typed pair needs no new parameter."""
+
+    def test_a_range_that_is_no_band_narrows_to_itself(self, client):
+        user = UserFactory()
+        _logged(user, "Just under", watched=date(2026, 1, 1), rating="0.61")
+        _logged(user, "Inside", watched=date(2026, 1, 2), rating="0.65")
+        _logged(user, "Just over", watched=date(2026, 1, 3), rating="0.69")
+        client.force_login(user)
+
+        body = client.get(URL, {"rmin": "0.62", "rmax": "0.68"}).json()
+
+        assert [f["title"] for f in body["films"]] == ["Inside"]
+        assert body["total"] == 1
+
+    def test_a_range_may_cut_across_two_bands(self, client):
+        """The whole point of typing one: a band boundary is not where every
+        member's own idea of "the good ones" happens to fall."""
+        user = UserFactory()
+        _logged(user, "Low", watched=date(2026, 1, 1), rating="0.40")
+        _logged(user, "Spanning", watched=date(2026, 1, 2), rating="0.70")
+        _logged(user, "Also spanning", watched=date(2026, 1, 3), rating="0.80")
+        client.force_login(user)
+
+        body = client.get(URL, {"rmin": "0.65", "rmax": "0.85"}).json()
+
+        assert sorted(f["title"] for f in body["films"]) == [
+            "Also spanning",
+            "Spanning",
+        ]
+
+    def test_both_bounds_are_inclusive_like_a_bands_own(self, client):
+        user = UserFactory()
+        _logged(user, "At the floor", watched=date(2026, 1, 1), rating="0.33")
+        _logged(user, "At the ceiling", watched=date(2026, 1, 2), rating="0.77")
+        client.force_login(user)
+
+        body = client.get(URL, {"rmin": "0.33", "rmax": "0.77"}).json()
+
+        assert body["total"] == 2
+
+    def test_the_panel_is_in_the_rating_control_only(self, client):
+        """One picker builds all four dropdowns; only RATED is handed the
+        range panel, so the years and the sort are untouched by it."""
+        client.force_login(UserFactory())
+
+        html = client.get("/logger/").content.decode()
+
+        assert "data-dd-cust" in html
+        assert "data-dd-chi" in html and "data-dd-clo" in html
+        assert "picker(fRated, rated, reload, ratingRange());" in html
+        for other in ("fWatch, watched", "fRel, released", "fSort, sorts"):
+            assert f"picker({other}, reload);" in html
+
+
 class TestTheSort:
     """One sort, not a stack. Each has to put its own missing values last —
     the editor opens on the films it can tell you something about."""
