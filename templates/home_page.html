@@ -320,9 +320,16 @@
   /* each band is its own block, separated by generous whitespace alone */
   .watchgroup{margin-top:2.1rem}
   .watchgroup:first-of-type{margin-top:1.3rem}
-  .watchgroup__label{margin-bottom:.95rem;font-family:var(--mono);font-size:.64rem;
+  .watchgroup__label{display:flex;align-items:baseline;gap:.4rem;
+    margin-bottom:.95rem;font-family:var(--mono);font-size:.64rem;
     font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--ink)}
   .watchgroup__range{font-weight:400;font-size:.56rem;letter-spacing:.1em;color:var(--ink-2)}
+  /* the band's size, pushed to the right edge the tile box below it ends on.
+     This is the WHOLE band, not the tiles on screen — the first 50 are
+     rendered and the rest arrive behind "Show all", so counting tiles would
+     read low until someone expanded it. */
+  .watchgroup__n{margin-left:auto;font-weight:400;font-size:.56rem;letter-spacing:.1em;
+    color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
   .allfilms{display:flex;flex-wrap:wrap;gap:1px;border:1px solid #3d3d3d;
     border-radius:3px;overflow:hidden}
   .allfilm{flex:1 1 auto;display:flex;align-items:center;justify-content:center;
@@ -1323,7 +1330,7 @@
         <span class="box-info" data-tip="How much each film resonated with {{ display_name }}." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
         {% for g in watched_groups %}
         <div class="watchgroup">
-          <div class="watchgroup__label">{{ g.phrase }} <span class="watchgroup__range">({{ g.range }})</span></div>
+          <div class="watchgroup__label">{{ g.phrase }} <span class="watchgroup__range">({{ g.range }})</span><span class="watchgroup__n">{{ g.total|commas }} Film{{ g.total|pluralize }}</span></div>
           <div class="allfilms" data-watchgroup-tiles data-pattern="{{ g.pattern }}" data-bg="{{ g.bg }}" data-text="{{ g.text }}" style="background:{{ g.bed }};border-color:{{ g.bed }}">
             {% for f in g.films %}<span class="allfilm{% if g.pattern %} allfilm--{{ g.pattern }}{% endif %}" style="background-color:{{ g.bg }};color:{{ g.text }}" data-tip="Rating: {{ f.rating|default:"not yet rated" }}" data-film role="button" tabindex="0" data-film-id="{{ f.film_id }}" data-seen="1" data-rating="{{ f.rating }}" data-title="{{ f.title }}" data-alt="{{ f.alt }}" data-dir="{{ f.director }}" data-country="{{ f.country }}" data-year="{{ f.year }}" data-cent="{{ f.centrality }}" data-desc="{{ f.desc }}" data-points="{{ f.points }}" data-poster="{{ f.poster }}" data-tmdb="{{ f.tmdb_url }}" data-reviews="{{ f.reviews_url }}" data-trailer="{{ f.trailer_url }}" data-analysis="{{ f.analysis_url }}" data-watch="{{ f.watch_url }}" data-collections="{{ f.collections_json }}"><span class="allfilm__t">{{ f.title }}</span>{% if f.poster %}<img class="allfilm__p" src="{{ f.poster }}" alt="" loading="lazy">{% endif %}</span>{% endfor %}
           </div>

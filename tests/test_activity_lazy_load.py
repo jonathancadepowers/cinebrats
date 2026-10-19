@@ -127,6 +127,25 @@ class TestFilmsWatchedLazyLoad:
         assert 'data-watch-offset="50"' in body
         assert "Show All 60 Films" in body
 
+    def test_the_band_header_counts_the_whole_band_not_the_tiles_on_screen(
+        self, client
+    ):
+        """The count sits at the right edge of the band's label, and it is the
+        size of the BAND. Only the first 50 tiles are rendered, so a count
+        taken from what is on screen would read 50 until someone pressed
+        "Show all" — and then change under them."""
+        owner = self._owner_with_deep_resonance_films(60)
+        body = client.get(f"/{owner.profile_slug}/").content.decode()
+
+        start = body.find('class="watchgroup__label"')
+        label = body[start : body.find("</div>", start)]
+        assert '<span class="watchgroup__n">60 Films</span>' in label
+
+    def test_a_band_holding_one_film_says_film_not_films(self, client):
+        owner = self._owner_with_deep_resonance_films(1)
+        body = client.get(f"/{owner.profile_slug}/").content.decode()
+        assert '<span class="watchgroup__n">1 Film</span>' in body
+
     def test_endpoint_returns_the_remaining_tiles(self, client):
         owner = self._owner_with_deep_resonance_films(60)
         resp = client.get(
