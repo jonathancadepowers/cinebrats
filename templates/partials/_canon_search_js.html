@@ -23,15 +23,6 @@
       return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]; }); }
     function csrf(){ var m = document.cookie.match(/(?:^|;)\s*csrftoken\s*=\s*([^;]+)/); return m ? m[1] : ''; }
 
-    function row(label, sub, chip){
-      items.push(null);                                   // caller overwrites
-      return '<button type="button" class="cpres" role="option" data-i="' + (items.length - 1) + '">' +
-             '<span>' + esc(label) + '</span>' +
-             (sub ? '<span class="cpres__sub">' + esc(sub) + '</span>' : '') +
-             (chip ? '<span class="cpres__chip">' + esc(chip) + '</span>' : '') +
-             '</button>';
-    }
-
     // "17 results · 16 films · 1 collection" — always all three, a nought
     // included, so the line keeps the same shape from one query to the next
     // and says outright that a side came back empty. (A total of nothing is
@@ -49,18 +40,20 @@
       var html = '';
       var cols = (data && data.collections) || [];
       var films = (data && data.films) || [];
+      // Rows come from the shared CBRow builder — the quick-log renders the
+      // identical thing, which is the point of it being shared.
       if (cols.length){
         html += '<div class="cpsearch__group">Collections</div>';
         cols.forEach(function (c) {
-          html += row(c.name, c.lens, null);
-          items[items.length - 1] = { kind: 'collection', slug: c.slug };
+          items.push({ kind: 'collection', slug: c.slug });
+          html += CBRow.collection(c, items.length - 1);
         });
       }
       if (films.length){
         html += '<div class="cpsearch__group">Films</div>';
         films.forEach(function (f) {
-          html += row(f.title, f.year ? String(f.year) : '', f.canon ? 'In canon' : '');
-          items[items.length - 1] = { kind: 'film', id: f.id, tmdb: f.tmdb_id };
+          items.push({ kind: 'film', id: f.id, tmdb: f.tmdb_id });
+          html += CBRow.film(f, items.length - 1);
         });
       }
       list.innerHTML = html;
@@ -92,7 +85,7 @@
         });
     }
 
-    function nodes(){ return list.querySelectorAll('.cpres'); }
+    function nodes(){ return list.querySelectorAll('.cbrow'); }
     function setActive(i){
       var n = nodes();
       if (!n.length) return;
@@ -164,6 +157,9 @@
       // still there, with the same query and the same row still marked.
       if (it.kind === 'collection') { close(); openCollection(it.slug); return; }
       suspend();
+      // Name the box they came from, so the trail in the film modal reads as
+      // a place rather than a generic "back".
+      if (window.CBFilmModal) CBFilmModal.setReturn('Return to search results');
       if (it.id) openHeldFilm(it.id);
       else if (it.tmdb) openTmdbFilm(it.tmdb);
     }
@@ -199,6 +195,11 @@
     document.addEventListener('cb:film-modal-closed', function () {
       setTimeout(resume, 0);
     });
+    // Logged from the modal? Mark the row you came back to, so the list you
+    // return to is not still claiming the film is unlogged.
+    document.addEventListener('cb:film-logged', function (e) {
+      CBRow.markLogged(list, (e.detail && e.detail.resp && e.detail.resp.title) || '');
+    });
 
     document.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('[data-cp-search]')) { open_(); return; }
@@ -208,7 +209,7 @@
       // up: the modal closes on the way, and without this the suspended box
       // would spring open over the collection just opened underneath it.
       if (suspended && e.target.closest && e.target.closest('[data-cdx]')) close();
-      var hit = e.target.closest && e.target.closest('.cpres');
+      var hit = e.target.closest && e.target.closest('.cbrow');
       if (hit && list.contains(hit)) choose(parseInt(hit.getAttribute('data-i'), 10));
     });
     // Debounced: every keystroke is a TMDB call on the far side, so the pause

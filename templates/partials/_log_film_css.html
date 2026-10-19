@@ -1,0 +1,51 @@
+<style>
+  /* Quick-log — the top bar's + button, available on every page a member
+     sees. The same overlay and box as the canon search beside it (they are
+     siblings in the bar, so they are siblings on screen), with the Logger's
+     own result rows inside, since picking one does the same thing there. */
+  .qlog{position:fixed;inset:0;z-index:400;display:flex;align-items:flex-start;
+    justify-content:center;padding-top:14vh;background:rgba(26,23,18,.44)}
+  .qlog[hidden]{display:none}
+  .qlog__box{width:min(620px,94vw);background:var(--panel);border:1px solid var(--faint);
+    border-radius:14px;padding:1.15rem 1.4rem 1.35rem;box-shadow:0 24px 64px rgba(0,0,0,.28)}
+  .qlog__head{display:flex;align-items:center;justify-content:space-between;gap:1rem;
+    padding-bottom:.7rem;margin-bottom:.95rem;border-bottom:1px solid var(--hair)}
+  .qlog__mast{display:inline-flex;align-items:center;gap:.5rem;
+    font-family:var(--mono);font-size:.56rem;font-weight:600;
+    letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2)}
+  .qlog__mast svg{width:14px;height:14px;flex:none;display:block;fill:none;
+    stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .qlog__x{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+    width:26px;height:26px;padding:0;margin:-4px -4px -4px 0;cursor:pointer;
+    background:none;border:0;border-radius:50%;color:var(--ink-2);
+    transition:color .13s,background-color .13s}
+  .qlog__x svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;
+    stroke-width:1.8;stroke-linecap:round}
+  .qlog__x:hover{color:var(--ink);background:rgba(26,23,18,.07)}
+  .qlog__x:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .qlog__field{display:flex;align-items:center;gap:.85rem;padding:.8rem 1rem;
+    background:rgba(26,23,18,.055);border-radius:10px;transition:background-color .15s}
+  .qlog__field:focus-within{background:rgba(26,23,18,.095)}
+  .qlog__glyph{width:18px;height:18px;flex:0 0 auto;display:block;color:var(--ink-2);
+    fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+  /* Set in the serif, like the canon search: a film's title is the editorial
+     value on this site, so the field you type one into is the same voice. */
+  .qlog__in{flex:1 1 auto;min-width:0;font-family:var(--serif);font-size:1.25rem;
+    color:var(--ink);background:none;border:0;padding:0;outline:none}
+  .qlog__in::placeholder{color:var(--ink-2);opacity:.6}
+  .qlog__spin{width:15px;height:15px;flex:0 0 auto;border-radius:50%;
+    border:2px solid var(--faint);border-top-color:var(--ink-2);animation:qlspin .7s linear infinite}
+  .qlog__spin[hidden]{display:none}
+  @keyframes qlspin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){ .qlog__spin{animation-duration:2.4s} }
+  .qlog__note{margin:.9rem 0 0;font-family:var(--mono);font-size:.58rem;font-weight:600;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+  .qlog__note[hidden]{display:none}
+  .qlog__res{margin:.9rem 0 0;max-height:min(52vh,420px);overflow-y:auto}
+  .qlog__res:empty{display:none}
+  @media (max-width:640px){
+    .qlog{padding-top:6vh}
+    .qlog__box{padding:1rem 1rem 1.1rem}
+    .qlog__in{font-size:16px}    /* 16px or iOS zooms the page on focus */
+  }
+</style>

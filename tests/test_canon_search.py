@@ -34,6 +34,16 @@ def _clear_cache():
     cache.clear()
 
 
+@pytest.fixture(autouse=True)
+def _no_credits_calls():
+    """``top_search`` names the director of every film it does not hold,
+    which is a live TMDB call apiece. The suite's socket guard blocks it
+    anyway (``movie_directors`` swallows the failure and returns ""), but
+    patching it keeps the tests off the network and quick."""
+    with patch("catalog.views.movie_directors", return_value=""):
+        yield
+
+
 @pytest.fixture
 def movement(db):
     return CollectionFactory(

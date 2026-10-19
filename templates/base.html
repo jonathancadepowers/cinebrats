@@ -102,10 +102,13 @@
       stroke-width:2;stroke-linecap:round}
     .barsearch:hover,.barsearch:focus-visible{color:var(--canvas);border-color:var(--accent);
       box-shadow:0 0 0 3px rgba(158,27,27,.25);outline:none}
-    /* The two rings close up into one cluster — they are the bar's controls,
-       where the score between them is a reading. Pulled in rather than given
-       the row a smaller gap, which would have closed up the score as well. */
-    .barsearch + .menu{margin-left:-.6rem}
+    /* The round controls close up into one cluster — they are the bar's
+       buttons, where the score before them is a reading. Pulled in rather
+       than given the row a smaller gap, which would have closed up the score
+       as well. EVERY adjacent pair gets the same pull, or the gaps inside
+       the cluster disagree: with only the avatar pulled in, the + sat a full
+       row-gap from the search ring and half a gap from nothing. */
+    .barsearch + .barsearch,.barsearch + .menu{margin-left:-.6rem}
     .scoremeta{display:flex;align-items:center;gap:.7rem}
     /* matches the .topnav links (Canon / FAQ): mono, .7rem, same tint */
     .scorelabel{font-family:var(--mono);font-size:.7rem;line-height:1.25;letter-spacing:.14em;
@@ -215,7 +218,7 @@
       .barsearch svg{width:13px;height:13px}
       .topbar__right{gap:.5rem}
       /* the row's gap is already down to .5rem here, so the pull-in is too */
-      .barsearch + .menu{margin-left:-.2rem}
+      .barsearch + .barsearch,.barsearch + .menu{margin-left:-.2rem}
       /* keep the avatar dropdown within the viewport on the narrowest phones */
       .menu__panel{min-width:min(250px,calc(100vw - 1.6rem))}
     }
@@ -255,7 +258,10 @@
   the chrome rather than being re-included per page — the canon search in the
   top bar can open a film from anywhere.{% endcomment %}
   {% include 'partials/_film_modal_css.html' %}
+  {% comment %}The row both top-bar modals render. Included before them, since both depend on it.{% endcomment %}
+  {% if user.is_authenticated %}{% include 'partials/_result_row.html' %}{% endif %}
   {% if user.is_authenticated %}{% include 'partials/_canon_search_css.html' %}{% endif %}
+  {% if user.is_authenticated %}{% include 'partials/_log_film_css.html' %}{% endif %}
   {% block head %}{% endblock %}
   {% include 'partials/_analytics.html' %}
 </head>
@@ -289,6 +295,11 @@
       controls that act on the whole site, where the score between them is a
       reading, so the two rings belong in one cluster at the end of the bar.
       {% endcomment %}
+      {% comment %}Quick-log. Logging a film you have just seen is the thing a member does most, and until now it meant going to /logger first — so it joins the bar's cluster of whole-site controls, ahead of search because it is the more frequent act.{% endcomment %}
+      <button type="button" class="barsearch" data-ql-open aria-haspopup="dialog"
+              aria-label="Log a film you&rsquo;ve seen" data-tip="Log a film you&rsquo;ve seen" data-tip-below>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
       <button type="button" class="barsearch" data-cp-search aria-haspopup="dialog"
               aria-label="Search the canon" data-tip="Search the canon" data-tip-below>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.9-4.9"/></svg>
@@ -328,6 +339,7 @@
 
   {% include 'partials/_film_modal.html' %}
   {% if user.is_authenticated %}{% include 'partials/_canon_search.html' %}{% endif %}
+  {% if user.is_authenticated %}{% include 'partials/_log_film.html' %}{% endif %}
 
   <div class="footbar">
     {% include 'partials/_tmdb_attribution.html' %}
@@ -375,6 +387,31 @@
     var v = Number(n);
     return isFinite(v) ? v.toLocaleString('en-US') : String(n);
   };
+
+  // The site-wide toast — a dark pill, bottom-left, that fades itself out.
+  // `kind` is '' | 'ok' | 'error' | 'remove', matching the dot colours above.
+  // Callers across the site were already written against this (guarded with
+  // `if (window.CBToast)`) but nothing ever defined it, so every one of those
+  // messages — mostly failure notices — silently did nothing. Its own host
+  // element, so a flash message and a toast cannot overwrite each other.
+  window.CBToast = (function(){
+    var el, timer;
+    return function (msg, kind) {
+      if (!el){
+        el = document.createElement('div');
+        el.setAttribute('data-cb-toast', '');
+        el.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>';
+        document.body.appendChild(el);
+      }
+      el.className = 'toast' + (kind ? ' toast--' + kind : '');
+      el.querySelector('.toast__msg').textContent = msg;
+      void el.offsetWidth;                       // restart the transition
+      el.classList.add('is-on');
+      clearTimeout(timer);
+      timer = setTimeout(function(){ el.classList.remove('is-on'); },
+                         kind === 'error' ? 9000 : 5200);
+    };
+  })();
 
   // Top-bar Cinephilia Score: roll like a slot machine, then settle on the new
   // value. window.CBScore.roll("140.31", "72%").
@@ -588,6 +625,7 @@
   {% endcomment %}
   {% include 'partials/_film_modal_js.html' %}
   {% if user.is_authenticated %}{% include 'partials/_canon_search_js.html' %}{% endif %}
+  {% if user.is_authenticated %}{% include 'partials/_log_film_js.html' %}{% endif %}
   {% block scripts %}{% endblock %}
   <script>
   // Toast stacking: every bottom-left toast (.cb-onb-toast + .toast — the latter

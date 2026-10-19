@@ -10,7 +10,7 @@ from urllib.parse import quote_plus
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, F
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
@@ -49,6 +49,7 @@ from scoring.scoring import (
     catalog_index,
     collection_worth,
     fmt_points,
+    get_canon_index,
     goal_progress,
     points_to_finish,
     user_numbers,
@@ -56,7 +57,7 @@ from scoring.scoring import (
 
 from .canon_search import search as search_held
 from .models import Collection, CollectionFilm, Film, HeroImage, Lens
-from .tmdb import TMDBError, get_movie, search_movie, sync_film
+from .tmdb import TMDBError, get_movie, movie_directors, search_movie, sync_film
 
 # Rotating hero media for the landing page's left frame. These are the built-in,
 # committed public-domain stills/clips (referenced as static files). Admins can
@@ -1088,8 +1089,6 @@ def log_film(request, film_id):
 
 @login_required
 @require_POST
-@login_required
-@require_POST
 def set_watch_date(request, film_id):
     """Change WHEN a member watched a film they've already logged.
 
@@ -1664,16 +1663,147 @@ def logger_films(request):
     return JsonResponse({"films": _logger_payload(films, idx, coll_map, coll_ids)})
 
 
+# One screenful of the member's own log. A Letterboxd import can leave
+# thousands of rows, so edit mode pages rather than shipping the lot; 60 is
+# about three scrolls of dense rows, which is enough to work through a filter
+# without asking for more on nearly every pass.
+_EDIT_PAGE = 60
+
+
+def _logged_rows(qs, canon_ids):
+    """Row dicts for edit mode: what one line of the editor needs and no more.
+
+    Deliberately thinner than ``_modal_payload`` — this list can run to
+    thousands of rows, and none of the modal's furniture (collections,
+    trailer, reviews, overview) is shown on a line you are only re-rating or
+    re-dating.
+    """
+    return [
+        {
+            "film_id": uf.film_id,
+            "title": uf.film.title,
+            "year": uf.film.release_date.year if uf.film.release_date else "",
+            "poster_url": uf.film.poster_url,
+            # Two decimals, the slider's own granularity, so the number the
+            # row shows is the number the slider is sitting on.
+            "rating": f"{uf.rating:.2f}" if uf.rating is not None else "",
+            # "" is a real, meaningful value here: seen, but the member does
+            # not remember when. It is not a missing field.
+            "watch_date": uf.watch_date.isoformat() if uf.watch_date else "",
+            "canon": uf.film_id in canon_ids,
+        }
+        for uf in qs
+    ]
+
+
+@login_required
+@require_GET
+def logger_logged(request):
+    """JSON: the films this member has already logged, for the Logger's edit mode.
+
+    The other two modes answer "what have I not logged yet"; this one answers
+    "what did I get wrong". It is the member's OWN rows only — there is no
+    viewer parameter and no way to ask for anyone else's.
+
+    Two filters, both narrowing the same queryset: ``watched`` (a year, or
+    ``unknown`` for the films logged with no date) and ``released``. The years
+    offered come back with the first page, drawn from this member's own rows,
+    so the control can never offer a year that would return nothing.
+
+    Ordered newest-watched first, with the undated films LAST. That differs
+    from ``accounts.views._DIARY_ORDER`` on purpose: Postgres sorts NULLs first
+    under a plain ``-watch_date``, which would open the editor on the films
+    that have no date at all rather than on the ones most recently seen.
+    """
+    rows = UserFilm.objects.filter(user=request.user).select_related("film")
+
+    watched = (request.GET.get("watched") or "").strip()
+    if watched == "unknown":
+        rows = rows.filter(watch_date__isnull=True)
+    elif watched.isdigit():
+        rows = rows.filter(watch_date__year=int(watched))
+
+    released = (request.GET.get("released") or "").strip()
+    if released.isdigit():
+        rows = rows.filter(film__release_date__year=int(released))
+
+    rows = rows.order_by(F("watch_date").desc(nulls_last=True), "-log_date", "-id")
+
+    total = rows.count()
+    try:
+        page = max(1, int(request.GET.get("page", 1)))
+    except (TypeError, ValueError):
+        page = 1
+    start = (page - 1) * _EDIT_PAGE
+    window = list(rows[start : start + _EDIT_PAGE])
+
+    canon_ids = get_canon_index()["canon_film_ids"]
+    payload = {
+        "ok": True,
+        "films": _logged_rows(window, canon_ids),
+        "total": total,
+        "has_more": start + len(window) < total,
+    }
+    # The year lists describe the member's whole log, not the filtered slice —
+    # otherwise choosing a year would erase every other year from the control
+    # and strand them there. Sent with the first page only; later pages are
+    # the same question asked again.
+    if page == 1:
+        payload["watch_years"] = _years(
+            UserFilm.objects.filter(user=request.user, watch_date__isnull=False).dates(
+                "watch_date", "year", order="DESC"
+            )
+        )
+        payload["release_years"] = _years(
+            Film.objects.filter(seen_by__user=request.user, release_date__isnull=False)
+            .dates("release_date", "year", order="DESC")
+            .distinct()
+        )
+        payload["undated"] = UserFilm.objects.filter(
+            user=request.user, watch_date__isnull=True
+        ).count()
+    return JsonResponse(payload)
+
+
+def _years(dates):
+    """``.dates()`` hands back date objects; the filter controls want years."""
+    return [d.year for d in dates]
+
+
+# A screenful of TMDB hits — what the Logger's single-film list and the top
+# bar's quick-log both show.
+_LOGGER_SEARCH_MAX = 12
+
+# The search payload carries no director, so a film we do NOT already hold
+# costs one credits call to name one. Run in parallel and capped at the
+# screenful, so the ceiling is one call per row shown and no more; a row whose
+# call fails simply shows no director rather than failing the search.
+_DIRECTOR_LOOKUP_MAX = _LOGGER_SEARCH_MAX
+
+
+def _tmdb_directors(tmdb_ids):
+    """``{tmdb_id: "Director Name"}`` for films we do not hold."""
+    wanted = tmdb_ids[:_DIRECTOR_LOOKUP_MAX]
+    if not wanted:
+        return {}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return dict(zip(wanted, pool.map(movie_directors, wanted)))
+
+
 @require_GET
 def logger_search(request):
     """JSON: TMDB title search for the Logger's Single Film mode.
 
     The batch grid can only offer films the canon already holds; this searches
-    all of TMDB so a member can log anything they've seen. ONE TMDB call per
-    query — the search payload alone, no per-result detail fetches, which would
-    turn a keystroke into a dozen round trips. Each hit is annotated with
-    whether we already hold the film and whether this member has logged it, both
-    from a single query apiece, so the list can say so before you click.
+    all of TMDB so a member can log anything they've seen. Every hit carries
+    the three things the shared result row shows — its DIRECTOR, whether it is
+    in the CANON, and whether this member has already LOGGED it — so the list
+    answers "which one is it, and what will picking it do" before the click.
+
+    Cost: one search call, two local queries, and one credits call per film we
+    do NOT already hold (see ``_tmdb_directors``; the search payload carries no
+    director). It used to be a single call; the client's debounce is what keeps
+    that from being per-keystroke.
 
     Signed-in only, same as /logger/ itself. A TMDB failure degrades to an empty
     result list rather than an error — the same contract favorites_search uses.
@@ -1688,33 +1818,43 @@ def logger_search(request):
     # A film with no release date can never be ingested (sync_film refuses it,
     # our ingestion rule), so offering it would be a row that only ever fails
     # when clicked. Drop those before taking the screenful.
-    hits = [m for m in raw if m.get("id") and (m.get("release_date") or "").strip()][
-        :12
-    ]
+    hits = [m for m in raw if m.get("id") and (m.get("release_date") or "").strip()]
+    hits = hits[:_LOGGER_SEARCH_MAX]
     tmdb_ids = [m["id"] for m in hits]
-    held = dict(Film.objects.filter(tmdb_id__in=tmdb_ids).values_list("tmdb_id", "id"))
+
+    held, directors = {}, {}
+    for tmdb_id, film_id, director in Film.objects.filter(
+        tmdb_id__in=tmdb_ids
+    ).values_list("tmdb_id", "id", "director"):
+        held[tmdb_id] = film_id
+        # A film we already hold knows its own director, so most rows are free.
+        directors[tmdb_id] = director or ""
+    directors.update(_tmdb_directors([i for i in tmdb_ids if i not in directors]))
+
     seen = set(
         UserFilm.objects.filter(
             user=request.user, film_id__in=held.values()
         ).values_list("film_id", flat=True)
     )
-    results = []
-    for m in hits:
-        poster = m.get("poster_path")
-        film_id = held.get(m["id"])
-        results.append(
-            {
-                "tmdb_id": m["id"],
-                "title": m.get("title") or m.get("original_title") or "",
-                "year": (m.get("release_date") or "")[:4],
-                "overview": m.get("overview") or "",
-                "poster_url": f"https://image.tmdb.org/t/p/w92{poster}"
-                if poster
-                else "",
-                "seen": film_id in seen,
-            }
-        )
-    return JsonResponse({"results": results})
+    # Being in the canon is what decides whether logging it moves the score.
+    # The index is the authority — a film we hold but that sits in no
+    # collection, or that a campaign orphaned, is NOT in it.
+    canon_ids = get_canon_index()["canon_film_ids"]
+    return JsonResponse(
+        {
+            "results": [
+                {
+                    "tmdb_id": m["id"],
+                    "title": m.get("title") or m.get("original_title") or "",
+                    "year": (m.get("release_date") or "")[:4],
+                    "director": directors.get(m["id"], ""),
+                    "seen": held.get(m["id"]) in seen,
+                    "canon": held.get(m["id"]) in canon_ids,
+                }
+                for m in hits
+            ]
+        }
+    )
 
 
 # A screenful. Long enough that a common word still reaches past the films we
@@ -1787,6 +1927,8 @@ def _tmdb_half(query, already_held, room):
         already_held.add(tmdb_id)
         candidates.append(hit)
 
+    shown = _features_only(candidates)[:room]
+    directors = _tmdb_directors([h["id"] for h in shown])
     return [
         {
             "id": None,
@@ -1794,8 +1936,11 @@ def _tmdb_half(query, already_held, room):
             "title": hit.get("title") or hit.get("original_title") or "",
             "year": (hit.get("release_date") or "")[:4],
             "canon": False,
+            # Not held, so it cannot have been logged.
+            "seen": False,
+            "director": directors.get(hit["id"], ""),
         }
-        for hit in _features_only(candidates)[:room]
+        for hit in shown
     ]
 
 
@@ -1823,6 +1968,15 @@ def top_search(request):
         return JsonResponse({"ok": True, "collections": [], "films": []})
 
     collections, held = search_held(q)
+    # The cached index is viewer-free on purpose (it is shared by everyone),
+    # so whether THIS member has logged a hit is asked separately, once, of
+    # the handful of ids the search actually returned. A film from the TMDB
+    # half cannot be logged — we do not hold it — so it is never in here.
+    seen = set(
+        UserFilm.objects.filter(
+            user=request.user, film_id__in=[f["i"] for f in held]
+        ).values_list("film_id", flat=True)
+    )
     films = [
         {
             "id": f["i"],
@@ -1830,6 +1984,8 @@ def top_search(request):
             "title": f["t"],
             "year": f["y"],
             "canon": f["c"],
+            "seen": f["i"] in seen,
+            "director": f["d"],
         }
         for f in held
     ]

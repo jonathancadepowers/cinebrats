@@ -1,0 +1,97 @@
+{% comment %}ONE result row, shared by the top bar's two modals. They drifted apart once — the canon search listing compact lines while the quick-log grew posters and blurbs — which is exactly what a shared component prevents: there is now a single definition, so "the same" is structural rather than a thing to remember.{% endcomment %}
+<style>
+  /* Centred, not baseline-aligned: the year and the marks are furniture at
+     the end of the row rather than a continuation of the title's line, and
+     on a baseline a chip hangs low in its own highlight. */
+  .cbrow{display:flex;align-items:center;gap:.55rem;width:100%;padding:.5rem .55rem;
+    cursor:pointer;background:none;border:0;border-radius:6px;text-align:left;
+    font:inherit;color:var(--ink)}
+  /* The title takes the slack, so the furniture holds one right-hand edge
+     down the list whatever marks each row happens to carry. */
+  .cbrow__n{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* The director, where a row has one: the thing that tells two films of the
+     same name apart, which a year alone cannot always do. Shrinks away
+     before the title does. */
+  .cbrow__by{flex:0 1 auto;min-width:0;font-family:var(--mono);font-size:.6rem;
+    letter-spacing:.04em;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap}
+  .cbrow__meta{flex:0 0 auto;margin-left:auto;display:flex;align-items:center;gap:.5rem}
+  /* The row's last word — a film's year, a collection's lens. LAST always:
+     every result has one, so it is the column the eye reads down, and a mark
+     placed after it would shunt it out of line. Named for its POSITION, not
+     for "year", because the two kinds of row put different things here. */
+  .cbrow__tail{font-family:var(--mono);font-size:.6rem;letter-spacing:.04em;
+    color:var(--ink-2);white-space:nowrap}
+  /* Two marks of one shape — they say the same KIND of thing about a row —
+     with only colour separating "this scores" from "you already have this".
+     ONLY the positive case of each is marked: a chip reading "not in canon"
+     on every other row would be a label on the default, which is noise. */
+  .cbrow__chip,.cbrow__seen{flex:0 0 auto;font-family:var(--mono);font-size:.5rem;
+    font-weight:600;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;
+    padding:.18rem .4rem;border-radius:3px}
+  .cbrow__chip{background:var(--ink);color:var(--panel)}
+  .cbrow__seen{background:var(--goal);color:var(--panel)}
+  /* One highlight for both hover and keyboard, so the two never disagree. */
+  .cbrow:hover,.cbrow.is-active{background:rgba(26,23,18,.07);outline:none}
+  .cbrow.is-active{box-shadow:inset 2px 0 0 var(--accent)}
+  .cbrow[disabled]{cursor:progress;opacity:.6}
+  @media (max-width:640px){
+    /* The director is what goes when the row narrows — the title, the marks
+       and the year are what you pick from. */
+    .cbrow__by{display:none}
+  }
+</style>
+<script>
+  // Builds the markup for one result row. Both top-bar modals call this, so
+  // a change to a row lands in both by construction.
+  window.CBRow = (function () {
+    function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+    function open_(i){
+      return '<button type="button" class="cbrow" role="option" data-i="' + i + '">';
+    }
+    return {
+      // A film: title · director … [IN CANON] [LOGGED] year
+      film: function (f, i) {
+        return open_(i) +
+          '<span class="cbrow__n">' + esc(f.title) + '</span>' +
+          (f.director ? '<span class="cbrow__by">' + esc(f.director) + '</span>' : '') +
+          '<span class="cbrow__meta">' +
+            (f.canon ? '<span class="cbrow__chip">In canon</span>' : '') +
+            (f.seen ? '<span class="cbrow__seen">Logged</span>' : '') +
+            (f.year ? '<span class="cbrow__tail">' + esc(f.year) + '</span>' : '') +
+          '</span>' +
+          '</button>';
+      },
+      // Mark a row logged in place, after the member logs it from the film
+      // modal — so the list tells the truth without a re-search. Matched by
+      // TITLE because the log event carries no TMDB id; good enough for a
+      // list of at most sixteen, and it only ever adds a mark.
+      // The chip goes BEFORE the tail, so the year stays the row's last word.
+      markLogged: function (root, title) {
+        if (!root || !title) return;
+        root.querySelectorAll('.cbrow').forEach(function (btn) {
+          var name = btn.querySelector('.cbrow__n');
+          if (!name || name.textContent !== title) return;
+          if (btn.querySelector('.cbrow__seen')) return;        // already marked
+          var meta = btn.querySelector('.cbrow__meta');
+          if (!meta) return;
+          var tag = document.createElement('span');
+          tag.className = 'cbrow__seen';
+          tag.textContent = 'Logged';
+          meta.insertBefore(tag, meta.querySelector('.cbrow__tail'));
+        });
+      },
+      // A collection: name … lens. No marks — a collection is neither in the
+      // canon (it IS the canon) nor something you log.
+      collection: function (c, i) {
+        return open_(i) +
+          '<span class="cbrow__n">' + esc(c.name) + '</span>' +
+          '<span class="cbrow__meta">' +
+            (c.lens ? '<span class="cbrow__tail">' + esc(c.lens) + '</span>' : '') +
+          '</span>' +
+          '</button>';
+      },
+    };
+  })();
+</script>

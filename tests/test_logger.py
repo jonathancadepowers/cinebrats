@@ -1,5 +1,7 @@
 """The /logger page — the signed-in-only drag-to-rate batch-logging tool."""
 
+import re
+
 import pytest
 
 from catalog.views import _collection_sort_name, _pick_unseen
@@ -67,13 +69,29 @@ class TestLoggerPage:
         after = member_client.get("/logger/").content.decode()
         assert 'class="l2-bar"' in before and 'class="l2-bar"' in after
 
-    def test_the_bar_carries_the_batch_single_switch(self, member, member_client):
-        """Both halves are always present — the switch is how a member reaches
-        Single Film mode, and batch is the one that starts pressed."""
+    def test_the_page_carries_all_three_modes(self, member, member_client):
+        """One control, three equal segments, each naming a whole job this
+        page does. It was briefly two levels — a job switch with the film
+        source nested under it — but that hid logging a single film behind a
+        second control.
+        """
         body = member_client.get("/logger/").content.decode()
-        assert 'data-l2-mode-b="batch"' in body
-        assert 'data-l2-mode-b="single"' in body
-        assert '<div class="l2-mode" data-l2-mode data-mode="batch"' in body
+        for mode in ("batch", "edit", "single"):
+            assert f'data-l2-mode-b="{mode}"' in body
+        assert '<div class="l2-modes" data-l2-mode data-mode="batch"' in body
+        # batch is what the page opens on, and the only one pressed.
+        # Counted on the BUTTON attribute, not the bare string — the inline
+        # stylesheet carries an [aria-pressed="true"] selector of its own.
+        assert 'data-l2-mode-b="batch" aria-pressed="true"' in body
+        assert len(re.findall(r'data-l2-mode-b="\w+" aria-pressed="true"', body)) == 1
+
+    def test_the_mode_labels_say_what_each_one_does(self, member_client):
+        """They are spelled out rather than abbreviated: the control is the
+        only place the page explains itself."""
+        body = member_client.get("/logger/").content.decode()
+        assert "Batch Log Films from CineBrats Canon" in body
+        assert "Batch Edit Films You&rsquo;ve Already Seen" in body
+        assert "Log a Single Film" in body
 
     def test_includes_film_modal_overlay_css(self, member, member_client):
         # Regression: the Logger tiles open the shared film modal, which only

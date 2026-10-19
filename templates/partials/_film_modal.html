@@ -6,6 +6,11 @@
       outbound mark — deliberately NOT as tabs, which would promise panels inside the
       modal that do not exist. Tracks is the one in-app action here and opens the
       picker below.{% endcomment %}
+      {% comment %}A way back to whatever list sent you here, shown only when something did. The overlay you came from is hidden rather than closed, so this returns you to the same results with the same query — see CBFilmModal.setReturn.{% endcomment %}
+      <button type="button" class="fmcrumb" data-fm-back hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        <span data-fm-back-label></span>
+      </button>
       <div class="fmbar">
         <nav class="fmbar__links" aria-label="More about this film">
           <a class="fmlink" id="fm-trailer" href="#" target="_blank" rel="noopener" data-umami-event="film-trailer">Trailer{% include 'partials/_fm_out.html' %}</a>

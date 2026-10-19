@@ -67,10 +67,14 @@ def build_index():
             # same film coming back out of TMDB, and show it once.
             "x": tmdb_id,
             "c": fid in canon_ids,
+            # The director is on the row already; carrying it here saves the
+            # view a second query, and the result rows show it to tell two
+            # films of the same name apart.
+            "d": director or "",
         }
-        for fid, title, released, tmdb_id in Film.objects.order_by("title").values_list(
-            "id", "title", "release_date", "tmdb_id"
-        )
+        for fid, title, released, tmdb_id, director in Film.objects.order_by(
+            "title"
+        ).values_list("id", "title", "release_date", "tmdb_id", "director")
     ]
     return {"collections": collections, "films": films}
 
@@ -81,7 +85,8 @@ def build_index():
 # KeyErrors on the new ones. Bump this whenever an entry gains, loses or
 # renames a key. (Same trap as scoring.scoring._INDEX_KEYS; this index is
 # small enough to version rather than shape-check.)
-_SHAPE = 2
+#   v3: film entries gained "d" (director).
+_SHAPE = 3
 
 
 def get_index():

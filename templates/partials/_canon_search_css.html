@@ -11,8 +11,11 @@
      reads as unfinished rather than quiet. */
   .cpsearch__head{display:flex;align-items:center;justify-content:space-between;gap:1rem;
     padding-bottom:.7rem;margin-bottom:.95rem;border-bottom:1px solid var(--hair)}
-  .cpsearch__mast{font-family:var(--mono);font-size:.56rem;font-weight:600;
+  .cpsearch__mast{display:inline-flex;align-items:center;gap:.5rem;
+    font-family:var(--mono);font-size:.56rem;font-weight:600;
     letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2)}
+  .cpsearch__mast svg{width:14px;height:14px;flex:none;display:block;fill:none;
+    stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   /* A way out you can point at. Escape still closes the box — it just no
      longer has to be the only way, or be advertised to say so. */
   .cpsearch__x{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
@@ -48,25 +51,8 @@
      and the line read as a cut through the top of the highlight rather than
      as the heading's own underscore. Keyboard and hover both, or the line
      would come and go depending on which one put it there. */
-  .cpsearch__group:has(+ .cpres.is-active),
-  .cpsearch__group:has(+ .cpres:hover){border-bottom-color:transparent}
-  /* Centred, not baseline-aligned: the year and the canon mark are furniture
-     at the end of the row rather than a continuation of the title's line, and
-     on a baseline the chip hung low in its own highlight. */
-  .cpres{display:flex;align-items:center;gap:.55rem;width:100%;padding:.5rem .55rem;
-    cursor:pointer;background:none;border:0;border-radius:6px;text-align:left;
-    font:inherit;color:var(--ink)}
-  .cpres__sub{font-family:var(--mono);font-size:.6rem;letter-spacing:.04em;
-    color:var(--ink-2);margin-left:auto;white-space:nowrap}
-  /* Marks the films that score. ONLY the canon case is marked — a second chip
-     reading "not in canon" on every other row was a label on the default,
-     which is noise: the absence of the mark says it. */
-  .cpres__chip{flex:0 0 auto;margin-left:.5rem;font-family:var(--mono);font-size:.5rem;
-    font-weight:600;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;
-    padding:.18rem .4rem;border-radius:3px;background:var(--ink);color:var(--panel)}
+  .cpsearch__group:has(+ .cbrow.is-active),
+  .cpsearch__group:has(+ .cbrow:hover){border-bottom-color:transparent}
   .cpsearch__note{padding:.5rem .55rem;font-family:var(--mono);font-size:.58rem;
     letter-spacing:.06em;color:var(--ink-2)}
-  /* One highlight for both hover and keyboard, so the two never disagree. */
-  .cpres:hover,.cpres.is-active{background:rgba(26,23,18,.07);outline:none}
-  .cpres.is-active{box-shadow:inset 2px 0 0 var(--accent)}
 </style>

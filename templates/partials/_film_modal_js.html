@@ -130,8 +130,26 @@ window.CBToast = (function(){
   // one place that can announce it. Whoever opened the modal listens for it
   // and puts back whatever it was covering (the top bar's search restores
   // its results this way).
+  // A breadcrumb back to whatever list opened the modal. The caller arms it
+  // with the NAME of that list and then hides itself rather than closing, so
+  // the crumb only has to shut this modal — the opener restores itself on the
+  // cb:film-modal-closed event below, which it already listens for. One
+  // mechanism for both the crumb and Escape/✕/backdrop, so they cannot
+  // disagree about where "back" goes.
+  var crumb = fm.querySelector('[data-fm-back]');
+  var crumbLabel = fm.querySelector('[data-fm-back-label]');
+  function setReturn(label){
+    if (!crumb) return;
+    crumb.hidden = !label;
+    if (label) crumbLabel.textContent = label;
+  }
+  if (crumb) crumb.addEventListener('click', close);
+
   function close(){
     fm.hidden = true; closeFold(); closeExtra();
+    // Armed per-open: a modal opened from a tile next time must not inherit
+    // a trail back to a list the member has long since left.
+    setReturn('');
     document.dispatchEvent(new CustomEvent('cb:film-modal-closed'));
   }
   // Following a collection link leaves the film behind, so the modal goes with it.
@@ -613,7 +631,7 @@ window.CBToast = (function(){
     return el;
   }
   // expose so other UIs (e.g. the Logger's "Films You've Logged" list) can open it
-  window.CBFilmModal = { open: open, openPayload: openPayload };
+  window.CBFilmModal = { open: open, openPayload: openPayload, setReturn: setReturn };
 })();
 
   // Anything carrying only a film id — a Canon Progress tick, a Goals poster —

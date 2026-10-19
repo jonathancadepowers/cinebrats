@@ -296,4 +296,20 @@
     .film__pts b{grid-column:1;grid-row:3;font-size:1.25rem;text-align:left}
     .film__pts span{grid-column:1;grid-row:4;text-align:left}
   }
+
+  /* Breadcrumb back to the list that opened this modal. A full-width strip
+     above the action bar rather than a chip beside it: it is about where you
+     ARE, not another thing to do to the film. Hidden unless a caller armed
+     it, so a modal opened from a tile has no false trail. */
+  .fmcrumb{display:flex;align-items:center;gap:.45rem;width:100%;
+    padding:.6rem 1.15rem;font-family:var(--mono);font-size:.58rem;font-weight:600;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);text-align:left;
+    background:rgba(26,23,18,.04);border:0;border-bottom:1px solid var(--hair);
+    border-radius:14px 14px 0 0;cursor:pointer;transition:color .13s,background-color .13s}
+  .fmcrumb[hidden]{display:none}
+  .fmcrumb svg{width:13px;height:13px;flex:none;display:block;fill:none;
+    stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .fmcrumb:hover{color:var(--ink);background:rgba(26,23,18,.07)}
+  .fmcrumb:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+  @media (prefers-reduced-motion:reduce){ .fmcrumb{transition:none} }
 </style>

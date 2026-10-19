@@ -1,0 +1,23 @@
+{% comment %}The top bar's quick-log. Searches all of TMDB, not just the canon, so a member can log anything they have seen from any page; picking a result ingests the film if we do not hold it and opens the standard film modal to rate and date it. Same two endpoints the Logger's single-film mode uses.{% endcomment %}
+<div class="qlog" data-ql-overlay hidden role="dialog" aria-modal="true" aria-label="Log a film you have seen">
+  <div class="qlog__box">
+    <div class="qlog__head">
+      <span class="qlog__mast">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="13" height="14" rx="2"/><path d="M6.5 5v14M2.5 9.5h4M2.5 14.5h4M19 9v8M15 13h8"/></svg>
+        Log a film
+      </span>
+      <button type="button" class="qlog__x" data-ql-close aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="qlog__field">
+      <svg class="qlog__glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.9-4.9"/></svg>
+      <input class="qlog__in" type="text" data-ql-input autocomplete="off" spellcheck="false"
+             placeholder="Any film you&rsquo;ve seen&hellip;" aria-label="Search for a film to log"
+             role="combobox" aria-expanded="false" aria-controls="ql-results" aria-autocomplete="list">
+      <span class="qlog__spin" data-ql-spin hidden aria-hidden="true"></span>
+    </div>
+    <p class="qlog__note" data-ql-note hidden></p>
+    <div class="qlog__res" id="ql-results" data-ql-results role="listbox"></div>
+  </div>
+</div>

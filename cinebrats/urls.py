@@ -75,6 +75,7 @@ from catalog.views import (
     log_film,
     logger_add_film,
     logger_films,
+    logger_logged,
     logger_search,
     recommend_goal,
     set_watch_date,
@@ -170,6 +171,7 @@ urlpatterns = [
     # member-only page — not a per-view decorator here.
     path("logger/", LoggerView.as_view(), name="logger"),
     path("logger/films/", logger_films, name="logger_films"),
+    path("logger/logged/", logger_logged, name="logger_logged"),
     # Single Film mode: search all of TMDB, then ingest the pick so it can be
     # logged like any canon film.
     path("logger/search/", logger_search, name="logger_search"),

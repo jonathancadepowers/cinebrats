@@ -90,7 +90,14 @@ class TestLoggerSearch:
         m_get.assert_not_called()
 
     @patch("catalog.tmdb._get")
-    def test_results_carry_title_year_poster(self, m_get, member_client):
+    def test_a_row_carries_exactly_what_the_shared_row_shows(
+        self, m_get, member_client
+    ):
+        """The three lists that render this all use one row component
+        (``CBRow``), so the payload is its contract: identify the film, and
+        say what picking it will do. Nothing else — the poster and the
+        synopsis were dropped from the rows, so shipping them would be bytes
+        no one renders and a trap for the next reader."""
         m_get.return_value = {
             "results": [
                 {
@@ -103,11 +110,12 @@ class TestLoggerSearch:
             ]
         }
         row = member_client.get(SEARCH, {"q": "solaris"}).json()["results"][0]
+        assert set(row) == {"tmdb_id", "title", "year", "director", "seen", "canon"}
         assert row["tmdb_id"] == 42
         assert row["title"] == "Solaris"
         assert row["year"] == "1972"
-        assert row["poster_url"].endswith("/sol.jpg")
         assert row["seen"] is False
+        assert row["canon"] is False
 
     @patch("catalog.tmdb._get")
     def test_a_film_this_member_has_logged_is_flagged_seen(

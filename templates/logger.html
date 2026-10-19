@@ -110,7 +110,7 @@
      that height. The sum is the bar's own recipe: padding (.95 + 1rem), a
      label line (.6rem type at normal leading), the .5rem gap under it, a
      40px control, and the two borders. */
-  .l2-bar{max-width:1180px;margin:.2rem auto 0;display:flex;align-items:stretch;
+  .l2-bar{max-width:1180px;margin:.75rem auto 0;display:flex;align-items:stretch;
     flex-wrap:wrap;gap:1.25rem;padding:.95rem 1.2rem 1rem;
     min-height:calc(1.95rem + .9rem + .5rem + 40px + 2px);
     background:var(--panel);border:1px solid var(--faint);border-radius:14px}
@@ -124,20 +124,16 @@
   .l2-bar__tools{display:flex;align-items:stretch;flex-wrap:nowrap;gap:1.25rem;
     min-width:0;flex:1 1 27rem}
   .l2-bar__tools[hidden]{display:none}
-  /* Perforations between the stubs, drawn in the gaps rather than added as
-     markup: a dashed tear line from edge to edge, punched at the top by a
-     notch the colour of the page behind the card. The offsets are the bar's
-     own padding, so the line meets both borders exactly. */
-  .l2-bar__tools > * + *,.l2-modegrp{position:relative}
-  .l2-bar__tools > * + *::before,.l2-modegrp::before{content:"";position:absolute;
-    left:-.625rem;top:-.95rem;bottom:-1rem;border-left:1px dashed var(--faint)}
-  .l2-bar__tools > * + *::after,.l2-modegrp::after{content:"";position:absolute;
-    left:calc(-.625rem - 8px);top:-1.45rem;width:16px;height:16px;border-radius:50%;
-    background:var(--canvas)}
-  /* Single Film mode has one control in the bar, so there is nothing to
-     divide — and a tear line beside the page title would read as a seam. */
-  .l2-bar:has(.l2-bar__tools[hidden]) .l2-modegrp::before,
-  .l2-bar:has(.l2-bar__tools[hidden]) .l2-modegrp::after{display:none}
+  /* `display:flex` above beats a bare [hidden], so the attribute needs saying
+     twice. Edit mode hides the whole bar, and without this it left an empty
+     bordered panel sitting over the editor. */
+  .l2-bar[hidden]{display:none}
+  /* The vertical perforations that used to divide these stubs are GONE: the
+     source row above now closes with a dashed rule across the whole panel,
+     and two dashed systems crossing each other in one card read as a grid
+     rather than as a division. The horizontal one stayed because it
+     separates the two QUESTIONS the panel asks; the controls below it are
+     all answers to the second one and need no dividing. */
   /* Single mode fills the same bar with the page's title, where the pool
      controls sit in batch mode — one object in both modes, never an empty frame.
      Batch bottom-aligns its labelled columns; single has no labels, so it
@@ -148,7 +144,6 @@
      at the top of the group, which pushed the switch a half-label below the
      bar's centre while the title beside it sat on the centre. The bar's own
      min-height holds the height the label used to. */
-  .l2-bar:has(.l2-bar__tools[hidden]) .l2-modegrp .l2-filter__lbl{display:none}
   /* A basis, not `auto`: at `auto` the head's full max-content (title + the
      whole caveat) had to fit or the BAR wrapped, dropping the switch to a second
      line. With a basis it shrinks first and the caveat wraps inside the head. */
@@ -172,31 +167,6 @@
   /* Held at the right edge in every layout — including the wrapped one, where
      it sits alone on the second line. Its label reads from the left like the
      rest of them. */
-  .l2-modegrp{flex:0 0 auto;margin-left:auto}
-
-  /* ── mode switch: the batch grid, or one film looked up in TMDB ──
-     A switch, not two buttons: the two modes are exclusive and one is always
-     on, which is exactly what a switch says. The chosen half IS the knob — a
-     dark pill inside a quiet track — so there is no separate travelling part
-     that could be caught out of step with the label it sits under. (An earlier
-     version did animate a knob behind the labels, and a half that measured even
-     slightly wider than the knob left it short of its own label.) */
-  /* The TRACK owns the width and each half takes exactly 50% of it, rather than
-     the track sizing itself to whatever the two labels happen to measure. */
-  .l2-mode{display:flex;flex:0 0 auto;width:18rem;box-sizing:border-box;
-    padding:3px;background:rgba(26,23,18,.055);border:0;border-radius:999px}
-  .l2-mode__b{flex:1 1 50%;min-width:0;display:flex;align-items:center;
-    justify-content:center;white-space:nowrap;box-sizing:border-box;
-    font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.12em;
-    text-transform:uppercase;color:var(--ink-2);background:transparent;border:0;
-    border-radius:999px;padding:.62rem .4rem;cursor:pointer;
-    transition:background-color .14s,color .14s}
-  .l2-mode__b:hover{color:var(--ink)}
-  .l2-mode__b[aria-pressed="true"],.l2-mode__b[aria-pressed="true"]:hover{
-    background:var(--ink);color:var(--panel)}
-  @media (prefers-reduced-motion:reduce){
-    .l2-mode__b,.l2-mode__b[aria-pressed="true"]{transition:none}}
-  .l2-mode__b:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
   /* ── single-film mode: one big search field over its results. Its title is
      in the bar above, so the pane starts at the field. ── */
@@ -230,24 +200,7 @@
   @keyframes l2spin{to{transform:rotate(360deg)}}
   .l2-single__note{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;
     text-transform:uppercase;color:var(--ink-2);margin:.7rem 0 0}
-  .l2-res{list-style:none;margin:1.1rem 0 0;padding:0;display:flex;flex-direction:column;gap:.4rem}
-  .l2-res__i{display:flex;align-items:center;gap:.9rem;width:100%;text-align:left;
-    background:var(--canvas);border:1px solid var(--faint);border-radius:10px;
-    padding:.6rem .9rem;cursor:pointer;transition:border-color .14s,background .14s}
-  .l2-res__i:hover,.l2-res__i:focus-visible{outline:none;border-color:var(--ink-2)}
-  .l2-res__i[disabled]{cursor:progress;opacity:.6}
-  .l2-res__p{width:44px;height:66px;flex:0 0 auto;border-radius:4px;object-fit:cover;
-    background:rgba(26,23,18,.07)}
-  /* The row's spans are inside a <button>, whose default inline flow would run
-     the year onto the end of the title — each line is its own block. */
-  .l2-res__t{min-width:0;flex:1;display:flex;flex-direction:column;gap:.15rem}
-  .l2-res__n{display:block;font-size:1.02rem;font-weight:600;line-height:1.3;color:var(--ink)}
-  .l2-res__y{display:block;font-family:var(--mono);font-size:.7rem;color:var(--ink-2)}
-  .l2-res__o{font-size:.84rem;line-height:1.45;color:var(--ink-2);
-    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .l2-res__seen{font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.11em;
-    text-transform:uppercase;color:var(--good,#1d6b4f);flex:0 0 auto}
-
+  .l2-res{margin:1.1rem 0 0;padding:0}
   /* `hidden` is a UA rule, so it loses to any class that sets a display —
      the mode switch toggles these, so say it explicitly. */
   .l2-grid[hidden]{display:none}
@@ -269,7 +222,7 @@
      type before, which left the stubs a pixel or two apart — and since Single
      Film mode drops all of them but the switch, the bar changed height as you
      flipped it. */
-  .l2-filter .lg-dd__btn,.l2-refresh,.l2-mode{min-height:40px;box-sizing:border-box}
+  .l2-filter .lg-dd__btn,.l2-refresh{min-height:40px;box-sizing:border-box}
   .l2-filter__lbl{font-family:var(--mono);font-size:.6rem;letter-spacing:.17em;
     white-space:nowrap;text-transform:uppercase;color:var(--ink-2);padding-left:.15rem}
   .l2-filter .lg-dd{flex:0 1 17rem;min-width:8rem}
@@ -371,13 +324,6 @@
     .l2-bar{margin:.9rem .2rem 0;padding:.7rem;gap:.7rem;flex-wrap:wrap;align-items:stretch}
     .l2-bar__tools{flex:1 0 100%;gap:.7rem;flex-wrap:wrap;align-items:stretch}
     .l2-filter{flex:1 0 100%}
-    /* Stacked, so the perforations between the stubs make no sense. */
-    .l2-bar__tools > * + *::before,.l2-bar__tools > * + *::after,
-    .l2-modegrp::before,.l2-modegrp::after{display:none}
-    /* The switch spans the line here. */
-    .l2-modegrp{flex:1 0 100%}
-    .l2-mode{width:100%}
-    .l2-mode__b{padding:.62rem .3rem}
     .l2-single{margin-top:1.2rem;padding:0 .2rem}
     .l2-bar__head{flex:1 0 100%}
     .l2-bar__t{font-size:1.02rem}
@@ -386,17 +332,12 @@
     .l2-single__in{font-size:16px;padding:.9rem 2.6rem .9rem 1rem}
     .l2-single__x{right:.6rem}
     .l2-single__spin{right:2.5rem}
-    .l2-res__i{padding:.55rem .6rem;gap:.7rem}
-    .l2-res__p{width:38px;height:57px}
-    .l2-res__n{font-size:.95rem}
-    /* The blurb is what goes when the row gets narrow — the title, year and
-       whether it's already logged are what you pick from. */
-    .l2-res__o{display:none}
   }
-  /* "From CineBrats Canon" is a long label for half of a 300px track, so it
-     sets a little tighter on the smallest phones rather than clipping. */
+  /* "Edit Films You've Seen" is a long label for half of a 320px track, so
+     both halves set tighter here rather than ellipsing mid-word. */
   @media (max-width:400px){
-    .l2-mode__b{font-size:.55rem;letter-spacing:.07em}
+    .l2-seg__b{font-size:.8rem;padding:.58rem .55rem;gap:.45rem}
+    .l2-seg__b svg{width:15px;height:15px}
   }
 
   /* ── pairing modal ── */
@@ -607,15 +548,259 @@
   .l2-stage--questions .l2-modal__title{margin-bottom:.4rem}
   .l2-q__intro{margin:0 0 .74rem}   /* pulls the question cards up ~9px */
   .l2-modal__card[data-stage="loading"] .l2-modal__x{display:none}   /* results keeps its X (dismissible) */
+
+  /* ── mode strip ───────────────────────────────────────────────────
+     A segmented control for the JOB (add films / fix logged ones), with a
+     raised white card marking the one you are in. The source of the films
+     to add is NOT here — it is a second choice, and it lives in the panel
+     below beside the controls it governs. */
+  /* Just the wrapper now — it still carries the page's mode state for the
+     JS, so it stays even though it holds one child. */
+  .l2-modes{max-width:1180px;margin:.2rem auto 0;display:flex;padding:0 .1rem}
+  /* Three of exactly equal width across the whole container: each is one of
+     the three things this page does, and sizing them to their labels would
+     have made the longest one look like the main one. */
+  .l2-seg{display:flex;align-items:stretch;gap:.2rem;width:100%;padding:5px;
+    background:rgba(26,23,18,.065);border-radius:15px}
+  /* The chosen half IS the card — a lifted white tile rather than a knob
+     travelling behind the labels, so nothing can end up out of step with
+     the word it belongs to. */
+  .l2-seg__b{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;
+    justify-content:center;gap:.55rem;text-align:center;
+    padding:.68rem .9rem;font-family:var(--sans);font-size:.92rem;font-weight:600;
+    color:var(--ink-2);background:transparent;border:1px solid transparent;
+    border-radius:11px;cursor:pointer;transition:color .14s,background-color .14s}
+  .l2-seg__b svg{width:17px;height:17px;flex:none;display:block;fill:none;
+    stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .l2-seg__b:hover{color:var(--ink)}
+  .l2-seg__b[aria-pressed="true"]{color:var(--ink);background:#fff;
+    border-color:rgba(26,23,18,.07);box-shadow:0 1px 2px rgba(26,23,18,.07),0 2px 8px rgba(26,23,18,.05)}
+  .l2-seg__b:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){ .l2-seg__b{transition:none} }
+
+  /* ── edit mode: the films you have already logged ──────────────────
+     A dense editing table, not a grid of cards: every row answers the same
+     three questions (how good, when, keep it?) and the eye should be able to
+     run straight down each answer. Nothing here opens a modal — the whole
+     point is that a correction costs one gesture. */
+  .l2-edit{max-width:1180px;margin:1rem auto 0;padding:0 .3rem}
+  .l2-edit[hidden]{display:none}
+  .l2-edit__head{display:flex;align-items:flex-end;flex-wrap:wrap;gap:1.25rem;
+    padding:.95rem 1.2rem 1rem;background:var(--panel);border:1px solid var(--faint);
+    border-radius:14px}
+  /* `.l2-filter .lg-dd` carries `flex:0 1 17rem`, written as a WIDTH for the
+     bar — but `.l2-filter` is a flex COLUMN, so that basis lands on the
+     height, and every other use of it happens to override it. State both
+     here rather than leave the next control to discover it as a 272px-tall
+     dropdown. */
+  .l2-edit__head .lg-dd{flex:0 0 auto;width:11rem;min-width:0}
+  .l2-edit__count{margin-left:auto;font-family:var(--mono);font-size:.6rem;
+    font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);
+    white-space:nowrap;padding-bottom:.55rem}
+  .l2-edit__rows{margin-top:.9rem;border-top:1px solid var(--faint)}
+  /* One grid, declared once on the row: every cell in the table lines up
+     because they are literally the same track list, not matched paddings. */
+  /* The SLIDER takes the row's slack, not the title. A title column on 1fr
+     ran to ~40 characters of empty paper before the first control, which put
+     a film and its own rating at opposite ends of the row; and the spare
+     width is worth more to the slider, where it buys finer rating control. */
+  .l2-erow{display:grid;grid-template-columns:34px minmax(0,22rem) minmax(8rem,1fr) 3ch 10.5rem 28px;
+    align-items:center;column-gap:1rem;padding:.55rem .35rem;
+    border-bottom:1px solid var(--hair)}
+  .l2-erow.is-going{opacity:.4}
+  .l2-erow__p{width:34px;height:50px;border-radius:3px;object-fit:cover;
+    background:rgba(26,23,18,.07);display:block}
+  .l2-erow__main{min-width:0}
+  .l2-erow__t{font-family:var(--serif);font-size:.95rem;font-weight:600;color:var(--ink);
+    line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .l2-erow__f{margin-top:.1rem;font-family:var(--mono);font-size:.58rem;
+    letter-spacing:.07em;color:var(--ink-2);display:flex;align-items:center;gap:.45rem}
+  .l2-erow__canon{font-size:.5rem;font-weight:600;letter-spacing:.1em;
+    text-transform:uppercase;padding:.14rem .34rem;border-radius:3px;
+    background:var(--ink);color:var(--panel)}
+  /* The slider commits on RELEASE, not on every pixel of the drag — one
+     gesture, one write. The number beside it tracks the drag live so the
+     hand knows what it is about to commit to. */
+  /* Transparent on desktop: the three controls stay cells of the ROW's grid,
+     so they line up down the table. At phone width it becomes a real flex box
+     and carries them to a second line together. (Same trick the film modal's
+     overflow actions use.) */
+  .l2-erow__ctl{display:contents}
+  .l2-erow__slider{width:100%;accent-color:var(--ink);cursor:pointer}
+  .l2-erow__val{font-family:var(--mono);font-size:.78rem;font-weight:600;color:var(--ink);
+    text-align:right;font-variant-numeric:tabular-nums}
+  /* ONE control, not a date field beside a cryptic clear button. The native
+     input had to be read in three parts, could not say "I don't remember" at
+     all, and dropped the OS calendar — a different widget on every machine —
+     into the middle of a page that looks nothing like it. This reads as a
+     value, and opens the picker that owns both answers. */
+  .l2-erow__when{display:flex;align-items:center;gap:.4rem;min-width:0;width:100%;
+    padding:.4rem .6rem;font-family:var(--mono);font-size:.7rem;color:var(--ink);
+    text-align:left;background:rgba(26,23,18,.045);border:1px solid transparent;
+    border-radius:7px;cursor:pointer;transition:background-color .13s,border-color .13s}
+  .l2-erow__when svg{width:13px;height:13px;flex:none;display:block;fill:none;
+    stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;
+    color:var(--ink-2)}
+  .l2-erow__when:hover{background:rgba(26,23,18,.085)}
+  .l2-erow__when:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+  /* "Seen, but I don't remember when" is a real answer the diary has a place
+     for, so it is SAID, in words, rather than left as an empty box. */
+  .l2-erow.is-undated .l2-erow__when{color:var(--ink-2);font-style:italic}
+  /* Two-step: the first click arms it, the second commits. No dialog, and a
+     misclick never reaches the database — so no stray pair of ledger events
+     on a Scoring Timeline from a slip of the mouse. */
+  .l2-erow__x{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;
+    padding:0;font-size:1.05rem;line-height:1;color:var(--ink-2);background:none;border:0;
+    border-radius:50%;cursor:pointer;transition:color .13s,background-color .13s}
+  .l2-erow__x:hover{color:var(--accent);background:rgba(158,27,27,.08)}
+  .l2-erow__x:focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
+  .l2-erow.is-armed .l2-erow__x{width:auto;padding:0 .5rem;border-radius:6px;
+    font-family:var(--mono);font-size:.55rem;font-weight:600;letter-spacing:.1em;
+    text-transform:uppercase;color:#fff;background:var(--accent)}
+  .l2-erow.is-armed{grid-template-columns:34px minmax(0,22rem) minmax(8rem,1fr) 3ch 10.5rem auto}
+  /* A saved row says so for a moment and then stops saying it. It is a wash
+     across the row rather than a badge, because a badge would have to take
+     space the row does not have and would move the controls when it came. */
+  @keyframes l2-saved{from{background:rgba(28,110,98,.17)}to{background:transparent}}
+  .l2-erow.is-saved{animation:l2-saved 1.1s ease-out}
+  @media (prefers-reduced-motion:reduce){ .l2-erow.is-saved{animation:none} }
+  /* `display:block` below beats a bare [hidden], so the attribute needs
+     saying twice — the button sat there on a filtered list that had nothing
+     more to load. Third time this trap has bitten in this file (see
+     .l2-bar): any class here that sets `display` and is toggled
+     through the hidden attribute needs its own [hidden] rule. */
+  /* ── the watch-date picker ────────────────────────────────────────
+     A calendar of our own, because the browser's is a different widget on
+     every machine, lands mid-page in a style nothing else here shares, and
+     has no way at all to say "I don't remember" — which on an imported log
+     is the answer for most films. */
+  .l2-dp{position:fixed;inset:0;z-index:150;display:flex;align-items:center;
+    justify-content:center;padding:1.2rem}
+  .l2-dp[hidden]{display:none}
+  .l2-dp__back{position:absolute;inset:0;background:rgba(26,23,18,.5)}
+  .l2-dp__card{position:relative;width:min(21rem,100%);background:var(--panel);
+    border-radius:16px;padding:1.25rem 1.3rem 1.1rem;box-shadow:0 24px 70px rgba(26,23,18,.4)}
+  .l2-dp__eyebrow{display:block;font-family:var(--mono);font-size:.55rem;font-weight:600;
+    letter-spacing:.18em;text-transform:uppercase;color:var(--ink-2)}
+  .l2-dp__t{margin:.3rem 2rem .9rem 0;font-family:var(--serif);font-size:1.15rem;
+    font-weight:600;line-height:1.2;color:var(--ink)}
+  .l2-dp__x{position:absolute;top:.85rem;right:.9rem;width:28px;height:28px;padding:0;
+    display:inline-flex;align-items:center;justify-content:center;font-size:1.3rem;line-height:1;
+    color:var(--ink-2);background:none;border:0;border-radius:50%;cursor:pointer}
+  .l2-dp__x:hover{color:var(--ink);background:rgba(26,23,18,.07)}
+  /* The two answers that need no calendar at all. */
+  .l2-dp__quick{display:flex;gap:.45rem;margin-bottom:.9rem}
+  .l2-dp__q{flex:1 1 0;padding:.5rem .4rem;font-family:var(--sans);font-size:.85rem;
+    font-weight:600;color:var(--ink);background:var(--canvas);border:1px solid var(--faint);
+    border-radius:8px;cursor:pointer;transition:border-color .13s,background-color .13s}
+  .l2-dp__q:hover{border-color:var(--ink-2)}
+  .l2-dp__nav{display:flex;align-items:center;justify-content:space-between;
+    gap:.5rem;margin-bottom:.45rem}
+  .l2-dp__month{font-family:var(--sans);font-size:.95rem;font-weight:600;color:var(--ink)}
+  .l2-dp__arrow{width:28px;height:28px;padding:0;display:inline-flex;align-items:center;
+    justify-content:center;color:var(--ink-2);background:none;border:1px solid var(--faint);
+    border-radius:7px;cursor:pointer;transition:color .13s,border-color .13s}
+  .l2-dp__arrow svg{width:14px;height:14px;display:block;fill:none;stroke:currentColor;
+    stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .l2-dp__arrow:hover:not(:disabled){color:var(--ink);border-color:var(--ink-2)}
+  .l2-dp__arrow:disabled{opacity:.3;cursor:not-allowed}
+  .l2-dp__dow,.l2-dp__grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+  .l2-dp__dow span{padding:.3rem 0;text-align:center;font-family:var(--mono);font-size:.52rem;
+    font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+  .l2-dp__d{aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:.76rem;color:var(--ink);background:none;border:0;
+    border-radius:7px;cursor:pointer;transition:background-color .12s,color .12s}
+  .l2-dp__d:hover:not(:disabled){background:rgba(26,23,18,.08)}
+  .l2-dp__d.is-other{color:var(--ink-2);opacity:.45}
+  /* You cannot have watched a film tomorrow. */
+  .l2-dp__d:disabled{color:var(--ink-2);opacity:.22;cursor:not-allowed}
+  .l2-dp__d.is-today:not(.is-on){box-shadow:inset 0 0 0 1px var(--faint)}
+  .l2-dp__d.is-on,.l2-dp__d.is-on:hover{background:var(--accent);color:#fff}
+  .l2-dp__d:focus-visible,.l2-dp__q:focus-visible,.l2-dp__arrow:focus-visible,
+  .l2-dp__unknown:focus-visible,.l2-dp__x:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+  .l2-dp__unknown{width:100%;margin-top:.9rem;padding:.6rem;font-family:var(--sans);
+    font-size:.88rem;font-weight:600;color:var(--ink-2);background:none;
+    border:1px dashed var(--faint);border-radius:9px;cursor:pointer;
+    transition:color .13s,border-color .13s}
+  .l2-dp__unknown:hover{color:var(--ink);border-color:var(--ink-2)}
+  .l2-dp__unknown.is-on{color:#fff;background:var(--ink-2);border-color:var(--ink-2);
+    border-style:solid}
+  @media (prefers-reduced-motion:reduce){
+    .l2-dp__d,.l2-dp__q,.l2-dp__arrow,.l2-dp__unknown{transition:none} }
+
+  .l2-edit__more[hidden]{display:none}
+  .l2-edit__more{display:block;width:100%;margin-top:1rem;padding:.7rem;
+    font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--ink-2);background:none;
+    border:1px solid var(--faint);border-radius:10px;cursor:pointer}
+  .l2-edit__more:hover{color:var(--ink);border-color:var(--ink-2)}
+  .l2-edit__empty{padding:2.4rem .4rem;text-align:center;font-family:var(--sans);
+    font-size:.95rem;color:var(--ink-2)}
+
+  @media (max-width:640px){
+    .l2-modes{margin:.9rem .2rem 0;padding:0}
+    /* STACKED on a phone. Three labels this long cannot share 390px, and
+       shrinking them to fit would cost the thing the control is for — being
+       able to read what each mode actually does. Left-aligned once stacked,
+       so the icons form a column and the eye runs down them. */
+    .l2-seg{flex-direction:column;gap:3px}
+    .l2-seg__b{flex:0 0 auto;justify-content:flex-start;text-align:left;
+      padding:.62rem .7rem;font-size:.86rem;gap:.5rem}
+    .l2-edit{margin-top:.8rem;padding:0 .2rem}
+    .l2-edit__head{padding:.7rem;gap:.7rem}
+    .l2-edit__count{margin-left:0;padding-bottom:0;flex:1 0 100%}
+    /* The row stops being a table and becomes two lines: the film over its
+       controls. Six columns of 34px-to-10rem cannot survive a phone, and
+       squeezing them would cost the thing the mode exists for — the tap
+       targets. */
+    .l2-erow{grid-template-columns:34px minmax(0,1fr) 28px;
+      grid-template-areas:"p main x" "ctl ctl ctl";row-gap:.6rem;padding:.7rem .3rem}
+    .l2-erow.is-armed{grid-template-columns:34px minmax(0,1fr) auto}
+    .l2-erow__p{grid-area:p}
+    .l2-erow__main{grid-area:main}
+    .l2-erow__x{grid-area:x}
+    /* The three controls stop being grid cells and become their own row —
+       see the wrapper's note above for why it is `display:contents` up on
+       desktop. 44px tall, because here they are thumb targets. */
+    .l2-erow__ctl{grid-area:ctl;display:flex;align-items:center;gap:.7rem;min-width:0}
+    /* `min-width:0` or it will not shrink: a range input has an intrinsic
+       minimum width and a flex item floors at its content size, so the
+       date beside it was pushed off the right edge of the row. */
+    .l2-erow__slider{flex:1 1 auto;width:auto;min-width:0;height:28px}
+    .l2-erow__val{flex:0 0 auto}
+    /* Wide enough for MM/DD/YYYY plus the picker glyph at 16px — at 9.4rem
+       the year was cut to "20…", which is the one part of the date you are
+       most likely to be correcting. The slider takes the remainder. */
+    .l2-erow__when{flex:0 0 auto;width:11.4rem}
+    .l2-erow__date{font-size:16px;padding:.42rem .3rem}
+    .l2-erow__nodate{width:30px;height:30px}
+    /* Thumb targets, not pointer targets. */
+    .l2-erow__x{width:34px;height:34px}
+  }
   /* on results the user must sign up to continue — no X, no dismiss */
   @media (max-width:640px){ .l2-modal__card{padding:1.4rem 1.2rem} .l2-modal__title{font-size:1.35rem} }
 </style>
 
-{% comment %}One bar across the top of the page: what the batch grid draws from on
-the left, and on the right the switch between the two ways to log — rate a batch
-the canon hands you, or look one film up yourself. Batch is the default, and is
-what this page has always been.{% endcomment %}
-<div class="l2-bar">
+{% comment %}The three things this page does, said in full. They were briefly two levels — a job switch with a source choice nested under it — but the nesting hid the single-film option behind a second control; spelling all three out in one row costs a few words and no clicks. Equal widths across the container, so no one mode reads as the main one.{% endcomment %}
+<div class="l2-modes" data-l2-mode data-mode="batch">
+  {% comment %}aria-pressed carries the state AND drives the styling, so there is one source of truth. Not role="tablist": these swap the contents of the panel below rather than switching between sibling tabpanels.{% endcomment %}
+  <div class="l2-seg" role="group" aria-label="What to do">
+    <button type="button" class="l2-seg__b" data-l2-mode-b="batch" aria-pressed="true" data-umami-event="logger-mode-batch">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>
+      <span>Batch Log Films from CineBrats Canon</span>
+    </button>
+    <button type="button" class="l2-seg__b" data-l2-mode-b="edit" aria-pressed="false" data-umami-event="logger-mode-edit">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h1M4 12h1M4 17h1M9 7h11M9 12h11M9 17h11"/></svg>
+      <span>Batch Edit Films You&rsquo;ve Already Seen</span>
+    </button>
+    <button type="button" class="l2-seg__b" data-l2-mode-b="single" aria-pressed="false" data-umami-event="logger-mode-single">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7.5 4.5v15M16.5 4.5v15M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/></svg>
+      <span>Log a Single Film</span>
+    </button>
+  </div>
+</div>
+
+<div class="l2-bar" data-l2-bar>
  <div class="l2-bar__tools" data-l2-tools>
   <div class="l2-filter">
     <span class="l2-filter__lbl" id="l2-dd-lbl">Show films from</span>
@@ -668,14 +853,6 @@ what this page has always been.{% endcomment %}
      <span class="l2-bar__sub">Only films in the <a href="{{ canon_faq_url }}">CineBrats canon</a> contribute to your <a href="{{ score_faq_url }}">Cinephilia Score</a>.</span>
    </span>
  </div>
- {% comment %}Two squared segments in one ruled box, each carrying a radio mark; the chosen half inverts to ink. aria-pressed carries the state for assistive tech AND drives the styling, so there is one source of truth. It is a labelled column like the controls beside it, which keeps the bar the same height when those are hidden — so the switch never moves as you flip it.{% endcomment %}
- <div class="l2-filter l2-modegrp">
-   <span class="l2-filter__lbl" id="l2-mode-lbl">Log</span>
-   <div class="l2-mode" data-l2-mode data-mode="batch" role="group" aria-labelledby="l2-mode-lbl">
-     <button type="button" class="l2-mode__b" data-l2-mode-b="batch" aria-pressed="true" data-umami-event="logger-mode-batch">CineBrats Canon</button>
-     <button type="button" class="l2-mode__b" data-l2-mode-b="single" aria-pressed="false" data-umami-event="logger-mode-single">Any Film</button>
-   </div>
- </div>
 </div>
 
 <div class="l2-grid" data-l2-grid aria-label="Films to rate"></div>
@@ -690,7 +867,53 @@ what this page has always been.{% endcomment %}
     </button>
   </div>
   <p class="l2-single__note" data-l2-note hidden></p>
-  <ul class="l2-res" data-l2-res></ul>
+  <div class="l2-res" data-l2-res role="listbox"></div>
+</div>
+
+{% comment %}Edit mode: the films already in your log. Everything here saves on the spot — the slider on release, the date on change, the remove on a second click — because the mode only earns its place if a correction costs one gesture and no page ever reloads.{% endcomment %}
+<div class="l2-edit" data-l2-edit hidden>
+  <div class="l2-edit__head">
+    <div class="l2-filter">
+      <span class="l2-filter__lbl" id="l2-ew-lbl">Watched</span>
+      <div class="lg-dd" data-l2-fwatched data-value=""></div>
+    </div>
+    <div class="l2-filter">
+      <span class="l2-filter__lbl" id="l2-er-lbl">Released</span>
+      <div class="lg-dd" data-l2-freleased data-value=""></div>
+    </div>
+    <span class="l2-edit__count" data-l2-ecount></span>
+  </div>
+  <div class="l2-edit__rows" data-l2-erows></div>
+  <p class="l2-edit__empty" data-l2-eempty hidden></p>
+  <button type="button" class="l2-edit__more" data-l2-emore hidden>Load more</button>
+</div>
+
+{% comment %}The watch-date picker. One modal for the whole editor, opened with whichever row you clicked — the browser's own calendar is a different widget on every machine and cannot say "I don't remember", which on an imported log is the answer for most films.{% endcomment %}
+<div class="l2-dp" data-l2-dp hidden role="dialog" aria-modal="true" aria-labelledby="l2-dp-title">
+  <div class="l2-dp__back" data-l2-dp-close></div>
+  <div class="l2-dp__card">
+    <span class="l2-dp__eyebrow">When did you watch it?</span>
+    <h2 class="l2-dp__t" id="l2-dp-title" data-l2-dp-title></h2>
+    <button type="button" class="l2-dp__x" data-l2-dp-close aria-label="Close">&times;</button>
+    <div class="l2-dp__quick">
+      <button type="button" class="l2-dp__q" data-l2-dp-ago="0">Today</button>
+      <button type="button" class="l2-dp__q" data-l2-dp-ago="1">Yesterday</button>
+    </div>
+    <div class="l2-dp__nav">
+      <button type="button" class="l2-dp__arrow" data-l2-dp-step="-1" aria-label="Previous month">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <span class="l2-dp__month" data-l2-dp-month aria-live="polite"></span>
+      <button type="button" class="l2-dp__arrow" data-l2-dp-step="1" aria-label="Next month">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+    <div class="l2-dp__dow" aria-hidden="true">
+      <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+    </div>
+    <div class="l2-dp__grid" data-l2-dp-grid></div>
+    <button type="button" class="l2-dp__unknown" data-l2-dp-unknown>I don&rsquo;t remember when</button>
+  </div>
 </div>
 
 <div class="toast" data-toast aria-live="polite"></div>
@@ -716,17 +939,21 @@ what this page has always been.{% endcomment %}
   function esc(s){ var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
   function csrf(){ var m = document.cookie.match(/csrftoken=([^;]+)/); return m ? m[1] : ''; }
 
-  // bottom-left confirmation toast (guests + members)
+  // bottom-left confirmation toast (guests + members). Shared with edit mode
+  // further down the page through CBLoggerToast — one element, one timer, so
+  // two modes cannot leave each other's message on screen.
   var toastEl = document.querySelector('[data-toast]'), toastTimer;
   function toast(msg, kind){
     if (!toastEl) return;
-    toastEl.className = 'toast' + (kind === 'remove' ? ' toast--remove' : '');
+    // 'remove' | 'ok' | 'error' — the dot colours base.html already defines.
+    toastEl.className = 'toast' + (kind ? ' toast--' + kind : '');
     toastEl.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>';
     toastEl.lastChild.textContent = msg;
     void toastEl.offsetWidth; toastEl.classList.add('is-on');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ toastEl.classList.remove('is-on'); }, 4200);
   }
+  window.CBLoggerToast = toast;
 
   function facts(f){
     return [f.director, f.country, f.year].filter(Boolean).join(' · ');
@@ -1039,48 +1266,46 @@ what this page has always been.{% endcomment %}
     function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
       return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
+    // Three modes, one control, one place that knows what each one shows.
+    var editPane = document.querySelector('[data-l2-edit]');
+    var bar = document.querySelector('[data-l2-bar]');
     function setMode(mode){
-      var single = mode === 'single';
-      modeBox.dataset.mode = mode;          // the mode the bar is in (CSS reads aria-pressed)
+      var single = mode === 'single', edit = mode === 'edit';
+      modeBox.dataset.mode = mode;
       modeBox.querySelectorAll('[data-l2-mode-b]').forEach(function(b){
         b.setAttribute('aria-pressed', String(b.dataset.l2ModeB === mode));
       });
-      if (tools) tools.hidden = single;
+      if (tools) tools.hidden = single || edit;
       if (barHead) barHead.hidden = !single;
-      grid.hidden = single;
+      // Edit mode brings its own header — identically styled, so the page
+      // still reads as one panel under the control — and the shared bar has
+      // nothing left to hold.
+      if (bar) bar.hidden = edit;
+      grid.hidden = single || edit;
       pane.hidden = !single;
+      if (editPane) editPane.hidden = !edit;
       if (single) input.focus();
+      if (edit) document.dispatchEvent(new CustomEvent('cb:logger-edit-shown'));
     }
     modeBox.addEventListener('click', function(e){
-      var b = e.target.closest('[data-l2-mode-b]'); if (!b) return;
-      setMode(b.dataset.l2ModeB);
+      var b = e.target.closest('[data-l2-mode-b]');
+      if (b) setMode(b.dataset.l2ModeB);
     });
 
+    // Rows come from the shared CBRow builder — the top bar's two modals
+    // render the identical thing from this same endpoint, which is the point
+    // of it being shared. `shown` is what the click handler indexes into.
+    var shown = [];
     function render(results, q){
+      shown = results || [];
       list.innerHTML = '';
-      if (!results.length){
+      if (!shown.length){
         note.hidden = false;
-        note.textContent = q ? 'No films found for “' + q + '”' : '';
+        note.textContent = q ? 'No films found for \u201c' + q + '\u201d' : '';
         return;
       }
       note.hidden = true;
-      results.forEach(function(r){
-        var li = document.createElement('li');
-        var poster = r.poster_url
-          ? '<img class="l2-res__p" src="' + esc(r.poster_url) + '" alt="" loading="lazy">'
-          : '<span class="l2-res__p" aria-hidden="true"></span>';
-        li.innerHTML =
-          '<button type="button" class="l2-res__i" data-tmdb="' + esc(r.tmdb_id) + '">' +
-            poster +
-            '<span class="l2-res__t">' +
-              '<span class="l2-res__n">' + esc(r.title) + '</span>' +
-              (r.year ? '<span class="l2-res__y">' + esc(r.year) + '</span>' : '') +
-              (r.overview ? '<span class="l2-res__o">' + esc(r.overview) + '</span>' : '') +
-            '</span>' +
-            (r.seen ? '<span class="l2-res__seen">Logged</span>' : '') +
-          '</button>';
-        list.appendChild(li);
-      });
+      list.innerHTML = shown.map(function (r, i) { return CBRow.film(r, i); }).join('');
     }
 
     var seq = 0, timer = null;
@@ -1118,15 +1343,18 @@ what this page has always been.{% endcomment %}
     // Picking a result ingests the film (if we don't already hold it) and opens
     // the standard modal, where Log it / rate / date work as they do anywhere.
     list.addEventListener('click', function(e){
-      var b = e.target.closest('[data-tmdb]'); if (!b || b.disabled) return;
+      var b = e.target.closest('.cbrow'); if (!b || b.disabled) return;
+      // The row carries only its index — the shared builder emits no payload
+      // — so the hit it stands for is read back out of `shown`.
+      var hit = shown[parseInt(b.getAttribute('data-i'), 10)]; if (!hit) return;
       b.disabled = true;
-      var body = new URLSearchParams({ tmdb_id: b.dataset.tmdb });
+      var body = new URLSearchParams({ tmdb_id: hit.tmdb_id });
       fetch('{% url "logger_add_film" %}', {
         method: 'POST',
         headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/x-www-form-urlencoded' },
         body: body.toString(),
       })
-        .then(function(r){ return r.json().catch(function(){ return null; }); })
+        .then(function(res){ return res.json().catch(function(){ return null; }); })
         .then(function(j){
           b.disabled = false;
           if (!j || !j.ok || !window.CBFilmModal){
@@ -1138,7 +1366,7 @@ what this page has always been.{% endcomment %}
           // making you then click "Log it" is a step that says nothing.
           fm.classList.add('allow-log');
           window.CBFilmModal.openPayload(j.film, { expand: true });
-          if (window.cbTrack) cbTrack('logger_single_add', { tmdb_id: b.dataset.tmdb });
+          if (window.cbTrack) cbTrack('logger_single_add', { tmdb_id: hit.tmdb_id });
         })
         .catch(function(){
           b.disabled = false;
@@ -1152,14 +1380,7 @@ what this page has always been.{% endcomment %}
     document.addEventListener('cb:film-logged', function(e){
       var title = (e.detail && e.detail.resp && e.detail.resp.title) || '';
       if (!title) return;
-      list.querySelectorAll('.l2-res__i').forEach(function(btn){
-        var n = btn.querySelector('.l2-res__n');
-        if (!n || n.textContent !== title || btn.querySelector('.l2-res__seen')) return;
-        var tag = document.createElement('span');
-        tag.className = 'l2-res__seen';
-        tag.textContent = 'Logged';
-        btn.appendChild(tag);
-      });
+      CBRow.markLogged(list, title);
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
@@ -1168,4 +1389,408 @@ what this page has always been.{% endcomment %}
 
 
 {% include 'partials/_back_to_top.html' %}
+
+{% comment %}Edit mode: the member's own log, corrected in place. Its own IIFE — it shares nothing with the two logging modes but the tab that reveals it.{% endcomment %}
+<script>
+(function(){
+  var LIST = '{% url "logger_logged" %}';
+
+  function init(){
+    var pane = document.querySelector('[data-l2-edit]');
+    if (!pane) return;
+    var rowsEl  = pane.querySelector('[data-l2-erows]');
+    var emptyEl = pane.querySelector('[data-l2-eempty]');
+    var moreEl  = pane.querySelector('[data-l2-emore]');
+    var countEl = pane.querySelector('[data-l2-ecount]');
+    var fWatch  = pane.querySelector('[data-l2-fwatched]');
+    var fRel    = pane.querySelector('[data-l2-freleased]');
+
+    var page = 1, total = 0, loading = false, loaded = false;
+
+    function csrf(){ var m = document.cookie.match(/csrftoken=([^;]+)/); return m ? m[1] : ''; }
+    function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+    function post(url, data){
+      var body = new URLSearchParams(data || {});
+      return fetch(url, {
+        method: 'POST', credentials: 'same-origin',
+        headers: {'X-CSRFToken': csrf(), 'Content-Type': 'application/x-www-form-urlencoded'},
+        body: body.toString(),
+      }).then(function(r){ return r.json().catch(function(){ return null; }); });
+    }
+    function toast(msg, kind){ if (window.CBLoggerToast) CBLoggerToast(msg, kind); }
+
+    // ── the two year filters ───────────────────────────────────────────
+    // One builder for both, rather than a third and fourth copy of the
+    // dropdown wiring that the pool controls above already carry twice.
+    function picker(el, options, onPick){
+      if (!el) return;
+      var current = options.filter(function(o){ return o.v === el.dataset.value; })[0] || options[0];
+      el.innerHTML =
+        '<button type="button" class="lg-dd__btn" data-dd-btn aria-haspopup="listbox" aria-expanded="false">' +
+          '<span class="lg-dd__val">' + esc(current.l) + '</span>' +
+          '<svg class="lg-dd__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' +
+        '</button>' +
+        '<div class="lg-dd__menu" data-dd-menu role="listbox" hidden>' +
+          options.map(function(o){
+            return '<button type="button" class="lg-dd__opt' + (o.v === current.v ? ' is-selected' : '') +
+                   '" role="option" aria-selected="' + (o.v === current.v) + '" data-dd-opt="' + esc(o.v) + '">' +
+                   esc(o.l) + '</button>';
+          }).join('') +
+        '</div>';
+      var btn = el.querySelector('[data-dd-btn]'), menu = el.querySelector('[data-dd-menu]');
+      function close(){ menu.hidden = true; btn.setAttribute('aria-expanded','false'); }
+      btn.addEventListener('click', function(e){
+        e.stopPropagation();
+        var open = menu.hidden;
+        // Only one menu open at a time, including the pool controls' own.
+        document.querySelectorAll('.lg-dd__menu').forEach(function(m){ m.hidden = true; });
+        menu.hidden = !open;
+        btn.setAttribute('aria-expanded', String(open));
+      });
+      el.addEventListener('click', function(e){
+        var opt = e.target.closest('[data-dd-opt]'); if (!opt) return;
+        el.dataset.value = opt.getAttribute('data-dd-opt') || '';
+        el.querySelector('.lg-dd__val').textContent = opt.textContent;
+        el.querySelectorAll('[data-dd-opt]').forEach(function(o){
+          var on = o === opt;
+          o.classList.toggle('is-selected', on);
+          o.setAttribute('aria-selected', String(on));
+        });
+        close();
+        onPick();
+      });
+      document.addEventListener('click', close);
+      el.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
+    }
+
+    // Built ONCE. The year lists describe the whole log, so they do not change
+    // as you filter — and rebuilding them would re-attach picker()'s
+    // outside-click listener to the document on every pass.
+    var filtersBuilt = false;
+    function buildFilters(d){
+      if (filtersBuilt) return;
+      filtersBuilt = true;
+      var watched = [{v:'', l:'Any time'}];
+      // The undated pile is a real answer to "when did you watch this", not
+      // a gap in the data — and on an imported log it is most of it, so it
+      // is offered as a filter with its own count rather than buried.
+      if (d.undated) watched.push({v:'unknown', l:'No date (' + CBNum(d.undated) + ')'});
+      (d.watch_years || []).forEach(function(y){ watched.push({v:String(y), l:String(y)}); });
+      var released = [{v:'', l:'Any year'}];
+      (d.release_years || []).forEach(function(y){ released.push({v:String(y), l:String(y)}); });
+      picker(fWatch, watched, reload);
+      picker(fRel, released, reload);
+    }
+
+    function query(){
+      var p = new URLSearchParams();
+      if (fWatch && fWatch.dataset.value) p.set('watched', fWatch.dataset.value);
+      if (fRel && fRel.dataset.value) p.set('released', fRel.dataset.value);
+      p.set('page', String(page));
+      return LIST + '?' + p.toString();
+    }
+
+    var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var MONTHS_LONG = ['January','February','March','April','May','June','July',
+                       'August','September','October','November','December'];
+    // Local-time date helpers. NEVER `new Date(iso)` on a bare YYYY-MM-DD —
+    // that parses as UTC midnight and prints as the day BEFORE anywhere west
+    // of Greenwich; and never toISOString() to go back, for the same reason.
+    // A watch date is a calendar day, not an instant.
+    function parseIso(iso){
+      var p = String(iso || '').split('-');
+      return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null;
+    }
+    function toIso(d){
+      return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) +
+             '-' + ('0' + d.getDate()).slice(-2);
+    }
+    function prettyDate(iso){
+      var d = parseIso(iso);
+      return d ? MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() : iso;
+    }
+    function whenLabel(iso){ return iso ? prettyDate(iso) : 'Not sure when'; }
+
+    // ── the watch-date picker ──────────────────────────────────────────
+    // One modal, reopened against whichever row was clicked. It holds BOTH
+    // answers the diary accepts — a day, and "I don't remember" — which is
+    // the whole reason it exists instead of the browser's own calendar.
+    var DP = (function(){
+      var box = document.querySelector('[data-l2-dp]');
+      if (!box) return null;
+      var titleEl = box.querySelector('[data-l2-dp-title]');
+      var monthEl = box.querySelector('[data-l2-dp-month]');
+      var gridEl = box.querySelector('[data-l2-dp-grid]');
+      var unknownEl = box.querySelector('[data-l2-dp-unknown]');
+      var nextBtn = box.querySelector('[data-l2-dp-step="1"]');
+      var view, current, onPick, opener;
+
+      function today(){ var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+      function sameMonth(a, b){ return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth(); }
+
+      function draw(){
+        var now = today();
+        monthEl.textContent = MONTHS_LONG[view.getMonth()] + ' ' + view.getFullYear();
+        // Nothing to navigate to beyond the current month — you cannot have
+        // watched a film in a month that has not happened.
+        nextBtn.disabled = sameMonth(view, now) || view > now;
+        var first = new Date(view.getFullYear(), view.getMonth(), 1);
+        var start = new Date(first);
+        start.setDate(1 - first.getDay());              // back to the Sunday
+        var html = '';
+        for (var i = 0; i < 42; i++){
+          var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+          var iso = toIso(d);
+          var cls = 'l2-dp__d';
+          if (d.getMonth() !== view.getMonth()) cls += ' is-other';
+          if (iso === toIso(now)) cls += ' is-today';
+          if (current && iso === current) cls += ' is-on';
+          html += '<button type="button" class="' + cls + '" data-l2-dp-day="' + iso + '"' +
+                  (d > now ? ' disabled' : '') + '>' + d.getDate() + '</button>';
+        }
+        gridEl.innerHTML = html;
+        unknownEl.classList.toggle('is-on', !current);
+      }
+
+      function open(opts){
+        opener = opts.opener || null;
+        current = opts.value || '';
+        onPick = opts.onPick;
+        titleEl.textContent = opts.title || '';
+        view = parseIso(current) || today();
+        view = new Date(view.getFullYear(), view.getMonth(), 1);
+        box.hidden = false;
+        draw();
+        unknownEl.focus();
+      }
+      function close(){
+        box.hidden = true;
+        if (opener && opener.isConnected) opener.focus();   // back where you were
+        opener = null;
+      }
+      function commit(iso){
+        var cb = onPick;
+        close();
+        if (cb) cb(iso);
+      }
+
+      box.addEventListener('click', function(e){
+        if (e.target.closest('[data-l2-dp-close]')){ close(); return; }
+        var step = e.target.closest('[data-l2-dp-step]');
+        if (step){
+          view = new Date(view.getFullYear(), view.getMonth() + Number(step.dataset.l2DpStep), 1);
+          draw();
+          return;
+        }
+        var ago = e.target.closest('[data-l2-dp-ago]');
+        if (ago){
+          var d = today();
+          d.setDate(d.getDate() - Number(ago.dataset.l2DpAgo));
+          commit(toIso(d));
+          return;
+        }
+        if (e.target.closest('[data-l2-dp-unknown]')){ commit(''); return; }
+        var day = e.target.closest('[data-l2-dp-day]');
+        if (day && !day.disabled) commit(day.dataset.l2DpDay);
+      });
+      document.addEventListener('keydown', function(e){
+        if (e.key === 'Escape' && !box.hidden) close();
+      });
+      return { open: open, isOpen: function(){ return !box.hidden; } };
+    })();
+
+    // ── rows ───────────────────────────────────────────────────────────
+    function rowHtml(f){
+      var poster = f.poster_url
+        ? '<img class="l2-erow__p" src="' + esc(f.poster_url) + '" alt="" loading="lazy">'
+        : '<span class="l2-erow__p" aria-hidden="true"></span>';
+      var undated = !f.watch_date;
+      return '<div class="l2-erow' + (undated ? ' is-undated' : '') + '" data-erow' +
+        ' data-film-id="' + esc(f.film_id) + '" data-watch="' + esc(f.watch_date) + '">' +
+        poster +
+        '<div class="l2-erow__main">' +
+          '<div class="l2-erow__t">' + esc(f.title) + '</div>' +
+          '<div class="l2-erow__f">' + (f.year ? '<span>' + esc(f.year) + '</span>' : '') +
+            (f.canon ? '<span class="l2-erow__canon">In canon</span>' : '') + '</div>' +
+        '</div>' +
+        '<span class="l2-erow__ctl">' +
+          '<input type="range" class="l2-erow__slider" min="0" max="1" step="0.01" value="' + esc(f.rating) + '"' +
+            ' data-erate aria-label="Your rating for ' + esc(f.title) + '">' +
+          '<span class="l2-erow__val" data-eval>' + esc(f.rating) + '</span>' +
+          '<button type="button" class="l2-erow__when" data-ewhen' +
+            ' aria-label="Change when you watched ' + esc(f.title) + '">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/>' +
+              '<path d="M3 10h18M8 3v4M16 3v4"/></svg>' +
+            '<span data-ewhenlbl>' + esc(whenLabel(f.watch_date)) + '</span>' +
+          '</button>' +
+        '</span>' +
+        '<button type="button" class="l2-erow__x" data-ex aria-label="Remove ' + esc(f.title) + ' from your log">&times;</button>' +
+      '</div>';
+    }
+
+    function tally(){
+      var shown = rowsEl.querySelectorAll('[data-erow]').length;
+      countEl.textContent = shown === total
+        ? CBNum(total) + (total === 1 ? ' film' : ' films')
+        : CBNum(shown) + ' of ' + CBNum(total);
+    }
+
+    function load(append){
+      if (loading) return;
+      loading = true;
+      moreEl.disabled = true;
+      fetch(query(), {credentials: 'same-origin'})
+        .then(function(r){ return r.json().catch(function(){ return null; }); })
+        .then(function(d){
+          loading = false; moreEl.disabled = false;
+          if (!d || !d.ok){ toast('Could not load your log.', 'error'); return; }
+          total = d.total;
+          if (!append) rowsEl.innerHTML = '';
+          rowsEl.insertAdjacentHTML('beforeend', d.films.map(rowHtml).join(''));
+          if (d.watch_years) buildFilters(d);
+          moreEl.hidden = !d.has_more;
+          var none = total === 0;
+          emptyEl.hidden = !none;
+          if (none) emptyEl.textContent = 'No logged films match those filters.';
+          tally();
+          if (window.CBTip) CBTip.refresh();   // the new rows carry a data-tip
+        })
+        .catch(function(){
+          loading = false; moreEl.disabled = false;
+          toast('Could not load your log.', 'error');
+        });
+    }
+    function reload(){ page = 1; load(false); }
+    moreEl.addEventListener('click', function(){ page += 1; load(true); });
+
+    // ── edits ──────────────────────────────────────────────────────────
+    // Each one is a single write and a single visual confirmation. Nothing
+    // re-fetches the list: the row already shows the truth, and pulling the
+    // page out from under a member mid-edit would cost more than it fixes.
+    function saved(row){
+      row.classList.remove('is-saved');
+      void row.offsetWidth;                       // restart the animation
+      row.classList.add('is-saved');
+    }
+    function filmId(row){ return row.dataset.filmId; }
+    function title(row){ return row.querySelector('.l2-erow__t').textContent; }
+
+    rowsEl.addEventListener('input', function(e){
+      var sl = e.target.closest('[data-erate]'); if (!sl) return;
+      // Live while dragging, so the hand can see what it is about to commit.
+      sl.closest('[data-erow]').querySelector('[data-eval]').textContent =
+        Number(sl.value).toFixed(2);
+    });
+    rowsEl.addEventListener('change', function(e){
+      var row = e.target.closest('[data-erow]'); if (!row) return;
+      var sl = e.target.closest('[data-erate]');
+      if (sl){
+        // On release, not on every pixel of the drag: one gesture, one write.
+        var v = Number(sl.value).toFixed(2), was = sl.defaultValue;
+        post('/films/' + filmId(row) + '/log/', {rating: v}).then(function(j){
+          if (!j || !j.ok){
+            sl.value = was;
+            row.querySelector('[data-eval]').textContent = was;
+            toast('That rating did not save.', 'error');
+            return;
+          }
+          sl.defaultValue = v;
+          saved(row);
+          toast('Rated ' + title(row) + ' ' + v + '.', 'ok');
+        });
+        return;
+      }
+    });
+
+    function setDate(row, value){
+      var lbl = row.querySelector('[data-ewhenlbl]');
+      // An empty value is the member saying "I don't remember", which the
+      // endpoint stores as a real NULL — not a failed edit to ignore.
+      post('/films/' + filmId(row) + '/watch-date/', {watch_date: value || 'unknown'})
+        .then(function(j){
+          if (!j || !j.ok){ toast('That date did not save.', 'error'); return; }
+          // Rendered from the SERVER's answer, not the value we sent, so the
+          // row and the toast can never claim a date it did not take.
+          var iso = j.watch_date || '';
+          row.dataset.watch = iso;
+          lbl.textContent = whenLabel(iso);
+          row.classList.toggle('is-undated', !iso);
+          saved(row);
+          toast(iso
+            ? 'Watched ' + title(row) + ' on ' + prettyDate(iso) + '.'
+            : 'Cleared the watch date for ' + title(row) + '.', 'ok');
+        });
+    }
+
+    // Two-step remove. The armed state times out, so a row left armed and
+    // forgotten cannot be committed by a later stray click.
+    var armedTimer = null;
+    function disarm(){
+      clearTimeout(armedTimer);
+      var armed = rowsEl.querySelector('.is-armed');
+      if (armed){
+        armed.classList.remove('is-armed');
+        armed.querySelector('[data-ex]').innerHTML = '&times;';
+      }
+    }
+    rowsEl.addEventListener('click', function(e){
+      var row = e.target.closest('[data-erow]'); if (!row) return;
+      if (e.target.closest('[data-ewhen]') && DP){
+        DP.open({
+          title: title(row),
+          value: row.dataset.watch || '',
+          opener: row.querySelector('[data-ewhen]'),
+          onPick: function(iso){ setDate(row, iso); },
+        });
+        return;
+      }
+      var x = e.target.closest('[data-ex]'); if (!x) return;
+      if (!row.classList.contains('is-armed')){
+        disarm();
+        row.classList.add('is-armed');
+        x.textContent = 'Remove';
+        armedTimer = setTimeout(disarm, 4000);
+        return;
+      }
+      clearTimeout(armedTimer);
+      row.classList.add('is-going');
+      post('/films/' + filmId(row) + '/unlog/', {}).then(function(j){
+        if (!j || !j.ok){
+          row.classList.remove('is-going');
+          disarm();
+          toast('That film could not be removed.', 'error');
+          return;
+        }
+        row.remove();
+        total -= 1;
+        tally();
+        // The top bar owns the score; it listens for this and rolls it down.
+        document.dispatchEvent(new CustomEvent('cb:film-unlogged', {detail: {resp: j}}));
+        toast('Removed ' + (j.title || 'that film') + ' from your log.');
+      });
+    });
+    // A click anywhere else is a change of mind.
+    document.addEventListener('click', function(e){
+      if (!e.target.closest('[data-ex]')) disarm();
+    });
+
+    // Loaded the first time the tab is opened, not on page load: most visits
+    // to /logger never touch this mode, and the list is the page's one
+    // genuinely unbounded query. After that the list is KEPT — reopening the
+    // tab puts you back where you were rather than at the top again.
+    document.addEventListener('cb:logger-edit-shown', function(){
+      if (loaded) return;
+      loaded = true;
+      reload();
+    });
+    // ...unless something was logged in one of the other two modes while it
+    // sat there, in which case the kept list is missing a film. Mark it and
+    // rebuild on the way back in, rather than re-fetching behind the member.
+    document.addEventListener('cb:film-logged', function(){ loaded = false; });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
 {% endblock %}

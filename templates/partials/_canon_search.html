@@ -2,7 +2,11 @@
 <div class="cpsearch" data-cp-overlay hidden role="dialog" aria-modal="true" aria-label="Search films and collections">
   <div class="cpsearch__box">
     <div class="cpsearch__head">
-      <span class="cpsearch__mast">Search the canon</span>
+      <span class="cpsearch__mast">
+        {% comment %}The canon, not a second magnifier — the field directly below already carries that glyph, and repeating it says nothing. A stack: what you are searching, rather than the act of searching it.{% endcomment %}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8.5 4.5L12 12 3.5 7.5z"/><path d="M3.5 12L12 16.5 20.5 12M3.5 16.5L12 21l8.5-4.5"/></svg>
+        Search the canon
+      </span>
       <button type="button" class="cpsearch__x" data-cp-close aria-label="Close search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
