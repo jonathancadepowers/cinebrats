@@ -13,7 +13,9 @@ stage is green** (or explicitly advisory). End with the per-stage report.
 ## Facts (this repo)
 
 - **App:** `cinebrats` (Heroku) · **Prod URL:** `https://cinebrats-377693e7cf40.herokuapp.com/`
-- **Remotes:** `origin` → GitHub · `heroku` → Heroku. Heroku deploys the **`main`** branch.
+- **Remotes:** `origin` → GitHub · `heroku` → `https://git.heroku.com/cinebrats.git`. Heroku deploys the **`main`** branch.
+- **Pushing to GitHub does NOT deploy.** The Heroku app has no GitHub integration (no auto-deploys, no Actions workflow). The only way code reaches prod is `git push heroku main`; every release in `heroku releases -a cinebrats` reads `Deploy <sha>` for that reason. A commit that is on `origin/main` but not on `heroku/main` is not live.
+- **Per-machine setup.** The Heroku CLI login is per macOS account (it lives in that account's `~/.netrc`), and the `heroku` remote is per checkout (a fresh `git clone` only has `origin`). On a new account run `heroku login`; on a new clone run `heroku git:remote -a cinebrats`. Worktrees made with `/wt` share the main checkout's remotes, so they need nothing extra.
 - **Release phase** (`Procfile`) runs `python manage.py migrate --noinput` automatically on every Heroku deploy — you do **not** run migrations manually.
 - **Python tools live in the venv** — call them as `./.venv/bin/ruff`, `./.venv/bin/pytest`, etc. `qlty` and `heroku` are global.
 - Health target: the marketing homepage `/` at **`https://cinebrats.com/`** returns **200** *and* its HTML contains the string **`CineBrats`** — that proves the app actually rendered (templates + DB queries ran), not a Heroku error/maintenance page. **Check `cinebrats.com`, NOT the `herokuapp.com` origin URL:** the origin is locked to Cloudflare (`OriginVerifyMiddleware` + the `X-Origin-Verify` shared-secret header), so a direct hit to the herokuapp URL now returns **403** by design — hitting `cinebrats.com` also verifies the whole Cloudflare→origin chain. (Don't assert on `/canon/`'s status — its auth gating differs between prod and local, so it's not a reliable signal.)
@@ -42,6 +44,7 @@ Parse `$ARGUMENTS`:
 - `git status --porcelain` — record what's dirty (this is what will be committed).
 - Verify the toolchain exists: `./.venv/bin/ruff`, `./.venv/bin/djlint`, `./.venv/bin/pytest`, `./.venv/bin/pip-audit`, `qlty`, `heroku`. If the venv is missing, stop and tell the user to create it.
 - Verify Heroku auth: `heroku auth:whoami`. If not logged in, **stop** and tell the user to run `! heroku login` themselves (you cannot log in for them), then re-run `/deploy`.
+- Verify the Heroku remote: `git remote get-url heroku` must print `https://git.heroku.com/cinebrats.git`. If the remote is missing (a fresh clone), add it with `heroku git:remote -a cinebrats`; if it points anywhere else, **stop** and surface it rather than repointing it.
 - Fetch remotes so you can compare later: `git fetch origin --quiet` (best-effort).
 - **No in-flight AI builds gate.** Collection builds run in-process on the prod web dyno (no worker/queue), so deploying restarts that dyno and **kills any running build mid-run**. Check prod before shipping: `heroku run --no-tty -a cinebrats -- python manage.py active_builds`. The command reaps stalled zombies first, then exits **non-zero** if a build is genuinely active (printing which). If it exits non-zero, **stop the whole deploy** — do not push. Report the in-flight build(s) and tell the user to wait for them to finish (or cancel them), then re-run `/deploy`. Exit 0 ⇒ clear to proceed. (If `heroku run` itself can't start a one-off dyno, treat that as an infra error and surface it — don't assume clear.)
 
