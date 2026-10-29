@@ -12,7 +12,7 @@
 
 ## Database
 
-- Postgres only (dev and prod). DB: `cinebrats_db`, user `cinebrats_user`; credentials in gitignored `.env`.
+- Postgres only (dev and prod). DB: `cinebrats_db`, user `cinebrats_user`; credentials in gitignored `.env`. Local dev server details (Postgres 17 via launchd, **port 5433**) are under "Local Postgres (dev)" at the end of this file.
 - Never commit database files or dumps (`*.sqlite3`, `*.db`, `*.sql`, `*.dump`) or `.env`.
 
 ## Authentication
@@ -581,56 +581,24 @@ Per-user outbound webhooks: when a member logs a **new** film, CineBrats POSTs a
 - **Django `{# #}` comments MUST be single-line.** A newline between `{#` and `#}` isn't parsed as a comment — Django renders the whole thing as literal text. On a standalone page that doesn't extend `base.html` (e.g. `home.html`) this leaks visibly into the page. Use `{% comment %}…{% endcomment %}` for any multi-line template comment.
 
 
-## Local Postgres on the encrypted volume — recovery after a crash / improper shutdown
+## Local Postgres (dev)
 
-On this machine, the local Postgres dev data (e.g. the CineBrats dev DB) lives on an **encrypted APFS disk image**: `~/.pg_sync/PostgreSQL_Encrypted.sparsebundle`, mounted at `/Volumes/PostgreSQL_Encrypted`. Homebrew's data directory `/opt/homebrew/var/postgresql@15` is a **symlink** into that volume, so if the volume isn't mounted, Postgres has no data directory and every DB connection fails — `pg_isready` returns "no response", or a wrongly-started cluster reports `role "cinebrats_user" does not exist`.
+The dev database runs on **Homebrew Postgres 17** (`postgresql@17`), started by a **per-user launchd agent**
+(`~/Library/LaunchAgents/com.jpowers.postgresql17.plist`, label `com.jpowers.postgresql17`, `RunAtLoad` +
+`KeepAlive`, so it comes back after a reboot and after crashes). Nothing needs mounting or starting by hand.
 
-After an unclean shutdown the image often doesn't re-attach. To recover:
-
-1. **Re-attach the image** (the passphrase is in the login keychain, so this is usually non-interactive):
-   `hdiutil attach ~/.pg_sync/PostgreSQL_Encrypted.sparsebundle`
-   Confirm with `ls /Volumes/PostgreSQL_Encrypted` — it should list `postgresql@15`.
-2. **Start the server:** `brew services start postgresql@15` (it replays WAL and comes up; a brief "rejecting connections" during recovery is normal).
-3. **Verify:** `pg_isready` → accepting, and `psql -l | grep cinebrats_db` lists the database.
-
-### The volume is a FIXED-SIZE image — it can fill up
-
-The sparsebundle has a set capacity (grown to **4GB** on 2026-09-19, from 500MB, after a
-large Letterboxd import filled it). When it fills, Postgres cannot even write its lock
-file and the log reads:
-
-```
-FATAL:  could not create lock file "postmaster.pid": No space left on device
-```
-
-WAL replay fails alongside it, so this looks like corruption and is not. Check
-`df -h /Volumes/PostgreSQL_Encrypted` first, before touching anything. To grow it:
-
-```
-hdiutil detach /dev/diskN          # the DEVICE, not the mount point (see below)
-hdiutil resize -size 4g ~/.pg_sync/PostgreSQL_Encrypted.sparsebundle
-hdiutil attach ~/.pg_sync/PostgreSQL_Encrypted.sparsebundle
-```
-
-The APFS container grows with the image — no `diskutil apfs resizeContainer` needed.
-**Do not delete WAL segments or data files to reclaim space**; grow the image instead.
-
-### Three traps when doing any of this
-
-- **`hdiutil detach` takes the DEVICE, not the mount point.** `hdiutil detach
-  /Volumes/PostgreSQL_Encrypted` fails with "No such file or directory". Find the device
-  with `hdiutil info | grep -B5 PostgreSQL_Encrypted` and detach the top-level
-  `/dev/diskN`. A `resize` on a still-attached image fails with "Resource temporarily
-  unavailable (35)" — and if you ran detach/resize/attach as one paste, the resize did
-  nothing while the attach looked fine, so **always re-check `df -h` afterwards.**
-- **`pg_ctl` gives up before recovery finishes.** After a disk-full stop it prints
-  "could not start server" while the server is still replaying WAL. Poll `pg_isready`
-  in a loop rather than believing it; recovery of ~100MB of WAL takes ~10s.
-- **`brew services` can break on a Homebrew version skew.** It crashed with
-  `undefined method 'stop_timeout' for an instance of Homebrew::Service` (Homebrew
-  6.0.22 against newer API data); `brew update` fixed it. Until then the fallback is
-  `pg_ctl -D /opt/homebrew/var/postgresql@15 -l /opt/homebrew/var/log/postgresql@15.log start`
-  — but note a `pg_ctl`-started server is NOT managed by launchd and will not come
-  back after a reboot, so return to `brew services` once it works.
-
-**NEVER "restore" from `/opt/homebrew/var/postgresql@15.backup` or `.fresh`** — those are stale Feb-2026 snapshots; copying them over the live data dir silently discards recent work. The current data lives only on the mounted encrypted volume. If the volume genuinely won't mount (e.g. `hdiutil attach` needs a passphrase it can't get from the keychain), **stop and ask the user to mount it** — do not improvise with the stale snapshots.
+- **Data dir:** `~/Library/Application Support/postgresql@17` (on the normal boot volume).
+- **Port: `5433`**, not the default 5432 — `.env` sets `DATABASE_PORT=5433`. Any `psql`/`createdb`/`pg_isready`
+  call must pass `-p 5433` (or `export PGPORT=5433`); without it they look for a server that isn't there.
+- **Log:** `~/Library/Logs/postgresql@17-jpowers.log`.
+- **Binaries:** `/opt/homebrew/opt/postgresql@17/bin/` (not on `PATH` by default).
+- **Verify:** `/opt/homebrew/opt/postgresql@17/bin/pg_isready -p 5433` → accepting;
+  `/opt/homebrew/opt/postgresql@17/bin/psql -p 5433 -l | grep cinebrats_db` lists the DB.
+- **Restart if it's down:** `launchctl kickstart -k gui/$(id -u)/com.jpowers.postgresql17`
+  (or `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.jpowers.postgresql17.plist` if it was unloaded).
+- **Not managed by `brew services`** — `brew services list` shows both `postgresql@15` and `postgresql@17` as
+  `none`; that's expected. Don't `brew services start` either of them, or you get a second cluster on 5432.
+- **Ignore `postgresql@15` and `/opt/homebrew/var/postgresql@15`.** That symlink points at
+  `/Volumes/PostgreSQL_Encrypted`, an encrypted disk image that belongs to a **different macOS user account**
+  (`jonathanpowers`, under its own `~/.pg_sync`) and is never mounted here. The old "mount the sparsebundle,
+  `brew services start postgresql@15`" recovery procedure does not apply to this account.

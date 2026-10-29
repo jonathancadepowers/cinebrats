@@ -77,8 +77,10 @@ The whole point: migrations and the dev server must not hit the shared `cinebrat
   default** (`cinebrats_db`) — if it's already worktree-specific, leave it. Use a
   precise line replace (e.g. `sed -i '' -E "s/^DATABASE_NAME=.*/DATABASE_NAME=${db}/" "$here/.env"` on macOS).
 - Create the database if it doesn't exist:
-  `createdb -O "$DATABASE_USER" "$db"` — tolerate an "already exists" error. If
-  `createdb` fails on privileges, try `psql -c "CREATE DATABASE \"$db\" OWNER \"$DATABASE_USER\";"`
+  `createdb -h "$DATABASE_HOST" -p "$DATABASE_PORT" -O "$DATABASE_USER" "$db"` (host/port from `.env` —
+  the dev server listens on **5433**, not the default; `createdb`/`psql` live in
+  `/opt/homebrew/opt/postgresql@17/bin/`) — tolerate an "already exists" error. If
+  `createdb` fails on privileges, try `psql -h "$DATABASE_HOST" -p "$DATABASE_PORT" -c "CREATE DATABASE \"$db\" OWNER \"$DATABASE_USER\";"`
   and, if that also fails, surface the exact error + a one-line manual fix rather
   than pretending it worked.
 - Apply migrations: `"$here/.venv/bin/python" "$here/manage.py" migrate`.
