@@ -90,9 +90,17 @@
   .aesthetic__labelicon{flex:none;width:1.05em;height:1.05em;opacity:.9}
   .about__id{display:flex;flex-direction:column;gap:.3rem}
   .about__name{font-family:var(--sans);font-size:1rem;font-weight:600;color:var(--ink)}
-  .about__meta{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;
-    font-family:var(--sans);font-size:.9rem;color:var(--ink)}
-  .about__dot{color:var(--ink-2)}
+  /* "United Kingdom · 40s" on one line when the column is wide enough, two
+     plain lines when it isn't. Every item carries its own leading dot and the
+     inner row is pulled left by exactly one dot's width under an overflow
+     clip, so a dot that would start a line (the first item's, or a wrapped
+     one's) falls outside the box — the separator can never dangle at the end
+     of a line with its partner stranded below. */
+  .about__meta{overflow:hidden;font-family:var(--sans);font-size:.9rem;color:var(--ink)}
+  .about__metarow{display:flex;flex-wrap:wrap;align-items:center;row-gap:.1rem;
+    margin-left:-1.25rem}
+  .about__metarow>span::before{content:"\00B7";display:inline-block;width:1.25rem;
+    text-align:center;color:var(--ink-2)}
   .about__loc{color:inherit;outline:none}
   .about__loc[data-tip]{text-decoration:underline dotted;text-underline-offset:3px;
     text-decoration-color:var(--faint)}
@@ -1167,9 +1175,10 @@
             <div class="about__name">{{ profile_user.first_name|default:display_name }}</div>
             {% if about_age or about_location %}
             <div class="about__meta">
-              {% if profile_user.country %}<span class="about__loc"{% if profile_user.region %} data-tip="{{ profile_user.region }}" tabindex="0"{% endif %}>{{ profile_user.country.name }}</span>{% elif profile_user.region %}<span>{{ profile_user.region }}</span>{% endif %}
-              {% if about_location and about_age %}<span class="about__dot" aria-hidden="true">·</span>{% endif %}
-              {% if about_age %}<span>{{ about_age }}</span>{% endif %}
+              <div class="about__metarow">
+                {% if profile_user.country %}<span class="about__loc"{% if profile_user.region %} data-tip="{{ profile_user.region }}" tabindex="0"{% endif %}>{{ profile_user.country.name }}</span>{% elif profile_user.region %}<span>{{ profile_user.region }}</span>{% endif %}
+                {% if about_age %}<span>{{ about_age }}</span>{% endif %}
+              </div>
             </div>
             {% endif %}
             {% if about_socials %}
