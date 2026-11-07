@@ -47,8 +47,8 @@ class TestLogIndex:
         assert (last["label"], last["count"]) == (f"{this_decade - 10}s", 7)
         assert [g["key"] for g in last["years"]] == [str(this_decade - 6)]
         assert (older["label"], older["count"]) == (f"{this_decade - 20}s", 3)
-        # the most recent FOLDED decade opens, the rest stay folded
-        assert [e["open"] for e in index[3:]] == [True, False]
+        # every decade starts folded
+        assert [e["open"] for e in index[3:]] == [False, False]
 
     def test_no_past_years_means_no_decades(self):
         assert _log_index([{"key": "2026-01", "label": "Jan 2026", "count": 1}]) == [
@@ -83,9 +83,10 @@ class TestTheRenderedIndex:
         # no glyphs and no captions: the runs are parted by hairlines alone
         assert "log2__ico" not in body2 and "log2__lbl" not in body2
         assert body2.count('class="log2__sep"') >= 1
-        # the most recent decade is open, the older one folded
-        assert 'class="log2__dec is-open" data-log2-dec="d2010"' in body
+        # every decade is folded on load
+        assert 'class="log2__dec" data-log2-dec="d2010"' in body
         assert 'class="log2__dec" data-log2-dec="d2000"' in body
+        assert "log2__dec is-open" not in body
 
     def test_rows_carry_their_watch_date_and_the_toolbar_exists(self, client):
         owner = UserFactory(profile_slug="toolbar-owner", profile_private=False)

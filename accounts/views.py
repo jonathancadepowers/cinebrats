@@ -1882,7 +1882,9 @@ def _log_index(groups):
                 "key": f"d{decade}",
                 "count": 0,
                 "years": [],
-                "open": not any(e["kind"] == "decade" for e in index),
+                # Every decade starts folded; the client unfolds the one that
+                # holds the selected period, so a selection is never hidden.
+                "open": False,
             }
             index.append(decades[decade])
         decades[decade]["count"] += g["count"]
