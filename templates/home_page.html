@@ -398,11 +398,9 @@
   .log2__n{flex:none;font-style:normal;font-family:var(--mono);font-size:.78rem;
     font-variant-numeric:tabular-nums;font-weight:400;color:var(--ink-2)}
   .log2__item.is-on .log2__n{color:var(--canvas);opacity:.75}
-  /* Every row is set the same; a small caption names each run. Older years
-     fold under their decade, whose header is an item that toggles rather than
-     selects, and its years indent beneath it while it is open. */
-  .log2__lbl{display:block;padding:.2rem .6rem .3rem;font-family:var(--mono);font-size:.56rem;
-    font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);opacity:.75}
+  /* Every row is set the same. Older years fold under their decade, whose
+     header is an item that toggles rather than selects, and its years indent
+     beneath it while it is open. */
   .log2__decbtn{color:var(--ink)}
   .log2__chev{flex:none;width:12px;height:12px;align-self:center;color:var(--ink-2);transition:transform .15s}
   .log2__dec.is-open .log2__chev{transform:rotate(180deg)}
@@ -441,7 +439,6 @@
     .log2__dec{display:flex;align-items:center;flex:0 0 auto}
     .log2__decbtn{width:auto;flex:0 0 auto;white-space:nowrap}
     .log2__dec.is-open .log2__years{flex-direction:row;padding-left:.2rem}
-    .log2__lbl{align-self:center;white-space:nowrap;padding:0 .4rem}
     /* In the scrolling row the same separator stands upright. */
     .log2__sep{height:auto;width:1px;align-self:stretch;margin:.3rem .35rem;flex:0 0 1px}
     /* 27 letters across a phone: smaller type, still one row. */
@@ -1552,10 +1549,10 @@
         <div class="log2">
           <nav class="log2__index" data-log2-index aria-label="Choose a period">
             {% comment %}Current-year months stand alone; past years nest under their decade, the most recent decade open. See accounts.views._log_index.{% endcomment %}
-            {% comment %}One typeface throughout; a small caption names each run — This Year (months), This Decade (years), Decades Past (folded decades, their years indented beneath).{% endcomment %}
+            {% comment %}One typeface throughout, no glyphs and no captions: a hairline parts the runs — months, then the current decade's years, then the folded decades with their years indented beneath.{% endcomment %}
             {% for e in log_index %}
             {% comment %}A hairline wherever the kind of row changes — months, then years, then decades.{% endcomment %}
-            {% ifchanged e.kind %}{% if not forloop.first %}<span class="log2__sep" aria-hidden="true"></span>{% endif %}<span class="log2__lbl">{% if e.kind == "month" %}This Year{% elif e.kind == "year" %}This Decade{% else %}Decades Past{% endif %}</span>{% endifchanged %}
+            {% ifchanged e.kind %}{% if not forloop.first %}<span class="log2__sep" aria-hidden="true"></span>{% endif %}{% endifchanged %}
             {% if e.kind == "month" %}
             <button type="button" class="log2__item{% if forloop.first %} is-on{% endif %}" data-log2="{{ e.group.key }}" data-log2-label="{{ e.group.label }}">
               <span class="log2__name">{{ e.group.label }}</span><em class="log2__n">{{ e.group.count|commas }}</em>
