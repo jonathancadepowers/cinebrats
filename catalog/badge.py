@@ -24,6 +24,7 @@ Colour is picked deterministically from the slug, so a given collection always
 gets the same plate.
 """
 
+import re
 import zlib
 from html import escape  # escapes & < > " ' — safe for SVG text and attributes
 from random import Random
@@ -209,9 +210,26 @@ def _plate(
             f"{subline}</text>"
         )
 
-    # The profile URL gets its own row: sharing the last tally row's baseline
-    # only worked while both strings were short, and a long score line plus a
-    # long profile URL overlapped in the middle.
+    # The profile URL shares the last tally row's baseline — ONE foot row, on
+    # every plate. The master plate's score line is long, so the foot type is
+    # sized to what the two strings need: 14px when they fit, smaller when
+    # they would meet in the middle, and only if even 11px cannot hold them
+    # does the URL drop to its own row. The per-character width (0.56em plus
+    # the tracking) was measured off a rendered plate.
+    foot_fs = 14.0
+    if foot_right_same_line and foot_lines:
+        last = re.sub(r"<[^>]+>|&#?\w+;", " ", foot_lines[-1])
+        n = len(last) + len(foot_right)
+
+        def _foot_width(fs):
+            # The constant is the gap kept between the two strings.
+            return n * (fs * 0.56 + 1.2 * fs / 14) + 40
+
+        while _foot_width(foot_fs) > AVAIL and foot_fs > 11:
+            foot_fs -= 0.5
+        if _foot_width(foot_fs) > AVAIL:
+            foot_right_same_line, foot_fs = False, 14.0
+    foot_ls = round(1.2 * foot_fs / 14, 2)
     if foot_right_same_line and foot_lines:
         foot_h = 26 * len(foot_lines)
     else:
@@ -249,7 +267,7 @@ def _plate(
     # Foot lines are built in code (they carry entities/tspans), so not escaped.
     foot_svg = "".join(
         f'<text x="{PAD}" y="{rule_y + 26 + i * 26}" font-family="Helvetica,Arial,'
-        f'sans-serif" font-size="14" font-weight="700" letter-spacing="1.2" '
+        f'sans-serif" font-size="{foot_fs:g}" font-weight="700" letter-spacing="{foot_ls:g}" '
         f'fill="{ink}">{ln}</text>'
         for i, ln in enumerate(foot_lines)
     )
@@ -276,8 +294,8 @@ def _plate(
             # The master plate carries the logo in the masthead instead, so the
             # foot wordmark would just repeat it.
             f'<text x="{W - PAD}" y="{rule_y + 26 + (26 * (len(foot_lines) - 1) if foot_right_same_line and foot_lines else 26 * len(foot_lines))}" text-anchor="end" '
-            f'font-family="Helvetica,Arial,sans-serif" font-size="14" font-weight="700" '
-            f'letter-spacing="1.2" fill="{ink}">{foot_right}</text>'
+            f'font-family="Helvetica,Arial,sans-serif" font-size="{foot_fs:g}" font-weight="700" '
+            f'letter-spacing="{foot_ls:g}" fill="{ink}">{foot_right}</text>'
             if show_wordmark
             else ""
         )
@@ -411,6 +429,9 @@ def generate_summary_badge(
         body_anchor="top",
         show_wordmark=True,
         foot_right=profile_url.upper() if profile_url else "CINE·BRATS",
+        # One foot row, like the collection plates (the plate falls back to two
+        # rows by itself if the score line and the URL would collide).
+        foot_right_same_line=True,
     )
 
 

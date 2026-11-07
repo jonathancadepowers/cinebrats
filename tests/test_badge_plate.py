@@ -85,6 +85,56 @@ class TestPlateChrome:
         assert foot and url
         assert foot.group(1) == url.group(1)
 
+    def test_the_master_plate_foot_is_one_row_too(self):
+        """The score line and the profile URL share a baseline, like every
+        collection plate's FILMS count and URL do — at a type size that lets
+        the long score line and a real URL fit side by side."""
+        import re
+
+        svg = badge.generate_summary_badge(
+            "Jonathan Powers",
+            "bigblackrobot",
+            [("movements", "Movements", ["American Independent Cinema"])],
+            400,
+            films_total="1,100",
+            score="334.22",
+            score_max="1,222.20",
+            profile_url="cinebrats.com/bigblackrobot",
+        )
+        score = re.search(
+            r'<text x="\d+" y="(\d+)"[^>]*font-size="([\d.]+)"[^>]*>CINEPHILIA SCORE',
+            svg,
+        )
+        url = re.search(
+            r'<text x="\d+" y="(\d+)"[^>]*text-anchor="end"[^>]*font-size="([\d.]+)"',
+            svg,
+        )
+        assert score and url
+        assert score.group(1) == url.group(1)
+        assert score.group(2) == url.group(2)
+        assert 11 <= float(score.group(2)) <= 14
+
+    def test_the_master_plate_drops_the_url_to_its_own_row_only_when_it_must(self):
+        """A URL no type size can fit beside the score line falls to a second
+        row rather than colliding with it."""
+        import re
+
+        svg = badge.generate_summary_badge(
+            "Jonathan Powers",
+            "x" * 30,
+            [("movements", "Movements", ["A"])],
+            1,
+            score="1,000,334.22",
+            score_max="1,222,222.20",
+            profile_url="cinebrats.com/"
+            + "x" * 30
+            + "/some/very/long/path/that/cannot/fit",
+        )
+        score = re.search(r'<text x="\d+" y="(\d+)"[^>]*>CINEPHILIA SCORE', svg)
+        url = re.search(r'<text x="\d+" y="(\d+)"[^>]*text-anchor="end"', svg)
+        assert score and url
+        assert int(url.group(1)) > int(score.group(1))
+
     def test_the_certificate_line_has_no_legalese(self):
         svg = _plate(CollectionFactory(), ["One"])
         assert "HEREBY" not in svg
