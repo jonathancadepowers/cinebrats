@@ -280,8 +280,19 @@
   .te-q{margin:0 0 .9rem;font-family:var(--mono);font-size:.6rem;letter-spacing:.1em;
     text-transform:uppercase;color:var(--ink-2);line-height:1.5}
   .te-list{display:flex;flex-direction:column;gap:.6rem}
-  .te-row{display:grid;grid-template-columns:1.6rem minmax(0,1fr) auto;align-items:center;gap:.7rem}
+  .te-row{display:grid;grid-template-columns:22px 1.6rem minmax(0,1fr) auto;align-items:center;gap:.7rem}
   .te-row--single{grid-template-columns:minmax(0,1fr) auto}
+  /* Rank is drag-sortable: the grip lifts the row, a spacer holds its place. */
+  .te-grip{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;
+    color:var(--ink-2);opacity:.6;cursor:grab;touch-action:none;outline:none;border-radius:4px}
+  .te-grip svg{width:16px;height:16px;display:block;fill:currentColor}
+  .te-grip:hover,.te-grip:focus-visible{opacity:1;color:var(--ink)}
+  .te-grip:focus-visible{box-shadow:0 0 0 2px var(--accent)}
+  .te-grip:active{cursor:grabbing}
+  .te-row.is-dragging{z-index:1300;background:var(--canvas);border-radius:8px;padding:.3rem .4rem;
+    margin:-.3rem -.4rem;box-shadow:0 12px 30px rgba(26,23,18,.22),0 0 0 1px var(--hair);pointer-events:none}
+  .te-row.is-dragging .te-rank{color:var(--accent)}
+  .te-gap{border:1px dashed var(--hair);border-radius:6px;background:rgba(26,23,18,.03)}
   .te-rank{font-family:var(--mono);font-size:.78rem;font-weight:600;color:var(--ink-2);
     text-align:right;font-variant-numeric:tabular-nums}
   .te-row:first-child .te-rank{color:var(--accent)}
@@ -323,6 +334,10 @@
      the menu may hang below the panel rather than be clipped by it. The Top
      10 panel has to scroll, so its lower ranks open their menus upward. */
   [data-te-modal="question"] .tkmodal__panel{overflow:visible}
+  /* The list editors need room: three stacked fields beside a thumbnail, and
+     ten ranks with a grip, a number and a clear button around the title. */
+  [data-te-modal="topten"] .tkmodal__panel{width:min(560px,94vw)}
+  [data-te-modal="moments"] .tkmodal__panel{width:min(760px,94vw)}
   .te-menu--up{top:auto;bottom:calc(100% + 4px)}
   /* One footer rhythm for all three editors: a hairline, then the buttons. */
   [data-te-modal] .trkopt__foot{margin-top:1.4rem;padding-top:1.1rem;border-top:1px solid var(--hair)}
@@ -332,8 +347,8 @@
   .te-mcount{font-family:var(--mono);font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
   .te-add--primary{margin-top:0;color:var(--canvas);background:var(--ink);border:1px solid var(--ink);font-weight:700}
   .te-add--primary:hover{color:var(--canvas);background:var(--accent);border-color:var(--accent)}
-  .te-mrow__grid{display:grid;grid-template-columns:124px minmax(0,1fr);gap:.9rem;align-items:start}
-  .te-mthumb{width:124px;aspect-ratio:16/9;border-radius:5px;background:#dddcd8;overflow:hidden;
+  .te-mrow__grid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:1.1rem;align-items:start}
+  .te-mthumb{width:200px;aspect-ratio:16/9;border-radius:5px;background:#dddcd8;overflow:hidden;
     display:grid;place-items:center;color:rgba(26,23,18,.35)}
   .te-mthumb svg{width:22px;height:22px}
   .te-mthumb img{width:100%;height:100%;object-fit:cover;display:block}
@@ -347,7 +362,7 @@
     /* No hover on a phone, so the pencil is simply there, quietly. */
     .tcard__edit{opacity:.75;width:24px;height:24px}
     .te-input{font-size:16px}
-    .te-row{grid-template-columns:1.4rem minmax(0,1fr) auto;gap:.5rem}
+    .te-row{grid-template-columns:22px 1.4rem minmax(0,1fr) auto;gap:.5rem}
     .te-mrow__grid{grid-template-columns:1fr}
     .te-mthumb{width:100%;max-width:220px}
   }
@@ -3613,23 +3628,38 @@
           var row = document.createElement('div');
           row.className = 'te-row' + (cur.id ? ' is-set' : '');
           row.innerHTML =
-            '<span class="te-rank">' + (i + 1) + '</span>' +
-            '<div class="te-ac"><input class="te-input" type="text" autocomplete="off" placeholder="Search a film…" ' +
-              'aria-label="Rank ' + (i + 1) + '" value="' + esc(cur.label) + '">' +
-              '<input type="hidden" name="fav_' + (i + 1) + '" value="' + esc(cur.id) + '">' +
+            '<span class="te-grip" data-te-grip role="button" tabindex="0">' +
+              '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="3.5" r="1.25"/><circle cx="10" cy="3.5" r="1.25"/><circle cx="6" cy="8" r="1.25"/><circle cx="10" cy="8" r="1.25"/><circle cx="6" cy="12.5" r="1.25"/><circle cx="10" cy="12.5" r="1.25"/></svg></span>' +
+            '<span class="te-rank"></span>' +
+            '<div class="te-ac"><input class="te-input" type="text" autocomplete="off" placeholder="Search a film…" value="' + esc(cur.label) + '">' +
+              '<input type="hidden" value="' + esc(cur.id) + '">' +
               '<div class="te-menu" hidden></div></div>' +
-            '<button type="button" class="te-clear" aria-label="Clear rank ' + (i + 1) + '">' +
+            '<button type="button" class="te-clear">' +
               '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
           list.appendChild(row);
-          wire(row, i);
+          wire(row);
         }
+        renumber();
       }
-      function wire(row, i){
+      // Rank is a row's POSITION, so everything that says the rank — the
+      // number, the labels, the field name the server reads, and which way
+      // the menu opens — is rewritten from DOM order after any move.
+      function renumber(){
+        list.querySelectorAll('.te-row').forEach(function(row, i){
+          var n = i + 1;
+          row.querySelector('.te-rank').textContent = n;
+          row.querySelector('input[type=hidden]').name = 'fav_' + n;
+          row.querySelector('.te-input').setAttribute('aria-label', 'Rank ' + n);
+          row.querySelector('.te-clear').setAttribute('aria-label', 'Clear rank ' + n);
+          row.querySelector('.te-grip').setAttribute('aria-label', 'Reorder rank ' + n + ' — drag, or use the arrow keys');
+          // The panel scrolls, so a menu under rank 10 would be clipped at its
+          // foot; the lower half opens upward instead.
+          row.querySelector('.te-menu').classList.toggle('te-menu--up', i >= TOP_N / 2);
+        });
+      }
+      function wire(row){
         var input = row.querySelector('.te-input'), hidden = row.querySelector('input[type=hidden]');
         var menu = row.querySelector('.te-menu'), clear = row.querySelector('.te-clear');
-        // The panel scrolls, so a menu under rank 10 would be clipped at its
-        // foot; the lower half opens upward instead.
-        if (i >= TOP_N / 2) menu.classList.add('te-menu--up');
         function sync(){ row.classList.toggle('is-set', !!hidden.value); }
         input.addEventListener('input', function(){ hidden.value = ''; sync(); });
         clear.addEventListener('click', function(){ input.value = ''; hidden.value = ''; sync(); input.focus(); });
@@ -3640,6 +3670,67 @@
       }
       document.querySelectorAll('[data-topten-edit]').forEach(function(b){
         b.addEventListener('click', function(){ build(); open(tm); });
+      });
+
+      // ---- reordering: drag the grip, or focus it and use the arrow keys ----
+      // The lifted row follows the pointer while a spacer holds its place; the
+      // spacer moves to whichever join the pointer has crossed, so the list
+      // reflows live and the gap IS the drop preview. Nothing is posted until
+      // Save — the order is just the row order.
+      var drag = null;
+      list.addEventListener('pointerdown', function(e){
+        var grip = e.target.closest && e.target.closest('[data-te-grip]');
+        // Only a secondary button is refused; some input paths report the
+        // primary press as -1 rather than 0, and that must still lift the row.
+        if (!grip || e.button > 0) return;
+        var row = grip.closest('.te-row');
+        e.preventDefault();
+        var rect = row.getBoundingClientRect();
+        drag = { row: row, grabDY: e.clientY - rect.top, moved: false, gap: document.createElement('div') };
+        drag.gap.className = 'te-gap';
+        drag.gap.style.height = rect.height + 'px';
+        row.parentNode.insertBefore(drag.gap, row.nextSibling);
+        row.style.position = 'fixed';
+        row.style.left = rect.left + 'px';
+        row.style.top = rect.top + 'px';
+        row.style.width = rect.width + 'px';
+        row.classList.add('is-dragging');
+        grip.setPointerCapture(e.pointerId);
+      });
+      list.addEventListener('pointermove', function(e){
+        if (!drag) return;
+        drag.moved = true;
+        drag.row.style.top = (e.clientY - drag.grabDY) + 'px';
+        var rows = Array.prototype.filter.call(list.querySelectorAll('.te-row'), function(r){ return r !== drag.row; });
+        var after = null;
+        for (var i = 0; i < rows.length; i++) {
+          var b = rows[i].getBoundingClientRect();
+          if (e.clientY > b.top + b.height / 2) after = rows[i]; else break;
+        }
+        if (after) { if (after.nextSibling !== drag.gap) list.insertBefore(drag.gap, after.nextSibling); }
+        else if (list.firstElementChild !== drag.gap) list.insertBefore(drag.gap, list.firstElementChild);
+      });
+      function drop(){
+        if (!drag) return;
+        var d = drag; drag = null;
+        d.gap.parentNode.insertBefore(d.row, d.gap);
+        d.gap.remove();
+        d.row.classList.remove('is-dragging');
+        d.row.removeAttribute('style');
+        if (d.moved) renumber();
+      }
+      list.addEventListener('pointerup', drop);
+      list.addEventListener('pointercancel', drop);
+      list.addEventListener('keydown', function(e){
+        var grip = e.target.closest && e.target.closest('[data-te-grip]');
+        if (!grip || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+        e.preventDefault();
+        var row = grip.closest('.te-row');
+        var sib = e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+        if (!sib) return;
+        if (e.key === 'ArrowUp') list.insertBefore(row, sib); else list.insertBefore(sib, row);
+        renumber();
+        grip.focus();
       });
       tm.querySelector('[data-te-save]').addEventListener('click', function(){
         var body = new URLSearchParams();

@@ -1,17 +1,33 @@
 <script>
-// CBToast(prefix, boldName, suffix, kind) — kind 'remove' uses the muted dot.
+// The site-wide toast, in its richer form. Two call shapes, because both are
+// in use across the site and this definition REPLACES base.html's two-argument
+// one on every page that carries the film modal:
+//   CBToast(msg, kind)                       — kind '' | 'ok' | 'error' | 'remove'
+//   CBToast(prefix, boldName, suffix, kind)  — the film-title form ("Logged <b>Heat</b>.")
+// A two-argument call whose second value is a kind used to come out as bold
+// text ("Answer updated.ok", "Could not copy that link.error"), so the kind
+// is recognised by value and never printed.
 window.CBToast = (function(){
+  var KINDS = {'': 1, 'ok': 1, 'error': 1, 'remove': 1, 'add': 1};
   var elx = document.querySelector('[data-toast]'), timer;
   return function(prefix, name, suffix, kind){
-    if (!elx) return;
-    elx.className = 'toast' + (kind === 'remove' ? ' toast--remove' : '');
+    if (arguments.length <= 2 && (name == null || KINDS[name] === 1)){
+      kind = name; name = ''; suffix = '';
+    }
+    if (!elx){
+      elx = document.createElement('div');
+      elx.setAttribute('data-toast', '');
+      document.body.appendChild(elx);
+    }
+    elx.className = 'toast' + (kind && kind !== 'add' ? ' toast--' + kind : '');
     elx.innerHTML = '<span class="toast__dot"></span><span class="toast__msg"></span>';
     var m = elx.lastChild;
     m.appendChild(document.createTextNode(prefix || ''));
     if (name){ var b = document.createElement('b'); b.textContent = name; m.appendChild(b); }
     if (suffix) m.appendChild(document.createTextNode(suffix));
     void elx.offsetWidth; elx.classList.add('is-on');
-    clearTimeout(timer); timer = setTimeout(function(){ elx.classList.remove('is-on'); }, 5600);
+    clearTimeout(timer);
+    timer = setTimeout(function(){ elx.classList.remove('is-on'); }, kind === 'error' ? 9000 : 5600);
   };
 })();
 
