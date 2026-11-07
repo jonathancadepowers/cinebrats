@@ -1,7 +1,7 @@
 """The Activity diary's period index and section toolbar.
 
-The index folds older years under their decade (the current year's months and
-the current decade's years stay flat), and a big period gets a one-row A–Z
+The index folds older years under their decade (the current decade's years,
+the current year among them, stay flat), and a big period gets a one-row A–Z
 strip that works on the rows the section already holds. Both are rendered server-side here; the
 behaviour is client-side, so these pin the markup it hangs off.
 """
@@ -25,11 +25,11 @@ def _watched(owner, d, title=None):
 
 
 class TestLogIndex:
-    def test_months_and_current_decade_years_stay_flat_and_older_years_fold(self):
+    def test_current_decade_years_stay_flat_and_older_years_fold(self):
         this_year = timezone.now().year
         this_decade = (this_year // 10) * 10
         groups = [
-            {"key": f"{this_year}-03", "label": "Mar", "count": 2},
+            {"key": str(this_year), "label": str(this_year), "count": 2},
             {"key": str(this_decade + 1), "label": "y1", "count": 5},
             {"key": str(this_decade), "label": "y0", "count": 1},
             {"key": str(this_decade - 6), "label": "y-6", "count": 7},
@@ -37,7 +37,7 @@ class TestLogIndex:
         ]
         index = _log_index(groups)
         assert [e["kind"] for e in index] == [
-            "month",
+            "year",
             "year",
             "year",
             "decade",
@@ -82,7 +82,7 @@ class TestTheRenderedIndex:
         assert f'data-log2-dec="d{(this_year // 10) * 10}"' not in body2
         # no glyphs and no captions: the runs are parted by hairlines alone
         assert "log2__ico" not in body2 and "log2__lbl" not in body2
-        assert body2.count('class="log2__sep"') >= 2
+        assert body2.count('class="log2__sep"') >= 1
         # the most recent decade is open, the older one folded
         assert 'class="log2__dec is-open" data-log2-dec="d2010"' in body
         assert 'class="log2__dec" data-log2-dec="d2000"' in body

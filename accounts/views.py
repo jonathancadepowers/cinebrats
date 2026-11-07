@@ -1843,14 +1843,13 @@ _DIARY_ORDER = ("-watch_date", "-log_date", "-id")
 def _log_group_key_label(watch_date, this_year):
     """(key, label) for one watch date's group in the Activity log table.
 
-    Within the current calendar year the key/label is the month ("2026-02" /
-    "Mar 2026"); once the date falls in a past year, the whole year collapses
-    to one group ("2025" / "2025") instead of one group per month — a year
-    that's over doesn't need month-level detail, and the table would otherwise
-    grow without bound. The key is what `activity_log_group` (the on-demand
-    endpoint) parses back into a filter; the label is what the header shows."""
-    if watch_date.year == this_year:
-        return watch_date.strftime("%Y-%m"), watch_date.strftime("%b %Y")
+    Every year is ONE group, the current year included ("2026" / "2026"). The
+    current year used to split into months ("2026-02" / "Mar 2026"), which put
+    a run of month rows above the years in the period index; the index reads
+    better as one list of years, so the month split is gone. The key is what
+    `activity_log_group` (the on-demand endpoint) parses back into a filter —
+    it still accepts a month key, so an old deep link keeps working; the label
+    is what the header shows."""
     return str(watch_date.year), str(watch_date.year)
 
 
@@ -1859,12 +1858,12 @@ def _log_index(groups):
 
     ``_home_log`` hands back one flat group per current-year month and one
     per past year. Flat, a twenty-year log is a sidebar of twenty-five rows.
-    Here the current year's months stay as they are, the other years of the
-    CURRENT decade stand beside them, and every older year nests under its
-    DECADE ("2010s", with the decade's total), the most recent of those open
-    and the rest folded. Entries are ``{"kind": "month", "group"}``,
-    ``{"kind": "year", "group"}`` or ``{"kind": "decade", "label", "count",
-    "years": [groups], "open"}``.
+    Here the years of the CURRENT decade stand alone (the current year among
+    them), and every older year nests under its DECADE ("2010s", with the
+    decade's total), the most recent of those open and the rest folded.
+    Entries are ``{"kind": "year", "group"}`` or ``{"kind": "decade", "label",
+    "count", "years": [groups], "open"}`` (a ``"month"`` entry is still
+    emitted for a month key, should one ever be handed in).
     """
     index, decades = [], {}
     this_decade = (timezone.now().year // 10) * 10

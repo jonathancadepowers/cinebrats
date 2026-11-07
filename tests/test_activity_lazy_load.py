@@ -22,22 +22,20 @@ def _logged(owner, dt, undated=False, title=None):
 
 @pytest.mark.django_db
 class TestActivityLazyLoad:
-    def _owner_with_two_months(self, private=False):
+    def _owner_with_two_years(self, private=False):
         owner = UserFactory(profile_slug="lazy-owner", profile_private=private)
         now = timezone.now()
-        if now.month < 3:
-            pytest.skip("needs two elapsed months in the current year")
         midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
         for _ in range(9):
             _logged(owner, now)  # fills the "Recently Watched" head
-        month_a = midnight.replace(month=now.month - 1, day=1)  # first table group
-        month_b = midnight.replace(month=now.month - 2, day=1)  # second table group
-        _logged(owner, month_a, title="Month A Film")
-        _logged(owner, month_b, title="Month B Film")
-        return owner, month_a, month_b
+        year_a = midnight.replace(month=1, day=2)  # this year: first table group
+        year_b = midnight.replace(year=now.year - 1, month=6, day=1)  # second group
+        _logged(owner, year_a, title="Year A Film")
+        _logged(owner, year_b, title="Year B Film")
+        return owner, year_a, year_b
 
     def test_only_first_group_ships_rows(self, client):
-        owner, _month_a, month_b = self._owner_with_two_months()
+        owner, _year_a, year_b = self._owner_with_two_years()
         body = client.get(f"/{owner.profile_slug}/").content.decode()
 
         # Scope to the Activity tab's dated log table specifically — both
@@ -49,32 +47,32 @@ class TestActivityLazyLoad:
         log_table = body[table_start:table_end]
 
         # First group's own film is rendered...
-        assert "Month A Film" in log_table
+        assert "Year A Film" in log_table
         # ...the second group's film is not — only its header/count exists.
-        assert "Month B Film" not in log_table
-        label_b = month_b.strftime("%b %Y")
+        assert "Year B Film" not in log_table
+        label_b = str(year_b.year)
         assert label_b in log_table  # header still present
-        assert f'data-log-sec="{month_b.strftime("%Y-%m")}"' in log_table
+        assert f'data-log-sec="{year_b.year!s}"' in log_table
 
     def test_endpoint_returns_the_requested_groups_rows(self, client):
-        owner, _month_a, month_b = self._owner_with_two_months()
-        key = month_b.strftime("%Y-%m")
+        owner, _year_a, year_b = self._owner_with_two_years()
+        key = str(year_b.year)
         resp = client.get(f"/{owner.profile_slug}/activity-log-group/?group={key}")
         data = resp.json()
         assert data["ok"] is True
         titles = [r["title"] for r in data["rows"]]
-        assert titles == ["Month B Film"]
+        assert titles == ["Year B Film"]
         assert data["rows"][0]["logged_dt"]  # serialized, present
 
     def test_endpoint_rejects_unparseable_key(self, client):
-        owner, *_ = self._owner_with_two_months()
+        owner, *_ = self._owner_with_two_years()
         resp = client.get(f"/{owner.profile_slug}/activity-log-group/?group=not-a-key")
         assert resp.status_code == 400
         assert resp.json()["ok"] is False
 
     def test_endpoint_respects_private_profile(self, client):
-        owner, _month_a, month_b = self._owner_with_two_months(private=True)
-        key = month_b.strftime("%Y-%m")
+        owner, _year_a, year_b = self._owner_with_two_years(private=True)
+        key = str(year_b.year)
         resp = client.get(f"/{owner.profile_slug}/activity-log-group/?group={key}")
         assert resp.status_code == 404
 
