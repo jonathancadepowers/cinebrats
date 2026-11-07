@@ -1854,6 +1854,37 @@ def _log_group_key_label(watch_date, this_year):
     return str(watch_date.year), str(watch_date.year)
 
 
+def _log_index(groups):
+    """The Activity diary's period index, folded for the sidebar.
+
+    ``_home_log`` hands back one flat group per current-year month and one
+    per past year. Flat, a twenty-year log is a sidebar of twenty-five rows.
+    Here the current year's months stay as they are and every past year nests
+    under its DECADE ("2010s", with the decade's total), the most recent
+    decade open and the rest folded. Entries are ``{"kind": "month", "group"}``
+    or ``{"kind": "decade", "label", "count", "years": [groups], "open"}``.
+    """
+    index, decades = [], {}
+    for g in groups:
+        if _GROUP_KEY_MONTH_RE.match(g["key"]):
+            index.append({"kind": "month", "group": g})
+            continue
+        decade = (int(g["key"]) // 10) * 10
+        if decade not in decades:
+            decades[decade] = {
+                "kind": "decade",
+                "label": f"{decade}s",
+                "key": f"d{decade}",
+                "count": 0,
+                "years": [],
+                "open": not any(e["kind"] == "decade" for e in index),
+            }
+            index.append(decades[decade])
+        decades[decade]["count"] += g["count"]
+        decades[decade]["years"].append(g)
+    return index
+
+
 def _log_row(uf, maps, now):
     """One Activity-log row: the shared film-modal payload plus the fields the
     log table/blocks need (logged date, relative "days ago"). Past 90 days,
@@ -2644,6 +2675,7 @@ def member_page(request, slug):
             "watched_groups": _home_watched_groups(profile, maps),
             "log_head": log_head,
             "log_groups": log_groups,
+            "log_index": _log_index(log_groups),
             "log_undated_count": log_undated_count,
             "top_ten": _home_top_ten(profile),
             # The owner's Taste-tab modals size themselves from these.
