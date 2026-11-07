@@ -80,6 +80,7 @@ from catalog.views import (
     logger_bulk,
     logger_films,
     logger_logged,
+    logger_new_releases,
     logger_search,
     logger_tracks,
     recommend_goal,
@@ -184,6 +185,8 @@ urlpatterns = [
     # logged like any canon film.
     path("logger/search/", logger_search, name="logger_search"),
     path("logger/add/", logger_add_film, name="logger_add_film"),
+    # The "New in theatres" row under the Single Film search box.
+    path("logger/new/", logger_new_releases, name="logger_new_releases"),
     # /logger2 moved to /logger — redirect any lingering links (public so a
     # logged-out visitor's bookmark still lands on the new page)
     path(

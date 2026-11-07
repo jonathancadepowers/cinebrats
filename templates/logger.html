@@ -206,6 +206,32 @@
   .l2-single__note{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;
     text-transform:uppercase;color:var(--ink-2);margin:.7rem 0 0}
   .l2-res{margin:1.1rem 0 0;padding:0}
+  /* "New in theatres": ONE row of poster tiles under the empty search box.
+     Eight across on desktop; on a phone the same row scrolls sideways rather
+     than wrapping into a wall. */
+  .l2-new{margin:1.6rem 0 0}
+  .l2-new[hidden]{display:none}
+  .l2-new__h{font-family:var(--mono);font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--ink-2);margin:0 0 .7rem}
+  .l2-new__row{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.8rem}
+  .l2-new__tile{position:relative;display:flex;flex-direction:column;gap:.45rem;padding:0;
+    background:none;border:0;text-align:left;cursor:pointer;color:var(--ink);min-width:0}
+  .l2-new__tile:disabled{opacity:.55;cursor:default}
+  .l2-new__art{position:relative;aspect-ratio:2/3;border-radius:7px;overflow:hidden;background:#dddcd8;
+    box-shadow:0 1px 2px rgba(26,23,18,.08),0 6px 16px rgba(26,23,18,.10);
+    transition:transform .16s ease,box-shadow .16s ease}
+  .l2-new__art img{width:100%;height:100%;object-fit:cover;display:block}
+  .l2-new__tile:hover .l2-new__art,.l2-new__tile:focus-visible .l2-new__art{transform:translateY(-2px);
+    box-shadow:0 2px 4px rgba(26,23,18,.1),0 10px 22px rgba(26,23,18,.16)}
+  .l2-new__tile:focus-visible{outline:none}
+  .l2-new__tile:focus-visible .l2-new__art{outline:2px solid var(--accent);outline-offset:2px}
+  .l2-new__mark{position:absolute;left:.4rem;top:.4rem;font-family:var(--mono);font-size:.5rem;
+    font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:.2rem .4rem;border-radius:3px;
+    color:#fff;background:rgba(26,23,18,.78)}
+  .l2-new__mark--canon{background:var(--accent)}
+  .l2-new__t{font-family:var(--sans);font-size:.78rem;font-weight:600;line-height:1.25;color:var(--ink);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .l2-new__y{font-family:var(--mono);font-size:.6rem;letter-spacing:.06em;color:var(--ink-2)}
   /* `hidden` is a UA rule, so it loses to any class that sets a display —
      the mode switch toggles these, so say it explicitly. */
   .l2-grid[hidden]{display:none}
@@ -341,6 +367,10 @@
     .l2-single__in{font-size:16px;padding:.9rem 2.6rem .9rem 1rem}
     .l2-single__x{right:.6rem}
     .l2-single__spin{right:2.5rem}
+    /* The row stays a row: it scrolls sideways instead of wrapping. */
+    .l2-new__row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:104px;
+      overflow-x:auto;padding-bottom:.5rem;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+    .l2-new__tile{scroll-snap-align:start}
   }
   /* "Edit Films You've Seen" is a long label for half of a 320px track, so
      both halves set tighter here rather than ellipsing mid-word. */
@@ -1021,6 +1051,11 @@
   </div>
   <p class="l2-single__note" data-l2-note hidden></p>
   <div class="l2-res" data-l2-res role="listbox"></div>
+  {% comment %}One row of recent popular films (TMDB Discover, cached), so the pane isn't bare before a search. A tile is a search hit in poster form: picking it ingests the film and opens the modal. Hidden while a search has results.{% endcomment %}
+  <section class="l2-new" data-l2-new hidden aria-label="New in theatres">
+    <p class="l2-new__h">New in theatres</p>
+    <div class="l2-new__row" data-l2-new-row></div>
+  </section>
 </div>
 
 {% comment %}Edit mode: the films already in your log. Everything here saves on the spot — the slider on release, the date on change, the remove on a second click — because the mode only earns its place if a correction costs one gesture and no page ever reloads.{% endcomment %}
@@ -1532,7 +1567,7 @@
       if (gridFoot) gridFoot.hidden = single || edit;
       pane.hidden = !single;
       if (editPane) editPane.hidden = !edit;
-      if (single) input.focus();
+      if (single) { input.focus(); loadNew(); }
       if (edit) document.dispatchEvent(new CustomEvent('cb:logger-edit-shown'));
     }
     modeBox.addEventListener('click', function(e){
@@ -1547,6 +1582,9 @@
     function render(results, q){
       shown = results || [];
       list.innerHTML = '';
+      // The new-releases row yields to a search's results and comes back
+      // when the box is cleared.
+      if (newBox) newBox.hidden = !!(q && shown.length) || !newShown.length;
       if (!shown.length){
         note.hidden = false;
         note.textContent = q ? 'No films found for \u201c' + q + '\u201d' : '';
@@ -1554,6 +1592,36 @@
       }
       note.hidden = true;
       list.innerHTML = shown.map(function (r, i) { return CBRow.film(r, i); }).join('');
+    }
+
+    // ---- "New in theatres": one row of posters under the empty box ----
+    // Fetched once, the first time Single Film mode opens; the endpoint
+    // caches the TMDB side, so this is cheap. A tile is a search hit in
+    // poster form and goes through the same pick() as a row.
+    var newBox = pane.querySelector('[data-l2-new]');
+    var newRow = pane.querySelector('[data-l2-new-row]');
+    var newShown = [], newLoaded = false;
+    function tile(f, i){
+      return '<button type="button" class="l2-new__tile" data-i="' + i + '" aria-label="Log ' + esc(f.title) + '">' +
+        '<span class="l2-new__art"><img src="' + esc(f.poster) + '" alt="" loading="lazy">' +
+        (f.seen ? '<span class="l2-new__mark">Logged</span>' : (f.canon ? '<span class="l2-new__mark l2-new__mark--canon">In canon</span>' : '')) +
+        '</span>' +
+        '<span class="l2-new__t">' + esc(f.title) + '</span>' +
+        '<span class="l2-new__y">' + esc(f.year) + '</span>' +
+        '</button>';
+    }
+    function loadNew(){
+      if (newLoaded || !newBox) return;
+      newLoaded = true;
+      fetch('{% url "logger_new_releases" %}')
+        .then(function(r){ return r.ok ? r.json() : { results: [] }; })
+        .then(function(j){
+          newShown = j.results || [];
+          if (!newShown.length) return;
+          newRow.innerHTML = newShown.map(tile).join('');
+          if (!input.value.trim()) newBox.hidden = false;
+        })
+        .catch(function(){});
     }
 
     var seq = 0, timer = null;
@@ -1590,11 +1658,19 @@
 
     // Picking a result ingests the film (if we don't already hold it) and opens
     // the standard modal, where Log it / rate / date work as they do anywhere.
+    // One pick() for a search row and a new-release tile alike.
     list.addEventListener('click', function(e){
       var b = e.target.closest('.cbrow'); if (!b || b.disabled) return;
       // The row carries only its index — the shared builder emits no payload
       // — so the hit it stands for is read back out of `shown`.
-      var hit = shown[parseInt(b.getAttribute('data-i'), 10)]; if (!hit) return;
+      pick(shown[parseInt(b.getAttribute('data-i'), 10)], b);
+    });
+    if (newRow) newRow.addEventListener('click', function(e){
+      var b = e.target.closest('.l2-new__tile'); if (!b || b.disabled) return;
+      pick(newShown[parseInt(b.getAttribute('data-i'), 10)], b);
+    });
+    function pick(hit, b){
+      if (!hit) return;
       b.disabled = true;
       var body = new URLSearchParams({ tmdb_id: hit.tmdb_id });
       fetch('{% url "logger_add_film" %}', {
@@ -1620,15 +1696,23 @@
           b.disabled = false;
           if (window.CBToast) CBToast('That film could not be added.', 'error');
         });
-    });
+    }
 
     // A log from the modal marks its row, so the list tells the truth without
     // a re-search. The row is found by title — the payload the event carries
-    // has no TMDB id — which is enough for a list of at most twelve.
+    // has no TMDB id — which is enough for a list of at most twelve. The
+    // new-releases tile of the same title gets its Logged mark the same way.
     document.addEventListener('cb:film-logged', function(e){
       var title = (e.detail && e.detail.resp && e.detail.resp.title) || '';
       if (!title) return;
       CBRow.markLogged(list, title);
+      newShown.forEach(function(f, i){
+        if (f.title !== title || f.seen) return;
+        f.seen = true;
+        var t = newRow.querySelector('.l2-new__tile[data-i="' + i + '"] .l2-new__art');
+        if (t && !t.querySelector('.l2-new__mark')) t.insertAdjacentHTML('beforeend', '<span class="l2-new__mark">Logged</span>');
+        else if (t) { var m = t.querySelector('.l2-new__mark'); m.textContent = 'Logged'; m.classList.remove('l2-new__mark--canon'); }
+      });
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

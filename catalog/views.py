@@ -8,6 +8,7 @@ from itertools import groupby
 from urllib.parse import quote_plus
 
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.db.models import Avg, Count, F
@@ -60,7 +61,14 @@ from scoring.scoring import (
 from .canon_search import search as search_held
 from .models import Collection, CollectionFilm, Film, HeroImage, Lens
 from .sorting import film_sort_key
-from .tmdb import TMDBError, get_movie, movie_directors, search_movie, sync_film
+from .tmdb import (
+    TMDBError,
+    discover_recent,
+    get_movie,
+    movie_directors,
+    search_movie,
+    sync_film,
+)
 
 # Rotating hero media for the landing page's left frame. These are the built-in,
 # committed public-domain stills/clips (referenced as static files). Admins can
@@ -2245,6 +2253,85 @@ def logger_search(request):
                     "canon": held.get(m["id"]) in canon_ids,
                 }
                 for m in hits
+            ]
+        }
+    )
+
+
+# The "New in theatres" row under Single Film mode's search box: ONE clean
+# row of posters, so the pane isn't bare before a search — never a wall of
+# suggestions. The pick is TMDB Discover (popularity over the last ~75 days,
+# with a vote floor), cached site-wide: the set is the same for every member
+# and changes by the day, not the request. Only the seen/canon marks are
+# per-viewer, and those are two local queries.
+_NEW_RELEASES_MAX = 8
+_NEW_RELEASES_CACHE_KEY = "logger_new_releases:v1"
+_NEW_RELEASES_TTL = 60 * 60 * 6
+_NEW_RELEASES_EMPTY_TTL = 60 * 10  # an outage is retried soon, not cached all day
+
+
+def _new_release_pool():
+    """The cached, viewer-free candidate list: ``[{tmdb_id,title,year,poster}]``.
+    A film with no poster can't be a tile, and one with no release date can't
+    be ingested (``sync_film`` refuses it), so neither is offered."""
+    pool = cache.get(_NEW_RELEASES_CACHE_KEY)
+    if pool is not None:
+        return pool
+    try:
+        raw = discover_recent()
+    except Exception:
+        raw = []
+    pool = []
+    for m in raw:
+        if not (
+            m.get("id")
+            and m.get("poster_path")
+            and (m.get("release_date") or "").strip()
+        ):
+            continue
+        pool.append(
+            {
+                "tmdb_id": m["id"],
+                "title": m.get("title") or m.get("original_title") or "",
+                "year": (m.get("release_date") or "")[:4],
+                "poster": f"https://image.tmdb.org/t/p/w342{m['poster_path']}",
+            }
+        )
+        if len(pool) >= _NEW_RELEASES_MAX:
+            break
+    cache.set(
+        _NEW_RELEASES_CACHE_KEY,
+        pool,
+        _NEW_RELEASES_TTL if pool else _NEW_RELEASES_EMPTY_TTL,
+    )
+    return pool
+
+
+@login_required
+@require_GET
+def logger_new_releases(request):
+    """JSON: the row of recent popular films offered under the Single Film
+    search box, each marked ``seen`` (this member has logged it) and ``canon``
+    (logging it moves the score) exactly as ``logger_search`` marks its rows.
+    Picking one goes through ``logger_add_film`` like any search hit."""
+    pool = _new_release_pool()
+    tmdb_ids = [m["tmdb_id"] for m in pool]
+    held = dict(Film.objects.filter(tmdb_id__in=tmdb_ids).values_list("tmdb_id", "id"))
+    seen = set(
+        UserFilm.objects.filter(
+            user=request.user, film_id__in=held.values()
+        ).values_list("film_id", flat=True)
+    )
+    canon_ids = get_canon_index()["canon_film_ids"]
+    return JsonResponse(
+        {
+            "results": [
+                {
+                    **m,
+                    "seen": held.get(m["tmdb_id"]) in seen,
+                    "canon": held.get(m["tmdb_id"]) in canon_ids,
+                }
+                for m in pool
             ]
         }
     )

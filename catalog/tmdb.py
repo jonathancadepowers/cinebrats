@@ -9,7 +9,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.core.cache import cache
@@ -57,6 +57,26 @@ def search_movie(title, year=None):
 def get_movie(tmdb_id):
     """Return full TMDB movie details."""
     return _get(f"/movie/{tmdb_id}")
+
+
+def discover_recent(days=75, min_votes=50):
+    """TMDB Discover: the most popular films released in the last ``days``
+    days, as TMDB's result list. ``min_votes`` keeps out titles nobody has
+    rated yet, which is what separates a new release people are seeing from
+    a listing. No LLM anywhere near it — this is a plain catalogue query."""
+    today = timezone.localdate()
+    since = today - timedelta(days=days)
+    return _get(
+        "/discover/movie",
+        sort_by="popularity.desc",
+        include_adult="false",
+        include_video="false",
+        **{
+            "primary_release_date.gte": since.isoformat(),
+            "primary_release_date.lte": today.isoformat(),
+            "vote_count.gte": min_votes,
+        },
+    ).get("results", [])
 
 
 def movie_directors(tmdb_id):
