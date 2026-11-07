@@ -214,8 +214,9 @@
   .l2-new__h{font-family:var(--mono);font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;
     color:var(--ink-2);margin:0 0 .7rem}
   .l2-new__row{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.8rem}
-  .l2-new__tile{position:relative;display:flex;flex-direction:column;gap:.45rem;padding:0;
-    background:none;border:0;text-align:left;cursor:pointer;color:var(--ink);min-width:0}
+  /* Posters only — the title is the poster's job, and the modal says the rest. */
+  .l2-new__tile{position:relative;display:block;padding:0;
+    background:none;border:0;cursor:pointer;color:var(--ink);min-width:0}
   .l2-new__tile:disabled{opacity:.55;cursor:default}
   .l2-new__art{position:relative;aspect-ratio:2/3;border-radius:7px;overflow:hidden;background:#dddcd8;
     box-shadow:0 1px 2px rgba(26,23,18,.08),0 6px 16px rgba(26,23,18,.10);
@@ -229,9 +230,6 @@
     font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:.2rem .4rem;border-radius:3px;
     color:#fff;background:rgba(26,23,18,.78)}
   .l2-new__mark--canon{background:var(--accent)}
-  .l2-new__t{font-family:var(--sans);font-size:.78rem;font-weight:600;line-height:1.25;color:var(--ink);
-    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .l2-new__y{font-family:var(--mono);font-size:.6rem;letter-spacing:.06em;color:var(--ink-2)}
   /* `hidden` is a UA rule, so it loses to any class that sets a display —
      the mode switch toggles these, so say it explicitly. */
   .l2-grid[hidden]{display:none}
@@ -1613,8 +1611,6 @@
         '<span class="l2-new__art"><img src="' + esc(f.poster) + '" alt="" loading="lazy">' +
         (f.seen ? '<span class="l2-new__mark">Logged</span>' : (f.canon ? '<span class="l2-new__mark l2-new__mark--canon">In canon</span>' : '')) +
         '</span>' +
-        '<span class="l2-new__t">' + esc(f.title) + '</span>' +
-        '<span class="l2-new__y">' + esc(f.year) + '</span>' +
         '</button>';
     }
     // A row shows only while there is nothing to search through and it has
