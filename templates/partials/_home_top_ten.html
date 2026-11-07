@@ -1,0 +1,20 @@
+{% comment %}The Top 10 list on the member page's Taste tab. Rendered by home_page.html and again by accounts.views.top_ten_save after the owner's modal saves, so the swapped-in list matches a fresh page load. Needs top_ten, is_owner, settings_url.{% endcomment %}
+<ol class="toplist">
+  {% for s in top_ten %}
+  <li class="topitem">
+    <a class="toprow" href="{{ s.tmdb }}"{% if s.tmdb_id %} data-cf-tmdb="{{ s.tmdb_id }}" aria-label="Open {{ s.title }}"{% else %} target="_blank" rel="noopener" aria-label="{{ s.title }} on TMDB"{% endif %}>
+      <span class="toprow__num">{{ s.pos|stringformat:"02d" }}</span>
+      <span class="toprow__title">{{ s.title }}</span>
+      <span class="toprow__meta">{{ s.director_last }}, {{ s.year }}</span>
+    </a>
+  </li>
+  {% empty %}
+  {% comment %}Ten dashed slots, so the shape of what is missing is visible.{% endcomment %}
+  {% for i in "0123456789" %}
+  <li class="topitem"><span class="toprow toprow--empty"><span class="toprow__num">{{ forloop.counter|stringformat:"02d" }}</span><span class="toprow__dash" aria-hidden="true">&mdash;</span></span></li>
+  {% endfor %}
+  {% endfor %}
+</ol>
+{% if not top_ten and is_owner %}
+{% include 'partials/_empty_state.html' with text="Build your top 10." link_url=settings_url|add:"#top-ten-subbox" %}
+{% endif %}

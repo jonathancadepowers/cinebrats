@@ -22,7 +22,7 @@ PyJWT==2.15.0
 cryptography==50.0.0
 cffi==2.0.0
 pycparser==2.23
-oauthlib==4.0.0
+oauthlib==4.0.1
 requests==2.34.2
 certifi==2026.10.18
 charset-normalizer==3.4.7

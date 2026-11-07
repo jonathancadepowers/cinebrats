@@ -1,0 +1,21 @@
+{% comment %}The body of the Moments box on the member page's Taste tab: the clip grid, or the owner's empty state. Rendered by home_page.html and again by accounts.views.moments_save after the owner's modal saves, so adding the first Moment or removing the last swaps between the two in place. Each card carries its data so the modal can prefill from the DOM. Needs moments, is_owner, settings_url.{% endcomment %}
+{% if moments %}
+<div class="moments">
+  {% for m in moments %}
+  <div class="momentcard" data-moment-vid="{{ m.vid }}" data-moment-title="{{ m.title }}" data-moment-desc="{{ m.description }}">
+    <div class="moment" data-embed="https://www.youtube.com/embed/{{ m.vid }}?autoplay=1">
+      <button type="button" class="moment__mask" aria-label="Play video">
+        <img class="moment__thumb" src="https://img.youtube.com/vi/{{ m.vid }}/hqdefault.jpg" alt="" loading="lazy">
+        <span class="moment__play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
+      </button>
+    </div>
+    <div class="moment__info">
+      <div class="moment__film">{{ m.title }}</div>
+      <div class="moment__note">{{ m.description }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% elif is_owner %}
+{% include 'partials/_empty_state.html' with text="What are your favorite scenes across all of film? Grab them on YouTube and show them off here." action_url=settings_url|add:"#moments-subbox" action_label="Add a moment" %}
+{% endif %}

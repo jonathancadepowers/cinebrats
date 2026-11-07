@@ -46,6 +46,7 @@ from accounts.views import (
     letterboxd_import_start,
     letterboxd_import_status,
     member_page,
+    moments_save,
     my_profile,
     onboarding_dismiss,
     person_imdb,
@@ -54,6 +55,8 @@ from accounts.views import (
     profile_card_instagram,
     profile_timeline,
     tab_note_dismiss,
+    taste_answer_set,
+    top_ten_save,
     tracking_group_feed,
     username_check,
     viz_dots,
@@ -194,6 +197,11 @@ urlpatterns = [
     path("favorites/clear/", favorites_clear, name="favorites_clear"),
     path("settings/username-check/", username_check, name="username_check"),
     path("settings/person-search/", person_search, name="person_search"),
+    # The member page's Taste-tab editors (per-question pencil · Top Ten modal
+    # · Moments modal). Same validation as the /settings sections.
+    path("settings/taste/answer/", taste_answer_set, name="taste_answer_set"),
+    path("settings/top-ten/", top_ten_save, name="top_ten_save"),
+    path("settings/moments/", moments_save, name="moments_save"),
     path("settings/person-imdb/", person_imdb, name="person_imdb"),
     path("goals/<int:collection_id>/toggle/", toggle_goal, name="toggle_goal"),
     path("films/<int:film_id>/log/", log_film, name="log_film"),

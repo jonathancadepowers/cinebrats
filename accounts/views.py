@@ -15,6 +15,7 @@ from django.db.models import Avg, Count, F
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.utils.text import slugify
@@ -1202,19 +1203,19 @@ def _section_submitted(request, sentinel):
     return bool(request.POST.get(sentinel))
 
 
-def _save_top_ten(request, user, silent=False):
-    """Persist My Top Ten from ten ``fav_<rank>`` fields.
+def _parse_top_ten(post):
+    """Read ten ``fav_<rank>`` fields into ``(picked, error)``.
 
-    All-or-nothing: ten films or none. A partial list is REFUSED — nothing is
-    written and the caller is told — because a half-filled Top Ten isn't a top
-    ten. Duplicates are refused for the same reason the per-slot editor refuses
-    them: the same film can't hold two ranks. Returns True when saved.
+    All-or-nothing: ten films or none. A partial list is REFUSED — ``picked`` is
+    None and ``error`` says why — because a half-filled Top Ten isn't a top ten.
+    Duplicates are refused for the same reason the per-slot editor refuses
+    them: the same film can't hold two ranks. Shared by the /settings form and
+    the member page's Top Ten modal, so the two can never disagree about what
+    a valid list is.
     """
-    if not _section_submitted(request, "top_ten_submitted"):
-        return True
     picked = []
     for rank in range(1, TOP_TEN + 1):
-        raw = (request.POST.get(f"fav_{rank}") or "").strip()
+        raw = (post.get(f"fav_{rank}") or "").strip()
         if not raw:
             continue
         try:
@@ -1222,18 +1223,25 @@ def _save_top_ten(request, user, silent=False):
         except ValueError:
             continue
     if picked and len(picked) < TOP_TEN:
-        messages.error(
-            request,
+        return None, (
             f"My Top Ten is all or nothing — pick {TOP_TEN} films or none. "
-            f"You picked {len(picked)}. Nothing was changed.",
+            f"You picked {len(picked)}. Nothing was changed."
         )
-        return False
     if len(set(picked)) != len(picked):
-        messages.error(
-            request, "A film can only hold one Top Ten rank. Nothing was changed."
-        )
+        return None, "A film can only hold one Top Ten rank. Nothing was changed."
+    return picked[:TOP_TEN], None
+
+
+def _save_top_ten(request, user, silent=False):
+    """Persist My Top Ten from the /settings form (see ``_parse_top_ten`` for
+    the rules). Returns True when saved."""
+    if not _section_submitted(request, "top_ten_submitted"):
+        return True
+    picked, error = _parse_top_ten(request.POST)
+    if error:
+        messages.error(request, error)
         return False
-    _fav_save(user, picked[:TOP_TEN])
+    _fav_save(user, picked)
     if not silent:
         messages.success(request, "My Top Ten updated.")
     return True
@@ -1249,9 +1257,27 @@ def _save_moments(request, user, silent=False):
     """
     if not _section_submitted(request, "moments_submitted"):
         return True
-    vids = request.POST.getlist("moment_youtube")
-    titles = request.POST.getlist("moment_title")
-    descs = request.POST.getlist("moment_desc")
+    rows, error = _parse_moments(request.POST)
+    if error:
+        messages.error(request, error)
+        return False
+    _moments_write(user, rows)
+    if not silent:
+        messages.success(request, "Moments updated.")
+    return True
+
+
+def _parse_moments(post):
+    """Read the three parallel Moment field lists into ``(rows, error)``.
+
+    A row needs both a usable YouTube id and a title to count; a wholly blank
+    row is ignored so an unused slot isn't an error. A bad video link is
+    refused rather than dropped silently. Shared by the /settings form and
+    the member page's Moments modal.
+    """
+    vids = post.getlist("moment_youtube")
+    titles = post.getlist("moment_title")
+    descs = post.getlist("moment_desc")
     rows = []
     for raw_vid, title, desc in zip(vids, titles, descs):
         raw_vid, title = (raw_vid or "").strip(), (title or "").strip()
@@ -1259,22 +1285,21 @@ def _save_moments(request, user, silent=False):
             continue  # an untouched slot
         vid = _youtube_id(raw_vid)
         if not vid:
-            messages.error(
-                request,
+            return None, (
                 f"“{title or raw_vid}” isn't a YouTube link we recognise. "
-                "Nothing was changed.",
+                "Nothing was changed."
             )
-            return False
         if not title:
-            messages.error(request, "Every Moment needs a title. Nothing was changed.")
-            return False
+            return None, "Every Moment needs a title. Nothing was changed."
         rows.append((vid, title[:120], (desc or "").strip()[:280]))
     if len(rows) > MAX_MOMENTS:
-        messages.error(
-            request,
-            f"You can pin at most {MAX_MOMENTS} Moments. Nothing was changed.",
-        )
-        return False
+        return None, f"You can pin at most {MAX_MOMENTS} Moments. Nothing was changed."
+    return rows, None
+
+
+def _moments_write(user, rows):
+    """Replace the member's Moments wholesale with ``rows`` of
+    ``(youtube_id, title, description)``; position is the list order."""
     user.moments.all().delete()
     Moment.objects.bulk_create(
         [
@@ -1288,9 +1313,6 @@ def _save_moments(request, user, silent=False):
             for i, (vid, title, desc) in enumerate(rows)
         ]
     )
-    if not silent:
-        messages.success(request, "Moments updated.")
-    return True
 
 
 def _save_taste_prefs(request, user, silent=False):
@@ -1422,47 +1444,138 @@ def _home_taste(profile):
     all-or-nothing per row (see the /settings Taste card), so in practice this
     yields one row or two.
     """
-    out = []
     answers = (
         TasteAnswer.objects.filter(user=profile)
         .select_related("question")
         .order_by("position")
     )
-    for a in answers:
-        q = a.question
-        if q.type == TasteQuestion.Type.DIRECTOR and a.answer_person_tmdb_id:
-            c = _director_collage(a.answer_person_tmdb_id)
-            if not c["posters"] and not c["name"]:
-                continue
-            out.append(
-                {
-                    "q": q.question,
-                    "kind": "person",
-                    "title": c["name"],
-                    "meta": c["name"],
-                    "collage": c["posters"],
-                    "link": f"https://www.themoviedb.org/person/{a.answer_person_tmdb_id}",
-                }
-            )
-        elif a.answer_tmdb_id:
-            b = movie_basics(a.answer_tmdb_id)
-            if not b:
-                continue
-            meta = " · ".join(
-                x for x in [b.get("director"), str(b.get("year") or "")] if x
-            )
-            out.append(
-                {
-                    "q": q.question,
-                    "kind": "film",
-                    "title": b["title"],
-                    "meta": meta,
-                    "img": b.get("poster_url", ""),
-                    "link": b.get("tmdb_url", ""),
-                    "tmdb_id": a.answer_tmdb_id,
-                }
-            )
+    out = [c for c in (_taste_card(a) for a in answers) if c]
     return out[: (len(out) // TASTE_ROW) * TASTE_ROW]
+
+
+def _taste_card(a):
+    """One Taste answer hydrated for its card on the member page, or None when
+    TMDB can't resolve it. ``qid`` / ``type`` / ``answer_id`` ride along so the
+    owner's edit control can prefill the modal and name the row to change."""
+    q = a.question
+    base = {"qid": q.id, "type": q.type, "q": q.question}
+    if q.type == TasteQuestion.Type.DIRECTOR and a.answer_person_tmdb_id:
+        c = _director_collage(a.answer_person_tmdb_id)
+        if not c["posters"] and not c["name"]:
+            return None
+        return {
+            **base,
+            "kind": "person",
+            "title": c["name"],
+            "meta": c["name"],
+            "collage": c["posters"],
+            "link": f"https://www.themoviedb.org/person/{a.answer_person_tmdb_id}",
+            "answer_id": a.answer_person_tmdb_id,
+        }
+    if a.answer_tmdb_id:
+        b = movie_basics(a.answer_tmdb_id)
+        if not b:
+            return None
+        meta = " · ".join(x for x in [b.get("director"), str(b.get("year") or "")] if x)
+        return {
+            **base,
+            "kind": "film",
+            "title": b["title"],
+            "meta": meta,
+            "img": b.get("poster_url", ""),
+            "link": b.get("tmdb_url", ""),
+            "tmdb_id": a.answer_tmdb_id,
+            "answer_id": a.answer_tmdb_id,
+        }
+    return None
+
+
+def _taste_edit_context(request):
+    """The context the three Taste-tab partials share when re-rendered for the
+    owner after a modal save."""
+    return {"is_owner": True, "settings_url": reverse("account_settings")}
+
+
+@login_required
+@require_POST
+def taste_answer_set(request):
+    """POST /settings/taste/answer/ — change ONE Taste answer from the member
+    page's per-question pencil.
+
+    Only an answer already on the page can be changed here (the row keeps its
+    position, so the grid never goes ragged); choosing which questions to
+    answer stays on /settings, where the rows-of-six rule is explained. A film
+    question takes a TMDB movie id, a director question a TMDB person id, and
+    the id must resolve — a stale pick is refused rather than stored as a card
+    that would then render blank. Answers with the freshly rendered card."""
+    try:
+        qid = int(request.POST.get("question") or "")
+        tmdb_id = int(request.POST.get("tmdb_id") or "")
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False, "error": "bad_input"}, status=400)
+    if tmdb_id <= 0:
+        return JsonResponse({"ok": False, "error": "bad_input"}, status=400)
+    answer = (
+        TasteAnswer.objects.filter(user=request.user, question_id=qid)
+        .select_related("question")
+        .first()
+    )
+    if answer is None:
+        return JsonResponse({"ok": False, "error": "not_answered"}, status=404)
+    if answer.question.type == TasteQuestion.Type.DIRECTOR:
+        c = _director_collage(tmdb_id)
+        if not c["name"] and not c["posters"]:
+            return JsonResponse({"ok": False, "error": "unresolved"}, status=404)
+        answer.answer_person_tmdb_id, answer.answer_tmdb_id = tmdb_id, None
+    else:
+        if not movie_basics(tmdb_id):
+            return JsonResponse({"ok": False, "error": "unresolved"}, status=404)
+        answer.answer_tmdb_id, answer.answer_person_tmdb_id = tmdb_id, None
+    answer.save(update_fields=["answer_tmdb_id", "answer_person_tmdb_id"])
+    card = _taste_card(answer)
+    html = render_to_string(
+        "partials/_taste_card.html",
+        {"t": card, **_taste_edit_context(request)},
+        request=request,
+    )
+    return JsonResponse({"ok": True, "html": html})
+
+
+@login_required
+@require_POST
+def top_ten_save(request):
+    """POST /settings/top-ten/ — the member page's Top Ten modal. Takes the
+    same ten ``fav_<rank>`` fields as the /settings form and applies the same
+    all-or-nothing rule through ``_parse_top_ten``; answers with the rendered
+    list so the page can swap it in place."""
+    picked, error = _parse_top_ten(request.POST)
+    if error:
+        return JsonResponse({"ok": False, "error": error}, status=400)
+    _fav_save(request.user, picked)
+    html = render_to_string(
+        "partials/_home_top_ten.html",
+        {"top_ten": _home_top_ten(request.user), **_taste_edit_context(request)},
+        request=request,
+    )
+    return JsonResponse({"ok": True, "html": html})
+
+
+@login_required
+@require_POST
+def moments_save(request):
+    """POST /settings/moments/ — the member page's Moments modal. Takes the
+    same three parallel field lists as the /settings form (``_parse_moments``)
+    and answers with the rendered Moments box body."""
+    rows, error = _parse_moments(request.POST)
+    if error:
+        return JsonResponse({"ok": False, "error": error}, status=400)
+    _moments_write(request.user, rows)
+    html = render_to_string(
+        "partials/_home_moments.html",
+        {"moments": _home_moments(request.user), **_taste_edit_context(request)},
+        request=request,
+    )
+    return JsonResponse({"ok": True, "html": html})
 
 
 def _home_moments(profile):
@@ -2533,6 +2646,9 @@ def member_page(request, slug):
             "log_groups": log_groups,
             "log_undated_count": log_undated_count,
             "top_ten": _home_top_ten(profile),
+            # The owner's Taste-tab modals size themselves from these.
+            "top_ten_size": TOP_TEN,
+            "moments_max": MAX_MOMENTS,
         },
     )
 

@@ -259,6 +259,73 @@
     .moments{grid-template-columns:1fr}
   }
 
+  /* --- Taste-tab editing (owner only) ---
+     A pencil on hover for each question card, and a pencil beside the ⓘ on
+     the Top 10 and Moments boxes. Each opens a modal on the .tkmodal shell;
+     the modal's form controls are the /settings ones restated under a te-
+     prefix, because this page already owns .moment for the video cards. */
+  .tcard{position:relative}
+  .tcard__edit{position:absolute;top:.5rem;right:.5rem;z-index:2;display:inline-flex;
+    align-items:center;justify-content:center;width:26px;height:26px;padding:0;
+    border:1px solid var(--hair);border-radius:50%;background:#fff;color:var(--ink-2);
+    cursor:pointer;opacity:0;transition:opacity .12s,color .12s,border-color .12s}
+  .tcard__edit svg{width:12px;height:12px}
+  .tcard:hover .tcard__edit,.tcard:focus-within .tcard__edit{opacity:1}
+  .tcard__edit:hover,.tcard__edit:focus-visible{color:var(--accent);border-color:var(--accent);outline:none}
+  .box-edit{position:absolute;top:calc(.85rem - 7px);right:calc(.95rem + 14px + .7rem);z-index:2;
+    display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;
+    border:0;background:none;color:var(--ink-2);opacity:.4;cursor:pointer;transition:opacity .12s}
+  .box-edit svg{width:14px;height:14px;display:block}
+  .box-edit:hover,.box-edit:focus-visible{opacity:.9;outline:none}
+  .te-q{margin:0 0 .9rem;font-family:var(--mono);font-size:.6rem;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--ink-2);line-height:1.5}
+  .te-list{display:flex;flex-direction:column;gap:.6rem}
+  .te-row{display:grid;grid-template-columns:1.6rem minmax(0,1fr) auto;align-items:center;gap:.7rem}
+  .te-row--single{grid-template-columns:minmax(0,1fr) auto}
+  .te-rank{font-family:var(--mono);font-size:.78rem;font-weight:600;color:var(--ink-2);
+    text-align:right;font-variant-numeric:tabular-nums}
+  .te-row:first-child .te-rank{color:var(--accent)}
+  .te-ac{position:relative;min-width:0}
+  .te-input{width:100%;font-family:var(--sans);font-size:.95rem;line-height:1.3;
+    padding:.6rem .8rem;border:1px solid var(--faint);border-radius:6px;
+    background:var(--canvas);color:var(--ink);transition:border-color .15s}
+  .te-input:focus{outline:none;border-color:var(--accent)}
+  .te-textarea{resize:none;line-height:1.5;font-family:inherit}
+  .te-menu{position:absolute;z-index:30;top:calc(100% + 4px);left:0;right:0;
+    background:var(--canvas);border:1px solid var(--faint);border-radius:6px;
+    box-shadow:0 8px 24px rgba(0,0,0,.14);max-height:240px;overflow-y:auto;padding:.25rem}
+  .te-menu[hidden]{display:none}
+  .te-item{display:flex;flex-direction:column;gap:.1rem;width:100%;text-align:left;
+    background:none;border:0;border-radius:4px;padding:.45rem .55rem;cursor:pointer;color:var(--ink)}
+  .te-item:hover{background:var(--panel)}
+  .te-item__main{font-size:.9rem;font-weight:600}
+  .te-item__sub{font-family:var(--mono);font-size:.68rem;color:var(--ink-2)}
+  .te-clear{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;
+    flex:0 0 auto;cursor:pointer;color:var(--ink-2);background:none;border:1px solid var(--hair);
+    border-radius:50%;padding:0;opacity:0;pointer-events:none;transition:opacity .12s,color .12s,border-color .12s}
+  .te-clear svg{width:12px;height:12px}
+  .is-set > .te-clear,.te-mrow .te-clear{opacity:1;pointer-events:auto}
+  .te-clear:hover{color:var(--accent);border-color:var(--accent)}
+  .te-mrow{display:flex;flex-direction:column;gap:.5rem;padding:.9rem;
+    border:1px solid var(--hair);border-radius:8px;background:rgba(26,23,18,.015)}
+  .te-mrow__head{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+  .te-mrow__n{font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .te-add{align-self:flex-start;margin-top:.8rem;cursor:pointer;font-family:var(--mono);font-size:.6rem;
+    font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);background:none;
+    border:1px dashed var(--hair);border-radius:999px;padding:.5rem .9rem;transition:color .12s,border-color .12s}
+  .te-add:hover{color:var(--ink);border-color:var(--ink-2)}
+  .te-add[hidden]{display:none}
+  .te-err{margin:.9rem 0 0;font-family:var(--sans);font-size:.82rem;line-height:1.45;color:var(--accent)}
+  .te-err[hidden]{display:none}
+  .trkopt__done[disabled]{opacity:.5;cursor:default}
+  @media (max-width:640px){
+    /* No hover on a phone, so the pencil is simply there, quietly. */
+    .tcard__edit{opacity:.75;width:24px;height:24px}
+    .te-input{font-size:16px}
+    .te-row{grid-template-columns:1.4rem minmax(0,1fr) auto;gap:.5rem}
+  }
+
   /* --- tab panels --- */
   /* Activity diary: an index of periods beside one period's films. Stacked
      vertically, a member with fifteen years of history got fifteen headers and
@@ -1224,23 +1291,7 @@
     {% if is_owner and 'taste' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='taste' text="An articulation of your personal film taste. Configure this page on <a href='/settings/#profile'>Settings</a>." %}{% endif %}
   <section class="taste" aria-label="Taste in film">
     <div class="taste__grid">
-      {% for t in taste %}
-      <article class="tcard tcard--{{ t.kind }}">
-        <span class="tcard__tick" aria-hidden="true"></span>
-        <div class="tcard__q">{{ t.q }}</div>
-        <div class="tcard__rule" aria-hidden="true"></div>
-        <a class="tcard__frame" href="{{ t.link }}"{% if t.tmdb_id %} data-cf-tmdb="{{ t.tmdb_id }}" aria-label="Open {{ t.title }}"{% else %} target="_blank" rel="noopener" aria-label="{{ t.title }} on TMDB"{% endif %}>
-          {% if t.collage %}
-          <div class="tcard__collage">
-            {% for p in t.collage %}<img src="{{ p }}" alt="" loading="lazy">{% endfor %}
-          </div>
-          {% else %}
-          <img class="tcard__img" src="{{ t.img }}" alt="{{ t.title }}" loading="lazy" width="500" height="750">
-          {% endif %}
-        </a>
-        <div class="tcard__meta">{{ t.meta }}</div>
-      </article>
-      {% endfor %}
+      {% for t in taste %}{% include 'partials/_taste_card.html' %}{% endfor %}
     </div>
     {% if not taste and is_owner %}
     {% include 'partials/_empty_state.html' with text="Answer some quick questions to articulate your taste in film." link_url=settings_url|add:"#taste-subbox" %}
@@ -1251,55 +1302,92 @@
     <div class="favbox">
       <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.283.95l-3.523 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/></svg>Top 10</p>
         <span class="box-info" data-tip="Ten all-time favorite films, ranked first to tenth." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
-      <ol class="toplist">
-        {% for s in top_ten %}
-        <li class="topitem">
-          <a class="toprow" href="{{ s.tmdb }}"{% if s.tmdb_id %} data-cf-tmdb="{{ s.tmdb_id }}" aria-label="Open {{ s.title }}"{% else %} target="_blank" rel="noopener" aria-label="{{ s.title }} on TMDB"{% endif %}>
-            <span class="toprow__num">{{ s.pos|stringformat:"02d" }}</span>
-            <span class="toprow__title">{{ s.title }}</span>
-            <span class="toprow__meta">{{ s.director_last }}, {{ s.year }}</span>
-          </a>
-        </li>
-        {% empty %}
-        {% comment %}Ten dashed slots, so the shape of what is missing is visible.{% endcomment %}
-        {% for i in "0123456789" %}
-        <li class="topitem"><span class="toprow toprow--empty"><span class="toprow__num">{{ forloop.counter|stringformat:"02d" }}</span><span class="toprow__dash" aria-hidden="true">&mdash;</span></span></li>
-        {% endfor %}
-        {% endfor %}
-      </ol>
-      {% if not top_ten and is_owner %}
-      {% include 'partials/_empty_state.html' with text="Build your top 10." link_url=settings_url|add:"#top-ten-subbox" %}
-      {% endif %}
+        {% if is_owner %}
+        <button type="button" class="box-edit" data-topten-edit aria-label="Edit your Top 10">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        </button>
+        {% endif %}
+      <div data-topten-body>{% include 'partials/_home_top_ten.html' %}</div>
     </div>
 
-    {% if moments %}
+    {% if moments or is_owner %}
     <div class="favbox">
       <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="M6.271 5.055a.5.5 0 0 1 .52.038l3.5 2.5a.5.5 0 0 1 0 .814l-3.5 2.5A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445"/></svg>Moments</p>
         <span class="box-info" data-tip="Favorite scenes from films, pinned as clips to watch on their own." tabindex="0"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg></span>
-      <div class="moments">
-        {% for m in moments %}
-        <div class="momentcard">
-          <div class="moment" data-embed="https://www.youtube.com/embed/{{ m.vid }}?autoplay=1">
-            <button type="button" class="moment__mask" aria-label="Play video">
-              <img class="moment__thumb" src="https://img.youtube.com/vi/{{ m.vid }}/hqdefault.jpg" alt="" loading="lazy">
-              <span class="moment__play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
-            </button>
-          </div>
-          <div class="moment__info">
-            <div class="moment__film">{{ m.title }}</div>
-            <div class="moment__note">{{ m.description }}</div>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-    {% elif is_owner %}
-    <div class="favbox">
-      <p class="favbox__head"><svg class="favbox__ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="M6.271 5.055a.5.5 0 0 1 .52.038l3.5 2.5a.5.5 0 0 1 0 .814l-3.5 2.5A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445"/></svg>Moments</p>
-      {% include 'partials/_empty_state.html' with text="What are your favorite scenes across all of film? Grab them on YouTube and show them off here." action_url=settings_url|add:"#moments-subbox" action_label="Add a moment" %}
+        {% if is_owner %}
+        <button type="button" class="box-edit" data-moments-edit aria-label="Edit your Moments">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        </button>
+        {% endif %}
+      <div data-moments-body>{% include 'partials/_home_moments.html' %}</div>
     </div>
     {% endif %}
   </section>
+
+  {% if is_owner %}
+  {% comment %}Taste-tab editors — one question, the Top 10, the Moments — on the page's .tkmodal shell. Each saves through its own endpoint and swaps the server-rendered result into the page, so nothing reloads.{% endcomment %}
+  <div class="tkmodal" data-te-modal="question" hidden>
+    <div class="tkmodal__back" data-te-close></div>
+    <div class="tkmodal__panel tkmodal__panel--sm" role="dialog" aria-modal="true" aria-labelledby="te-q-title">
+      <div class="tkmodal__head">
+        <strong id="te-q-title">Change your answer</strong>
+        <button type="button" class="tkmodal__x" data-te-close aria-label="Close">&times;</button>
+      </div>
+      <p class="te-q" data-te-q></p>
+      <div class="te-row te-row--single">
+        <div class="te-ac">
+          <input class="te-input" type="text" autocomplete="off" data-te-q-input aria-label="Your answer">
+          <input type="hidden" data-te-q-id>
+          <div class="te-menu" data-te-menu hidden></div>
+        </div>
+        <button type="button" class="te-clear" data-te-clear aria-label="Clear">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p class="te-err" data-te-err hidden></p>
+      <div class="trkopt__foot">
+        <span class="trk__spacer"></span>
+        <button type="button" class="trkopt__cancel" data-te-close>Cancel</button>
+        <button type="button" class="trkopt__done" data-te-save>Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tkmodal" data-te-modal="topten" hidden>
+    <div class="tkmodal__back" data-te-close></div>
+    <div class="tkmodal__panel" role="dialog" aria-modal="true" aria-labelledby="te-t-title">
+      <div class="tkmodal__head">
+        <strong id="te-t-title">Edit your Top 10</strong>
+        <button type="button" class="tkmodal__x" data-te-close aria-label="Close">&times;</button>
+      </div>
+      <div class="te-list" data-te-topten></div>
+      <p class="te-err" data-te-err hidden></p>
+      <div class="trkopt__foot">
+        <span class="trk__spacer"></span>
+        <button type="button" class="trkopt__cancel" data-te-close>Cancel</button>
+        <button type="button" class="trkopt__done" data-te-save>Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tkmodal" data-te-modal="moments" hidden>
+    <div class="tkmodal__back" data-te-close></div>
+    <div class="tkmodal__panel" role="dialog" aria-modal="true" aria-labelledby="te-m-title">
+      <div class="tkmodal__head">
+        <strong id="te-m-title">Edit your Moments</strong>
+        <button type="button" class="tkmodal__x" data-te-close aria-label="Close">&times;</button>
+      </div>
+      <div class="te-list" data-te-moments></div>
+      <button type="button" class="te-add" data-te-madd>+ Add a moment</button>
+      <p class="te-err" data-te-err hidden></p>
+      <div class="trkopt__foot">
+        <span class="trk__spacer"></span>
+        <button type="button" class="trkopt__cancel" data-te-close>Cancel</button>
+        <button type="button" class="trkopt__done" data-te-save>Save</button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
   </div>
 
   <div class="hp-panel" data-panel="film-log" hidden>
@@ -3313,5 +3401,292 @@
 </script>
 
 {% if is_owner %}<script>window.cbTrack && cbTrack('reached_profile');</script>{% endif %}
+{% if is_owner %}
+<script>
+  // Taste-tab editors — the per-question pencil, the Top 10 modal and the
+  // Moments modal. Each posts to its own endpoint, which validates exactly as
+  // the /settings form does and answers with the server-rendered markup; the
+  // page swaps that in, so what you see is what a fresh load would show.
+  (function(){
+    var FILM_SEARCH = '{% url "tracks:film_search" %}';
+    var PERSON_SEARCH = '{% url "person_search" %}';
+    var URL_ANSWER = '{% url "taste_answer_set" %}';
+    var URL_TOPTEN = '{% url "top_ten_save" %}';
+    var URL_MOMENTS = '{% url "moments_save" %}';
+    var TOP_N = {{ top_ten_size }};
+    var MOMENTS_MAX = {{ moments_max }};
+
+    function csrf(){ var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/); return m ? m[1] : ''; }
+    function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+    function debounce(fn, ms){ var t; return function(){ var a=arguments, c=this;
+      clearTimeout(t); t=setTimeout(function(){ fn.apply(c,a); }, ms); }; }
+    function getJSON(url){
+      return fetch(url, {headers:{'X-Requested-With':'XMLHttpRequest'}, credentials:'same-origin'})
+        .then(function(r){ return r.json(); });
+    }
+    function postForm(url, params){
+      return fetch(url, {
+        method:'POST', credentials:'same-origin',
+        headers:{'X-CSRFToken': csrf(), 'X-Requested-With':'XMLHttpRequest'},
+        body: params
+      }).then(function(r){ return r.json(); });
+    }
+    function toast(msg, kind){ if (window.CBToast) window.CBToast(msg, kind || 'ok'); }
+
+    // A typeahead on one input: fetchResults(q) -> Promise(list); render(item)
+    // -> html; onPick(item). Same shape as the /settings pickers.
+    function attachAC(input, menu, fetchResults, render, onPick){
+      var items = [];
+      function close(){ menu.hidden = true; menu.innerHTML = ''; }
+      function open(list){
+        items = list || [];
+        if(!items.length){ close(); return; }
+        menu.innerHTML = items.map(function(it,i){
+          return '<button type="button" class="te-item" data-i="'+i+'">'+render(it)+'</button>';
+        }).join('');
+        menu.hidden = false;
+      }
+      var run = debounce(function(){
+        var q = input.value.trim();
+        if(q.length < 2){ close(); return; }
+        fetchResults(q).then(open).catch(close);
+      }, 220);
+      input.addEventListener('input', run);
+      menu.addEventListener('mousedown', function(e){
+        var b = e.target.closest('.te-item'); if(!b) return;
+        e.preventDefault();
+        onPick(items[+b.dataset.i]); close();
+      });
+      document.addEventListener('click', function(e){
+        if(e.target !== input && !menu.contains(e.target)) close();
+      });
+    }
+    function filmResults(q){
+      return getJSON(FILM_SEARCH + '?q=' + encodeURIComponent(q)).then(function(j){ return j.results || []; });
+    }
+    function personResults(q){
+      return getJSON(PERSON_SEARCH + '?q=' + encodeURIComponent(q)).then(function(j){ return j.results || []; });
+    }
+    function renderFilm(it){
+      return '<span class="te-item__main">' + esc(it.title) + '</span>' +
+        (it.year ? '<span class="te-item__sub">' + esc(it.year) + '</span>' : '');
+    }
+    function renderPerson(it){
+      return '<span class="te-item__main">' + esc(it.name) + '</span>' +
+        (it.known_for ? '<span class="te-item__sub">' + esc(it.known_for) + '</span>' : '');
+    }
+
+    // ---- modal shell ----
+    var openEl = null;
+    function modal(name){ return document.querySelector('[data-te-modal="' + name + '"]'); }
+    function showErr(m, text){
+      var e = m.querySelector('[data-te-err]');
+      if (!e) return;
+      e.textContent = text || '';
+      e.hidden = !text;
+    }
+    function open(m){
+      showErr(m, '');
+      m.hidden = false;
+      openEl = m;
+      var first = m.querySelector('input:not([type=hidden]), textarea');
+      if (first) setTimeout(function(){ first.focus(); }, 30);
+    }
+    function close(){
+      if (!openEl) return;
+      openEl.hidden = true;
+      openEl = null;
+    }
+    document.addEventListener('click', function(e){
+      if (e.target.closest && e.target.closest('[data-te-close]') && openEl) close();
+    });
+    document.addEventListener('keydown', function(e){
+      if (e.key === 'Escape' && openEl) close();
+    });
+    function busy(m, on){
+      var b = m.querySelector('[data-te-save]');
+      if (b) b.disabled = !!on;
+    }
+
+    // ---- one question ----
+    var qm = modal('question');
+    if (qm) (function(){
+      var card = null;
+      var qText = qm.querySelector('[data-te-q]');
+      var input = qm.querySelector('[data-te-q-input]');
+      var hidden = qm.querySelector('[data-te-q-id]');
+      var menu = qm.querySelector('[data-te-menu]');
+      var row = input.closest('.te-row');
+      var isPerson = false;
+      function sync(){ row.classList.toggle('is-set', !!hidden.value); }
+      // Free-typing drops the id, so a half-typed title is never a saved pick.
+      input.addEventListener('input', function(){ hidden.value = ''; sync(); });
+      qm.querySelector('[data-te-clear]').addEventListener('click', function(){
+        input.value = ''; hidden.value = ''; sync(); input.focus();
+      });
+      attachAC(input, menu,
+        function(q){ return isPerson ? personResults(q) : filmResults(q); },
+        function(it){ return isPerson ? renderPerson(it) : renderFilm(it); },
+        function(it){
+          input.value = isPerson ? it.name : (it.title + (it.year ? ' (' + it.year + ')' : ''));
+          hidden.value = it.tmdb_id; sync();
+        });
+      // The pencil lives inside a card that is replaced on save, so listen on
+      // the document rather than on the card.
+      document.addEventListener('click', function(e){
+        var b = e.target.closest && e.target.closest('[data-tq-edit]');
+        if (!b) return;
+        card = b.closest('[data-tq]');
+        isPerson = card.getAttribute('data-tq-type') === 'director';
+        qText.textContent = card.getAttribute('data-tq-q') || '';
+        input.value = card.getAttribute('data-tq-label') || '';
+        input.placeholder = isPerson ? 'Search a director…' : 'Search a film…';
+        hidden.value = card.getAttribute('data-tq-answer') || '';
+        sync();
+        open(qm);
+      });
+      qm.querySelector('[data-te-save]').addEventListener('click', function(){
+        if (!card) return;
+        if (!hidden.value) { showErr(qm, 'Pick ' + (isPerson ? 'a director' : 'a film') + ' from the list.'); return; }
+        var body = new URLSearchParams();
+        body.set('question', card.getAttribute('data-tq'));
+        body.set('tmdb_id', hidden.value);
+        busy(qm, true);
+        postForm(URL_ANSWER, body).then(function(j){
+          busy(qm, false);
+          if (!j.ok) { showErr(qm, j.error === 'unresolved' ? "We couldn't find that one. Try another." : 'That answer could not be saved.'); return; }
+          var wrap = document.createElement('div');
+          wrap.innerHTML = j.html.trim();
+          var fresh = wrap.firstElementChild;
+          if (fresh && card.parentNode) card.parentNode.replaceChild(fresh, card);
+          close();
+          toast('Answer updated.');
+        }).catch(function(){ busy(qm, false); showErr(qm, 'That answer could not be saved.'); });
+      });
+    })();
+
+    // ---- Top 10 ----
+    var tm = modal('topten');
+    if (tm) (function(){
+      var list = tm.querySelector('[data-te-topten]');
+      function build(){
+        var current = [];
+        document.querySelectorAll('[data-topten-body] .toprow[data-cf-tmdb]').forEach(function(a){
+          var t = a.querySelector('.toprow__title'), m = a.querySelector('.toprow__meta');
+          var year = m ? (m.textContent.split(',').pop() || '').trim() : '';
+          current.push({ id: a.getAttribute('data-cf-tmdb'),
+            label: (t ? t.textContent.trim() : '') + (year ? ' (' + year + ')' : '') });
+        });
+        list.innerHTML = '';
+        for (var i = 0; i < TOP_N; i++) {
+          var cur = current[i] || { id: '', label: '' };
+          var row = document.createElement('div');
+          row.className = 'te-row' + (cur.id ? ' is-set' : '');
+          row.innerHTML =
+            '<span class="te-rank">' + (i + 1) + '</span>' +
+            '<div class="te-ac"><input class="te-input" type="text" autocomplete="off" placeholder="Search a film…" ' +
+              'aria-label="Rank ' + (i + 1) + '" value="' + esc(cur.label) + '">' +
+              '<input type="hidden" name="fav_' + (i + 1) + '" value="' + esc(cur.id) + '">' +
+              '<div class="te-menu" hidden></div></div>' +
+            '<button type="button" class="te-clear" aria-label="Clear rank ' + (i + 1) + '">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+          list.appendChild(row);
+          wire(row);
+        }
+      }
+      function wire(row){
+        var input = row.querySelector('.te-input'), hidden = row.querySelector('input[type=hidden]');
+        var menu = row.querySelector('.te-menu'), clear = row.querySelector('.te-clear');
+        function sync(){ row.classList.toggle('is-set', !!hidden.value); }
+        input.addEventListener('input', function(){ hidden.value = ''; sync(); });
+        clear.addEventListener('click', function(){ input.value = ''; hidden.value = ''; sync(); input.focus(); });
+        attachAC(input, menu, filmResults, renderFilm, function(it){
+          input.value = it.title + (it.year ? ' (' + it.year + ')' : '');
+          hidden.value = it.tmdb_id; sync();
+        });
+      }
+      document.querySelectorAll('[data-topten-edit]').forEach(function(b){
+        b.addEventListener('click', function(){ build(); open(tm); });
+      });
+      tm.querySelector('[data-te-save]').addEventListener('click', function(){
+        var body = new URLSearchParams();
+        list.querySelectorAll('input[type=hidden]').forEach(function(h){ body.set(h.name, h.value); });
+        busy(tm, true);
+        postForm(URL_TOPTEN, body).then(function(j){
+          busy(tm, false);
+          if (!j.ok) { showErr(tm, j.error || 'Your Top 10 could not be saved.'); return; }
+          var host = document.querySelector('[data-topten-body]');
+          if (host) host.innerHTML = j.html;
+          close();
+          toast('Top 10 updated.');
+        }).catch(function(){ busy(tm, false); showErr(tm, 'Your Top 10 could not be saved.'); });
+      });
+    })();
+
+    // ---- Moments ----
+    var mm = modal('moments');
+    if (mm) (function(){
+      var list = mm.querySelector('[data-te-moments]');
+      var addBtn = mm.querySelector('[data-te-madd]');
+      function rowEl(m){
+        var row = document.createElement('div');
+        row.className = 'te-mrow';
+        row.innerHTML =
+          '<div class="te-mrow__head"><span class="te-mrow__n"></span>' +
+            '<button type="button" class="te-clear" aria-label="Remove this moment">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+          '<input class="te-input" type="text" name="moment_youtube" placeholder="YouTube link…" aria-label="YouTube link" value="' + esc(m.vid) + '">' +
+          '<input class="te-input" type="text" name="moment_title" maxlength="120" placeholder="Title for this Moment…" aria-label="Moment title" value="' + esc(m.title) + '">' +
+          '<textarea class="te-input te-textarea" name="moment_desc" rows="2" maxlength="280" placeholder="Why this scene means something to you… (optional)" aria-label="Moment description">' + esc(m.desc) + '</textarea>';
+        row.querySelector('.te-clear').addEventListener('click', function(){ row.remove(); renumber(); });
+        return row;
+      }
+      function renumber(){
+        var rows = list.querySelectorAll('.te-mrow');
+        rows.forEach(function(r, i){ r.querySelector('.te-mrow__n').textContent = 'Moment ' + (i + 1); });
+        // At the cap there is nothing to add, so the control goes away.
+        addBtn.hidden = rows.length >= MOMENTS_MAX;
+      }
+      function build(){
+        list.innerHTML = '';
+        document.querySelectorAll('[data-moments-body] .momentcard[data-moment-vid]').forEach(function(c){
+          list.appendChild(rowEl({ vid: c.getAttribute('data-moment-vid'),
+            title: c.getAttribute('data-moment-title'), desc: c.getAttribute('data-moment-desc') }));
+        });
+        if (!list.children.length) list.appendChild(rowEl({ vid: '', title: '', desc: '' }));
+        renumber();
+      }
+      addBtn.addEventListener('click', function(){
+        if (list.querySelectorAll('.te-mrow').length >= MOMENTS_MAX) return;
+        var r = rowEl({ vid: '', title: '', desc: '' });
+        list.appendChild(r); renumber();
+        r.querySelector('input').focus();
+      });
+      document.querySelectorAll('[data-moments-edit]').forEach(function(b){
+        b.addEventListener('click', function(){ build(); open(mm); });
+      });
+      mm.querySelector('[data-te-save]').addEventListener('click', function(){
+        var body = new URLSearchParams();
+        list.querySelectorAll('.te-mrow').forEach(function(r){
+          body.append('moment_youtube', r.querySelector('[name=moment_youtube]').value);
+          body.append('moment_title', r.querySelector('[name=moment_title]').value);
+          body.append('moment_desc', r.querySelector('[name=moment_desc]').value);
+        });
+        busy(mm, true);
+        postForm(URL_MOMENTS, body).then(function(j){
+          busy(mm, false);
+          if (!j.ok) { showErr(mm, j.error || 'Your Moments could not be saved.'); return; }
+          var host = document.querySelector('[data-moments-body]');
+          if (host) host.innerHTML = j.html;
+          close();
+          toast('Moments updated.');
+        }).catch(function(){ busy(mm, false); showErr(mm, 'Your Moments could not be saved.'); });
+      });
+    })();
+  })();
+</script>
+{% endif %}
+
 {% include 'partials/_back_to_top.html' %}
 {% endblock %}
