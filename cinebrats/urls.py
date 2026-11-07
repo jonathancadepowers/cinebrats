@@ -78,6 +78,7 @@ from catalog.views import (
     log_film,
     logger_add_film,
     logger_bulk,
+    logger_canon_sample,
     logger_films,
     logger_logged,
     logger_new_releases,
@@ -185,8 +186,10 @@ urlpatterns = [
     # logged like any canon film.
     path("logger/search/", logger_search, name="logger_search"),
     path("logger/add/", logger_add_film, name="logger_add_film"),
-    # The "New in theatres" row under the Single Film search box.
+    # The two rows under the Single Film search box: new releases (TMDB) and a
+    # random handful from the canon (local).
     path("logger/new/", logger_new_releases, name="logger_new_releases"),
+    path("logger/canon-sample/", logger_canon_sample, name="logger_canon_sample"),
     # /logger2 moved to /logger — redirect any lingering links (public so a
     # logged-out visitor's bookmark still lands on the new page)
     path(

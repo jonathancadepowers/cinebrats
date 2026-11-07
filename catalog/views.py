@@ -2337,6 +2337,57 @@ def logger_new_releases(request):
     )
 
 
+# The second row under the Single Film search box: a random handful FROM THE
+# CANON, fresh on every page load. Drawn locally — these are films we hold —
+# so it costs no TMDB call. Films the member has NOT logged are preferred,
+# since the row exists to be logged from; it falls back to the whole canon
+# when fewer than a row remain.
+_CANON_SAMPLE_MAX = 8
+
+
+@login_required
+@require_GET
+def logger_canon_sample(request):
+    """JSON: ``_CANON_SAMPLE_MAX`` random canon films with a poster, each
+    marked ``seen``. A tile opens the film's modal by pk (``film_modal_data``),
+    so no ingest step is needed — the film is already ours."""
+    canon_ids = get_canon_index()["canon_film_ids"]
+    seen = set(
+        UserFilm.objects.filter(user=request.user, film_id__in=canon_ids).values_list(
+            "film_id", flat=True
+        )
+    )
+    pool = [i for i in canon_ids if i not in seen]
+    if len(pool) < _CANON_SAMPLE_MAX:
+        pool = list(canon_ids)
+    rng = random.SystemRandom()
+    # Over-draw a little so a film without a poster can be skipped without
+    # leaving the row short.
+    picks = rng.sample(pool, min(len(pool), _CANON_SAMPLE_MAX * 2))
+    films = {
+        f.pk: f
+        for f in Film.objects.filter(pk__in=picks).exclude(poster_path__isnull=True)
+    }
+    results = []
+    for pk in picks:
+        f = films.get(pk)
+        if not f or not f.poster_path:
+            continue
+        results.append(
+            {
+                "film_id": f.pk,
+                "tmdb_id": f.tmdb_id,
+                "title": f.title,
+                "year": str(f.release_date.year) if f.release_date else "",
+                "poster": f"https://image.tmdb.org/t/p/w342{f.poster_path}",
+                "seen": f.pk in seen,
+            }
+        )
+        if len(results) >= _CANON_SAMPLE_MAX:
+            break
+    return JsonResponse({"results": results})
+
+
 # A screenful. Long enough that a common word still reaches past the films we
 # hold into TMDB's half, short enough to scan without scrolling twice.
 _TOP_SEARCH_MAX = 16

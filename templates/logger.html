@@ -1056,6 +1056,11 @@
     <p class="l2-new__h">New in theatres</p>
     <div class="l2-new__row" data-l2-new-row></div>
   </section>
+  {% comment %}A second row: a random handful from the canon, fresh on every page load. These films are already ours, so a tile opens the modal by pk — no ingest.{% endcomment %}
+  <section class="l2-new" data-l2-canon hidden aria-label="From the canon">
+    <p class="l2-new__h">From the canon</p>
+    <div class="l2-new__row" data-l2-canon-row></div>
+  </section>
 </div>
 
 {% comment %}Edit mode: the films already in your log. Everything here saves on the spot — the slider on release, the date on change, the remove on a second click — because the mode only earns its place if a correction costs one gesture and no page ever reloads.{% endcomment %}
@@ -1582,9 +1587,9 @@
     function render(results, q){
       shown = results || [];
       list.innerHTML = '';
-      // The new-releases row yields to a search's results and comes back
-      // when the box is cleared.
-      if (newBox) newBox.hidden = !!(q && shown.length) || !newShown.length;
+      // The two rows yield to a search's results and come back when the box
+      // is cleared.
+      syncRows(q);
       if (!shown.length){
         note.hidden = false;
         note.textContent = q ? 'No films found for \u201c' + q + '\u201d' : '';
@@ -1600,7 +1605,9 @@
     // poster form and goes through the same pick() as a row.
     var newBox = pane.querySelector('[data-l2-new]');
     var newRow = pane.querySelector('[data-l2-new-row]');
-    var newShown = [], newLoaded = false;
+    var canonBox = pane.querySelector('[data-l2-canon]');
+    var canonRow = pane.querySelector('[data-l2-canon-row]');
+    var newShown = [], canonShown = [], newLoaded = false;
     function tile(f, i){
       return '<button type="button" class="l2-new__tile" data-i="' + i + '" aria-label="Log ' + esc(f.title) + '">' +
         '<span class="l2-new__art"><img src="' + esc(f.poster) + '" alt="" loading="lazy">' +
@@ -1610,18 +1617,30 @@
         '<span class="l2-new__y">' + esc(f.year) + '</span>' +
         '</button>';
     }
-    function loadNew(){
-      if (newLoaded || !newBox) return;
-      newLoaded = true;
-      fetch('{% url "logger_new_releases" %}')
+    // A row shows only while there is nothing to search through and it has
+    // something in it.
+    function syncRows(q){
+      var hide = !!(q && shown.length);
+      if (newBox) newBox.hidden = hide || !newShown.length;
+      if (canonBox) canonBox.hidden = hide || !canonShown.length;
+    }
+    function loadRow(url, box, row, assign){
+      fetch(url)
         .then(function(r){ return r.ok ? r.json() : { results: [] }; })
         .then(function(j){
-          newShown = j.results || [];
-          if (!newShown.length) return;
-          newRow.innerHTML = newShown.map(tile).join('');
-          if (!input.value.trim()) newBox.hidden = false;
+          var items = assign(j.results || []);
+          if (!items.length) return;
+          row.innerHTML = items.map(tile).join('');
+          syncRows(input.value.trim());
         })
         .catch(function(){});
+    }
+    function loadNew(){
+      if (newLoaded) return;
+      newLoaded = true;
+      if (newBox) loadRow('{% url "logger_new_releases" %}', newBox, newRow, function(r){ newShown = r; return r; });
+      // The canon row is a fresh random draw on every page load.
+      if (canonBox) loadRow('{% url "logger_canon_sample" %}', canonBox, canonRow, function(r){ canonShown = r; return r; });
     }
 
     var seq = 0, timer = null;
@@ -1669,6 +1688,26 @@
       var b = e.target.closest('.l2-new__tile'); if (!b || b.disabled) return;
       pick(newShown[parseInt(b.getAttribute('data-i'), 10)], b);
     });
+    // A canon film is already ours, so its tile skips the ingest and opens the
+    // modal straight from the by-pk payload endpoint, expanded onto the
+    // rating like a search pick.
+    if (canonRow) canonRow.addEventListener('click', function(e){
+      var b = e.target.closest('.l2-new__tile'); if (!b || b.disabled) return;
+      var f = canonShown[parseInt(b.getAttribute('data-i'), 10)]; if (!f) return;
+      b.disabled = true;
+      fetch('/film/' + f.film_id + '/data/')
+        .then(function(r){ return r.json().catch(function(){ return null; }); })
+        .then(function(d){
+          b.disabled = false;
+          if (!d || !d.ok || !window.CBFilmModal){
+            if (window.CBToast) CBToast('That film could not be opened.', 'error');
+            return;
+          }
+          fm.classList.add('allow-log');
+          window.CBFilmModal.openPayload(d.film, { expand: true });
+        })
+        .catch(function(){ b.disabled = false; });
+    });
     function pick(hit, b){
       if (!hit) return;
       b.disabled = true;
@@ -1706,13 +1745,19 @@
       var title = (e.detail && e.detail.resp && e.detail.resp.title) || '';
       if (!title) return;
       CBRow.markLogged(list, title);
-      newShown.forEach(function(f, i){
-        if (f.title !== title || f.seen) return;
-        f.seen = true;
-        var t = newRow.querySelector('.l2-new__tile[data-i="' + i + '"] .l2-new__art');
-        if (t && !t.querySelector('.l2-new__mark')) t.insertAdjacentHTML('beforeend', '<span class="l2-new__mark">Logged</span>');
-        else if (t) { var m = t.querySelector('.l2-new__mark'); m.textContent = 'Logged'; m.classList.remove('l2-new__mark--canon'); }
-      });
+      function markRow(items, row){
+        items.forEach(function(f, i){
+          if (f.title !== title || f.seen) return;
+          f.seen = true;
+          var t = row.querySelector('.l2-new__tile[data-i="' + i + '"] .l2-new__art');
+          if (!t) return;
+          var m = t.querySelector('.l2-new__mark');
+          if (!m) t.insertAdjacentHTML('beforeend', '<span class="l2-new__mark">Logged</span>');
+          else { m.textContent = 'Logged'; m.classList.remove('l2-new__mark--canon'); }
+        });
+      }
+      if (newRow) markRow(newShown, newRow);
+      if (canonRow) markRow(canonShown, canonRow);
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
