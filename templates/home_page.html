@@ -343,8 +343,14 @@
   [data-te-modal] .trkopt__foot{margin-top:1.4rem;padding-top:1.1rem;border-top:1px solid var(--hair)}
   /* Moments editor: the Add control leads, with a running count; each clip is
      a card with a live thumbnail beside labelled fields. */
-  .te-mbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem}
-  .te-mcount{font-family:var(--mono);font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+  /* The editors' header is one centred row: title · (Add, Moments only) · ✕.
+     The ✕ is a bare glyph with its own line box, so it is given a fixed box
+     and the title a flat line-height, or the two sit a few pixels apart. */
+  [data-te-modal] .tkmodal__head{align-items:center;gap:1rem}
+  [data-te-modal] .tkmodal__head strong{line-height:1}
+  [data-te-modal] .tkmodal__x{display:inline-flex;align-items:center;justify-content:center;
+    width:28px;height:28px;line-height:1}
+  .tkmodal__head .te-add--primary{margin-left:auto}
   .te-add--primary{margin-top:0;color:var(--canvas);background:var(--ink);border:1px solid var(--ink);font-weight:700}
   .te-add--primary:hover{color:var(--canvas);background:var(--accent);border-color:var(--accent)}
   .te-mrow__grid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:1.1rem;align-items:start}
@@ -1421,11 +1427,8 @@
     <div class="tkmodal__panel" role="dialog" aria-modal="true" aria-labelledby="te-m-title">
       <div class="tkmodal__head">
         <strong id="te-m-title">Edit Your Moments</strong>
-        <button type="button" class="tkmodal__x" data-te-close aria-label="Close">&times;</button>
-      </div>
-      <div class="te-mbar">
-        <span class="te-mcount" data-te-mcount></span>
         <button type="button" class="te-add te-add--primary" data-te-madd>+ Add a Moment</button>
+        <button type="button" class="tkmodal__x" data-te-close aria-label="Close">&times;</button>
       </div>
       <div class="te-list" data-te-moments></div>
       <p class="te-err" data-te-err hidden></p>
@@ -3757,7 +3760,6 @@
     if (mm) (function(){
       var list = mm.querySelector('[data-te-moments]');
       var addBtn = mm.querySelector('[data-te-madd]');
-      var count = mm.querySelector('[data-te-mcount]');
       var seq = 0;
       // Mirrors accounts.views._youtube_id: a bare 11-char id, or the id out
       // of a watch / embed / shorts / youtu.be link.
@@ -3818,7 +3820,6 @@
       function renumber(){
         var rows = list.querySelectorAll('.te-mrow');
         rows.forEach(function(r, i){ r.querySelector('.te-mrow__n').textContent = 'Moment ' + (i + 1); });
-        count.textContent = rows.length + ' of ' + MOMENTS_MAX;
         // At the cap there is nothing to add, so the control goes away.
         addBtn.hidden = rows.length >= MOMENTS_MAX;
       }
