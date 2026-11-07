@@ -1,8 +1,8 @@
 """The Activity diary's period index and section toolbar.
 
-The index folds past years under their decade (the current year's months stay
-flat), and a big period gets a sort · filter · jump toolbar that works on the
-rows the section already holds. Both are rendered server-side here; the
+The index folds older years under their decade (the current year's months and
+the current decade's years stay flat), and a big period gets a one-row A–Z
+strip that works on the rows the section already holds. Both are rendered server-side here; the
 behaviour is client-side, so these pin the markup it hangs off.
 """
 
@@ -25,23 +25,30 @@ def _watched(owner, d, title=None):
 
 
 class TestLogIndex:
-    def test_months_stay_flat_and_years_fold_into_decades(self):
+    def test_months_and_current_decade_years_stay_flat_and_older_years_fold(self):
+        this_year = timezone.now().year
+        this_decade = (this_year // 10) * 10
         groups = [
-            {"key": "2026-03", "label": "Mar 2026", "count": 2},
-            {"key": "2025", "label": "2025", "count": 5},
-            {"key": "2021", "label": "2021", "count": 1},
-            {"key": "2014", "label": "2014", "count": 7},
-            {"key": "2009", "label": "2009", "count": 3},
+            {"key": f"{this_year}-03", "label": "Mar", "count": 2},
+            {"key": str(this_decade + 1), "label": "y1", "count": 5},
+            {"key": str(this_decade), "label": "y0", "count": 1},
+            {"key": str(this_decade - 6), "label": "y-6", "count": 7},
+            {"key": str(this_decade - 11), "label": "y-11", "count": 3},
         ]
         index = _log_index(groups)
-        assert [e["kind"] for e in index] == ["month", "decade", "decade", "decade"]
-        twenties, tens, aughts = index[1], index[2], index[3]
-        assert (twenties["label"], twenties["count"]) == ("2020s", 6)
-        assert [g["key"] for g in twenties["years"]] == ["2025", "2021"]
-        assert (tens["label"], tens["count"]) == ("2010s", 7)
-        assert (aughts["label"], aughts["count"]) == ("2000s", 3)
-        # the most recent decade opens, the rest fold
-        assert [e["open"] for e in index[1:]] == [True, False, False]
+        assert [e["kind"] for e in index] == [
+            "month",
+            "year",
+            "year",
+            "decade",
+            "decade",
+        ]
+        last, older = index[3], index[4]
+        assert (last["label"], last["count"]) == (f"{this_decade - 10}s", 7)
+        assert [g["key"] for g in last["years"]] == [str(this_decade - 6)]
+        assert (older["label"], older["count"]) == (f"{this_decade - 20}s", 3)
+        # the most recent FOLDED decade opens, the rest stay folded
+        assert [e["open"] for e in index[3:]] == [True, False]
 
     def test_no_past_years_means_no_decades(self):
         assert _log_index([{"key": "2026-01", "label": "Jan 2026", "count": 1}]) == [
@@ -68,6 +75,11 @@ class TestTheRenderedIndex:
         # the years themselves are still the selectable periods
         assert 'data-log2="2015"' in body
         assert 'data-log2="2003"' in body
+        # a year from the current decade is a top-level row, not grouped
+        _watched(owner, date(this_year - 1, 6, 1))
+        body2 = client.get(f"/{owner.profile_slug}/").content.decode()
+        assert f'data-log2="{this_year - 1}"' in body2
+        assert f'data-log2-dec="d{(this_year // 10) * 10}"' not in body2
         # the most recent decade is open, the older one folded
         assert 'class="log2__dec is-open" data-log2-dec="d2010"' in body
         assert 'class="log2__dec" data-log2-dec="d2000"' in body
@@ -80,7 +92,7 @@ class TestTheRenderedIndex:
         _watched(owner, date(2015, 6, 1))
         body = client.get(f"/{owner.profile_slug}/").content.decode()
         assert "data-log2-tools" in body
-        assert "data-lt-sort" in body and "data-lt-jump" in body
+        assert "data-lt-jump" in body
         # no search box anywhere in the toolbar
         tools = body[body.find("data-log2-tools") : body.find("data-lt-jump")]
         assert 'type="search"' not in tools and "Search" not in tools

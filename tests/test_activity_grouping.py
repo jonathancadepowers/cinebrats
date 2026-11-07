@@ -87,5 +87,5 @@ class TestActivityGrouping:
         # period index beside the label, not in parentheses after it.
         last_year_pos = body.find(last_year_label)
         assert (
-            '<em class="log2__n">2</em>' in body[last_year_pos : last_year_pos + 200]
+            '<em class="log2__n">2</em>' in body[last_year_pos : last_year_pos + 600]
         ), "the prior-year group should show a count of 2 in the period index"

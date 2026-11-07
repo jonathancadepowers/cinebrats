@@ -1859,17 +1859,23 @@ def _log_index(groups):
 
     ``_home_log`` hands back one flat group per current-year month and one
     per past year. Flat, a twenty-year log is a sidebar of twenty-five rows.
-    Here the current year's months stay as they are and every past year nests
-    under its DECADE ("2010s", with the decade's total), the most recent
-    decade open and the rest folded. Entries are ``{"kind": "month", "group"}``
-    or ``{"kind": "decade", "label", "count", "years": [groups], "open"}``.
+    Here the current year's months stay as they are, the other years of the
+    CURRENT decade stand beside them, and every older year nests under its
+    DECADE ("2010s", with the decade's total), the most recent of those open
+    and the rest folded. Entries are ``{"kind": "month", "group"}``,
+    ``{"kind": "year", "group"}`` or ``{"kind": "decade", "label", "count",
+    "years": [groups], "open"}``.
     """
     index, decades = [], {}
+    this_decade = (timezone.now().year // 10) * 10
     for g in groups:
         if _GROUP_KEY_MONTH_RE.match(g["key"]):
             index.append({"kind": "month", "group": g})
             continue
         decade = (int(g["key"]) // 10) * 10
+        if decade == this_decade:
+            index.append({"kind": "year", "group": g})
+            continue
         if decade not in decades:
             decades[decade] = {
                 "kind": "decade",

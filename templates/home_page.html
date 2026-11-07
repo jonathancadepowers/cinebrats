@@ -388,7 +388,7 @@
   .log2__index{display:flex;flex-direction:column;border-right:1px solid var(--faint);padding-right:1.2rem}
   /* Set like a film title (.log__title), so the index reads as a list of things
      rather than as a row of labels. */
-  .log2__item{display:flex;align-items:baseline;gap:.6rem;width:100%;padding:.5rem .6rem;
+  .log2__item{display:flex;align-items:baseline;gap:.55rem;width:100%;padding:.5rem .6rem;
     background:none;border:0;border-radius:6px;cursor:pointer;text-align:left;
     font-family:var(--sans);font-size:.91rem;font-weight:700;line-height:1.15;
     color:var(--ink);transition:background .12s,color .12s}
@@ -398,38 +398,28 @@
   .log2__n{flex:none;font-style:normal;font-family:var(--mono);font-size:.78rem;
     font-variant-numeric:tabular-nums;font-weight:400;color:var(--ink-2)}
   .log2__item.is-on .log2__n{color:var(--canvas);opacity:.75}
-  /* Past years fold under their decade. The header is set like an item but
-     never selected; its years indent beneath it while it is open. */
-  .log2__decbtn{display:flex;align-items:baseline;gap:.6rem;width:100%;padding:.5rem .6rem;
-    background:none;border:0;border-radius:6px;cursor:pointer;text-align:left;
-    font-family:var(--mono);font-size:.68rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
-    color:var(--ink-2);transition:background .12s,color .12s}
-  .log2__decbtn:hover{background:rgba(26,23,18,.05);color:var(--ink)}
-  .log2__chev{flex:none;width:12px;height:12px;align-self:center;transition:transform .15s}
+  /* Every row is set the same; a glyph says what it is. Older years fold under
+     their decade, whose header is an item that toggles rather than selects,
+     and its years indent beneath it while it is open. */
+  .log2__ico{flex:none;width:13px;height:13px;align-self:center;color:var(--ink-2);opacity:.8}
+  .log2__item.is-on .log2__ico{color:var(--canvas)}
+  .log2__decbtn{color:var(--ink)}
+  .log2__chev{flex:none;width:12px;height:12px;align-self:center;color:var(--ink-2);transition:transform .15s}
   .log2__dec.is-open .log2__chev{transform:rotate(180deg)}
-  .log2__years{display:none;flex-direction:column;padding-left:.7rem}
+  .log2__years{display:none;flex-direction:column;padding-left:1.25rem}
   .log2__dec.is-open .log2__years{display:flex}
-  /* Sort · filter · jump for a big period. */
+  /* The A–Z strip: 27 letters sharing one row, each a flexible cell so the
+     row always fits the pane; a letter with no film is dimmed, not dropped,
+     so nothing shifts between periods. */
   .lg2tb{margin:-.2rem 0 1rem}
   .lg2tb[hidden]{display:none}
-  .lg2tb__row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.7rem 1rem}
-  .lg2tb__f{display:flex;flex-direction:column;gap:.3rem;min-width:0}
-  .lg2tb__l{font-family:var(--mono);font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
-  .lg2tb__sel{font-family:var(--sans);font-size:.84rem;color:var(--ink);background:var(--canvas);
-    border:1px solid var(--faint);border-radius:6px;padding:.42rem 1.9rem .42rem .65rem;appearance:none;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23888'%3E%3Cpath d='M4.5 6l3.5 3.5L11.5 6z'/%3E%3C/svg%3E");
-    background-repeat:no-repeat;background-position:right .5rem center;background-size:14px}
-  .lg2tb__sel:focus{outline:none;border-color:var(--ink-2)}
-  .lg2tb__chk{display:inline-flex;align-items:center;gap:.45rem;align-self:flex-end;padding-bottom:.5rem;
-    font-family:var(--sans);font-size:.84rem;color:var(--ink);cursor:pointer}
-  .lg2tb__n{margin-left:auto;align-self:flex-end;padding-bottom:.5rem;font-family:var(--mono);font-size:.68rem;
-    letter-spacing:.06em;color:var(--ink-2);font-variant-numeric:tabular-nums}
-  .lg2tb__jump{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.8rem;padding-top:.7rem;border-top:1px solid var(--hair)}
+  .lg2tb__jump{display:flex;flex-wrap:nowrap;gap:0;padding:.35rem 0;border-bottom:1px solid var(--hair)}
   .lg2tb__jump[hidden]{display:none}
-  .lg2tb__j{font-family:var(--mono);font-size:.66rem;font-weight:600;letter-spacing:.06em;color:var(--ink-2);
-    background:none;border:1px solid var(--hair);border-radius:999px;padding:.22rem .55rem;cursor:pointer;
-    transition:color .12s,border-color .12s,background .12s}
-  .lg2tb__j:hover,.lg2tb__j:focus-visible{color:var(--ink);border-color:var(--ink-2);outline:none}
+  .lg2tb__j{flex:1 1 0;min-width:0;padding:.3rem 0;font-family:var(--mono);font-size:.7rem;font-weight:600;
+    letter-spacing:0;text-align:center;color:var(--ink);background:none;border:0;border-radius:4px;cursor:pointer;
+    transition:color .12s,background .12s}
+  .lg2tb__j:hover,.lg2tb__j:focus-visible{background:rgba(26,23,18,.07);outline:none}
+  .lg2tb__j:disabled{color:var(--ink-2);opacity:.35;cursor:default;background:none}
   .lg2tb__all{margin-top:.35rem}
   .log2__pane{min-width:0}
   .log2__head{margin:0 0 .9rem;padding-bottom:.7rem;border-bottom:1px solid var(--ink);
@@ -449,10 +439,8 @@
     .log2__dec{display:flex;align-items:center;flex:0 0 auto}
     .log2__decbtn{width:auto;flex:0 0 auto;white-space:nowrap}
     .log2__dec.is-open .log2__years{flex-direction:row;padding-left:.2rem}
-    .lg2tb__row{gap:.6rem .8rem}
-    .lg2tb__f{flex:1 1 40%}
-    .lg2tb__sel{width:100%;font-size:16px}
-    .lg2tb__n{width:100%;margin-left:0;padding-bottom:0}
+    /* 27 letters across a phone: smaller type, still one row. */
+    .lg2tb__j{font-size:.56rem;padding:.35rem 0}
   }
 
   /* Tab explainer: what this section is for. A light warm grey a shade off the
@@ -1559,20 +1547,29 @@
         <div class="log2">
           <nav class="log2__index" data-log2-index aria-label="Choose a period">
             {% comment %}Current-year months stand alone; past years nest under their decade, the most recent decade open. See accounts.views._log_index.{% endcomment %}
+            {% comment %}One typeface throughout; the glyph and the indent say what a row is — a month (calendar), a year (a single square), a decade (a stack, with a chevron) and its years indented beneath.{% endcomment %}
             {% for e in log_index %}
             {% if e.kind == "month" %}
             <button type="button" class="log2__item{% if forloop.first %} is-on{% endif %}" data-log2="{{ e.group.key }}" data-log2-label="{{ e.group.label }}">
+              <svg class="log2__ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              <span class="log2__name">{{ e.group.label }}</span><em class="log2__n">{{ e.group.count|commas }}</em>
+            </button>
+            {% elif e.kind == "year" %}
+            <button type="button" class="log2__item{% if forloop.first %} is-on{% endif %}" data-log2="{{ e.group.key }}" data-log2-label="{{ e.group.label }}">
+              <svg class="log2__ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
               <span class="log2__name">{{ e.group.label }}</span><em class="log2__n">{{ e.group.count|commas }}</em>
             </button>
             {% else %}
             <div class="log2__dec{% if e.open %} is-open{% endif %}" data-log2-dec="{{ e.key }}">
-              <button type="button" class="log2__decbtn" data-log2-dectoggle aria-expanded="{% if e.open %}true{% else %}false{% endif %}">
+              <button type="button" class="log2__item log2__decbtn" data-log2-dectoggle aria-expanded="{% if e.open %}true{% else %}false{% endif %}">
+                <svg class="log2__ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="5.5" width="11" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 3.5h7M6 1.5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
                 <span class="log2__name">{{ e.label }}</span><em class="log2__n">{{ e.count|commas }}</em>
                 <svg class="log2__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
               <div class="log2__years">
                 {% for grp in e.years %}
                 <button type="button" class="log2__item log2__item--year{% if forloop.parentloop.first and forloop.first %} is-on{% endif %}" data-log2="{{ grp.key }}" data-log2-label="{{ grp.label }}">
+                  <svg class="log2__ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
                   <span class="log2__name">{{ grp.label }}</span><em class="log2__n">{{ grp.count|commas }}</em>
                 </button>
                 {% endfor %}
@@ -1588,34 +1585,9 @@
           </nav>
           <div class="log2__pane">
             <h3 class="log2__head"><span data-log2-title>{% if log_groups %}{{ log_groups.0.label }}{% else %}Unknown Watch Date{% endif %}</span> <em data-log2-count>({% if log_groups %}{{ log_groups.0.count|commas }}{% else %}{{ log_undated_count|commas }}{% endif %})</em></h3>
-            {% comment %}Sort · filter · jump for a big period. Shown only once a section has more rows than a glance can take in; everything here works on the rows the section already fetched. No search — the jump strip is the way to a film.{% endcomment %}
+            {% comment %}An A–Z strip for a big period: one row, every letter in a fixed place, the absent ones dimmed. A section large enough to carry it is sorted by title, since an alphabet index only means something over an alphabetical list. No search box — the strip is the way to a film.{% endcomment %}
             <div class="lg2tb" data-log2-tools hidden>
-              <div class="lg2tb__row">
-                <label class="lg2tb__f"><span class="lg2tb__l">Sort</span>
-                  <select class="lg2tb__sel" data-lt-sort aria-label="Sort films">
-                    <option value="watch">Watch date</option>
-                    <option value="title">Title</option>
-                    <option value="release">Release year</option>
-                    <option value="rating">Your rating</option>
-                    <option value="points">Canon points</option>
-                  </select></label>
-                <label class="lg2tb__f"><span class="lg2tb__l">Rated</span>
-                  <select class="lg2tb__sel" data-lt-rating aria-label="Filter by rating">
-                    <option value="">Any</option>
-                    <option value="0.75:1">Deep Resonance</option>
-                    <option value="0.5:0.74">Strong Resonance</option>
-                    <option value="0.25:0.49">Faint Resonance</option>
-                    <option value="0:0.24">Little Resonance</option>
-                    <option value="none">Not rated</option>
-                  </select></label>
-                <label class="lg2tb__f"><span class="lg2tb__l">Released</span>
-                  <select class="lg2tb__sel" data-lt-decade aria-label="Filter by release decade">
-                    <option value="">Any decade</option>
-                  </select></label>
-                <label class="lg2tb__chk"><input type="checkbox" data-lt-canon> In the canon</label>
-                <span class="lg2tb__n" data-lt-shown></span>
-              </div>
-              <div class="lg2tb__jump" data-lt-jump role="group" aria-label="Jump to"></div>
+              <div class="lg2tb__jump" data-lt-jump role="group" aria-label="Jump to a letter"></div>
             </div>
         {% if log_groups %}
         <table class="log">
@@ -3428,17 +3400,19 @@
     window.CBLoadLogGroup = loadGroup;
   })();
 
-  // Activity log — section view: sort · filter · jump · paging for the period
-  // on screen. It works on the rows the section already holds (server-rendered
-  // or lazily fetched) by reordering them in the table and renumbering
-  // data-idx, so the generic CAP/"show more" machinery above keeps paging them
-  // without knowing anything changed. A row filtered out is given an index
-  // past any cap, which is how it stays hidden. The toolbar only appears once
-  // a section is big enough to need it; a small month looks as it always did.
+  // Activity log — section view: the A–Z strip and paging for the period on
+  // screen. A section with MIN_FOR_TOOLS rows or more is sorted by title and
+  // gets the strip (an alphabet index only means something over an
+  // alphabetical list); a smaller one keeps its chronology and looks as it
+  // always did. It works on the rows the section already holds (server-
+  // rendered or lazily fetched) by reordering them in the table and
+  // renumbering data-idx, so the generic CAP/"show more" machinery above keeps
+  // paging them without knowing anything changed.
   (function () {
     var MIN_FOR_TOOLS = 24, CAP = 50;
-    var state = Object.create(null);   // key -> {sort, rating, decade, canon, pages}
+    var state = Object.create(null);   // key -> {pages}
     var current = null;
+    var LETTERS = '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     function tools() { return document.querySelector('[data-log2-tools]'); }
     function head(key) { return document.querySelector('.log2 [data-log-sec="' + key + '"]'); }
     function rowsOf(key) {
@@ -3446,57 +3420,28 @@
       return Array.prototype.slice.call(h.closest('table').querySelectorAll('[data-log-group="' + key + '"]'));
     }
     function st(key) {
-      if (!state[key]) state[key] = { sort: key === 'bd' ? 'title' : 'watch', rating: '', decade: '', canon: false, pages: 1 };
+      if (!state[key]) state[key] = { pages: 1 };
       return state[key];
     }
     var ARTICLES = /^(the|a|an|le|la|les|el|los|las|der|die|das|il|lo|gli|un|une|una)\s+/i;
     function sortTitle(tr) { return (tr.getAttribute('data-title') || '').replace(ARTICLES, '').toLowerCase(); }
-    function num(tr, a) { var v = parseFloat(tr.getAttribute(a)); return isNaN(v) ? -1 : v; }
-    function cmp(sort) {
-      return function (a, b) {
-        var r;
-        if (sort === 'title') r = sortTitle(a).localeCompare(sortTitle(b));
-        else if (sort === 'release') r = num(b, 'data-year') - num(a, 'data-year');
-        else if (sort === 'rating') r = num(b, 'data-rating') - num(a, 'data-rating');
-        else if (sort === 'points') r = num(b, 'data-points') - num(a, 'data-points');
-        else r = (b.getAttribute('data-watched') || '').localeCompare(a.getAttribute('data-watched') || '');
-        return r || sortTitle(a).localeCompare(sortTitle(b));
-      };
-    }
-    function passes(tr, s) {
-      if (s.canon && num(tr, 'data-cent') <= 0) return false;
-      if (s.rating) {
-        var r = tr.getAttribute('data-rating');
-        if (s.rating === 'none') { if (r) return false; }
-        else {
-          var lo = parseFloat(s.rating.split(':')[0]), hi = parseFloat(s.rating.split(':')[1]);
-          var v = parseFloat(r); if (isNaN(v) || v < lo || v > hi) return false;
-        }
-      }
-      if (s.decade) { var y = num(tr, 'data-year'); if (y < 0 || Math.floor(y / 10) * 10 !== +s.decade) return false; }
-      return true;
-    }
-    var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    function jumpKey(tr, sort) {
-      if (sort === 'title') { var c = sortTitle(tr).charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; }
-      if (sort === 'release') { var y = num(tr, 'data-year'); return y < 0 ? '' : Math.floor(y / 10) * 10 + 's'; }
-      if (sort === 'watch') { var w = tr.getAttribute('data-watched') || ''; return w ? MONTHS[parseInt(w.slice(5, 7), 10) - 1] + ' ' + w.slice(0, 4) : ''; }
-      return '';
-    }
+    function letterOf(tr) { var c = sortTitle(tr).charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; }
     // Reorder, renumber, page — then hand the section to the generic pager.
     function apply(key) {
       var h = head(key); if (!h) return;
       var s = st(key), all = rowsOf(key);
+      var big = all.length >= MIN_FOR_TOOLS;
       var tb = tools();
-      if (tb) tb.hidden = all.length < MIN_FOR_TOOLS;
-      var keep = all.filter(function (tr) { return passes(tr, s); }).sort(cmp(s.sort));
-      var out = all.filter(function (tr) { return keep.indexOf(tr) < 0; });
-      var anchor = h;
-      keep.forEach(function (tr, i) {
-        tr.setAttribute('data-idx', i + 1);
-        anchor.parentNode.insertBefore(tr, anchor.nextSibling); anchor = tr;
-      });
-      out.forEach(function (tr) { tr.setAttribute('data-idx', 1e9); anchor.parentNode.insertBefore(tr, anchor.nextSibling); anchor = tr; });
+      if (tb) tb.hidden = !big;
+      var keep = all.slice();
+      if (big) {
+        keep.sort(function (a, b) { return sortTitle(a).localeCompare(sortTitle(b)); });
+        var anchor = h;
+        keep.forEach(function (tr, i) {
+          tr.setAttribute('data-idx', i + 1);
+          anchor.parentNode.insertBefore(tr, anchor.nextSibling); anchor = tr;
+        });
+      }
       h.setAttribute('data-shown', s.pages === Infinity ? keep.length || CAP : s.pages * CAP);
       if (window.CBApplyLogSection) window.CBApplyLogSection(h);
       // The expander row says how many remain, and offers the lot.
@@ -3511,41 +3456,22 @@
           all2.textContent = 'Show all ' + CBNum(keep.length);
         } else if (all2) all2.remove();
       });
-      if (tb && !tb.hidden) {
-        tb.querySelector('[data-lt-sort]').value = s.sort;
-        tb.querySelector('[data-lt-rating]').value = s.rating;
-        tb.querySelector('[data-lt-canon]').checked = s.canon;
-        var dsel = tb.querySelector('[data-lt-decade]');
-        var decs = {}; all.forEach(function (tr) { var y = num(tr, 'data-year'); if (y > 0) decs[Math.floor(y / 10) * 10] = 1; });
-        dsel.innerHTML = '<option value="">Any decade</option>' + Object.keys(decs).sort().reverse().map(function (d) { return '<option value="' + d + '">' + d + 's</option>'; }).join('');
-        dsel.value = s.decade;
-        var shown = tb.querySelector('[data-lt-shown]');
-        shown.textContent = keep.length === all.length ? '' : CBNum(keep.length) + ' of ' + CBNum(all.length);
-        // The jump strip follows the sort: letters, decades or months, only
-        // those present, each leading to its first row.
-        var jump = tb.querySelector('[data-lt-jump]'); var seen = {}, html = '';
-        var kind = s.sort === 'title' || s.sort === 'release' || s.sort === 'watch';
-        if (kind) keep.forEach(function (tr, i) {
-          var k = jumpKey(tr, s.sort); if (!k || seen[k]) return; seen[k] = 1;
-          html += '<button type="button" class="lg2tb__j" data-lt-j="' + (i + 1) + '">' + k + '</button>';
-        });
-        jump.innerHTML = Object.keys(seen).length > 1 ? html : '';
-        jump.hidden = !jump.innerHTML;
+      if (tb && big) {
+        // Every letter keeps its place on the one row; a letter with no film
+        // is dimmed. Each live one leads to its first row.
+        var first = {};
+        keep.forEach(function (tr, i) { var k = letterOf(tr); if (!(k in first)) first[k] = i + 1; });
+        tb.querySelector('[data-lt-jump]').innerHTML = LETTERS.map(function (k) {
+          return first[k]
+            ? '<button type="button" class="lg2tb__j" data-lt-j="' + first[k] + '">' + k + '</button>'
+            : '<button type="button" class="lg2tb__j" disabled aria-hidden="true">' + k + '</button>';
+        }).join('');
       }
     }
     window.CBLogView = {
       select: function (key) { current = key; var s = st(key); s.pages = 1; apply(key); },
       refresh: function (key) { if (key === current) apply(key); }
     };
-    document.addEventListener('change', function (e) {
-      var tb = e.target.closest && e.target.closest('[data-log2-tools]'); if (!tb || !current) return;
-      var s = st(current);
-      if (e.target.hasAttribute('data-lt-sort')) s.sort = e.target.value;
-      if (e.target.hasAttribute('data-lt-rating')) s.rating = e.target.value;
-      if (e.target.hasAttribute('data-lt-decade')) s.decade = e.target.value;
-      if (e.target.hasAttribute('data-lt-canon')) s.canon = e.target.checked;
-      s.pages = 1; apply(current);
-    });
     // The generic pager steps data-shown by CAP on its own; mirror that into
     // pages so the next apply() keeps the member's place.
     document.addEventListener('click', function (e) {
