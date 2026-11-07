@@ -218,10 +218,12 @@
   .l2-new__tile{position:relative;display:block;padding:0;
     background:none;border:0;cursor:pointer;color:var(--ink);min-width:0}
   .l2-new__tile:disabled{opacity:.55;cursor:default}
-  .l2-new__art{position:relative;aspect-ratio:2/3;border-radius:7px;overflow:hidden;background:#dddcd8;
+  /* The radius sits on the image as well as the frame, so the corners stay
+     round while the frame is lifting on hover. */
+  .l2-new__art{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:#dddcd8;
     box-shadow:0 1px 2px rgba(26,23,18,.08),0 6px 16px rgba(26,23,18,.10);
     transition:transform .16s ease,box-shadow .16s ease}
-  .l2-new__art img{width:100%;height:100%;object-fit:cover;display:block}
+  .l2-new__art img{width:100%;height:100%;object-fit:cover;display:block;border-radius:12px}
   .l2-new__tile:hover .l2-new__art,.l2-new__tile:focus-visible .l2-new__art{transform:translateY(-2px);
     box-shadow:0 2px 4px rgba(26,23,18,.1),0 10px 22px rgba(26,23,18,.16)}
   .l2-new__tile:focus-visible{outline:none}
