@@ -82,11 +82,11 @@ class TestTheRenderedIndex:
         assert f'data-log2-dec="d{(this_year // 10) * 10}"' not in body2
         # each run carries its caption, in order, and no glyphs remain
         assert (
-            body.find("This Year")
-            < body.find("This Decade")
-            < body.find("Decades Past")
+            body2.find("This Year")
+            < body2.find("This Decade")
+            < body2.find("Decades Past")
         )
-        assert "log2__ico" not in body
+        assert "log2__ico" not in body2
         # the most recent decade is open, the older one folded
         assert 'class="log2__dec is-open" data-log2-dec="d2010"' in body
         assert 'class="log2__dec" data-log2-dec="d2000"' in body
