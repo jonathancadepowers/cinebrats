@@ -107,7 +107,7 @@ class TestWhoSeesTheControls:
             "data-tq-edit",
             "data-topten-edit",
             "data-moments-edit",
-            "data-te-modal",
+            'aria-labelledby="te-',
         ):
             assert marker not in body
 
@@ -118,7 +118,7 @@ class TestWhoSeesTheControls:
             "data-tq-edit",
             "data-topten-edit",
             "data-moments-edit",
-            "data-te-modal",
+            'aria-labelledby="te-',
         ):
             assert marker not in body
 

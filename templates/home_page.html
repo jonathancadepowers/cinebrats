@@ -319,11 +319,37 @@
   .te-err{margin:.9rem 0 0;font-family:var(--sans);font-size:.82rem;line-height:1.45;color:var(--accent)}
   .te-err[hidden]{display:none}
   .trkopt__done[disabled]{opacity:.5;cursor:default}
+  /* The one-answer panel is short and its typeahead is the whole point, so
+     the menu may hang below the panel rather than be clipped by it. The Top
+     10 panel has to scroll, so its lower ranks open their menus upward. */
+  [data-te-modal="question"] .tkmodal__panel{overflow:visible}
+  .te-menu--up{top:auto;bottom:calc(100% + 4px)}
+  /* One footer rhythm for all three editors: a hairline, then the buttons. */
+  [data-te-modal] .trkopt__foot{margin-top:1.4rem;padding-top:1.1rem;border-top:1px solid var(--hair)}
+  /* Moments editor: the Add control leads, with a running count; each clip is
+     a card with a live thumbnail beside labelled fields. */
+  .te-mbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem}
+  .te-mcount{font-family:var(--mono);font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+  .te-add--primary{margin-top:0;color:var(--canvas);background:var(--ink);border:1px solid var(--ink);font-weight:700}
+  .te-add--primary:hover{color:var(--canvas);background:var(--accent);border-color:var(--accent)}
+  .te-mrow__grid{display:grid;grid-template-columns:124px minmax(0,1fr);gap:.9rem;align-items:start}
+  .te-mthumb{width:124px;aspect-ratio:16/9;border-radius:5px;background:#dddcd8;overflow:hidden;
+    display:grid;place-items:center;color:rgba(26,23,18,.35)}
+  .te-mthumb svg{width:22px;height:22px}
+  .te-mthumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .te-mthumb img[hidden]{display:none}
+  .te-mthumb.has-img svg{display:none}
+  .te-fields{display:flex;flex-direction:column;gap:.55rem;min-width:0}
+  .te-field{display:flex;flex-direction:column;gap:.3rem}
+  .te-flabel{font-family:var(--mono);font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+  .te-flabel__opt{letter-spacing:0;text-transform:none}
   @media (max-width:640px){
     /* No hover on a phone, so the pencil is simply there, quietly. */
     .tcard__edit{opacity:.75;width:24px;height:24px}
     .te-input{font-size:16px}
     .te-row{grid-template-columns:1.4rem minmax(0,1fr) auto;gap:.5rem}
+    .te-mrow__grid{grid-template-columns:1fr}
+    .te-mthumb{width:100%;max-width:220px}
   }
 
   /* --- tab panels --- */
@@ -1330,7 +1356,7 @@
     <div class="tkmodal__back" data-te-close></div>
     <div class="tkmodal__panel tkmodal__panel--sm" role="dialog" aria-modal="true" aria-labelledby="te-q-title">
       <div class="tkmodal__head">
-        <strong id="te-q-title">Change your answer</strong>
+        <strong id="te-q-title">Change Your Answer</strong>
         <button type="button" class="tkmodal__x" data-te-close aria-label="Close">&times;</button>
       </div>
       <p class="te-q" data-te-q></p>
@@ -1357,7 +1383,7 @@
     <div class="tkmodal__back" data-te-close></div>
     <div class="tkmodal__panel" role="dialog" aria-modal="true" aria-labelledby="te-t-title">
       <div class="tkmodal__head">
-        <strong id="te-t-title">Edit your Top 10</strong>
+        <strong id="te-t-title">Edit Your Top 10</strong>
         <button type="button" class="tkmodal__x" data-te-close aria-label="Close">&times;</button>
       </div>
       <div class="te-list" data-te-topten></div>
@@ -1374,11 +1400,14 @@
     <div class="tkmodal__back" data-te-close></div>
     <div class="tkmodal__panel" role="dialog" aria-modal="true" aria-labelledby="te-m-title">
       <div class="tkmodal__head">
-        <strong id="te-m-title">Edit your Moments</strong>
+        <strong id="te-m-title">Edit Your Moments</strong>
         <button type="button" class="tkmodal__x" data-te-close aria-label="Close">&times;</button>
       </div>
+      <div class="te-mbar">
+        <span class="te-mcount" data-te-mcount></span>
+        <button type="button" class="te-add te-add--primary" data-te-madd>+ Add a Moment</button>
+      </div>
       <div class="te-list" data-te-moments></div>
-      <button type="button" class="te-add" data-te-madd>+ Add a moment</button>
       <p class="te-err" data-te-err hidden></p>
       <div class="trkopt__foot">
         <span class="trk__spacer"></span>
@@ -3592,12 +3621,15 @@
             '<button type="button" class="te-clear" aria-label="Clear rank ' + (i + 1) + '">' +
               '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
           list.appendChild(row);
-          wire(row);
+          wire(row, i);
         }
       }
-      function wire(row){
+      function wire(row, i){
         var input = row.querySelector('.te-input'), hidden = row.querySelector('input[type=hidden]');
         var menu = row.querySelector('.te-menu'), clear = row.querySelector('.te-clear');
+        // The panel scrolls, so a menu under rank 10 would be clipped at its
+        // foot; the lower half opens upward instead.
+        if (i >= TOP_N / 2) menu.classList.add('te-menu--up');
         function sync(){ row.classList.toggle('is-set', !!hidden.value); }
         input.addEventListener('input', function(){ hidden.value = ''; sync(); });
         clear.addEventListener('click', function(){ input.value = ''; hidden.value = ''; sync(); input.focus(); });
@@ -3629,22 +3661,56 @@
     if (mm) (function(){
       var list = mm.querySelector('[data-te-moments]');
       var addBtn = mm.querySelector('[data-te-madd]');
+      var count = mm.querySelector('[data-te-mcount]');
+      var seq = 0;
+      // Mirrors accounts.views._youtube_id: a bare 11-char id, or the id out
+      // of a watch / embed / shorts / youtu.be link.
+      function ytId(raw){
+        raw = (raw || '').trim();
+        if (/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
+        var m = raw.match(/(?:v=|\/embed\/|\/shorts\/|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+        return m ? m[1] : '';
+      }
       function rowEl(m){
+        var id = 'te-m' + (++seq);
         var row = document.createElement('div');
         row.className = 'te-mrow';
+        // The store holds only the video id; the member pasted a link, so the
+        // field shows one.
+        var link = m.vid ? 'https://www.youtube.com/watch?v=' + m.vid : '';
         row.innerHTML =
           '<div class="te-mrow__head"><span class="te-mrow__n"></span>' +
             '<button type="button" class="te-clear" aria-label="Remove this moment">' +
               '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
-          '<input class="te-input" type="text" name="moment_youtube" placeholder="YouTube link…" aria-label="YouTube link" value="' + esc(m.vid) + '">' +
-          '<input class="te-input" type="text" name="moment_title" maxlength="120" placeholder="Title for this Moment…" aria-label="Moment title" value="' + esc(m.title) + '">' +
-          '<textarea class="te-input te-textarea" name="moment_desc" rows="2" maxlength="280" placeholder="Why this scene means something to you… (optional)" aria-label="Moment description">' + esc(m.desc) + '</textarea>';
+          '<div class="te-mrow__grid">' +
+            '<div class="te-mthumb" aria-hidden="true">' +
+              '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>' +
+              '<img alt="" hidden></div>' +
+            '<div class="te-fields">' +
+              '<div class="te-field"><label class="te-flabel" for="' + id + '-url">YouTube link</label>' +
+                '<input class="te-input" id="' + id + '-url" type="text" name="moment_youtube" placeholder="https://www.youtube.com/watch?v=…" value="' + esc(link) + '"></div>' +
+              '<div class="te-field"><label class="te-flabel" for="' + id + '-title">Title</label>' +
+                '<input class="te-input" id="' + id + '-title" type="text" name="moment_title" maxlength="120" placeholder="e.g. Lost in Translation — The Whisper" value="' + esc(m.title) + '"></div>' +
+              '<div class="te-field"><label class="te-flabel" for="' + id + '-desc">Why it matters <span class="te-flabel__opt">(optional)</span></label>' +
+                '<textarea class="te-input te-textarea" id="' + id + '-desc" name="moment_desc" rows="2" maxlength="280">' + esc(m.desc) + '</textarea></div>' +
+            '</div>' +
+          '</div>';
+        var urlIn = row.querySelector('[name=moment_youtube]');
+        var thumb = row.querySelector('.te-mthumb'), img = thumb.querySelector('img');
+        function preview(){
+          var v = ytId(urlIn.value);
+          if (v) { img.src = 'https://img.youtube.com/vi/' + v + '/mqdefault.jpg'; img.hidden = false; thumb.classList.add('has-img'); }
+          else { img.hidden = true; img.removeAttribute('src'); thumb.classList.remove('has-img'); }
+        }
+        urlIn.addEventListener('input', preview);
+        preview();
         row.querySelector('.te-clear').addEventListener('click', function(){ row.remove(); renumber(); });
         return row;
       }
       function renumber(){
         var rows = list.querySelectorAll('.te-mrow');
         rows.forEach(function(r, i){ r.querySelector('.te-mrow__n').textContent = 'Moment ' + (i + 1); });
+        count.textContent = rows.length + ' of ' + MOMENTS_MAX;
         // At the cap there is nothing to add, so the control goes away.
         addBtn.hidden = rows.length >= MOMENTS_MAX;
       }
@@ -3657,10 +3723,12 @@
         if (!list.children.length) list.appendChild(rowEl({ vid: '', title: '', desc: '' }));
         renumber();
       }
+      // A new Moment goes in at the TOP, under the button that made it, so it
+      // is in view and focused rather than somewhere below the fold.
       addBtn.addEventListener('click', function(){
         if (list.querySelectorAll('.te-mrow').length >= MOMENTS_MAX) return;
         var r = rowEl({ vid: '', title: '', desc: '' });
-        list.appendChild(r); renumber();
+        list.insertBefore(r, list.firstChild); renumber();
         r.querySelector('input').focus();
       });
       document.querySelectorAll('[data-moments-edit]').forEach(function(b){
