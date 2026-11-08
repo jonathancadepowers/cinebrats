@@ -1831,10 +1831,6 @@
       <div class="favbox cdx-stage" data-cdx-stage>
         {% comment %}Only mounted while a collection page is showing — see .favbox.is-cdx.{% endcomment %}
         <div class="cdxtools" data-cdx-tools>
-          <button type="button" class="cdxtool" data-cdx-share>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 3v13M8 7l4-4 4 4"/></svg>
-            <span>Share</span>
-          </button>
           {% if is_owner and user.goals_enabled %}
             <button type="button" class="cdxtool cdxtool--goal" data-cdx-goal>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg>
@@ -2176,27 +2172,6 @@
       // Already a goal — this is a state readout, not a remove control.
       if (id == null || CBGoals.has(id)) return;
       CBGoals.toggle(id);   // posts, re-renders the box, and toasts
-    });
-
-    var shareBtn = tools && tools.querySelector('[data-cdx-share]');
-    if (shareBtn) shareBtn.addEventListener('click', function () {
-      if (!openSlug) return;
-      // The collection's own page is the durable address to hand someone.
-      var url = location.origin + '/c/' + openSlug + '/';
-      var heading = body.querySelector('.coll__title');
-      var title = (heading && heading.textContent.trim()) || 'CineBrats';
-      if (navigator.share) {
-        navigator.share({ title: title, url: url }).catch(function () {});
-        return;
-      }
-      var done = function () { if (window.CBToast) CBToast('Link copied.'); };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(done, function () {
-          if (window.CBToast) CBToast('Could not copy that link.', 'error');
-        });
-      } else if (window.CBToast) {
-        CBToast('Could not copy that link.', 'error');
-      }
     });
 
     function toDetail(slug, opts) {
