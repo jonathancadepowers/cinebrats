@@ -422,10 +422,20 @@
   .lg2tb__j:disabled{color:var(--ink-2);opacity:.35;cursor:default;background:none}
   .lg2tb__all{margin-top:.35rem}
   .log2__pane{min-width:0}
-  .log2__head{margin:0 0 .9rem;padding-bottom:.7rem;border-bottom:1px solid var(--ink);
+  .log2__head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;
+    margin:0 0 .9rem;padding-bottom:.7rem;border-bottom:1px solid var(--ink);
     font-family:var(--mono);font-size:1.15rem;font-weight:700;letter-spacing:.06em;
     text-transform:uppercase;color:var(--ink)}
   .log2__head em{font-style:normal;font-size:.8rem;font-weight:400;color:var(--ink-2)}
+  /* The order switch at the header's far end: two quiet segments, the live
+     one inked. */
+  .log2__sort{display:inline-flex;flex:none;border:1px solid var(--hair);border-radius:999px;padding:2px}
+  .log2__sort[hidden]{display:none}
+  .log2__sortb{font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--ink-2);background:none;border:0;border-radius:999px;padding:.3rem .65rem;cursor:pointer;
+    transition:color .12s,background .12s}
+  .log2__sortb[aria-pressed="true"]{color:var(--canvas);background:var(--ink)}
+  .log2__sortb:not([aria-pressed="true"]):hover{color:var(--ink)}
   /* The index names the period, so the in-table header is redundant now. */
   .log2 .log__month{display:none}
   @media (max-width:640px){
@@ -443,6 +453,8 @@
     .log2__sep{height:auto;width:1px;align-self:stretch;margin:.3rem .35rem;flex:0 0 1px}
     /* 27 letters across a phone: smaller type, still one row. */
     .lg2tb__j{font-size:.56rem;padding:.35rem 0}
+    .log2__head{font-size:1rem;gap:.6rem}
+    .log2__sortb{font-size:.52rem;padding:.28rem .5rem}
   }
 
   /* Tab explainer: what this section is for. A light warm grey a shade off the
@@ -1585,8 +1597,15 @@
             {% endif %}
           </nav>
           <div class="log2__pane">
-            <h3 class="log2__head"><span data-log2-title>{% if log_groups %}{{ log_groups.0.label }}{% else %}Unknown Watch Date{% endif %}</span> <em data-log2-count>({% if log_groups %}{{ log_groups.0.count|commas }}{% else %}{{ log_undated_count|commas }}{% endif %})</em></h3>
-            {% comment %}An A–Z strip for a big period: one row, every letter in a fixed place, the absent ones dimmed. A section large enough to carry it is sorted by title, since an alphabet index only means something over an alphabetical list. No search box — the strip is the way to a film.{% endcomment %}
+            <h3 class="log2__head">
+              <span class="log2__headl"><span data-log2-title>{% if log_groups %}{{ log_groups.0.label }}{% else %}Unknown Watch Date{% endif %}</span> <em data-log2-count>({% if log_groups %}{{ log_groups.0.count|commas }}{% else %}{{ log_undated_count|commas }}{% endif %})</em></span>
+              {% comment %}The period's order: newest watched first (the default) or A–Z. Not offered for Unknown Watch Date, which has no chronology and is always A–Z.{% endcomment %}
+              <span class="log2__sort" data-lt-sortbar role="group" aria-label="Order" hidden>
+                <button type="button" class="log2__sortb" data-lt-sort="watch" aria-pressed="true">Newest</button>
+                <button type="button" class="log2__sortb" data-lt-sort="title" aria-pressed="false">A&ndash;Z</button>
+              </span>
+            </h3>
+            {% comment %}An A–Z strip for a big period in A–Z order: one row, every letter in a fixed place, the absent ones dimmed. No search box — the strip is the way to a film.{% endcomment %}
             <div class="lg2tb" data-log2-tools hidden>
               <div class="lg2tb__jump" data-lt-jump role="group" aria-label="Jump to a letter"></div>
             </div>
@@ -3401,48 +3420,64 @@
     window.CBLoadLogGroup = loadGroup;
   })();
 
-  // Activity log — section view: the A–Z strip and paging for the period on
-  // screen. A section with MIN_FOR_TOOLS rows or more is sorted by title and
-  // gets the strip (an alphabet index only means something over an
-  // alphabetical list); a smaller one keeps its chronology and looks as it
-  // always did. It works on the rows the section already holds (server-
-  // rendered or lazily fetched) by reordering them in the table and
-  // renumbering data-idx, so the generic CAP/"show more" machinery above keeps
-  // paging them without knowing anything changed.
+  // Activity log — section view: the period's order, the A–Z strip and paging.
+  // A dated period is newest-watched-first by default and can be switched to
+  // A–Z from the header; Unknown Watch Date has no chronology and is always
+  // A–Z. The letter strip shows in A–Z order once a section has MIN_FOR_TOOLS
+  // rows or more (an alphabet index only means something over an alphabetical
+  // list). It works on the rows the section already holds (server-rendered or
+  // lazily fetched) by reordering them in the table and renumbering data-idx,
+  // so the generic CAP/"show more" machinery above keeps paging them without
+  // knowing anything changed.
   (function () {
     var MIN_FOR_TOOLS = 24, CAP = 50;
-    var state = Object.create(null);   // key -> {pages}
+    var state = Object.create(null);   // key -> {pages, sort}
     var current = null;
     var LETTERS = '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     function tools() { return document.querySelector('[data-log2-tools]'); }
+    function sortbar() { return document.querySelector('[data-lt-sortbar]'); }
     function head(key) { return document.querySelector('.log2 [data-log-sec="' + key + '"]'); }
     function rowsOf(key) {
       var h = head(key); if (!h) return [];
       return Array.prototype.slice.call(h.closest('table').querySelectorAll('[data-log-group="' + key + '"]'));
     }
     function st(key) {
-      if (!state[key]) state[key] = { pages: 1 };
+      if (!state[key]) state[key] = { pages: 1, sort: key === 'bd' ? 'title' : 'watch' };
       return state[key];
     }
     var ARTICLES = /^(the|a|an|le|la|les|el|los|las|der|die|das|il|lo|gli|un|une|una)\s+/i;
     function sortTitle(tr) { return (tr.getAttribute('data-title') || '').replace(ARTICLES, '').toLowerCase(); }
     function letterOf(tr) { var c = sortTitle(tr).charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; }
+    function byTitle(a, b) { return sortTitle(a).localeCompare(sortTitle(b)); }
+    // Newest watched first; the same day keeps the server's order (which has
+    // the log date as its tiebreak), read back off data-idx.
+    function byWatch(a, b) {
+      var r = (b.getAttribute('data-watched') || '').localeCompare(a.getAttribute('data-watched') || '');
+      return r || (parseInt(a.getAttribute('data-idx0'), 10) - parseInt(b.getAttribute('data-idx0'), 10));
+    }
     // Reorder, renumber, page — then hand the section to the generic pager.
     function apply(key) {
       var h = head(key); if (!h) return;
       var s = st(key), all = rowsOf(key);
+      var alpha = s.sort === 'title';
       var big = all.length >= MIN_FOR_TOOLS;
-      var tb = tools();
-      if (tb) tb.hidden = !big;
-      var keep = all.slice();
-      if (big) {
-        keep.sort(function (a, b) { return sortTitle(a).localeCompare(sortTitle(b)); });
-        var anchor = h;
-        keep.forEach(function (tr, i) {
-          tr.setAttribute('data-idx', i + 1);
-          anchor.parentNode.insertBefore(tr, anchor.nextSibling); anchor = tr;
+      var tb = tools(), sb = sortbar();
+      if (tb) tb.hidden = !(big && alpha);
+      if (sb) {
+        sb.hidden = key === 'bd';
+        sb.querySelectorAll('[data-lt-sort]').forEach(function (b) {
+          b.setAttribute('aria-pressed', String(b.getAttribute('data-lt-sort') === s.sort));
         });
       }
+      // The server's order is remembered once, so Newest can be restored
+      // after an A–Z pass without a refetch.
+      all.forEach(function (tr, i) { if (!tr.hasAttribute('data-idx0')) tr.setAttribute('data-idx0', i + 1); });
+      var keep = all.slice().sort(alpha ? byTitle : byWatch);
+      var anchor = h;
+      keep.forEach(function (tr, i) {
+        tr.setAttribute('data-idx', i + 1);
+        anchor.parentNode.insertBefore(tr, anchor.nextSibling); anchor = tr;
+      });
       h.setAttribute('data-shown', s.pages === Infinity ? keep.length || CAP : s.pages * CAP);
       if (window.CBApplyLogSection) window.CBApplyLogSection(h);
       // The expander row says how many remain, and offers the lot.
@@ -3457,7 +3492,7 @@
           all2.textContent = 'Show all ' + CBNum(keep.length);
         } else if (all2) all2.remove();
       });
-      if (tb && big) {
+      if (tb && big && alpha) {
         // Every letter keeps its place on the one row; a letter with no film
         // is dimmed. Each live one leads to its first row.
         var first = {};
@@ -3473,6 +3508,12 @@
       select: function (key) { current = key; var s = st(key); s.pages = 1; apply(key); },
       refresh: function (key) { if (key === current) apply(key); }
     };
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-lt-sort]'); if (!b || !current) return;
+      var s = st(current);
+      if (s.sort === b.getAttribute('data-lt-sort')) return;
+      s.sort = b.getAttribute('data-lt-sort'); s.pages = 1; apply(current);
+    });
     // The generic pager steps data-shown by CAP on its own; mirror that into
     // pages so the next apply() keeps the member's place.
     document.addEventListener('click', function (e) {
