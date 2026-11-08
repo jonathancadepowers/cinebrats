@@ -40,7 +40,7 @@ def video_title(vid):
     )
     try:
         title = str(_get(url).get("title") or "").strip()[:120]
-    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
+    except (OSError, ValueError) as exc:  # URLError and TimeoutError are OSErrors
         log.info("youtube title lookup failed for %s: %s", vid, exc)
         return ""
     cache.set(key, title, CACHE_TTL)
