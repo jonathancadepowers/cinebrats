@@ -575,8 +575,9 @@ class TasteAnswer(models.Model):
 
 class Moment(models.Model):
     """A single "Moment" a user pins to their Home page — a favorite clip: a
-    YouTube video plus a title and description. Free-form, user-authored content
-    (unlike TasteQuestion, there is no admin-curated menu to pick from).
+    YouTube video plus a title. Free-form, user-authored content (unlike
+    TasteQuestion, there is no admin-curated menu to pick from). There is no
+    note under the title — the clip and its name are the whole statement.
 
     Only the YouTube id is stored; the embed/thumbnail URLs are built at display
     time (same store-the-id-hydrate-live convention as favorites/taste answers).
@@ -594,7 +595,6 @@ class Moment(models.Model):
     )
     youtube_id = models.CharField(max_length=20, validators=[YOUTUBE_ID_RE])
     title = models.CharField(max_length=120)
-    description = models.CharField(max_length=280, blank=True, default="")
     position = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 

@@ -116,7 +116,7 @@ class TestOtherEmptyStates:
         assert "Scoring Timeline" in body
         assert "Nothing has moved your score yet." in body
 
-    @override_settings(SHOW_COMMUNITY_FEATURES=True)
+    @override_settings(SHOW_COMMUNITY_FEATURES=True, SHOW_TRACKING_FEED=True)
     def test_settings_tracking_groups_each_say_their_own_thing(self, member_client):
         """One generic line repeated down the card tells a member nothing, so each
         group carries its own empty copy and its own destination."""
@@ -126,6 +126,13 @@ class TestOtherEmptyStates:
         assert "No editorial votes yet." in body
         assert "No tracks yet." in body
         assert "Vote in this month" in body
+
+    def test_the_tracking_card_is_hidden_by_default(self, member_client):
+        """The feed keeps recording; only the /settings card is off until
+        SHOW_TRACKING_FEED is set."""
+        body = member_client.get("/settings/").content.decode()
+        assert "Things You&rsquo;re Tracking" not in body
+        assert 'id="tracking"' not in body
 
     def test_dead_member_home_route_is_gone(self, member_client):
         """/home/ rendered a logged-in page with no content at all."""

@@ -76,6 +76,16 @@ SHOW_COMMUNITY_FEATURES = os.environ.get("SHOW_COMMUNITY_FEATURES", "0").lower()
     "on",
 )
 
+# The "Things You're Tracking" card on /settings is hidden the same way: the
+# feed keeps recording every event (tracking.TrackerEvent) and the per-group
+# page endpoint stays built, so setting this to "1" shows it again as it was.
+SHOW_TRACKING_FEED = os.environ.get("SHOW_TRACKING_FEED", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+
 # Origin lockdown: Cloudflare injects this secret as an X-Origin-Verify request
 # header (a Transform Rule); OriginVerifyMiddleware 403s any request missing it,
 # so the Heroku origin can't be reached directly (bypassing the edge WAF/bot/DDoS

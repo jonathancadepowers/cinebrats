@@ -123,4 +123,5 @@ def feature_flags(request):
 
     return {
         "show_community_features": dj_settings.SHOW_COMMUNITY_FEATURES,
+        "show_tracking_feed": dj_settings.SHOW_TRACKING_FEED,
     }

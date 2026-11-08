@@ -235,7 +235,6 @@
   .moment__film{font-family:var(--sans);font-weight:700;font-size:.92rem;line-height:1.2;color:var(--ink)}
   .moment__scene{font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;
     color:var(--accent);margin-top:.35rem}
-  .moment__note{font-family:var(--sans);font-size:.82rem;line-height:1.45;color:var(--ink-2);margin-top:.35rem}
   .moment{position:relative;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#000;
     box-shadow:0 1px 2px rgba(26,23,18,.08),0 6px 16px rgba(26,23,18,.10)}
   .moment iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
@@ -649,7 +648,7 @@
   .canon__segfill{display:block;height:100%;background:var(--ink);
     transition:width .5s cubic-bezier(.2,.8,.3,1)}
   .canon__seg:hover{background:rgba(26,23,18,.12)}
-  .canon__legend{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;margin-bottom:6px}
+  .canon__legend{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;margin-bottom:10px}
   .canon__who{font-family:var(--sans);font-size:.86rem;color:var(--ink-2);line-height:1.45}
   .canon__big{font-family:var(--serif);font-size:3.2rem;font-weight:600;line-height:.9;
     color:var(--ink);letter-spacing:-.02em}
@@ -3659,6 +3658,7 @@
     var URL_ANSWER = '{% url "taste_answer_set" %}';
     var URL_TOPTEN = '{% url "top_ten_save" %}';
     var URL_MOMENTS = '{% url "moments_save" %}';
+    var URL_YT_TITLE = '{% url "moment_youtube_title" %}';
     var TOP_N = {{ top_ten_size }};
     var MOMENTS_MAX = {{ moments_max }};
 
@@ -3983,15 +3983,11 @@
                 '<a class="te-flink" href="#" target="_blank" rel="noopener" hidden>Open in YouTube <span aria-hidden="true">&#8599;</span></a></div>' +
                 '<input class="te-input" id="' + id + '-url" type="text" name="moment_youtube" placeholder="https://www.youtube.com/watch?v=…" value="' + esc(link) + '"></div>' +
               '<div class="te-field"><label class="te-flabel" for="' + id + '-title">Title</label>' +
-                '<input class="te-input" id="' + id + '-title" type="text" name="moment_title" maxlength="120" placeholder="e.g. Lost in Translation — The Whisper" value="' + esc(m.title) + '"></div>' +
+                '<input class="te-input" id="' + id + '-title" type="text" name="moment_title" maxlength="120" placeholder="Filled in from YouTube — or write your own" value="' + esc(m.title) + '"></div>' +
             '</div>' +
-          '</div>' +
-          // The note runs the card's full width beneath the thumbnail row — a
-          // paragraph wants the room, and the space under the thumbnail was
-          // sitting empty.
-          '<div class="te-field"><label class="te-flabel" for="' + id + '-desc">Why it matters to me <span class="te-flabel__opt">(optional)</span></label>' +
-            '<textarea class="te-input te-textarea" id="' + id + '-desc" name="moment_desc" rows="2" maxlength="280">' + esc(m.desc) + '</textarea></div>';
+          '</div>';
         var urlIn = row.querySelector('[name=moment_youtube]');
+        var titleIn = row.querySelector('[name=moment_title]');
         var thumb = row.querySelector('.te-mthumb'), img = thumb.querySelector('img');
         var openLink = row.querySelector('.te-flink');
         // The thumbnail and the Open link both follow the field: present as
@@ -4006,7 +4002,23 @@
             openLink.hidden = true; openLink.removeAttribute('href');
           }
         }
-        urlIn.addEventListener('input', preview);
+        // The title defaults to the video's own title on YouTube. It is only
+        // ever written into an EMPTY title or over one this code filled in
+        // (data-auto), never over something the member typed; a saved Moment
+        // opens with its stored title, which is theirs.
+        var autoTitle = debounce(function(){
+          var v = ytId(urlIn.value);
+          if (!v) return;
+          if (titleIn.value && titleIn.getAttribute('data-auto') !== titleIn.value) return;
+          getJSON(URL_YT_TITLE + '?v=' + encodeURIComponent(v)).then(function(j){
+            if (!j || !j.title) return;
+            if (ytId(urlIn.value) !== v) return;  // the link moved on meanwhile
+            if (titleIn.value && titleIn.getAttribute('data-auto') !== titleIn.value) return;
+            titleIn.value = j.title; titleIn.setAttribute('data-auto', j.title);
+          }).catch(function(){});
+        }, 300);
+        urlIn.addEventListener('input', function(){ preview(); autoTitle(); });
+        titleIn.addEventListener('input', function(){ titleIn.removeAttribute('data-auto'); });
         preview();
         row.querySelector('.te-clear').addEventListener('click', function(){ row.remove(); renumber(); });
         return row;
@@ -4021,16 +4033,16 @@
         list.innerHTML = '';
         document.querySelectorAll('[data-moments-body] .momentcard[data-moment-vid]').forEach(function(c){
           list.appendChild(rowEl({ vid: c.getAttribute('data-moment-vid'),
-            title: c.getAttribute('data-moment-title'), desc: c.getAttribute('data-moment-desc') }));
+            title: c.getAttribute('data-moment-title') }));
         });
-        if (!list.children.length) list.appendChild(rowEl({ vid: '', title: '', desc: '' }));
+        if (!list.children.length) list.appendChild(rowEl({ vid: '', title: '' }));
         renumber();
       }
       // A new Moment goes in at the TOP, under the button that made it, so it
       // is in view and focused rather than somewhere below the fold.
       addBtn.addEventListener('click', function(){
         if (list.querySelectorAll('.te-mrow').length >= MOMENTS_MAX) return;
-        var r = rowEl({ vid: '', title: '', desc: '' });
+        var r = rowEl({ vid: '', title: '' });
         list.insertBefore(r, list.firstChild); renumber();
         r.querySelector('input').focus();
       });
@@ -4042,7 +4054,6 @@
         list.querySelectorAll('.te-mrow').forEach(function(r){
           body.append('moment_youtube', r.querySelector('[name=moment_youtube]').value);
           body.append('moment_title', r.querySelector('[name=moment_title]').value);
-          body.append('moment_desc', r.querySelector('[name=moment_desc]').value);
         });
         busy(mm, true);
         postForm(URL_MOMENTS, body).then(function(j){

@@ -253,7 +253,6 @@ class TestTheMomentsModal:
             {
                 "moment_youtube": [r[0] for r in rows],
                 "moment_title": [r[1] for r in rows],
-                "moment_desc": [r[2] for r in rows],
             },
         )
 
@@ -261,8 +260,8 @@ class TestTheMomentsModal:
         r = self._post(
             member_client,
             [
-                ("https://youtu.be/aaaaaaaaaaa", "First", "why"),
-                ("dQw4w9WgXcQ", "A scene, retitled", ""),
+                ("https://youtu.be/aaaaaaaaaaa", "First"),
+                ("dQw4w9WgXcQ", "A scene, retitled"),
             ],
         )
         assert r.status_code == 200
@@ -285,7 +284,7 @@ class TestTheMomentsModal:
         assert "momentcard" not in r.json()["html"]
 
     def test_a_bad_link_is_refused_and_nothing_changes(self, member_client, furnished):
-        r = self._post(member_client, [("not a link", "Title", "")])
+        r = self._post(member_client, [("not a link", "Title")])
         assert r.status_code == 400
         assert "YouTube link" in r.json()["error"]
         assert list(furnished.moments.values_list("youtube_id", flat=True)) == [
@@ -293,11 +292,56 @@ class TestTheMomentsModal:
         ]
 
     def test_a_title_is_required(self, member_client, furnished):
-        r = self._post(member_client, [("dQw4w9WgXcQ", "", "")])
+        r = self._post(member_client, [("dQw4w9WgXcQ", "")])
         assert r.status_code == 400
         assert "needs a title" in r.json()["error"]
 
     def test_it_is_members_only(self, anon_client, furnished):
-        r = self._post(anon_client, [("dQw4w9WgXcQ", "Theirs", "")])
+        r = self._post(anon_client, [("dQw4w9WgXcQ", "Theirs")])
         assert r.status_code in (302, 403)
         assert furnished.moments.count() == 1
+
+
+@pytest.mark.django_db
+class TestAMomentIsNamedByYouTube:
+    """A pasted link fills the title in from the video's own title on YouTube
+    (oEmbed, no key) — the member edits it only if they want to."""
+
+    def test_the_title_endpoint_answers_with_the_videos_title(self, member_client):
+        from django.core.cache import cache
+
+        cache.delete("yt_title:dQw4w9WgXcQ")
+        with patch("accounts.youtube._get", return_value={"title": "Never Gonna"}) as g:
+            r = member_client.get(
+                "/settings/moments/youtube-title/",
+                {"v": "https://youtu.be/dQw4w9WgXcQ"},
+            )
+            assert r.json() == {"ok": True, "title": "Never Gonna"}
+            # cached: a second ask costs no network
+            member_client.get("/settings/moments/youtube-title/", {"v": "dQw4w9WgXcQ"})
+        assert g.call_count == 1
+        assert "watch%3Fv%3DdQw4w9WgXcQ" in g.call_args[0][0]
+
+    def test_an_outage_or_a_bad_link_answers_with_no_title(self, member_client):
+        import urllib.error
+
+        from django.core.cache import cache
+
+        cache.delete("yt_title:bbbbbbbbbbb")
+        with patch("accounts.youtube._get", side_effect=urllib.error.URLError("x")):
+            r = member_client.get(
+                "/settings/moments/youtube-title/", {"v": "bbbbbbbbbbb"}
+            )
+        assert r.json() == {"ok": True, "title": ""}
+        r = member_client.get("/settings/moments/youtube-title/", {"v": "not a link"})
+        assert r.json() == {"ok": True, "title": ""}
+
+    def test_it_is_members_only(self, anon_client):
+        r = anon_client.get("/settings/moments/youtube-title/", {"v": "dQw4w9WgXcQ"})
+        assert r.status_code in (302, 403)
+
+    def test_neither_editor_offers_a_note_field(self, member_client, furnished):
+        for url in ("/settings/", f"/{furnished.profile_slug}/"):
+            body = member_client.get(url).content.decode()
+            assert "moment_desc" not in body
+            assert "Why it matters to me" not in body

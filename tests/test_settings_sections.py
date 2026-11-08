@@ -75,7 +75,6 @@ class TestClearingOnPurposeStillWorks:
             payload[f"fav_{rank}"] = ""
         payload["moment_youtube"] = ""
         payload["moment_title"] = ""
-        payload["moment_desc"] = ""
         member_client.post("/settings/", payload)
         assert _state(furnished) == (0, 0, 0)
 

@@ -276,9 +276,10 @@ def test_editorial_vote_emits_bold_and_month_then_revoke_drops(db):
     assert not TrackerEvent.objects.filter(user=u, source=SRC.EDITORIAL_VOTE).exists()
 
 
-@override_settings(SHOW_COMMUNITY_FEATURES=True)
+@override_settings(SHOW_COMMUNITY_FEATURES=True, SHOW_TRACKING_FEED=True)
 def test_settings_renders_tracking_sub_boxes(db):
-    """With the community features exposed, every registered group has a box."""
+    """With the card shown and the community features exposed, every registered
+    group has a box."""
     u = UserFactory()
     TrackerEvent.emit(u, SRC.CAMPAIGN_CREATED, "you started a campaign", "/c/x/")
     page = _client(u).get("/settings/")
@@ -289,6 +290,7 @@ def test_settings_renders_tracking_sub_boxes(db):
     assert "you started a campaign" in body  # the event, inside its group
 
 
+@override_settings(SHOW_TRACKING_FEED=True)
 def test_community_tracking_groups_are_hidden_while_the_feature_is(db):
     """Campaigns and the editorial poll are not exposed yet, so their groups show
     no box — but their events are still recorded (nothing backend changed)."""

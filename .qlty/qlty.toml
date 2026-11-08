@@ -124,7 +124,7 @@ file_patterns = ["accounts/adapters.py"]
 [[ignore]]
 # Trusted first-party https fetches — ruff S310.
 rules = ["bandit:B310"]
-file_patterns = ["catalog/tmdb.py", "catalog/wikidata.py", "siteadmin/umami.py", "webhooks/delivery.py"]
+file_patterns = ["catalog/tmdb.py", "catalog/wikidata.py", "siteadmin/umami.py", "webhooks/delivery.py", "accounts/youtube.py"]
 
 [[ignore]]
 # mark_safe only on internally-built strings / rendered Markdown — ruff S308.

@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 from allauth.socialaccount.models import SocialAccount
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -1094,8 +1095,9 @@ def account_settings(request):
                 {"slug": s, "label": lbl} for s, lbl, _svg in avatars.AVATARS
             ],
             "current_avatar": user.avatar,
-            # "Things You're Tracking": one collapsible sub-box of activity per type.
-            "tracking_groups": groups_for(user),
+            # "Things You're Tracking": one collapsible sub-box of activity per
+            # type — computed only while the card is shown (SHOW_TRACKING_FEED).
+            "tracking_groups": groups_for(user) if settings.SHOW_TRACKING_FEED else [],
             # Scoring Simulator: read-only "what-if" figures (never persisted).
             "simulator": simulator_data(user),
             # Taste answers (the /logger onboarding trio) — shown + editable here.
@@ -1266,7 +1268,7 @@ def _save_moments(request, user, silent=False):
 
 
 def _parse_moments(post):
-    """Read the three parallel Moment field lists into ``(rows, error)``.
+    """Read the two parallel Moment field lists into ``(rows, error)``.
 
     A row needs both a usable YouTube id and a title to count; a wholly blank
     row is ignored so an unused slot isn't an error. A bad video link is
@@ -1275,9 +1277,8 @@ def _parse_moments(post):
     """
     vids = post.getlist("moment_youtube")
     titles = post.getlist("moment_title")
-    descs = post.getlist("moment_desc")
     rows = []
-    for raw_vid, title, desc in zip(vids, titles, descs):
+    for raw_vid, title in zip(vids, titles):
         raw_vid, title = (raw_vid or "").strip(), (title or "").strip()
         if not raw_vid and not title:
             continue  # an untouched slot
@@ -1289,7 +1290,7 @@ def _parse_moments(post):
             )
         if not title:
             return None, "Every Moment needs a title. Nothing was changed."
-        rows.append((vid, title[:120], (desc or "").strip()[:280]))
+        rows.append((vid, title[:120]))
     if len(rows) > MAX_MOMENTS:
         return None, f"You can pin at most {MAX_MOMENTS} Moments. Nothing was changed."
     return rows, None
@@ -1297,20 +1298,29 @@ def _parse_moments(post):
 
 def _moments_write(user, rows):
     """Replace the member's Moments wholesale with ``rows`` of
-    ``(youtube_id, title, description)``; position is the list order."""
+    ``(youtube_id, title)``; position is the list order."""
     user.moments.all().delete()
     Moment.objects.bulk_create(
         [
-            Moment(
-                user=user,
-                youtube_id=vid,
-                title=title,
-                description=desc,
-                position=i,
-            )
-            for i, (vid, title, desc) in enumerate(rows)
+            Moment(user=user, youtube_id=vid, title=title, position=i)
+            for i, (vid, title) in enumerate(rows)
         ]
     )
+
+
+@login_required
+@require_GET
+def moment_youtube_title(request):
+    """``GET ?v=<link or id>`` → ``{"ok": true, "title": "…"}`` — the video's
+    own title on YouTube, so a pasted link names its Moment without typing.
+    Best-effort: an unknown link or an outage answers with an empty title and
+    the member types one, exactly as before."""
+    from accounts.youtube import video_title
+
+    vid = _youtube_id(request.GET.get("v", ""))
+    if not vid:
+        return JsonResponse({"ok": True, "title": ""})
+    return JsonResponse({"ok": True, "title": video_title(vid)})
 
 
 def _save_taste_prefs(request, user, silent=False):
@@ -1562,7 +1572,7 @@ def top_ten_save(request):
 @require_POST
 def moments_save(request):
     """POST /settings/moments/ — the member page's Moments modal. Takes the
-    same three parallel field lists as the /settings form (``_parse_moments``)
+    same two parallel field lists as the /settings form (``_parse_moments``)
     and answers with the rendered Moments box body."""
     rows, error = _parse_moments(request.POST)
     if error:
@@ -1577,11 +1587,8 @@ def moments_save(request):
 
 
 def _home_moments(profile):
-    """A user's pinned Moments (youtube id + title + description), in order."""
-    return [
-        {"vid": m.youtube_id, "title": m.title, "description": m.description}
-        for m in profile.moments.all()
-    ]
+    """A user's pinned Moments (youtube id + title), in order."""
+    return [{"vid": m.youtube_id, "title": m.title} for m in profile.moments.all()]
 
 
 def _home_top_ten(profile):

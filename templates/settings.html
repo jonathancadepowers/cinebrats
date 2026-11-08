@@ -139,7 +139,7 @@
   .tq--rank{grid-template-columns:1.6rem minmax(0,1fr) auto}
   .tq__rank{font-family:var(--mono);font-size:.78rem;font-weight:600;color:var(--ink-2);
     text-align:right;font-variant-numeric:tabular-nums}
-  /* Moments: a stacked block per clip, since each carries three fields. */
+  /* Moments: a stacked block per clip, since each carries two fields. */
   .mlist{display:flex;flex-direction:column;gap:var(--set-gap)}
   .mlist:not(:has(.moment)){display:none}
   .moment{display:flex;flex-direction:column;gap:.5rem;padding:1rem;
@@ -810,9 +810,7 @@
                   <input class="set-input" type="text" name="moment_youtube" value="{{ m.youtube_id }}"
                          placeholder="YouTube Link&hellip;" form="profile-form" aria-label="YouTube link">
                   <input class="set-input" type="text" name="moment_title" value="{{ m.title }}" maxlength="120"
-                         placeholder="Title for this Moment&hellip; (e.g., &quot;Ending of Citizen Kane&quot;)" form="profile-form" aria-label="Moment title">
-                  <textarea class="set-input set-textarea" name="moment_desc" rows="2" maxlength="280"
-                            placeholder="Why this film means something to you&hellip; (optional)" form="profile-form" aria-label="Moment description">{{ m.description }}</textarea>
+                         placeholder="Filled in from YouTube&hellip; or write your own" form="profile-form" aria-label="Moment title">
                 </div>
                 {% endfor %}
               </div>
@@ -848,9 +846,7 @@
         <input class="set-input" type="text" name="moment_youtube" value=""
                placeholder="YouTube Link&hellip;" form="profile-form" aria-label="YouTube link">
         <input class="set-input" type="text" name="moment_title" value="" maxlength="120"
-               placeholder="Title for this Moment&hellip; (e.g., &quot;Ending of Citizen Kane&quot;)" form="profile-form" aria-label="Moment title">
-        <textarea class="set-input set-textarea" name="moment_desc" rows="2" maxlength="280"
-                  placeholder="Why this film means something to you&hellip; (optional)" form="profile-form" aria-label="Moment description"></textarea>
+               placeholder="Filled in from YouTube&hellip; or write your own" form="profile-form" aria-label="Moment title">
       </div>
     </template>
 
@@ -932,7 +928,8 @@
       </div>
     </section>
 
-    {# ---- Things You're Tracking ---- #}
+    {# ---- Things You're Tracking (hidden unless SHOW_TRACKING_FEED; the feed still records) ---- #}
+    {% if show_tracking_feed %}
     <section class="setcard" id="tracking">
       <h2 class="setcard__h">
         <svg class="setcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -972,6 +969,7 @@
         {% endif %}{% endfor %}
       </div>
     </section>
+    {% endif %}
 
     {# ---- Goal Recommendation Preferences: the three onboarding answers, editable ---- #}
     <section class="setcard" id="goal-recommendation-preferences">
@@ -1496,6 +1494,34 @@
         // than sitting there inert.
         if (addBtn) addBtn.hidden = rows.length >= MAX;
       }
+
+      // A pasted link names its Moment: the title defaults to the video's own
+      // title on YouTube, written only into an empty title or over one this
+      // code filled (data-auto) — never over something the member typed.
+      var YT_TITLE = '{% url "moment_youtube_title" %}';
+      function ytId(raw){
+        raw = (raw || '').trim();
+        if (/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
+        var m = raw.match(/(?:v=|\/embed\/|\/shorts\/|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+        return m ? m[1] : '';
+      }
+      var fillTitle = debounce(function(row){
+        var urlIn = row.querySelector('[name=moment_youtube]'), titleIn = row.querySelector('[name=moment_title]');
+        var v = ytId(urlIn.value);
+        if (!v || !titleIn) return;
+        if (titleIn.value && titleIn.getAttribute('data-auto') !== titleIn.value) return;
+        getJSON(YT_TITLE + '?v=' + encodeURIComponent(v)).then(function(j){
+          if (!j || !j.title || ytId(urlIn.value) !== v) return;
+          if (titleIn.value && titleIn.getAttribute('data-auto') !== titleIn.value) return;
+          titleIn.value = j.title; titleIn.setAttribute('data-auto', j.title);
+        }).catch(function(){});
+      }, 300);
+      list.addEventListener('input', function(e){
+        var row = e.target.closest('[data-moment]');
+        if (!row) return;
+        if (e.target.name === 'moment_youtube') fillTitle(row);
+        if (e.target.name === 'moment_title') e.target.removeAttribute('data-auto');
+      });
 
       list.addEventListener('click', function(e){
         var btn = e.target.closest('[data-moment-remove]');

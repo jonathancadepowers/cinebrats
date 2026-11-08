@@ -2,7 +2,7 @@
 {% if moments %}
 <div class="moments">
   {% for m in moments %}
-  <div class="momentcard" data-moment-vid="{{ m.vid }}" data-moment-title="{{ m.title }}" data-moment-desc="{{ m.description }}">
+  <div class="momentcard" data-moment-vid="{{ m.vid }}" data-moment-title="{{ m.title }}">
     <div class="moment" data-embed="https://www.youtube.com/embed/{{ m.vid }}?autoplay=1">
       <button type="button" class="moment__mask" aria-label="Play video">
         <img class="moment__thumb" src="https://img.youtube.com/vi/{{ m.vid }}/hqdefault.jpg" alt="" loading="lazy">
@@ -11,7 +11,6 @@
     </div>
     <div class="moment__info">
       <div class="moment__film">{{ m.title }}</div>
-      <div class="moment__note">{{ m.description }}</div>
     </div>
   </div>
   {% endfor %}
