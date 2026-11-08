@@ -118,8 +118,6 @@ def _clean_guest(payload):
         out["profile"] = {
             k: profile.get(k)
             for k in (
-                "first_name",
-                "last_name",
                 "bio",
                 "avatar",
                 "birth_year",

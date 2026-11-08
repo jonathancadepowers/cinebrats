@@ -17,7 +17,7 @@ from .models import (
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
     # Email-keyed user (no username): rework the default UserAdmin accordingly.
-    list_display = ("email", "first_name", "last_name", "onboarding_state", "is_staff")
+    list_display = ("email", "profile_slug", "onboarding_state", "is_staff")
     list_filter = (
         "is_staff",
         "is_superuser",
@@ -25,11 +25,10 @@ class CustomUserAdmin(UserAdmin):
         "groups",
         "onboarding_state",
     )
-    search_fields = ("email", "first_name", "last_name")
+    search_fields = ("email", "profile_slug")
     ordering = ("email",)
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Personal info", {"fields": ("first_name", "last_name")}),
         (
             "Profile",
             {

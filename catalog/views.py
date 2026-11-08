@@ -1292,14 +1292,7 @@ def apply_guest_import(
         from django_countries import countries
 
         update_fields = []
-        first_name = str(profile.get("first_name") or "").strip()[:150]
-        if first_name and not user.first_name:
-            user.first_name = first_name
-            update_fields.append("first_name")
-        last_name = str(profile.get("last_name") or "").strip()[:150]
-        if last_name and not user.last_name:
-            user.last_name = last_name
-            update_fields.append("last_name")
+        # No name is ever stored — a member is known by their username.
         bio = str(profile.get("bio") or "").strip()[
             : user._meta.get_field("bio").max_length
         ]
@@ -1386,9 +1379,8 @@ def guest_import(request):
     account on first sign-in. Idempotent + safe (see ``apply_guest_import``).
     Body is JSON: ``{"films": {film_id: rating}, "goals": [collection_id, ...],
     "paired": bool, "answers": {...}, "taste_answers": {question_id: tmdb_id},
-    "fav_films": [tmdb_id, ...], "profile": {"first_name", "last_name", "bio",
-    "avatar", "birth_year", "country", "region", "twitter", "letterboxd",
-    "website"}}`` — the last three are the ``/onboarding`` wizard's extra
+    "fav_films": [tmdb_id, ...], "profile": {"bio", "avatar", "birth_year",
+    "country", "region", "twitter", "letterboxd", "website"}}`` — the last three are the ``/onboarding`` wizard's extra
     carry-through."""
     import json
 

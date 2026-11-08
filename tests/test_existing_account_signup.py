@@ -44,20 +44,21 @@ class TestNothingIsOverwritten:
         user.refresh_from_db()
         assert user.avatar == "alien"
 
-    def test_a_returning_account_keeps_its_name_and_bio(self):
-        user = UserFactory(first_name="Ada", bio="Watches everything twice.")
+    def test_a_returning_account_keeps_its_bio_and_no_name_is_ever_stored(self):
+        user = UserFactory(bio="Watches everything twice.")
         apply_guest_import(
             user,
             films={},
             goals=[],
             paired=False,
             answers={},
-            profile={"first_name": "Imposter", "bio": "Nope."},
+            profile={"first_name": "Imposter", "last_name": "X", "bio": "Nope."},
             new_account=False,
         )
         user.refresh_from_db()
-        assert user.first_name == "Ada"
         assert user.bio == "Watches everything twice."
+        # a name in the payload is ignored outright — members have usernames
+        assert (user.first_name, user.last_name) == ("", "")
 
 
 @pytest.mark.django_db

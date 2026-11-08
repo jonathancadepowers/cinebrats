@@ -343,6 +343,21 @@ class User(AbstractUser):
             n += 1
         return slug
 
+    # A member is known by their USERNAME (``profile_slug``) and nothing else.
+    # ``first_name`` / ``last_name`` are inherited columns that are never
+    # written (every write path stopped, and a data migration blanked what had
+    # been stored), so the stock name accessors answer with the username —
+    # anything that still asks for "the member's name" gets the right thing.
+    @property
+    def display_name(self):
+        return self.profile_slug
+
+    def get_full_name(self):
+        return self.profile_slug
+
+    def get_short_name(self):
+        return self.profile_slug
+
     def save(self, *args, **kwargs):
         if not self.profile_slug:
             self.profile_slug = self._unique_profile_slug(base_profile_slug(self.email))

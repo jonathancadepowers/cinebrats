@@ -268,8 +268,6 @@ def onboarding(request):
                 }
             )
         profile_prefill = {
-            "first_name": user.first_name,
-            "last_name": user.last_name,
             "bio": user.bio,
             "avatar": user.avatar,
             "birth_year": user.birth_year or "",
@@ -300,8 +298,6 @@ def onboarding(request):
             for i in range(1, TOP_TEN + 1)
         ]
         profile_prefill = {
-            "first_name": "",
-            "last_name": "",
             "bio": "",
             "avatar": "",
             "birth_year": "",

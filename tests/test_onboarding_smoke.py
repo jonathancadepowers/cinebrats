@@ -254,8 +254,8 @@ class TestApplyGuestImportExtras:
         user.refresh_from_db()
         assert user.fav_films == ten
 
-    def test_profile_never_overwrites_existing_values(self):
-        user = UserFactory(first_name="Original")
+    def test_profile_never_overwrites_existing_values_and_stores_no_name(self):
+        user = UserFactory(bio="")
         apply_guest_import(
             user,
             films={},
@@ -265,12 +265,12 @@ class TestApplyGuestImportExtras:
             profile={"first_name": "New Name", "bio": "A bio", "avatar": "ghost"},
         )
         user.refresh_from_db()
-        assert user.first_name == "Original"  # untouched — already set
+        assert user.first_name == ""  # a name is never stored
         assert user.bio == "A bio"  # was blank, so this one is written
         assert user.avatar == "ghost"  # avatar always applies
 
     def test_profile_details_are_written_when_blank_and_valid(self):
-        user = UserFactory(first_name="")
+        user = UserFactory()
         apply_guest_import(
             user,
             films={},
@@ -278,7 +278,6 @@ class TestApplyGuestImportExtras:
             paired=False,
             answers={},
             profile={
-                "last_name": "Rivera",
                 "birth_year": 1990,
                 "country": "us",
                 "region": "Texas",
@@ -288,7 +287,6 @@ class TestApplyGuestImportExtras:
             },
         )
         user.refresh_from_db()
-        assert user.last_name == "Rivera"
         assert user.birth_year == 1990
         assert user.country == "US"
         assert user.region == "Texas"
@@ -297,9 +295,7 @@ class TestApplyGuestImportExtras:
         assert user.website_url == "https://example.com"
 
     def test_profile_details_never_overwrite_existing_and_reject_invalid(self):
-        user = UserFactory(
-            last_name="Kept", country="GB", birth_year=1980, twitter_handle="kept"
-        )
+        user = UserFactory(country="GB", birth_year=1980, twitter_handle="kept")
         apply_guest_import(
             user,
             films={},
@@ -307,7 +303,6 @@ class TestApplyGuestImportExtras:
             paired=False,
             answers={},
             profile={
-                "last_name": "New",
                 "country": "US",
                 "birth_year": 1990,
                 "twitter": "new",
@@ -316,7 +311,6 @@ class TestApplyGuestImportExtras:
             },
         )
         user.refresh_from_db()
-        assert user.last_name == "Kept"  # untouched — already set
         assert user.country == "GB"  # untouched — already set
         assert user.birth_year == 1980  # untouched — already set
         assert user.twitter_handle == "kept"  # untouched — already set

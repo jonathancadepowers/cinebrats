@@ -495,7 +495,7 @@ def _leaderboard_rows(top_n):
         seen = seen_by_user.get(u.id, set())
         rows.append(
             {
-                "name": u.first_name or u.get_full_name() or u.profile_slug,
+                "name": u.profile_slug,
                 "slug": u.profile_slug,
                 "avatar": u.avatar,
                 "score_display": fmt_points(scores.get(u.id, Decimal(0))),
@@ -576,7 +576,7 @@ def _recent_activity():
         after = float(a["last"].total_after)
         rows.append(
             {
-                "name": u.first_name or u.get_full_name() or u.profile_slug,
+                "name": u.profile_slug,
                 "slug": u.profile_slug,
                 "avatar": u.avatar,
                 "films": a["films"],
@@ -682,7 +682,7 @@ def _card_data(profile):
         members_by_col[cid].add(fid)
     completed = sum(1 for ids in members_by_col.values() if ids and ids <= seen_ids)
     return {
-        "name": profile.get_full_name() or profile.first_name or profile.profile_slug,
+        "name": profile.profile_slug,
         "score": fmt_points(score),
         "pct": round(score_pct),
         "films": len(seen_ids),
@@ -706,7 +706,9 @@ def profile_card(request, slug):
         .values_list("updated_at", flat=True)
         .first()
     )
-    key = f"pcard:{profile.pk}:{ver.timestamp() if ver else 0}"
+    # v2: the card names the member by username; the old name-bearing cards
+    # must not be served from the cache.
+    key = f"pcard:v2:{profile.pk}:{ver.timestamp() if ver else 0}"
     png = cache.get(key)
     if png is None:
         png = render_card(_card_data(profile))
@@ -748,7 +750,7 @@ def profile_card_instagram(request, slug):
         .values_list("updated_at", flat=True)
         .first()
     )
-    key = f"igcard:{profile.pk}:{ver.timestamp() if ver else 0}"
+    key = f"igcard:v2:{profile.pk}:{ver.timestamp() if ver else 0}"
     png = cache.get(key)
     if png is None:
         png = render_instagram_card(_instagram_card_data(profile))
@@ -948,8 +950,6 @@ def account_settings(request):
             # + profile header. Each part persists its own fields; a single
             # success flash stands in for the whole page (About Me flashes its
             # own errors and, when invalid, suppresses the success below).
-            user.first_name = request.POST.get("first_name", "").strip()[:150]
-            user.last_name = request.POST.get("last_name", "").strip()[:150]
             field = user._meta.get_field("profile_header")
             user.profile_header = request.POST.get("profile_header", "").strip()[
                 : field.max_length
@@ -966,8 +966,6 @@ def account_settings(request):
             # Privacy: a checkbox; present in POST → private, absent → public.
             user.profile_private = bool(request.POST.get("profile_private"))
             fields = [
-                "first_name",
-                "last_name",
                 "profile_header",
                 "bio",
                 "avatar",
@@ -2389,8 +2387,8 @@ def _home_badges(profile, seen_ids):
     from catalog import badge as badge_art
     from scoring.scoring import get_canon_index
 
-    # The badge names its holder — real first/last name, never the handle.
-    member_name = profile.get_full_name().strip() or profile.profile_slug
+    # The badge names its holder by their username — the only name we keep.
+    member_name = profile.profile_slug
     # The badge is a share artefact, so it prints where to find this member.
     profile_url = f"cinebrats.com/{profile.profile_slug}"
     idx = get_canon_index()
@@ -2626,7 +2624,7 @@ def member_page(request, slug):
         "home_page.html",
         {
             "profile_user": profile,
-            "display_name": profile.get_full_name() or profile.profile_slug,
+            "display_name": profile.profile_slug,
             "profile_header": profile.profile_header or PROFILE_HEADER_DEFAULT,
             "handle": profile.profile_slug,
             "is_owner": is_owner,

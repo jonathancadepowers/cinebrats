@@ -67,7 +67,7 @@ class TestUsernameCheckEndpoint:
 @pytest.mark.django_db
 class TestSavingTheUsername:
     def _post(self, client, **extra):
-        data = {"form": "profile", "first_name": "", "last_name": ""}
+        data = {"form": "profile"}
         data.update(extra)
         return client.post("/settings/", data, follow=True)
 
@@ -100,9 +100,9 @@ class TestSavingTheUsername:
 
     def test_saving_other_fields_does_not_disturb_it(self, member, member_client):
         was = member.profile_slug
-        self._post(member_client, first_name="Ada", profile_slug=was)
+        self._post(member_client, bio="Hello", profile_slug=was)
         member.refresh_from_db()
-        assert member.profile_slug == was and member.first_name == "Ada"
+        assert member.profile_slug == was and member.bio == "Hello"
 
     def test_the_field_is_on_the_settings_page(self, member_client):
         body = member_client.get("/settings/").content.decode()

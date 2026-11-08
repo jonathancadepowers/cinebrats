@@ -157,21 +157,21 @@ class TestShareControl:
 @pytest.mark.django_db
 class TestPrivacyToggle:
     def test_toggle_sets_private(self, client):
-        u = UserFactory(profile_private=False, first_name="Sam")
+        u = UserFactory(profile_private=False)
         client.force_login(u)
         client.post(
             reverse("account_settings"),
-            {"form": "profile", "profile_private": "on", "first_name": "Sam"},
+            {"form": "profile", "profile_private": "on"},
         )
         u.refresh_from_db()
         assert u.profile_private is True
 
     def test_toggle_absent_sets_public(self, client):
-        u = UserFactory(profile_private=True, first_name="Sam")
+        u = UserFactory(profile_private=True)
         client.force_login(u)
         client.post(
             reverse("account_settings"),
-            {"form": "profile", "first_name": "Sam"},
+            {"form": "profile"},
         )
         u.refresh_from_db()
         assert u.profile_private is False

@@ -585,22 +585,26 @@
           <a href="{% url 'my_profile' %}">my profile</a>. Share as much (or as little) as I like.</p>
         <div class="setcard__body set-subs">
 
-          {# name #}
-            <div class="subbox">
-              <h3 class="subbox__h"><span class="subbox__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>Name</h3>
+          {# username — the member's one and only name #}
+            <div class="subbox" id="username-subbox">
+              <h3 class="subbox__h"><span class="subbox__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17H7a5 5 0 0 1 0-10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg></span>My username</h3>
               <div class="subbox__body">
+              <p class="set-sub__desc">My name on CineBrats and the address of my public profile. It was made
+                from my email when I joined; I can change it to any username that isn&rsquo;t taken.</p>
               <div class="set-form">
-                <div class="set-grid">
-                  <div class="set-field">
-                    <label class="set-flabel" for="id_first_name">First name</label>
-                    <input class="set-input" id="id_first_name" name="first_name" type="text"
-                           maxlength="150" value="{{ user.first_name }}">
+                <div class="set-field">
+                  <div class="unm">
+                    <span class="unm__pre">cinebrats.com/</span>
+                    <input class="set-input unm__input" id="id_profile_slug" name="profile_slug" type="text"
+                           value="{{ user.profile_slug }}" maxlength="{{ username_max }}"
+                           autocomplete="off" autocapitalize="off" spellcheck="false"
+                           aria-describedby="username-status" data-username-input
+                           data-current="{{ user.profile_slug }}"
+                           data-check-url="{% url 'username_check' %}">
                   </div>
-                  <div class="set-field">
-                    <label class="set-flabel" for="id_last_name">Last name</label>
-                    <input class="set-input" id="id_last_name" name="last_name" type="text"
-                           maxlength="150" value="{{ user.last_name }}">
-                  </div>
+                  <p class="unm__status" id="username-status" role="status" aria-live="polite" data-username-status></p>
+                  <p class="unm__warn" data-username-warn hidden>Changing this breaks every link to your
+                    old address &mdash; anything you have already shared will stop working.</p>
                 </div>
               </div>
               </div>
@@ -670,29 +674,6 @@
                   <label class="set-flabel" for="id_website">Personal website</label>
                   <input class="set-input" id="id_website" name="website" type="text"
                          value="{{ user.website_url }}" placeholder="https://my-site.com">
-                </div>
-              </div>
-              </div>
-            </div>
-            <div class="subbox" id="username-subbox">
-              <h3 class="subbox__h"><span class="subbox__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17H7a5 5 0 0 1 0-10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg></span>My username</h3>
-              <div class="subbox__body">
-              <p class="set-sub__desc">The address of my public profile. It was made from my
-                email when I joined; I can change it to any username that isn&rsquo;t taken.</p>
-              <div class="set-form">
-                <div class="set-field">
-                  <div class="unm">
-                    <span class="unm__pre">cinebrats.com/</span>
-                    <input class="set-input unm__input" id="id_profile_slug" name="profile_slug" type="text"
-                           value="{{ user.profile_slug }}" maxlength="{{ username_max }}"
-                           autocomplete="off" autocapitalize="off" spellcheck="false"
-                           aria-describedby="username-status" data-username-input
-                           data-current="{{ user.profile_slug }}"
-                           data-check-url="{% url 'username_check' %}">
-                  </div>
-                  <p class="unm__status" id="username-status" role="status" aria-live="polite" data-username-status></p>
-                  <p class="unm__warn" data-username-warn hidden>Changing this breaks every link to your
-                    old address &mdash; anything you have already shared will stop working.</p>
                 </div>
               </div>
               </div>

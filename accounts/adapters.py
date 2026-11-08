@@ -30,6 +30,16 @@ class AccountAdapter(DefaultAccountAdapter):
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):
+    def populate_user(self, request, sociallogin, data):
+        """Google and Apple both hand over a given/family name; allauth would
+        store them. A member is known by their username alone, so the names
+        are dropped here, before the account is ever written. The username
+        itself is minted from the email on save (``User.save``)."""
+        user = super().populate_user(request, sociallogin, data)
+        user.first_name = ""
+        user.last_name = ""
+        return user
+
     def save_user(self, request, sociallogin, form=None):
         user = super().save_user(request, sociallogin, form=form)
         # New social users are ordinary members — never staff/superuser, whatever

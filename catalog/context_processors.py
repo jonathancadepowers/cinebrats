@@ -102,8 +102,8 @@ def top_bar(request):
 
     score, pct = user_score(user)
     max_score = catalog_stats()["max_score"]
-    name = user.get_full_name() or user.email or user.get_username()
-    parts = [p for p in name.replace("@", " ").replace(".", " ").split() if p]
+    # The avatar initials come from the username, the member's only name.
+    parts = [p for p in user.profile_slug.replace("-", " ").split() if p]
     ctx.update(
         {
             "user_score": fmt_points(score),
