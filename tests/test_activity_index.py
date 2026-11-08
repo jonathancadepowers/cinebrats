@@ -97,6 +97,9 @@ class TestTheRenderedIndex:
         body = client.get(f"/{owner.profile_slug}/").content.decode()
         assert "data-log2-tools" in body
         assert "data-lt-jump" in body
+        # the header carries the two-way order switch, Newest pressed by default
+        assert 'data-lt-sort="watch" aria-pressed="true"' in body
+        assert 'data-lt-sort="title" aria-pressed="false"' in body
         # no search box anywhere in the toolbar
         tools = body[body.find("data-log2-tools") : body.find("data-lt-jump")]
         assert 'type="search"' not in tools and "Search" not in tools
