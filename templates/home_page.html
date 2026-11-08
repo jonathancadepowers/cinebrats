@@ -753,6 +753,11 @@
   .ctab th[aria-sort="ascending"] .ctab__sort,
   .ctab th[aria-sort="descending"] .ctab__sort{color:var(--ink)}
   .ctab th.ta-c .ctab__sort{justify-content:center}
+  /* In a centred header the caret hangs off the label's right rather than
+     taking a slot in the flow — otherwise the invisible caret's width pulls
+     the label off the column's centre, and the star beneath looks misaligned. */
+  .ctab th.ta-c .ctab__sort{position:relative}
+  .ctab th.ta-c .ctab__sort::after{position:absolute;left:100%;top:50%;margin:-2px 0 0 .3rem}
   .crow{border-bottom:1px solid var(--hair)}
   .crow:last-child{border-bottom:0}
   /* The height is the row, not the padding: every cell is middled against
@@ -1934,7 +1939,7 @@
               <tr class="crow{% if not r.seen %} crow--none{% endif %}" data-lens="{{ r.lens }}" data-sort-name="{{ r.sort_name }}" data-sort-pct="{{ r.pct }}">
                 <td class="crow__name"><button type="button" class="crow__link" data-cdx="{{ r.slug }}">{{ r.name }}</button></td>
                 <td class="crow__pct">{{ r.pct }}%</td>
-                {% if is_owner %}<td class="crow__size"><button type="button" class="crow__star" data-cp-goal="{{ r.slug }}" aria-label="Add {{ r.name }} to Goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg></button></td>{% endif %}
+                {% if is_owner %}<td class="crow__size"><button type="button" class="crow__star" data-cp-goal="{{ r.slug }}" data-cp-name="{{ r.name }}" aria-label="Add {{ r.name }} to Goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg></button></td>{% endif %}
                 {% comment %}The strip, then the halftone dissolve across
                 whatever track is left. Each mark opens the film modal via the
                 shared [data-cf] handler.{% endcomment %}
@@ -2348,20 +2353,22 @@
         var on = id != null && CBGoals.has(id);
         b.classList.toggle('is-on', on);
         b.classList.toggle('is-full', !on && (id == null || full));
-        b.setAttribute('data-tip', on ? 'In Goals'
+        b.setAttribute('data-tip', on ? 'Remove from Goals'
                                 : (id == null || full) ? 'No remaining goal slots'
                                 : 'Add to Goal');
+        b.setAttribute('aria-label', (on ? 'Remove ' : 'Add ') + (b.getAttribute('data-cp-name') || 'this collection') + (on ? ' from Goals' : ' to Goals'));
       });
       if (window.CBTip) CBTip.refresh();
     }
+    // The star is a true toggle: a lit star unsets the goal, an unlit one
+    // sets it (while a slot is free). CBGoals.toggle does both.
     document.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-cp-goal]');
       if (!b || !window.CBGoals) return;
       e.preventDefault(); e.stopPropagation();   // don't also open the row
       var id = CBGoals.idForSlug(b.getAttribute('data-cp-goal'));
       if (id == null) return;
-      if (CBGoals.has(id)) return;               // a set goal is dropped in the Goals box
-      if (CBGoals.full()) return;
+      if (!CBGoals.has(id) && CBGoals.full()) return;
       CBGoals.toggle(id);
     });
     document.addEventListener('cb:goals-change', sync);
