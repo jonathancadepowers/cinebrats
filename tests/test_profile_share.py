@@ -117,29 +117,26 @@ class TestShareControl:
         assert 'download="cinebrats-sharer-instagram.png"' in body
         assert "/sharer/card-instagram.png" in body
 
-    def test_owner_public_sees_instagram_share(self, client):
+    def test_the_menu_offers_exactly_two_things(self, client):
+        """Copy the public URL, or download the card. The X / Instagram /
+        native-share items were removed."""
         u = _with_a_logged_film(
-            UserFactory(profile_slug="igsharer", profile_private=False)
+            UserFactory(profile_slug="twosharer", profile_private=False)
         )
         client.force_login(u)
         body = client.get(f"/{u.profile_slug}/").content.decode()
-        assert "Share to Instagram" in body
-        assert "data-share-instagram" in body
-        # the Instagram card URL + caption are wired onto the control
-        assert "/igsharer/card-instagram.png" in body
-        assert "data-ig-caption=" in body
-
-    def test_owner_public_sees_x_share(self, client):
-        u = _with_a_logged_film(
-            UserFactory(profile_slug="xsharer", profile_private=False)
-        )
-        client.force_login(u)
-        body = client.get(f"/{u.profile_slug}/").content.decode()
-        assert "Share to X" in body
-        assert "data-share-x" in body
-        # the figures the JS assembles into the tweet are wired onto the control
-        assert "data-x-films=" in body
-        assert "data-x-max=" in body
+        assert "Copy public URL" in body and "data-share-copy" in body
+        assert "Download score card" in body
+        assert 'data-share-url="http://testserver/twosharer/"' in body
+        for gone in (
+            "Share to X",
+            "data-share-x",
+            "Share to Instagram",
+            "data-share-instagram",
+            "data-share-native",
+            "Copy Share Text/Link",
+        ):
+            assert gone not in body
 
     def test_non_owner_has_no_share(self, client):
         owner = UserFactory(profile_slug="owner1", profile_private=False)

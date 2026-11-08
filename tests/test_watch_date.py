@@ -174,3 +174,19 @@ class TestTheModalReadsItBack:
         j = member_client.get(f"/film/{film.id}/data/").json()
         assert j["film"]["watch_date"] == ""
         assert j["film"]["seen"] is False
+
+
+class TestTheResaveToastNamesBothThings:
+    def test_the_modal_says_rating_or_watch_date_on_a_resave(self):
+        """Saving a logged film's panel can change the rating, the watch
+        date, or both — the toast used to claim a rating change ("now 0.46")
+        even when only the date moved."""
+        from pathlib import Path
+
+        from django.conf import settings
+
+        src = (
+            Path(settings.BASE_DIR) / "templates/partials/_film_modal_js.html"
+        ).read_text()
+        assert "'Updated rating/watch date for '" in src
+        assert "Rating updated for" not in src

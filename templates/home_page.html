@@ -43,13 +43,6 @@
     font-family:var(--mono);font-size:.78rem;letter-spacing:.02em;color:var(--ink);
     background:none;border:0;padding:.55rem .7rem;border-radius:5px;cursor:pointer;text-decoration:none}
   .prof-share__menu > *:hover,.prof-share__menu > *:focus-visible{background:rgba(26,23,18,.06);outline:none}
-  .prof-share__menu button[data-share-instagram],
-  .prof-share__menu button[data-share-x]{align-items:center;gap:.55rem}
-  .prof-share__menu button[data-share-x]{display:flex}
-  .prof-share__menu button[data-share-instagram]{display:none}
-  @media (max-width:640px){ .prof-share__menu button[data-share-instagram]{display:flex} }
-  .prof-share__menu button[data-share-instagram] svg,
-  .prof-share__menu button[data-share-x] svg{width:16px;height:16px;flex:0 0 auto}
 
   /* top area: a left block (metrics stacked over the goal tiles) beside the
      shaded aesthetic box on the right */
@@ -1271,30 +1264,16 @@
     appears once there is at least one logged film to show.{% endcomment %}
     {% if is_owner and not profile_user.profile_private and films_count %}
       <div class="prof-share" data-share
-       data-share-url="{{ request.scheme }}://{{ request.get_host }}{% url 'profile' handle %}"
-       data-ig-card="{% url 'profile_card_instagram' handle %}"
-       data-ig-file="cinebrats-{{ handle }}-instagram.png"
-       data-ig-caption="I'm a film dork. See how much of the film canon you've seen 🎬 {{ request.scheme }}://{{ request.get_host }}{% url 'profile' handle %}"
-       data-x-films="{{ canon_seen_count|commas }}"
-       data-x-canon="{{ canon_film_count|commas }}"
-       data-x-score="{{ score }}"
-       data-x-max="{{ max_score }}">
+       data-share-url="{{ request.scheme }}://{{ request.get_host }}{% url 'profile' handle %}">
     <button type="button" class="prof-share__btn" data-share-toggle aria-haspopup="menu" aria-expanded="false" aria-label="Share this profile">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
       Share
     </button>
+    {% comment %}Two answers, no more: the page's address, and the card. The X / Instagram / native-share items were removed — a menu of four ways to say one thing.{% endcomment %}
     <div class="prof-share__menu" data-share-menu role="menu" hidden>
-      <button type="button" role="menuitem" data-share-x>
-        Share to X
-      </button>
-      <button type="button" role="menuitem" data-share-instagram>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg>
-        Share to Instagram
-      </button>
-      <button type="button" role="menuitem" data-share-copy>Copy Share Text/Link</button>
+      <button type="button" role="menuitem" data-share-copy>Copy public URL</button>
       <a role="menuitem" href="{% url 'profile_card_instagram' handle %}" download="cinebrats-{{ handle }}-instagram.png" data-share-download>Download score card</a>
-      <button type="button" role="menuitem" data-share-native hidden>Share…</button>
     </div>
     </div>
     {% endif %}
@@ -3548,38 +3527,20 @@
 </script>
 
 <script>
-// Share control (same behavior as the profile page): copy link / X / Instagram
-// / download card / native share. Lives outside the swap regions, so it binds once.
+// Share control: copy the page's public URL, or download the score card.
+// Lives outside the swap regions, so it binds once.
 (function(){
   var box = document.querySelector('[data-share]');
   if (!box) return;
   var btn = box.querySelector('[data-share-toggle]');
   var menu = box.querySelector('[data-share-menu]');
   var url = box.getAttribute('data-share-url');
-  var nativeBtn = box.querySelector('[data-share-native]');
   var copyBtn = box.querySelector('[data-share-copy]');
   var dlBtn = box.querySelector('[data-share-download]');
-  var igBtn = box.querySelector('[data-share-instagram]');
-  var xBtn = box.querySelector('[data-share-x]');
-  var xFilms = box.getAttribute('data-x-films') || '';
-  var xCanon = box.getAttribute('data-x-canon') || '';
-  var xScore = box.getAttribute('data-x-score') || '';
-  var xMax = box.getAttribute('data-x-max') || '';
-  function shareBody(){
-    return "At CineBrats.com, I've seen " + xFilms + " of the " + xCanon +
-      " most important films. My Cinephilia Score is " + xScore + " out of " + xMax + ".";
-  }
-  function shareTextX(){ return "I'm a film dork.\n\n" + shareBody() + "\n\n" + url; }
-  function shareTextCopy(){ return "I'm a film dork. " + shareBody() + " " + url; }
-  var igCard = box.getAttribute('data-ig-card');
-  var igFileName = box.getAttribute('data-ig-file') || 'cinebrats-instagram.png';
-  var igCaption = box.getAttribute('data-ig-caption') || url;
-  if (navigator.share && nativeBtn) nativeBtn.hidden = false;
   function toast(m){ if (window.CBToast) window.CBToast(m, '', '', 'add'); }
   function open(v){
     menu.hidden = !v;
     btn.setAttribute('aria-expanded', v ? 'true' : 'false');
-    if (v) prefetchIg();
   }
   btn.addEventListener('click', function(e){ e.stopPropagation(); open(menu.hidden); });
   menu.addEventListener('click', function(e){ e.stopPropagation(); });
@@ -3598,50 +3559,8 @@
       t.remove();
     }
   }
-  copyBtn.addEventListener('click', function(){ copyText(shareTextCopy(), 'Copied to clipboard.'); open(false); });
-  if (nativeBtn) nativeBtn.addEventListener('click', function(){
-    if (navigator.share) navigator.share({ title: 'CineBrats', text: shareTextCopy() }).catch(function(){});
-    open(false);
-  });
+  copyBtn.addEventListener('click', function(){ copyText(url, 'Copied your public URL.'); open(false); });
   if (dlBtn) dlBtn.addEventListener('click', function(){ open(false); });
-  if (xBtn) xBtn.addEventListener('click', function(){
-    var intent = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareTextX());
-    window.open(intent, '_blank', 'noopener');
-    open(false);
-  });
-  var igFile = null, igFilePromise = null;
-  function canShareFiles(file){
-    try { return !!(navigator.canShare && navigator.canShare({ files: [file] })); }
-    catch (e) { return false; }
-  }
-  function prefetchIg(){
-    if (igFilePromise || !igCard) return;
-    igFilePromise = fetch(igCard, { cache: 'no-store' })
-      .then(function(r){ return r.blob(); })
-      .then(function(b){ igFile = new File([b], igFileName, { type: 'image/png' }); return igFile; });
-  }
-  function igDownload(){
-    var a = document.createElement('a');
-    a.href = igCard; a.download = igFileName;
-    document.body.appendChild(a); a.click(); a.remove();
-    copyText(igCaption, null);
-    toast('Card saved. Post it from a phone — caption copied.');
-  }
-  function igShare(file){
-    if (canShareFiles(file)){
-      navigator.share({ files: [file], title: 'CineBrats' }).catch(function(err){
-        if (!err || err.name !== 'AbortError') igDownload();
-      });
-    } else {
-      igDownload();
-    }
-  }
-  if (igBtn) igBtn.addEventListener('click', function(){
-    open(false);
-    if (igFile) { igShare(igFile); return; }
-    prefetchIg();
-    igFilePromise.then(igShare).catch(igDownload);
-  });
 })();
 </script>
 

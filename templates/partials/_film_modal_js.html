@@ -571,7 +571,7 @@ window.CBToast = (function(){
         .then(function(j){
           if (j && j.ok){
             if (j.created) window.CBToast('Logged ', curTitle, ' — rated ' + rating.toFixed(2) + '.', 'add');
-            else window.CBToast('Rating updated for ', curTitle, ' — now ' + rating.toFixed(2) + '.', 'add');
+            else window.CBToast('Updated rating/watch date for ', curTitle, '.', 'add');
             // refresh the average marker from the server's new count/avg
             if (typeof j.log_count === 'number'){ avgN = j.log_count; avgVal = (j.log_avg == null ? NaN : j.log_avg); renderAvg(); }
             // mark every element for this film as seen at the saved rating, so
