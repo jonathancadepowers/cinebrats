@@ -370,24 +370,24 @@ def delete_collection(collection, actor=None):
 
 
 def unflagged_orphan_film_ids():
-    """Films that belong to NOTHING and aren't flagged ``orphaned_via_campaign`` —
-    an integrity alert, not a normal state. We never delete films (ratings must
-    survive), so a campaign-driven orphan is flagged and excluded, while an orphan
-    from any *other* path (e.g. a collection delete) stays unflagged so it surfaces
-    here for an admin to resolve (re-add to a collection).
+    """Films that LOST their place in the canon without being flagged
+    ``orphaned_via_campaign`` — an integrity alert, not a normal state. We never
+    delete films (ratings must survive), so a campaign-driven orphan is flagged
+    and excluded, while an orphan from any *other* path (e.g. a collection
+    delete) stays unflagged so it surfaces here for an admin to resolve (re-add
+    to a collection).
 
-    "Belongs to nothing" means **in no collection, in no member's Track AND in
-    no member's log**. A Track may hold any film at all, and since Single Film
-    logging and the Letterboxd import a member may LOG any film at all, so a film
-    held only for one of those is legitimately present and must not raise the
-    alert (it was firing on every deploy, for thousands of films).
+    The test is ``Film.ever_in_canon`` with no membership left. A film that was
+    NEVER in a collection is not an orphan at all: members search for, log and
+    add to Tracks any film they like, and the alert used to fire on every one
+    of them (4,386 on prod). Whether a film is in a log or a Track is therefore
+    beside the point, in both directions — it neither raises nor excuses.
 
     Read-only; returns a list of ``(id, title)``. See docs/campaigns-plan.md §8."""
     return list(
         Film.objects.filter(
+            ever_in_canon=True,
             orphaned_via_campaign=False,
-            track_memberships__isnull=True,
-            seen_by__isnull=True,
             memberships__isnull=True,
         )
         .order_by("title")

@@ -10,10 +10,9 @@ Two things to know about how this interacts with the rest of the app:
   ``track_films`` is a different table entirely, so nothing a member puts in a
   Track can move their Cinephilia Score. That's structural, not a rule to
   remember.
-* **A Track keeps a film out of the orphan alert.** We never delete films, and a
-  film in zero collections is normally an integrity alert — but a film that's in
-  somebody's Track is legitimately here, so ``unflagged_orphan_film_ids`` skips
-  it (see scoring/mutations.py).
+* **A Track never raises the orphan alert.** That alert is for a film that was
+  once in a collection and lost its place (``Film.ever_in_canon``); a film that
+  was never in the canon is simply a film, whatever Tracks hold it.
 """
 
 from django.conf import settings

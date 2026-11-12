@@ -191,6 +191,12 @@ class Film(models.Model):
     # orphan is an integrity alert, not a normal state.
     orphaned_via_campaign = models.BooleanField(default=False, db_index=True)
 
+    # True once the film has EVER belonged to a collection; never cleared. It is
+    # what lets the orphan alert tell "lost its place in the canon" (an alert)
+    # from "was never in it" (any film a member searched for, logged or put in
+    # a Track — thousands of them, all legitimate). Set by ``CollectionFilm.save``.
+    ever_in_canon = models.BooleanField(default=False, db_index=True)
+
     @property
     def reviews_url(self):
         """Rotten Tomatoes top-critics reviews if we have a slug, else RT search."""
@@ -273,6 +279,14 @@ class CollectionFilm(models.Model):
                 fields=["collection", "film"], name="unique_film_per_collection"
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        adding = self._state.adding
+        super().save(*args, **kwargs)
+        if adding:
+            Film.objects.filter(pk=self.film_id, ever_in_canon=False).update(
+                ever_in_canon=True
+            )
 
     def __str__(self):
         return f"{self.film} in {self.collection}"

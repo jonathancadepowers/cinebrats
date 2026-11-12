@@ -16,11 +16,19 @@ from catalog.models import Film
 from tests.factories import CollectionFilmFactory, FilmFactory
 
 
+def _lost_its_collection():
+    """A film that was in a collection and no longer is — the real orphan."""
+    membership = CollectionFilmFactory()
+    film = membership.film
+    membership.delete()
+    return film
+
+
 @pytest.mark.django_db
 class TestOrphanCheckCommand:
     def test_nothing_is_ever_deleted(self):
         member = CollectionFilmFactory().film
-        orphan = FilmFactory()  # unflagged orphan
+        orphan = _lost_its_collection()
         call_command("prune_orphan_films", stdout=StringIO())
         # Default mode reports but deletes nothing.
         assert Film.objects.filter(pk=orphan.pk).exists()
@@ -35,7 +43,7 @@ class TestOrphanCheckCommand:
         assert "clean" in out.getvalue().lower()
 
     def test_check_flags_unflagged_orphan(self):
-        orphan = FilmFactory()  # unflagged orphan
+        orphan = _lost_its_collection()
         with pytest.raises(CommandError):
             call_command("prune_orphan_films", "--check", stdout=StringIO())
         assert Film.objects.filter(pk=orphan.pk).exists()  # still not deleted
@@ -48,25 +56,37 @@ class TestOrphanCheckCommand:
 
 
 @pytest.mark.django_db
-class TestALoggedFilmIsNotAnOrphan:
-    """A member may log any film at all, canon or not, so a film that is only in
-    someone's log is legitimately present — the same reasoning as a Track. On
-    prod the alert was firing on 4,300 films of exactly this kind."""
+class TestOnlyAFilmThatWasInTheCanonCanBeOrphaned:
+    """Members search for, log and add to Tracks any film they like. None of
+    those was ever in a collection, so none can have LOST its place in one — on
+    prod the alert was firing on 4,386 of them."""
 
-    def test_a_film_in_a_members_log_does_not_alert(self):
+    def _check(self):
+        out = StringIO()
+        call_command("prune_orphan_films", "--check", stdout=out)
+        return out.getvalue().lower()
+
+    def test_a_film_that_was_never_in_a_collection_is_not_an_orphan(self):
+        FilmFactory()  # e.g. opened from search and never logged
+        assert "clean" in self._check()
+
+    def test_nor_is_one_a_member_logged(self):
         from tests.factories import UserFilmFactory
 
         UserFilmFactory(film=FilmFactory())
-        out = StringIO()
-        call_command("prune_orphan_films", "--check", stdout=out)  # no raise
-        assert "clean" in out.getvalue().lower()
+        assert "clean" in self._check()
 
-    def test_a_film_logged_twice_is_listed_once_when_it_is_not_the_orphan(self):
+    def test_joining_a_collection_is_remembered(self):
+        film = CollectionFilmFactory().film
+        film.refresh_from_db()
+        assert film.ever_in_canon is True
+        assert "clean" in self._check()
+
+    def test_a_log_does_not_excuse_a_film_that_lost_its_collection(self):
         from scoring.mutations import unflagged_orphan_film_ids
         from tests.factories import UserFilmFactory
 
-        logged = FilmFactory()
-        UserFilmFactory(film=logged)
-        UserFilmFactory(film=logged)
-        orphan = FilmFactory()
+        orphan = _lost_its_collection()
+        UserFilmFactory(film=orphan)
+        UserFilmFactory(film=orphan)
         assert [pk for pk, _ in unflagged_orphan_film_ids()] == [orphan.pk]

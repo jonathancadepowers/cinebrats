@@ -248,7 +248,9 @@ class OrphanPruneTests(CanonMixin, TestCase):
         c = self.collection(self.movements)
         member = self.film("m")
         self.add(c, member)
-        unflagged = self.film("orphan")  # in no collection, not flagged
+        unflagged = self.film("orphan")  # was in a collection, lost it, not flagged
+        Film.objects.filter(pk=unflagged.pk).update(ever_in_canon=True)
+        never = self.film("never")  # never in the canon: not an orphan at all
         flagged = self.film("retired")
         Film.objects.filter(pk=flagged.pk).update(orphaned_via_campaign=True)
         CanonVersion.bump()
@@ -256,6 +258,7 @@ class OrphanPruneTests(CanonMixin, TestCase):
         self.assertIn(unflagged.pk, ids)
         self.assertNotIn(flagged.pk, ids)  # flagged is a normal, expected state
         self.assertNotIn(member.pk, ids)
+        self.assertNotIn(never.pk, ids)
         # nothing was deleted
         self.assertTrue(Film.objects.filter(pk=unflagged.pk).exists())
 
