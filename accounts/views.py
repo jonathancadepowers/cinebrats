@@ -646,6 +646,22 @@ def profile_timeline(request, slug):
     return JsonResponse({"rows": rows, "has_more": has_more, "page": page})
 
 
+# Bump when a card's figures or wording change: it is part of the cache key AND
+# of the links to the PNGs, so neither our cache nor the edge serves an old one.
+CARD_VERSION = 4
+
+
+def _card_version(profile):
+    """What a member's cards are keyed by — the design version and the moment
+    their score last moved."""
+    ver = (
+        UserScore.objects.filter(user=profile)
+        .values_list("updated_at", flat=True)
+        .first()
+    )
+    return f"{CARD_VERSION}-{int(ver.timestamp() * 1000) if ver else 0}"
+
+
 def _card_data(profile):
     """The figures the shareable score card shows — mirrors the profile page so
     the card and the page never disagree."""
@@ -704,14 +720,7 @@ def profile_card(request, slug):
     profile = get_object_or_404(User, profile_slug=slug)
     if profile.profile_private and request.user.pk != profile.pk:
         raise Http404()
-    ver = (
-        UserScore.objects.filter(user=profile)
-        .values_list("updated_at", flat=True)
-        .first()
-    )
-    # v2: the card names the member by username; the old name-bearing cards
-    # must not be served from the cache.
-    key = f"pcard:v3:{profile.pk}:{ver.timestamp() if ver else 0}"
+    key = f"pcard:{profile.pk}:{_card_version(profile)}"
     png = cache.get(key)
     if png is None:
         png = render_card(_card_data(profile))
@@ -746,12 +755,7 @@ def profile_card_instagram(request, slug):
     profile = get_object_or_404(User, profile_slug=slug)
     if profile.profile_private and request.user.pk != profile.pk:
         raise Http404()
-    ver = (
-        UserScore.objects.filter(user=profile)
-        .values_list("updated_at", flat=True)
-        .first()
-    )
-    key = f"igcard:v3:{profile.pk}:{ver.timestamp() if ver else 0}"
+    key = f"igcard:{profile.pk}:{_card_version(profile)}"
     png = cache.get(key)
     if png is None:
         png = render_instagram_card(_instagram_card_data(profile))
@@ -2246,15 +2250,21 @@ def _home_canon(seen_ids):
         )
     }
 
-    rows, films_total, films_seen = [], 0, 0
+    # ``size_sum`` adds the collections' sizes and only scales the segment
+    # bar. It is NOT a film count: a film in three collections is in it three
+    # times, and printing it as one ("203 of 1,516") contradicted the header's
+    # own "135 of 1,120". Every count of FILMS is a set, here and per Lens.
+    rows, size_sum = [], 0
+    canon_films, lens_films = set(), defaultdict(set)
     for cid, size in idx["coll_size"].items():
         c = metas.get(cid)
         if not size or c is None:
             continue
         seen = len(idx["coll_films"][cid] & seen_ids)
         pct = round(100 * seen / size)
-        films_total += size
-        films_seen += seen
+        size_sum += size
+        canon_films |= idx["coll_films"][cid]
+        lens_films[c.lens.slug] |= idx["coll_films"][cid]
         # Oldest first. This used to bunch the seen films at the front, which
         # made the filled run read left to right but threw away the chronology
         # — and meant the strip told you how MUCH you had seen without ever
@@ -2335,7 +2345,7 @@ def _home_canon(seen_ids):
             "pct": r["pct"],
             "seen": r["seen"],
             "size": r["size"],
-            "width": (100 * r["size"] / films_total) if films_total else 0,
+            "width": (100 * r["size"] / size_sum) if size_sum else 0,
         }
         for r in sorted(rows, key=lambda r: (-r["pct"], -r["size"]))
     ]
@@ -2354,8 +2364,8 @@ def _home_canon(seen_ids):
             (r for r in rows if r["lens"] == slug),
             key=lambda r: (-r["pct"], r["sort_name"]),
         )
-        lens_total = sum(r["size"] for r in run)
-        lens_seen = sum(r["seen"] for r in run)
+        lens_total = len(lens_films[slug])
+        lens_seen = len(lens_films[slug] & seen_ids)
         lenses.append(
             {
                 "slug": slug,
@@ -2370,6 +2380,8 @@ def _home_canon(seen_ids):
             }
         )
 
+    films_total = len(canon_films)
+    films_seen = len(canon_films & seen_ids)
     return {
         "lenses": lenses,
         "segments": segments,
@@ -2634,6 +2646,7 @@ def member_page(request, slug):
             "display_name": profile.profile_slug,
             "profile_header": profile.profile_header or PROFILE_HEADER_DEFAULT,
             "handle": profile.profile_slug,
+            "card_version": _card_version(profile),
             "is_owner": is_owner,
             "score": fmt_points(score),
             "max_score": fmt_points(stats["max_score"]),

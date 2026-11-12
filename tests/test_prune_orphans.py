@@ -45,3 +45,28 @@ class TestOrphanCheckCommand:
         out = StringIO()
         call_command("prune_orphan_films", "--check", stdout=out)  # no raise
         assert "clean" in out.getvalue().lower()
+
+
+@pytest.mark.django_db
+class TestALoggedFilmIsNotAnOrphan:
+    """A member may log any film at all, canon or not, so a film that is only in
+    someone's log is legitimately present — the same reasoning as a Track. On
+    prod the alert was firing on 4,300 films of exactly this kind."""
+
+    def test_a_film_in_a_members_log_does_not_alert(self):
+        from tests.factories import UserFilmFactory
+
+        UserFilmFactory(film=FilmFactory())
+        out = StringIO()
+        call_command("prune_orphan_films", "--check", stdout=out)  # no raise
+        assert "clean" in out.getvalue().lower()
+
+    def test_a_film_logged_twice_is_listed_once_when_it_is_not_the_orphan(self):
+        from scoring.mutations import unflagged_orphan_film_ids
+        from tests.factories import UserFilmFactory
+
+        logged = FilmFactory()
+        UserFilmFactory(film=logged)
+        UserFilmFactory(film=logged)
+        orphan = FilmFactory()
+        assert [pk for pk, _ in unflagged_orphan_film_ids()] == [orphan.pk]

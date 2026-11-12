@@ -25,7 +25,6 @@ from decimal import Decimal
 from math import sqrt
 
 from django.db import connection, transaction
-from django.db.models import Count
 from django.utils import timezone
 
 from accounts.models import UserFilm
@@ -377,16 +376,20 @@ def unflagged_orphan_film_ids():
     from any *other* path (e.g. a collection delete) stays unflagged so it surfaces
     here for an admin to resolve (re-add to a collection).
 
-    "Belongs to nothing" means **in no collection AND in no member's Track**: a
-    Track may hold any film at all, canon or not, so a film that's only in someone's
-    Track is legitimately present and must not raise the alert (which would
-    otherwise fire on every deploy once Tracks are in use).
+    "Belongs to nothing" means **in no collection, in no member's Track AND in
+    no member's log**. A Track may hold any film at all, and since Single Film
+    logging and the Letterboxd import a member may LOG any film at all, so a film
+    held only for one of those is legitimately present and must not raise the
+    alert (it was firing on every deploy, for thousands of films).
 
     Read-only; returns a list of ``(id, title)``. See docs/campaigns-plan.md §8."""
     return list(
-        Film.objects.filter(orphaned_via_campaign=False, track_memberships__isnull=True)
-        .annotate(_n=Count("memberships"))
-        .filter(_n=0)
+        Film.objects.filter(
+            orphaned_via_campaign=False,
+            track_memberships__isnull=True,
+            seen_by__isnull=True,
+            memberships__isnull=True,
+        )
         .order_by("title")
         .values_list("id", "title")
     )

@@ -216,3 +216,53 @@ class TestTheCardCountsCanonFilms:
         assert pcts
         assert all(p <= 100 for p in pcts)
         assert max(pcts) == 100
+
+
+@pytest.mark.django_db
+class TestCardLinksCarryTheScoreVersion:
+    """The card PNGs are cached at the edge for a day. The links to them carry
+    the score version, so a card that changed is fetched fresh, not served stale."""
+
+    def test_the_links_change_when_the_score_does(self, client):
+        from scoring.models import UserScore
+
+        u = UserFactory(profile_slug="verlink", profile_private=False)
+        client.force_login(u)
+        UserFilmFactory(user=u)
+        UserScore.objects.update_or_create(user=u, defaults={"total_score": 1})
+        first = client.get(f"/{u.profile_slug}/").content.decode()
+        assert "/verlink/card-instagram.png?v=" in first
+        assert "/verlink/card.png?v=" in first
+        v1 = first.split("/verlink/card-instagram.png?v=")[1].split('"')[0]
+        UserScore.objects.filter(user=u).update(
+            updated_at=UserScore.objects.get(user=u).updated_at.replace(year=2030)
+        )
+        second = client.get(f"/{u.profile_slug}/").content.decode()
+        v2 = second.split("/verlink/card-instagram.png?v=")[1].split('"')[0]
+        assert v1 != v2
+
+
+@pytest.mark.django_db
+class TestTheCanonTabCountsEachFilmOnce:
+    """The Canon tab's headline summed every collection's size, so a film in
+    two collections was counted twice and the tab read "203 of 1,516" under a
+    header reading "135 of 1,120"."""
+
+    def test_a_film_in_two_collections_is_one_film(self):
+        from accounts.views import _home_canon
+        from catalog.models import Lens
+        from tests.factories import CollectionFactory, CollectionFilmFactory
+
+        u = UserFactory(profile_slug="oncecount")
+        lists = Lens.objects.get(slug="lists")
+        shared = CollectionFilmFactory(collection=CollectionFactory(lens=lists))
+        CollectionFilmFactory(
+            film=shared.film, collection=CollectionFactory(lens=lists)
+        )
+        CollectionFilmFactory(collection=shared.collection)  # unseen
+        UserFilmFactory(user=u, film=shared.film)
+        c = _home_canon({shared.film_id})
+        assert (c["films_seen"], c["films_total"]) == (1, 2)
+        assert c["pct"] == 50
+        lens = next(x for x in c["lenses"] if x["rows"])
+        assert (lens["films_seen"], lens["films_total"]) == (1, 2)

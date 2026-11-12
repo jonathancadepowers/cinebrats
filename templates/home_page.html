@@ -11,13 +11,13 @@
 <meta property="og:title" content="{{ display_name }} — {{ pct|floatformat:0 }}% of the CineBrats canon">
 <meta property="og:description" content="{{ score }} Cinephilia Score · {{ films_count|commas }} films seen. See how much of the canon you've seen.">
 <meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{% url 'profile' handle %}">
-<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% url 'profile_card' handle %}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% url 'profile_card' handle %}?v={{ card_version }}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ display_name }} — {{ pct|floatformat:0 }}% of the CineBrats canon">
 <meta name="twitter:description" content="{{ score }} Cinephilia Score · {{ films_count|commas }} films seen.">
-<meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{% url 'profile_card' handle %}">
+<meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{% url 'profile_card' handle %}?v={{ card_version }}">
 {% endif %}
 <style>
   /* no width cap here — the content sits in base.html's .wrap (1120px), the
@@ -1273,7 +1273,7 @@
     {% comment %}Two answers, no more: the page's address, and the card. The X / Instagram / native-share items were removed — a menu of four ways to say one thing.{% endcomment %}
     <div class="prof-share__menu" data-share-menu role="menu" hidden>
       <button type="button" role="menuitem" data-share-copy>Copy public URL</button>
-      <a role="menuitem" href="{% url 'profile_card_instagram' handle %}" download="cinebrats-{{ handle }}-instagram.png" data-share-download>Download score card</a>
+      <a role="menuitem" href="{% url 'profile_card_instagram' handle %}?v={{ card_version }}" download="cinebrats-{{ handle }}-instagram.png" data-share-download>Download score card</a>
     </div>
     </div>
     {% endif %}
