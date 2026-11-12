@@ -266,3 +266,18 @@ class TestTheCanonTabCountsEachFilmOnce:
         assert c["pct"] == 50
         lens = next(x for x in c["lenses"] if x["rows"])
         assert (lens["films_seen"], lens["films_total"]) == (1, 2)
+
+    def test_the_total_is_the_headers_total(self):
+        """A film flagged as orphaned by a campaign is out of the canon even
+        if a membership row survives; the tab read 1,121 beside the header's
+        1,120."""
+        from accounts.views import _home_canon
+        from scoring.scoring import get_canon_index
+        from tests.factories import CollectionFilmFactory, FilmFactory
+
+        kept = CollectionFilmFactory()
+        CollectionFilmFactory(
+            collection=kept.collection, film=FilmFactory(orphaned_via_campaign=True)
+        )
+        c = _home_canon(set())
+        assert c["films_total"] == len(get_canon_index()["canon_film_ids"]) == 1

@@ -2263,8 +2263,11 @@ def _home_canon(seen_ids):
         seen = len(idx["coll_films"][cid] & seen_ids)
         pct = round(100 * seen / size)
         size_sum += size
-        canon_films |= idx["coll_films"][cid]
-        lens_films[c.lens.slug] |= idx["coll_films"][cid]
+        # ``canon_film_ids`` is the header's own definition of the canon (it
+        # leaves out a film a campaign orphaned), so the two cannot disagree.
+        in_canon = idx["coll_films"][cid] & idx["canon_film_ids"]
+        canon_films |= in_canon
+        lens_films[c.lens.slug] |= in_canon
         # Oldest first. This used to bunch the seen films at the front, which
         # made the filled run read left to right but threw away the chronology
         # — and meant the strip told you how MUCH you had seen without ever
