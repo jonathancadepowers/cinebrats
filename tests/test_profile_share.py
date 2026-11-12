@@ -172,3 +172,47 @@ class TestPrivacyToggle:
         )
         u.refresh_from_db()
         assert u.profile_private is False
+
+
+@pytest.mark.django_db
+class TestTheCardCountsCanonFilms:
+    """The portrait card says "I've seen X of the Y greatest films". Y is the
+    canon, so X must be the canon films seen — a member's whole log includes
+    films in no collection, and counting those printed "1898 of the 1120"."""
+
+    def _log(self, user, *, canon, other):
+        from tests.factories import CollectionFilmFactory, FilmFactory, UserFilmFactory
+
+        for _ in range(canon):
+            UserFilmFactory(user=user, film=CollectionFilmFactory().film)
+        for _ in range(other):
+            UserFilmFactory(user=user, film=FilmFactory())
+
+    def test_seen_never_exceeds_the_canon(self):
+        from accounts.views import _instagram_card_data
+        from tests.factories import CollectionFilmFactory
+
+        u = UserFactory(profile_slug="canoncount")
+        self._log(u, canon=2, other=5)
+        CollectionFilmFactory()  # a canon film they have not seen
+        data = _instagram_card_data(u)
+        assert data["films"] == "2"
+        assert data["canon_total"] == "3"
+
+    def test_counts_carry_thousands_separators(self):
+        from accounts.card import _count
+
+        assert _count(1898) == "1,898"
+        assert _count(7) == "7"
+
+    def test_decade_coverage_is_of_the_canon(self):
+        from accounts.views import _card_data
+        from tests.factories import FilmFactory
+
+        u = UserFactory(profile_slug="deccount")
+        self._log(u, canon=1, other=4)
+        FilmFactory()  # held, in no collection, unseen: not part of the canon
+        pcts = [d["pct"] for d in _card_data(u)["decades"] if d["pct"] is not None]
+        assert pcts
+        assert all(p <= 100 for p in pcts)
+        assert max(pcts) == 100

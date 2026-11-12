@@ -26,7 +26,7 @@ from django_countries import countries
 
 from accounts import avatars
 from accounts.bands import RATING_BANDS, band_index
-from accounts.card import render_card, render_instagram_card
+from accounts.card import _count, render_card, render_instagram_card
 from accounts.models import (
     IMDB_NAME_ID_RE,
     LETTERBOXD_USERNAME_RE,
@@ -655,15 +655,17 @@ def _card_data(profile):
         .exclude(film__orphaned_via_campaign=True)
         .values_list("film_id", flat=True)
     )
-    # decade coverage (same computation as ProfileView, condensed to pct only)
+    # Decade coverage is a share of the CANON: a film in no collection belongs
+    # in neither the films seen nor the films there are to see.
+    canon_ids = get_canon_index()["canon_film_ids"]
     film_years = dict(
-        Film.objects.filter(orphaned_via_campaign=False).values_list(
-            "id", "release_date__year"
-        )
+        Film.objects.filter(id__in=canon_ids).values_list("id", "release_date__year")
     )
     total_by_decade = Counter((y // 10) * 10 for y in film_years.values() if y)
     seen_by_decade = Counter(
-        (film_years[fid] // 10) * 10 for fid in seen_ids if film_years.get(fid)
+        (film_years[fid] // 10) * 10
+        for fid in seen_ids & canon_ids
+        if film_years.get(fid)
     )
     decades = []
     if total_by_decade:
@@ -709,7 +711,7 @@ def profile_card(request, slug):
     )
     # v2: the card names the member by username; the old name-bearing cards
     # must not be served from the cache.
-    key = f"pcard:v2:{profile.pk}:{ver.timestamp() if ver else 0}"
+    key = f"pcard:v3:{profile.pk}:{ver.timestamp() if ver else 0}"
     png = cache.get(key)
     if png is None:
         png = render_card(_card_data(profile))
@@ -720,19 +722,17 @@ def profile_card(request, slug):
 
 
 def _instagram_card_data(profile):
-    """Figures for the Instagram share card — mirrors the profile's film/score
-    counts so the card never disagrees with the page."""
+    """Figures for the Instagram share card. It reads "seen X of the Y greatest
+    films", so BOTH are canon counts: a member's log also holds films in no
+    collection, and counting those printed "1898 of the 1120"."""
     score, _pct = user_score(profile)
-    seen = (
-        UserFilm.objects.filter(user=profile)
-        .exclude(film__orphaned_via_campaign=True)
-        .values_list("film_id", flat=True)
-        .distinct()
-        .count()
+    canon_ids = get_canon_index()["canon_film_ids"]
+    seen_ids = set(
+        UserFilm.objects.filter(user=profile).values_list("film_id", flat=True)
     )
     return {
-        "films": seen,
-        "canon_total": catalog_stats()["film_count"],
+        "films": _count(len(seen_ids & canon_ids)),
+        "canon_total": _count(len(canon_ids)),
         "score": fmt_points(score),
         "slug": profile.profile_slug,
     }
@@ -751,7 +751,7 @@ def profile_card_instagram(request, slug):
         .values_list("updated_at", flat=True)
         .first()
     )
-    key = f"igcard:v2:{profile.pk}:{ver.timestamp() if ver else 0}"
+    key = f"igcard:v3:{profile.pk}:{ver.timestamp() if ver else 0}"
     png = cache.get(key)
     if png is None:
         png = render_instagram_card(_instagram_card_data(profile))

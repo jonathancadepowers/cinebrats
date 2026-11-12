@@ -56,6 +56,11 @@ def _tracked_width(draw, text, font, tracking):
     return sum(draw.textlength(ch, font=font) + tracking for ch in text) - tracking
 
 
+def _count(n) -> str:
+    """A whole number as the cards print it: thousands separated."""
+    return f"{int(n):,}"
+
+
 def render_card(data: dict) -> bytes:
     """data: name, score, pct (int %), films, collections,
     slug, decades (list of {'pct': int|None})."""
@@ -112,8 +117,8 @@ def render_card(data: dict) -> bytes:
     # --- stats line ---------------------------------------------------------
     f_n, c_n = data["films"], data["collections"]
     bits = [
-        f"{f_n} FILM{'' if f_n == 1 else 'S'} SEEN",
-        f"{c_n} COLLECTION{'' if c_n == 1 else 'S'} COMPLETED",
+        f"{_count(f_n)} FILM{'' if f_n == 1 else 'S'} SEEN",
+        f"{_count(c_n)} COLLECTION{'' if c_n == 1 else 'S'} COMPLETED",
     ]
     _tracked(d, (PAD, 476), "   ·   ".join(bits), _mono(22), MUTED, 2)
 
@@ -189,7 +194,7 @@ def _draw_wrapped_rich(d, x, y, tokens, reg, emph, reg_fill, emph_fill, max_w, l
 
 
 def render_instagram_card(data: dict) -> bytes:
-    """data: films (int), canon_total (int), score (str, pre-formatted), slug."""
+    """data: films, canon_total, score (all pre-formatted strings), slug."""
     img = Image.new("RGB", (IW, IH), BG)
     d = ImageDraw.Draw(img)
 
