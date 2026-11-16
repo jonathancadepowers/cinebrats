@@ -904,7 +904,13 @@
     font-family:var(--serif);font-size:.95rem;font-weight:600;color:var(--ink);line-height:1.25;
     text-align:left;letter-spacing:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
     text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;
-    text-decoration-color:#b9b5ae;transition:text-decoration-color .13s}
+    text-decoration-color:#a9a49c;transition:text-decoration-color .13s;
+    padding-bottom:4px;margin-bottom:-4px}
+  /* That padding is what makes the underline exist at all. The button clips
+     (overflow:hidden, for the ellipsis) to a box one line tall, and a rule
+     set 5px under the baseline falls just outside it — so the underline was
+     declared, computed, and never painted. The negative margin hands the
+     4px back so the row is no taller for it. */
   /* The rule LIFTS on hover rather than darkening. At rest it is a hint that
      the name is a door; under the cursor the name has already said so, and
      taking the line away is the one response that leaves the type cleaner
