@@ -69,3 +69,14 @@ def test_the_click_guard_reads_the_step_state_at_click_time(css):
     only a per-button one bound at boot."""
     assert "THE authoritative guard" in css
     assert "addEventListener('click'" in css
+
+
+def test_the_letter_is_signed_with_the_founders_live_profile(css):
+    """The signature linked a username that no longer exists, so the first
+    link a visitor could follow from the front page was dead. The address
+    printed and the address linked must also be the same one."""
+    m = re.search(
+        r'obd-letter__signrole"><a href="https://([^"]+?)/?"[^>]*>([^<]+)</a>', css
+    )
+    assert m, "the letter's signature link is missing"
+    assert m.group(1) == m.group(2) == "cinebrats.com/jonathanpowers"
