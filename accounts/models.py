@@ -76,6 +76,7 @@ RESERVED_SLUGS = {
     "static",
     "media",
     "timeline",
+    "stats",
 }
 
 

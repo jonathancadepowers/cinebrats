@@ -104,6 +104,8 @@ class LoginRequiredMiddleware:
         # Crawler plumbing — must answer without a session.
         "robots",
         "sitemap",
+        # The registered-member count: one number, readable from outside.
+        "member_count",
         "profile_card",
         "profile_card_instagram",
         "guide",
@@ -188,6 +190,9 @@ class ReturningMemberMiddleware:
             # rather than prefixed so any future /canon/* tool
             # keeps the old re-login nudge.
             "canon",
+            # A count, not a page: opening it in a browser that carries the
+            # cookie must show the number, not the welcome screen.
+            "member_count",
         }
     )
 

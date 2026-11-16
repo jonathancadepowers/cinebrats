@@ -94,6 +94,7 @@ from catalog.views import (
 from editorial.views import cast_vote as editorial_cast_vote
 from editorial.views import revoke_vote as editorial_revoke_vote
 from ops.seo import robots_txt, sitemap_xml
+from ops.stats import member_count
 from ops.views import FaqListView, apple_domain_association
 from webhooks.views import (
     webhook_add,
@@ -143,6 +144,8 @@ urlpatterns = [
     # Discovery: crawlers find the collection pages through the sitemap (see ops/seo.py).
     path("robots.txt", robots_txt, name="robots"),
     path("sitemap.xml", sitemap_xml, name="sitemap"),
+    # Public, no account needed: the number of registered members and nothing else.
+    path("stats/members.json", member_count, name="member_count"),
     # Sign in with Apple domain verification (served from an env var).
     path(
         ".well-known/apple-developer-domain-association.txt",
