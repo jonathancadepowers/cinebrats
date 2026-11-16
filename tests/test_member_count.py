@@ -1,7 +1,7 @@
 """``GET /stats/members.json`` — the public count of registered members.
 
-One number, readable without an account, so sign-ups can be watched from
-outside the site. It must never grow a second field by accident: the count is
+A single integer and nothing else, readable without an account, so sign-ups can be watched from
+outside the site. It must never grow a field by accident: the count is
 public, nothing else about the members is.
 """
 
@@ -20,19 +20,19 @@ class TestMemberCount:
         r = client.get(URL)
         assert r.status_code == 200
         assert r["Content-Type"].startswith("application/json")
-        assert r.json() == {"members": 3}
+        assert r.content == b"3"
+        assert r.json() == 3
 
     def test_it_counts_every_registered_account(self, client):
         UserFactory(is_active=False)
         UserFactory(profile_private=True)
         UserFactory(is_staff=True)
-        assert client.get(URL).json()["members"] == 3
+        assert client.get(URL).json() == 3
 
     def test_it_says_nothing_else_about_them(self, client):
         UserFactory(email="someone@example.com", profile_slug="someone")
         body = client.get(URL).content.decode()
-        assert set(client.get(URL).json()) == {"members"}
-        assert "someone" not in body
+        assert body == "1"
 
     def test_a_returning_members_browser_is_not_sent_to_welcome(self, client):
         client.cookies["cb_member"] = "true"
