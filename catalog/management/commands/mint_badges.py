@@ -6,9 +6,9 @@ bulk import, or with ``--all`` to force a re-mint of every collection — which 
 what you want after changing the badge design itself.
 """
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
-from catalog.badge import mint
+from catalog.badge import mint, stale
 from catalog.models import Collection
 
 
@@ -26,7 +26,24 @@ class Command(BaseCommand):
             help="Only mint this one collection.",
         )
 
+        parser.add_argument(
+            "--check",
+            action="store_true",
+            help="Change nothing: list every badge whose art does not match "
+            "its collection's films, and exit non-zero if there are any.",
+        )
+
     def handle(self, *args, **opts):
+        if opts.get("check"):
+            rows = stale()
+            for c, printed, actual in rows:
+                shown = "no art" if printed is None else f"prints {printed}"
+                self.stdout.write(f"  {c.name}: {shown}, has {actual}")
+            # Read this line, never the exit code: `heroku run` always exits 0.
+            self.stdout.write(f"STALE_BADGES={len(rows)}")
+            if rows:
+                raise CommandError(f"{len(rows)} badge(s) out of date.")
+            return
         qs = Collection.objects.select_related("lens")
         if opts.get("slug"):
             qs = qs.filter(slug=opts["slug"])

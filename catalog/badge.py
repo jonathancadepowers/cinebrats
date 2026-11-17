@@ -451,6 +451,34 @@ def mint(collection, save=True):
     return collection.badge_svg
 
 
+_PRINTED_COUNT = re.compile(r"FILMS &#160;(\d+)")
+_TEXT = re.compile(r"<text[^>]*>(.*?)</text>", re.S)
+
+
+def stale():
+    """Every collection whose stored art no longer says what its films are, as
+    ``(collection, printed_count, actual_count)``. Read-only — the audit behind
+    ``mint_badges --check``. ``printed_count`` is None when no art is stored.
+
+    Compared on the plate's TEXT (the film count and every printed line), not
+    byte-for-byte, so art whose drawing an editor hand-tuned is not reported.
+    """
+    from .models import Collection
+
+    out = []
+    for c in Collection.objects.select_related("lens").order_by("name"):
+        titles = [
+            m.film.title
+            for m in c.memberships.select_related("film").order_by("film__title")
+        ]
+        art = c.badge_svg or ""
+        fresh = generate_badge(c, titles, len(titles))
+        if sorted(_TEXT.findall(art)) != sorted(_TEXT.findall(fresh)):
+            m = _PRINTED_COUNT.search(art)
+            out.append((c, int(m.group(1)) if m else None, len(titles)))
+    return out
+
+
 def render(collection, member_name="", profile_url=""):
     """The collection's badge art with ``member_name`` struck into the plate.
 
@@ -458,7 +486,9 @@ def render(collection, member_name="", profile_url=""):
     URL both name whoever is looking at it, so they are substituted here rather
     than baked into the stored SVG.
     """
-    svg = collection.badge_svg or generate_badge(collection)
+    # No stored art (a row that predates the field) is drawn from the real
+    # films — never from an empty list, which printed "FILMS 0".
+    svg = collection.badge_svg or mint(collection, save=False)
     svg = svg.replace(MEMBER_PLACEHOLDER, escape((member_name or "A CINEBRAT").upper()))
     return svg.replace(
         PROFILE_PLACEHOLDER, escape((profile_url or "CINEBRATS.COM").upper())

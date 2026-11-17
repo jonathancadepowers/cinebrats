@@ -334,6 +334,16 @@ large, and the film list at the foot.
   kept the art `Collection.save` minted at create time, when it had no films:
   "FILMS 0" and an empty list. Tested in `tests/test_badge_plate.py`.
   Re-mint failures are logged, never fatal — badge art must not break a scoring write.
+- **`mint_badges --check` is the audit** (`catalog.badge.stale()`, read-only): it
+  lists every collection whose stored plate does not say what its films are,
+  compared on the plate's TEXT so a hand-tuned drawing is not reported, prints a
+  machine-readable **`STALE_BADGES=<n>`** line and exits non-zero on any. Three
+  live plates (Aronofsky, Baumbach, Lanthimos) read "FILMS 0" because their art
+  was minted at create and never refreshed. Two holes were closed with it:
+  `badge.render` draws MISSING art from the collection's real films (it used to
+  call `generate_badge(collection)` with no titles), and the build's
+  `ai.pipeline._record_collection_created` mints the art even when the scoring
+  sync it swallows has failed.
 - **The member's name is per-viewer, not per-collection**, so the stored art keeps a
   `{MEMBER}` placeholder that `badge.render(collection, name)` substitutes.
 - **`generate_summary_badge`** builds the one "my whole record" plate — generated on

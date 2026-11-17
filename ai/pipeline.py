@@ -14,6 +14,7 @@ drop-in swap at ``start_collection_build_async``.
 """
 
 import json
+import logging
 import re
 import threading
 import unicodedata
@@ -421,14 +422,7 @@ def _resolve_and_create(orch, lens, name, synth):
             f"Couldn't save the collection: {type(exc).__name__}: {_trim(str(exc))}",
         )
 
-    # Record the scoring/ledger impact (bumps canon, fans out to affected users).
-    # Non-fatal: a stale score is repairable via recompute; don't fail the build.
-    try:
-        from scoring.mutations import sync_collection_created
-
-        sync_collection_created(collection, actor=None)
-    except Exception:
-        pass
+    _record_collection_created(collection)
 
     orch.collection = collection
     orch.result = {
@@ -465,6 +459,31 @@ def _resolve_and_create(orch, lens, name, synth):
 
 
 # ---------------------------------------------------------- worker + helpers ---
+
+logger = logging.getLogger(__name__)
+
+
+def _record_collection_created(collection):
+    """What follows a collection's films being written: the scoring/ledger sync
+    and the badge art. Neither may fail the build — a stale score is repairable
+    via recompute — and they are independent: the art is minted whether or not
+    the sync succeeded, since the create-time art lists no films.
+    """
+    synced = False
+    try:
+        from scoring.mutations import sync_collection_created
+
+        sync_collection_created(collection, actor=None)
+        synced = True
+    except Exception:
+        logger.exception("Scoring sync failed for collection %s", collection.pk)
+    if not synced:  # the sync re-mints on success
+        try:
+            from catalog.badge import mint
+
+            mint(collection)
+        except Exception:
+            logger.exception("Badge mint failed for collection %s", collection.pk)
 
 
 def _curate_one(orch_pk, llm_pk, prompt_text):

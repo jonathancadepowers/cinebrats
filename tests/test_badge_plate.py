@@ -234,3 +234,72 @@ class TestBulkCreatedCollectionArt:
         monkeypatch.setattr("catalog.badge.mint", boom)
         event = mutations.sync_collection_created(col)  # must not raise
         assert event is not None
+
+
+@pytest.mark.django_db
+class TestABadgeNeverPrintsAnEmptyCollection:
+    """REGRESSION: three live badges read "FILMS 0" over an empty list. Art that
+    is missing is drawn from the collection's real films, and art that has gone
+    stale is something the audit can name."""
+
+    def _collection(self, name, titles):
+        col = CollectionFactory(name=name)
+        for t in titles:
+            CollectionFilmFactory(collection=col, film=FilmFactory(title=t))
+        return col
+
+    def test_missing_art_is_drawn_from_the_real_films(self):
+        from catalog import badge
+        from catalog.models import Collection
+
+        col = self._collection("Darren Aronofsky", ["Pi", "Black Swan"])
+        Collection.objects.filter(pk=col.pk).update(badge_svg="")
+        col.refresh_from_db()
+
+        art = badge.render(col, "someone", "cinebrats.com/someone")
+        assert "BLACK SWAN" in art
+        assert "FILMS &#160;2" in art
+
+    def test_the_audit_names_stale_art_and_only_stale_art(self):
+        from catalog import badge
+
+        stale = self._collection("Noah Baumbach", ["Frances Ha", "Marriage Story"])
+        fresh = self._collection("Wes Anderson", ["Rushmore"])
+        badge.mint(fresh)
+        assert "FILMS &#160;0" in stale.badge_svg  # minted at create, no films yet
+
+        found = {c.pk: (printed, actual) for c, printed, actual in badge.stale()}
+        assert found == {stale.pk: (0, 2)}
+
+    def test_the_check_command_reports_and_the_remint_clears_it(self, capsys):
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+
+        self._collection("Yorgos Lanthimos", ["Dogtooth", "The Lobster"])
+        with pytest.raises(CommandError):
+            call_command("mint_badges", "--check")
+        out = capsys.readouterr().out
+        assert "STALE_BADGES=1" in out
+        assert "Yorgos Lanthimos" in out
+
+        call_command("mint_badges", "--all")
+        capsys.readouterr()
+        call_command("mint_badges", "--check")  # must not raise
+        assert "STALE_BADGES=0" in capsys.readouterr().out
+
+    def test_a_built_collection_gets_its_art_even_if_scoring_sync_fails(
+        self, monkeypatch
+    ):
+        """The build used to re-mint only inside the scoring sync, whose failure
+        it swallows — so a sync error left the empty create-time art in place."""
+        from ai import pipeline
+
+        col = self._collection("Bong Joon Ho", ["Parasite"])
+
+        def boom(*a, **k):
+            raise RuntimeError("sync failed")
+
+        monkeypatch.setattr("scoring.mutations.sync_collection_created", boom)
+        pipeline._record_collection_created(col)
+        col.refresh_from_db()
+        assert "PARASITE" in col.badge_svg
