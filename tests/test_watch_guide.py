@@ -1,0 +1,346 @@
+"""The Watch Guide: one page per canon film, mounted by the member page's
+drill-in at ``#/f/<tmdb_id>``. Only the frame exists so far."""
+
+import pytest
+from django.urls import reverse
+
+from tests.factories import CollectionFilmFactory, FilmFactory, UserFactory
+
+pytestmark = pytest.mark.django_db
+
+
+def _canon_film(**kw):
+    film = FilmFactory(**kw)
+    CollectionFilmFactory(film=film)
+    return film
+
+
+def _url(tmdb_id):
+    return reverse("watch_guide_fragment", args=[tmdb_id])
+
+
+class TestTheFragment:
+    def test_a_canon_film_gets_the_guide_frame(self, client):
+        client.force_login(UserFactory())
+        film = _canon_film(title="Stranger Than Paradise")
+
+        data = client.get(_url(film.tmdb_id)).json()
+
+        assert data["ok"] is True
+        assert data["title"] == "Stranger Than Paradise"
+        assert data["tmdb_id"] == film.tmdb_id
+        assert "CineBrats Watch Guide" in data["html"]
+        assert '<h1 class="coll__title">Stranger Than Paradise</h1>' in data["html"]
+        assert data["html"].count('<div class="cmeta') == 6
+
+    def test_a_film_outside_the_canon_has_no_guide(self, client):
+        client.force_login(UserFactory())
+        film = FilmFactory()
+        assert client.get(_url(film.tmdb_id)).status_code == 404
+
+    def test_an_unknown_film_is_a_404(self, client):
+        client.force_login(UserFactory())
+        assert client.get(_url(999999999)).status_code == 404
+
+
+class TestTheMemberPageKnowsTheAddress:
+    def test_the_drill_in_reads_a_guide_hash_and_words_its_way_back(self, client):
+        member = UserFactory()
+        client.force_login(member)
+        html = client.get(f"/{member.profile_slug}/").content.decode()
+
+        assert r"/^#\/f\/(\d+)\/?$/" in html
+        assert (
+            "single film&rsquo;s &lt;b&gt;Watch Guide&lt;/b&gt; from the CineBrats canon"
+            in html
+        )
+
+
+class TestTheFilmModalLinksToTheGuide:
+    def test_a_member_gets_the_link_addressed_to_their_own_page(self, client):
+        member = UserFactory()
+        client.force_login(member)
+        html = client.get(f"/{member.profile_slug}/").content.decode()
+
+        assert 'id="fm-guide"' in html
+        assert f'data-home="/{member.profile_slug}/"' in html
+        assert "Watch Guide</a>" in html
+        # .act sets display, so the hidden attribute needs its own rule.
+        assert ".act[hidden]{display:none}" in html
+
+    def test_a_logged_out_visitor_does_not(self, client):
+        member = UserFactory()
+        html = client.get(f"/{member.profile_slug}/").content.decode()
+        assert 'id="fm-guide"' not in html
+
+
+class TestTheMetricsRow:
+    def test_it_states_the_films_year_director_collections_and_points(self, client):
+        import datetime
+        import re
+
+        from scoring.scoring import fmt_points, get_canon_index
+
+        client.force_login(UserFactory())
+        film = _canon_film(
+            title="The Matrix",
+            director="Lana Wachowski, Lilly Wachowski",
+            release_date=datetime.date(1999, 3, 31),
+        )
+        CollectionFilmFactory(film=film)  # a second collection
+
+        html = client.get(_url(film.tmdb_id)).json()["html"]
+        cells = dict(
+            re.findall(
+                r'cmeta__label">([^<]*)</span>\s*<span class="cmeta__value">([^<]*)<',
+                html,
+            )
+        )
+
+        assert {
+            k: v for k, v in cells.items() if k not in ("Your Rating", "Trailer")
+        } == {
+            "Release Year": "1999",
+            "Director": "Wachowski",
+            "Collections": "2",
+            "Cinephilia Points": fmt_points(get_canon_index()["value"][film.pk]),
+        }
+
+    @pytest.mark.parametrize(
+        ("director", "surname"),
+        [
+            ("Stanley Kubrick", "Kubrick"),
+            ("Joel Coen, Ethan Coen", "Coen"),
+            ("Lars von Trier", "von Trier"),
+            ("Guillermo del Toro", "del Toro"),
+            ("Michael Powell, Emeric Pressburger", "Powell & Pressburger"),
+            ("", ""),
+            (None, ""),
+        ],
+    )
+    def test_the_director_is_given_by_surname(self, director, surname):
+        from catalog.views import _director_surnames
+
+        assert _director_surnames(director) == surname
+
+
+class TestYourRatingAndTheTrailer:
+    def _cell(self, client, film):
+        html = client.get(_url(film.tmdb_id)).json()["html"]
+        return html.split("data-wg-rating")[1].split("</div>")[0]
+
+    def test_an_unseen_film_shows_the_not_seen_mark(self, client):
+        client.force_login(UserFactory())
+        cell = self._cell(client, _canon_film())
+        assert 'aria-label="Not seen"' in cell
+
+    def test_a_rated_film_shows_the_members_own_rating(self, client):
+        from scoring import mutations
+
+        member, other = UserFactory(), UserFactory()
+        film = _canon_film()
+        mutations.log_film(member, film, rating="0.75")
+        mutations.log_film(other, film, rating="0.25")
+        client.force_login(member)
+
+        cell = self._cell(client, film)
+        assert "0.75" in cell
+        assert "0.25" not in cell
+        assert "Not seen" not in cell
+
+    def test_a_film_logged_without_a_rating_says_so(self, client):
+        from scoring import mutations
+
+        member = UserFactory()
+        film = _canon_film()
+        mutations.log_film(member, film, rating=None)
+        client.force_login(member)
+
+        cell = self._cell(client, film)
+        assert "Unrated" in cell
+        assert "Not seen" not in cell
+
+    def test_the_trailer_link_is_a_youtube_search_for_this_film(self, client):
+        import datetime
+
+        client.force_login(UserFactory())
+        film = _canon_film(
+            title="Blood Simple",
+            director="Joel Coen",
+            release_date=datetime.date(1985, 1, 18),
+        )
+        html = client.get(_url(film.tmdb_id)).json()["html"]
+        assert (
+            "https://www.youtube.com/results?search_query="
+            "Blood+Simple+Joel+Coen+1985+trailer" in html
+        )
+
+
+class TestTheCaseSection:
+    def test_it_opens_with_its_title_chip_and_when_to_read_line(self, client):
+        client.force_login(UserFactory())
+        html = client.get(_url(_canon_film().tmdb_id)).json()["html"]
+        section = html.split('data-wg-section="case"')[1].split("</details>")[0]
+
+        assert "The Case</h2>" in section
+        assert 'class="wgsec__ico"' in section
+        assert '<span class="wgchip wgchip--safe">No Spoilers</span>' in section
+        assert "Why this film earns your time. Read before you commit." in section
+        # The spoiler status lives in the chip, not in the sentence.
+        assert "No spoilers." not in section
+
+    def test_a_films_stored_guide_fills_both_written_sections(self, client):
+        from catalog.models import WatchGuide
+
+        client.force_login(UserFactory())
+        film, other = _canon_film(title="The Matrix"), _canon_film()
+        WatchGuide.objects.create(
+            film=film,
+            case=[{"lead": f"Case {i}.", "text": f"Why {i}."} for i in range(5)],
+            briefing=[{"lead": f"Brief {i}.", "text": f"Know {i}."} for i in range(5)],
+        )
+
+        html = client.get(_url(film.tmdb_id)).json()["html"]
+        for key, lead in (("case", "Case 0."), ("briefing", "Brief 0.")):
+            section = html.split(f'data-wg-section="{key}"')[1].split("</details>")[0]
+            assert section.count('class="wgpoint"') == 5
+            assert f'<h3 class="wgpoint__lead">{lead}</h3>' in section
+            assert "hasn&rsquo;t been written yet" not in section
+        # Another film's page shows none of it.
+        assert 'class="wgpoint"' not in client.get(_url(other.tmdb_id)).json()["html"]
+
+    def test_a_film_with_no_guide_says_so_in_both_written_sections(self, client):
+        client.force_login(UserFactory())
+        html = client.get(_url(_canon_film().tmdb_id)).json()["html"]
+        for key in ("case", "briefing"):
+            section = html.split(f'data-wg-section="{key}"')[1].split("</details>")[0]
+            assert "hasn&rsquo;t been written yet" in section
+        debrief = html.split('data-wg-section="debrief"')[1].split("</details>")[0]
+        assert "hasn&rsquo;t been written yet" not in debrief
+
+    def test_stored_text_is_escaped_on_the_page(self, client):
+        from catalog.models import WatchGuide
+
+        client.force_login(UserFactory())
+        film = _canon_film()
+        point = {
+            "lead": "<script>x</script>",
+            "text": "a <b>b</b> <img src=x onerror=y>",
+        }
+        WatchGuide.objects.create(film=film, case=[point] * 5, briefing=[point] * 5)
+
+        html = client.get(_url(film.tmdb_id)).json()["html"]
+        assert "<script>x</script>" not in html
+        assert html.count("&lt;script&gt;") == 10
+        # The supporting text is escaped too, in both sections.
+        assert "a <b>b</b>" not in html
+        assert "<img src=x" not in html
+        assert html.count("a &lt;b&gt;b&lt;/b&gt;") == 10
+
+    @pytest.mark.parametrize("junk", [1, True, "x", {"lead": "a"}, [1, "x", None]])
+    def test_a_hand_edited_guide_that_is_not_a_list_of_points_reads_as_empty(
+        self, client, junk
+    ):
+        from catalog.models import WatchGuide
+
+        client.force_login(UserFactory())
+        film = _canon_film()
+        guide = WatchGuide.objects.create(film=film, case=junk, briefing=[])
+        assert guide.points("case") == []
+        assert client.get(_url(film.tmdb_id)).status_code == 200
+
+    def test_the_guides_styles_travel_with_the_fragment(self, client):
+        """REGRESSION: the styles lived in the host page, so a page left open
+        while the guide changed dressed new markup in old styles and the
+        points arrived as a bare numbered list."""
+        client.force_login(UserFactory())
+        html = client.get(_url(_canon_film().tmdb_id)).json()["html"]
+        assert ".wgpoint{" in html
+        assert ".wgpoints{list-style:none" in html
+
+
+class TestTheBriefingSection:
+    def test_it_follows_the_case_with_its_own_head(self, client):
+        client.force_login(UserFactory())
+        html = client.get(_url(_canon_film().tmdb_id)).json()["html"]
+
+        assert html.index('data-wg-section="case"') < html.index(
+            'data-wg-section="briefing"'
+        )
+        section = html.split('data-wg-section="briefing"')[1].split("</details>")[0]
+        assert "The Briefing</h2>" in section
+        assert 'class="wgsec__ico"' in section
+        assert '<span class="wgchip wgchip--safe">No Spoilers</span>' in section
+        assert (
+            "The cultural, political, and cinematic context this film assumes you have."
+            in section
+        )
+        assert "Read right before you watch." in section
+
+
+class TestTheDebriefSection:
+    def test_it_comes_last_and_warns_of_spoilers(self, client):
+        client.force_login(UserFactory())
+        html = client.get(_url(_canon_film().tmdb_id)).json()["html"]
+        assert html.index('data-wg-section="briefing"') < html.index(
+            'data-wg-section="debrief"'
+        )
+        section = html.split('data-wg-section="debrief"')[1].split("</details>")[0]
+        assert "The Debrief</h2>" in section
+        assert (
+            '<span class="wgchip wgchip--spoilers">Contains Spoilers</span>' in section
+        )
+        assert "No Spoilers" not in section
+
+    def test_it_links_out_to_five_sites_searching_for_this_film(self, client):
+        import datetime
+        import html as html_lib
+        import re
+
+        client.force_login(UserFactory())
+        film = _canon_film(
+            title="Boogie Nights",
+            director="Paul Thomas Anderson",
+            release_date=datetime.date(1997, 10, 10),
+            rt_slug=None,
+        )
+        html = client.get(_url(film.tmdb_id)).json()["html"]
+        section = html.split('data-wg-section="debrief"')[1].split("</details>")[0]
+        urls = [
+            html_lib.unescape(u)
+            for u in re.findall(r'class="wglink" href="([^"]+)"', section)
+        ]
+
+        assert urls == [
+            "https://www.youtube.com/results?search_query="
+            "Boogie+Nights+Paul+Thomas+Anderson+1997+analysis",
+            "https://www.rottentomatoes.com/search?search=Boogie+Nights+1997",
+            "https://substack.com/search/Boogie%20Nights%201997?searching=all_posts",
+            "https://www.reddit.com/search/?q=Boogie+Nights+1997+discussion",
+            "https://www.criterion.com/search?q=Boogie+Nights",
+        ]
+        # Each opens in a new tab and carries its own mark.
+        assert section.count('target="_blank"') == 5
+        assert section.count('class="wglink__logo"') == 5
+
+    def test_it_carries_no_points_of_its_own(self, client):
+        client.force_login(UserFactory())
+        _canon_film(title="The Matrix", tmdb_id=603)
+        html = client.get(_url(603)).json()["html"]
+        section = html.split('data-wg-section="debrief"')[1].split("</details>")[0]
+        assert 'class="wgpoint"' not in section
+
+
+class TestTheSectionsCollapse:
+    def test_each_section_is_a_closed_disclosure_headed_by_its_band(self, client):
+        import re
+
+        client.force_login(UserFactory())
+        html = client.get(_url(_canon_film().tmdb_id)).json()["html"]
+
+        opens = re.findall(r"<details class=\"wgsec\"[^>]*>", html)
+        assert len(opens) == 3
+        # Closed until the reader opens one.
+        assert not any(" open" in tag for tag in opens)
+        assert html.count('<summary class="wgsec__head">') == 3
+        assert html.count('class="wgsec__chev"') == 3

@@ -105,6 +105,17 @@
     </div>
     {% endif %}
 
+    {% with g=result.guides %}{% if g %}
+    <div class="alert {% if g.failed or g.note %}alert-warning{% else %}alert-light border{% endif %} mt-3 mb-0">
+      <div class="fw-semibold mb-1"><i class="bi bi-compass"></i> Watch Guides</div>
+      <div class="small">
+        {{ g.written }} written{% if g.skipped %} · {{ g.skipped }} already had one{% endif %}{% if g.failed %} · {{ g.failed }} could not be written{% endif %}{% if g.stopped %} · {{ g.stopped }} not started{% endif %}.
+        {% if g.note %}<div class="mt-1">{{ g.note }}</div>{% endif %}
+        {% if g.failed or g.stopped or g.note %}<div class="mt-1">Run <code>write_watch_guides --write</code> to write the rest.</div>{% endif %}
+      </div>
+    </div>
+    {% endif %}{% endwith %}
+
   {% elif orch.status == "rejected" %}
     {# ---------------- REJECTED ---------------- #}
     <div class="alert alert-warning">
@@ -125,8 +136,13 @@
       <blockquote class="border-start border-3 ps-3 mb-0">{{ orch.error }}</blockquote>
     </div>
     <div class="card border-0 shadow-sm"><div class="card-body">
+      {% if orch.collection_id %}
+      <p class="mb-2 text-secondary">The collection itself was created and is in the canon — do not build it again. Only its Watch Guides are unfinished.</p>
+      <a href="{% url 'siteadmin:collection_edit' orch.collection_id %}" class="btn btn-primary btn-sm">Open the collection</a>
+      {% else %}
       <p class="mb-2 text-secondary">Nothing was saved. This is usually a transient provider or network issue — trying again often works. The exchange shows exactly where it stopped.</p>
       <a href="{% url 'siteadmin:collection_create' %}" class="btn btn-primary btn-sm">Try again</a>
+      {% endif %}
       <a href="{% url 'siteadmin:exchange_detail' orch.pk %}" class="btn btn-outline-secondary btn-sm">Inspect the exchange</a>
     </div></div>
   {% endif %}

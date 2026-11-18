@@ -94,6 +94,7 @@ class Orchestration(models.Model):
         COLLECTION_PAIRING = "collection_pairing", "Collection pairing"
         AUTEUR_SOURCES = "auteur_sources", "Auteur sources"
         AUTEUR_ARTICLE = "auteur_article", "Auteur article"
+        WATCH_GUIDE = "watch_guide", "Watch Guide writing"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

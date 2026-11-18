@@ -5,14 +5,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from itertools import groupby
-from urllib.parse import quote_plus
+from urllib.parse import quote, quote_plus
 
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.db.models import Avg, Count, F
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.templatetags.static import static
@@ -59,7 +59,7 @@ from scoring.scoring import (
 )
 
 from .canon_search import search as search_held
-from .models import Collection, CollectionFilm, Film, HeroImage, Lens
+from .models import Collection, CollectionFilm, Film, HeroImage, Lens, WatchGuide
 from .sorting import film_sort_key
 from .tmdb import (
     TMDBError,
@@ -575,6 +575,161 @@ def collection_fragment(request, collection_slug):
             "slug": collection.slug,
             "lens": collection.lens.singular,
         }
+    )
+
+
+# Words that belong to the surname they precede ("von Trier", "del Toro").
+_SURNAME_PARTICLES = frozenset(
+    {"von", "van", "der", "den", "de", "del", "della", "di", "da", "du", "la", "le"}
+)
+
+
+def _director_surnames(director):
+    """The surname(s) of a film's director(s), for a figure that has room for
+    one word: "Lana Wachowski, Lilly Wachowski" → "Wachowski", "Joel Coen,
+    Ethan Coen" → "Coen", "Lars von Trier" → "von Trier". Two directors with
+    different surnames are joined with an ampersand.
+
+    It reads the LAST word as the surname, which is wrong for a name written
+    family-name-first (Bong Joon Ho, Wong Kar-wai) — TMDB does not say which
+    order a name is in.
+    """
+    names = []
+    for person in (director or "").split(","):
+        words = person.split()
+        if not words:
+            continue
+        start = len(words) - 1
+        while start > 0 and words[start - 1].lower() in _SURNAME_PARTICLES:
+            start -= 1
+        surname = " ".join(words[start:])
+        if surname not in names:
+            names.append(surname)
+    return " & ".join(names)
+
+
+def _watch_guide_metrics(film, idx):
+    """The Watch Guide's metrics row, as ``(label, value)`` pairs."""
+    collections = CollectionFilm.objects.filter(film=film).count()
+    return [
+        ("Release Year", film.release_date.year if film.release_date else "—"),
+        ("Director", _director_surnames(film.director) or "—"),
+        ("Collections", commas(collections)),
+        ("Cinephilia Points", fmt_points(idx["value"].get(film.pk, 0))),
+    ]
+
+
+# The guide's sections, in reading order: what each is called, whether it is
+# safe before watching, and the line saying what it is and when to read it.
+_WATCH_GUIDE_SECTIONS = [
+    {
+        "key": "case",
+        "title": "The Case",
+        "spoilers": False,
+        "sub": "Why this film earns your time. Read before you commit.",
+    },
+    {
+        "key": "briefing",
+        "title": "The Briefing",
+        "spoilers": False,
+        "sub": (
+            "The cultural, political, and cinematic context this film assumes "
+            "you have. Read right before you watch."
+        ),
+    },
+    {
+        "key": "debrief",
+        "title": "The Debrief",
+        "spoilers": True,
+        "sub": "What it all meant. Read after you\u2019ve seen it.",
+    },
+]
+
+
+def _watch_guide_debrief_links(film):
+    """Where to read and watch other people on ``film``, once you have seen it.
+
+    The Debrief carries no writing of its own: each entry is a search for this
+    film on someone else's site (or, for Rotten Tomatoes, the film's own page
+    when we hold its slug). ``key`` picks the site's mark in the template.
+    """
+    year = film.release_date.year if film.release_date else ""
+    titled = f"{film.title} {year}".strip()
+    return [
+        {"key": "youtube", "name": "YouTube", "url": film.analysis_search_url},
+        {"key": "rt", "name": "Rotten Tomatoes", "url": film.reviews_url},
+        {
+            "key": "substack",
+            "name": "Substack",
+            "url": f"https://substack.com/search/{quote(titled)}?searching=all_posts",
+        },
+        {
+            "key": "reddit",
+            "name": "Reddit",
+            "url": "https://www.reddit.com/search/?q="
+            + quote_plus(f"{titled} discussion"),
+        },
+        {
+            "key": "criterion",
+            "name": "Criterion",
+            "url": f"https://www.criterion.com/search?q={quote_plus(film.title)}",
+        },
+    ]
+
+
+def _watch_guide_sections(film):
+    """The guide's sections for ``film``: The Case and The Briefing with the
+    points stored for it (``catalog.WatchGuide`` — none until its guide has
+    been written), the Debrief with its links out."""
+    guide = WatchGuide.objects.filter(film=film).first()
+    sections = [
+        {
+            **sec,
+            "points": guide.points(sec["key"]) if guide else [],
+            "links": [],
+            "written": sec["key"] in ("case", "briefing"),
+        }
+        for sec in _WATCH_GUIDE_SECTIONS
+    ]
+    sections[-1]["links"] = _watch_guide_debrief_links(film)
+    return sections
+
+
+def _watch_guide_viewer(film, user):
+    """The viewer's own standing with the film: whether they have logged it,
+    and the rating they gave (blank for a film logged without one)."""
+    if not user.is_authenticated:
+        return {"viewer_seen": False, "viewer_rating": ""}
+    row = UserFilm.objects.filter(user=user, film=film).values("rating").first()
+    rating = row["rating"] if row else None
+    return {
+        "viewer_seen": row is not None,
+        "viewer_rating": f"{rating:.2f}" if rating is not None else "",
+    }
+
+
+@require_GET
+def watch_guide_fragment(request, tmdb_id):
+    """The body of one film's Watch Guide, as a fragment for the member page's
+    Canon drill-in (``#/f/<tmdb_id>``). Canon films only — a film in no
+    collection has no guide.
+    """
+    film = get_object_or_404(Film, tmdb_id=tmdb_id)
+    idx = get_canon_index()
+    if film.pk not in idx["canon_film_ids"]:
+        raise Http404("No watch guide for a film outside the canon.")
+    html = render_to_string(
+        "partials/_watch_guide_body.html",
+        {
+            "film": film,
+            "metrics": _watch_guide_metrics(film, idx),
+            "sections": _watch_guide_sections(film),
+            **_watch_guide_viewer(film, request.user),
+        },
+        request=request,
+    )
+    return JsonResponse(
+        {"ok": True, "html": html, "title": film.title, "tmdb_id": film.tmdb_id}
     )
 
 

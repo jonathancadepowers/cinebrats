@@ -319,10 +319,17 @@ def _call_google(
     llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT, web_tools=False
 ):
     from google import genai
+    from google.genai import types
 
-    # google-genai sets output limits via a config object; keep the call simple
-    # for now (Google is the synthesis LLM, not yet driven by the pipeline).
-    client = genai.Client(api_key=llm.api_key)
+    # The timeout is enforced (the SDK takes it in milliseconds): without one a
+    # stalled call never returns, and a batch of per-film calls would hang on
+    # it. ``max_tokens`` is still NOT applied — on this platform the output
+    # limit also counts the model's own reasoning, so a cap sized for the reply
+    # can cut the reply off.
+    client = genai.Client(
+        api_key=llm.api_key,
+        http_options=types.HttpOptions(timeout=int(timeout * 1000)),
+    )
     resp = client.models.generate_content(model=llm.model, contents=prompt)
     text = resp.text or ""
     meta = {}

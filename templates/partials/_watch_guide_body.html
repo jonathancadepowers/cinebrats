@@ -1,0 +1,93 @@
+{% comment %}
+  A film's Watch Guide, injected into the member page's Canon drill-in at
+  #/f/<tmdb_id>. Deliberately the collection page's own skeleton — same chip,
+  title, metrics row and panel classes — so the two read as one family. The
+  panel below the metrics is still empty, filled in later.
+{% endcomment %}
+  {% include 'partials/_watch_guide_css.html' %}
+  <span class="pagetag">CineBrats Watch Guide</span>
+  <h1 class="coll__title">{{ film.title }}</h1>
+
+  <div class="wguide" data-watch-guide="{{ film.tmdb_id }}">
+    <div class="coll-panel wguide__facts">
+    <div class="coll__meta">
+      {% for label, value in metrics %}
+        <div class="cmeta">
+          <span class="cmeta__label">{{ label }}</span>
+          <span class="cmeta__value">{{ value }}</span>
+        </div>
+      {% endfor %}
+      <div class="cmeta" data-wg-rating>
+        <span class="cmeta__label">Your Rating</span>
+        <span class="cmeta__value">
+          {% if viewer_rating %}{{ viewer_rating }}
+          {% elif viewer_seen %}<span class="wguide__unrated">Unrated</span>
+          {% else %}<svg class="wguide__unseen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Not seen"><path d="M10.7 5.2c.4-.1.9-.1 1.3-.1 5.4 0 9 4.6 9.8 6.9-.5 1.300-1.400 2.700-2.600 3.800"/><path d="M6.500 6.600C4.300 8 2.800 10.200 2.200 12c.8 2.300 4.400 6.900 9.800 6.900 1.700 0 3.300-.5 4.700-1.300"/><path d="M9.900 9.900a3 3 0 0 0 4.200 4.200"/><path d="M3.500 3.500l17 17"/></svg>
+          {% endif %}
+        </span>
+      </div>
+      <div class="cmeta cmeta--analysis">
+        <span class="cmeta__label">Trailer</span>
+        <span class="cmeta__value">
+          <a class="cmeta__link cmeta__link--icon" href="{{ film.trailer_search_url }}" target="_blank" rel="noopener" data-umami-event="watch-guide-trailer" aria-label="Trailer for {{ film.title }} (opens in a new tab)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13.5 4.5H19.5V10.5M19.5 4.5 10.5 13.5M17.5 14v4.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1H10"/>
+          </svg>
+          </a>
+        </span>
+      </div>
+    </div>
+    </div>
+
+    {% comment %}Each section is a card of its own, under a dark title band, so the three read as three chapters and not one long panel. A native details element, closed until opened: the band is its summary, so it works with no script and the text stays in the page for search engines.{% endcomment %}
+      {% comment %}The guide's sections, in reading order. Each opens with its title and mark, a chip saying whether it is safe to read before watching, and a line on what it is and when to read it; then its points.{% endcomment %}
+      {% for sec in sections %}
+      <details class="wgsec" data-wg-section="{{ sec.key }}">
+        <summary class="wgsec__head">
+          <h2 class="wgsec__title">
+            {% if sec.key == 'case' %}<svg class="wgsec__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v17M7.5 20.5h9M5 7.5l7-2 7 2"/><path d="M5 7.5l-2.800 6.300a2.900 2.900 0 0 0 5.600 0zM19 7.500l-2.800 6.300a2.900 2.900 0 0 0 5.600 0z"/></svg>
+            {% elif sec.key == 'briefing' %}<svg class="wgsec__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.500H6.500a1.500 1.500 0 0 0-1.500 1.500v13a1.500 1.500 0 0 0 1.500 1.500h11a1.500 1.500 0 0 0 1.500-1.500V6a1.500 1.500 0 0 0-1.500-1.500H15"/><rect x="9" y="3" width="6" height="3.400" rx="1"/><path d="M8.500 11h7M8.500 14.500h7M8.500 18h4"/></svg>
+            {% elif sec.key == 'debrief' %}<svg class="wgsec__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h11A1.500 1.500 0 0 1 17 7v6a1.500 1.500 0 0 1-1.500 1.500H10l-4 3v-3H4.500A1.500 1.500 0 0 1 3 13V7a1.500 1.500 0 0 1 1.500-1.500z"/><path d="M19.500 9.500A1.500 1.500 0 0 1 21 11v5.500a1.500 1.500 0 0 1-1.500 1.500H19v2.500L15.500 18H12"/></svg>
+            {% endif %}{{ sec.title }}</h2>
+          {% if sec.spoilers %}<span class="wgchip wgchip--spoilers">Contains Spoilers</span>{% else %}<span class="wgchip wgchip--safe">No Spoilers</span>{% endif %}
+          <svg class="wgsec__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          <p class="wgsec__sub">{{ sec.sub }}</p>
+        </summary>
+        {% if sec.links %}
+          {% comment %}One column per site. The marks are plain single-colour drawings in the page's own ink, so five different brands sit as one row.{% endcomment %}
+          <ul class="wglinks">
+            {% for link in sec.links %}
+              <li class="wglinks__i">
+                <a class="wglink" href="{{ link.url }}" target="_blank" rel="noopener" data-umami-event="watch-guide-{{ link.key }}" aria-label="{{ film.title }} on {{ link.name }} (opens in a new tab)">
+                  <svg class="wglink__logo" viewBox="0 0 24 24" aria-hidden="true">
+                    {% if link.key == 'youtube' %}<path fill-rule="evenodd" d="M5.5 5.5h13A3.500 3.500 0 0 1 22 9v6a3.500 3.500 0 0 1-3.500 3.500h-13A3.500 3.500 0 0 1 2 15V9a3.500 3.500 0 0 1 3.500-3.500zM10 8.800v6.400l5.600-3.200z"/>
+                    {% elif link.key == 'rt' %}<path d="M12 6.300c-1.400-2.500-3.700-2.900-5.300-2.300 1 1.900 2.900 2.900 5.300 2.300zM12 6.300c1.400-2.500 3.700-2.900 5.300-2.300-1 1.900-2.900 2.900-5.300 2.300z"/><circle cx="12" cy="14" r="7.200"/>
+                    {% elif link.key == 'substack' %}<path d="M4 3h16v2.600H4zM4 7.600h16v2.600H4zM4 12.200h16V21l-8-4.500L4 21z"/>
+                    {% elif link.key == 'reddit' %}<circle cx="4.900" cy="11.400" r="2"/><circle cx="19.100" cy="11.400" r="2"/><circle cx="17.800" cy="4.600" r="1.600"/><path d="M12 8.600l1.100-4.300 3.400.700" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round"/><path fill-rule="evenodd" d="M4 14.300a8 5.700 0 1 0 16 0a8 5.700 0 1 0-16 0zM7.600 13.300a1.400 1.400 0 1 0 2.800 0a1.400 1.400 0 1 0-2.800 0zM13.600 13.300a1.400 1.400 0 1 0 2.800 0a1.400 1.400 0 1 0-2.800 0zM8.900 16.300q3.100 1.700 6.200 0q-3.100 3-6.200 0z"/>
+                    {% elif link.key == 'criterion' %}<path d="M17.450 8.460A6.500 6.500 0 1 0 17.450 15.540" fill="none" stroke="currentColor" stroke-width="4.600"/>
+                    {% endif %}
+                  </svg>
+                  <span class="wglink__name">{{ link.name }}</span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% elif sec.points %}
+          <ol class="wgpoints">
+            {% for lead, text in sec.points %}
+              <li class="wgpoint">
+                <span class="wgpoint__n" aria-hidden="true">{{ forloop.counter|stringformat:"02d" }}</span>
+                <h3 class="wgpoint__lead">{{ lead }}</h3>
+                <p class="wgpoint__text">{{ text }}</p>
+              </li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          {% comment %}A film whose guide has not been written yet: say so, plainly, in place of an empty box.{% endcomment %}
+          <p class="wgsec__pending">This part of the guide hasn&rsquo;t been written yet.</p>
+        {% endif %}
+      </details>
+      {% endfor %}
+
+  </div>

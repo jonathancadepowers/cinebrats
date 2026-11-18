@@ -1,11 +1,7 @@
   <div class="modal" id="film-modal" role="dialog" aria-modal="true" aria-label="Film" hidden>
     <div class="modal__backdrop" data-close></div>
     <div class="modal__panel modal__panel--film">
-      {% comment %}A bar across the head of the modal. The three links LEAVE the site
-      (Rotten Tomatoes, TMDB, a web search), so they are styled as links with an
-      outbound mark — deliberately NOT as tabs, which would promise panels inside the
-      modal that do not exist. Tracks is the one in-app action here and opens the
-      picker below.{% endcomment %}
+      {% comment %}A bar across the head of the modal, in one shape language: the site's pill. The four links that LEAVE the site (YouTube, Rotten Tomatoes, TMDB) are joined into a single capsule, each segment carrying the outbound mark; what you do here — Tracks, the Watch Guide, logging — are separate pills on the right.{% endcomment %}
       {% comment %}A way back to whatever list sent you here, shown only when something did. The overlay you came from is hidden rather than closed, so this returns you to the same results with the same query — see CBFilmModal.setReturn.{% endcomment %}
       <button type="button" class="fmcrumb" data-fm-back hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
@@ -25,6 +21,9 @@
           of the poster stack takes a button's height off the modal.{% endcomment %}
           <button type="button" class="act act--track" data-fm-tracks data-umami-event="film-track-open" aria-haspopup="true" aria-expanded="false">
             <svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 10v8M22 14h-8"/></svg>Add to Track</button>
+          {% comment %}Canon films only — shown by open() when the film belongs to a collection. The address is the member's OWN page, where the guide mounts in the Canon drill-in at #/f/<tmdb_id>.{% endcomment %}
+          <a class="act act--guide" id="fm-guide" href="#" data-home="/{{ user.profile_slug }}/" data-umami-event="film-watch-guide" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z"/></svg>Watch Guide</a>
           <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
           {% endif %}

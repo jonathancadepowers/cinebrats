@@ -172,6 +172,15 @@ window.CBToast = (function(){
   document.addEventListener('click', function (e) {
     if (e.target.closest && e.target.closest('.fm-also__link')) close();
   });
+  // Following the guide link leaves the film modal. On the member's own page
+  // the guide mounts in place (CBWatchGuide); anywhere else the link navigates.
+  var guide = document.getElementById('fm-guide');
+  if (guide) guide.addEventListener('click', function (e) {
+    var id = guide.getAttribute('data-guide');
+    var here = location.pathname === guide.getAttribute('data-home');
+    close();
+    if (here && window.CBWatchGuide && id) { e.preventDefault(); window.CBWatchGuide(id); }
+  });
   function open(t){
     closeExtra();
     var d = t.dataset;
@@ -215,6 +224,14 @@ window.CBToast = (function(){
       // rather than hiding the block and leaving the question open.
       el.alsoChips.textContent = 'None';
       el.also.hidden = false;
+    }
+    // Watch Guide — one per CANON film, addressed by TMDB id on the member's
+    // own page. The id is read out of the TMDB link the payload already has.
+    if (guide) {
+      var gid = (/\/movie\/(\d+)/.exec(d.tmdb || '') || [])[1];
+      guide.hidden = !(gid && others.length);
+      guide.setAttribute('data-guide', gid || '');
+      guide.href = gid ? guide.getAttribute('data-home') + '#/f/' + gid : '#';
     }
     el.reviews.href = d.reviews || '#';
     el.credits.href = d.tmdb || '#';

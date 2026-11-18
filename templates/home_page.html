@@ -465,7 +465,7 @@
   .tabnote + *{margin-top:0}
   .tabnote + * > :first-child{margin-top:0}
   .tabnote__arrow{flex:none;width:15px;height:15px;margin-top:.05rem;opacity:.75}
-  .tabnote__t{flex:1;min-width:0;font-family:var(--mono);font-size:.66rem;font-weight:600;
+  .tabnote__t{flex:1;min-width:0;font-family:var(--mono);font-size:.66rem;font-weight:400;
     letter-spacing:.09em;text-transform:uppercase;line-height:1.6}
   .tabnote__x{flex:none;width:22px;height:22px;display:inline-flex;align-items:center;
     justify-content:center;margin:-.1rem -.35rem 0 0;padding:0;background:none;border:0;
@@ -867,9 +867,7 @@
     border:1px solid var(--faint);border-radius:999px;padding:.34rem .6rem;
     transition:color .12s,border-color .12s,background .12s}
   .cdxtool svg{width:11px;height:11px;flex:0 0 auto}
-  .cdxtool--info{border:0;padding:.34rem .2rem;opacity:.45;text-decoration:none}
-  .cdxtool--info svg{width:14px;height:14px}
-  .cdxtool--info:hover,.cdxtool--info:focus-visible{opacity:1;color:var(--ink)}
+  .cdxtool-wrap{display:inline-flex}
   .cdxtool:hover,.cdxtool:focus-visible{color:var(--ink);border-color:var(--ink-2);outline:none}
   /* Already a goal: reads as a settled state, not an action. */
   .cdxtool--goal.is-on{color:var(--goal);border-color:color-mix(in srgb,var(--goal) 45%,transparent);
@@ -927,16 +925,29 @@
   /* Equal margins: it sat flush under the title and 1.3rem above the box
      below, so it read as belonging to the heading rather than sitting
      between the two. */
-  .cdx-backbar{display:flex;align-items:center;gap:.7rem;width:100%;margin:1.3rem 0;
-    padding:.95rem 1.2rem;border:0;border-radius:10px;background:var(--accent);
-    color:var(--canvas);cursor:pointer;text-align:left;transition:background .12s}
+  .cdx-backbar{position:fixed;left:1.4rem;bottom:1.4rem;z-index:90;display:flex;align-items:center;
+    gap:.65rem;width:300px;max-width:calc(100vw - 2.8rem);margin:0;padding:.8rem 1rem;border:0;
+    border-radius:7px;background:var(--accent);color:var(--canvas);cursor:pointer;text-align:left;
+    box-shadow:0 8px 26px rgba(0,0,0,.28);opacity:0;transform:translateY(8px);pointer-events:none;
+    transition:opacity .22s ease,transform .22s ease,background .12s}
+  .cdx-backbar.is-on{opacity:1;transform:none;pointer-events:auto}
   .cdx-backbar:hover,.cdx-backbar:focus-visible{background:var(--ink);outline:none}
-  .cdx-backbar[hidden]{display:none}
+  @media (prefers-reduced-motion:reduce){ .cdx-backbar{transition:none} }
   .cdx-backbar svg{width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;
     stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .cdx-backbar span{font-family:var(--mono);font-size:.66rem;font-weight:600;
     letter-spacing:.09em;text-transform:uppercase;line-height:1.5}
   .cdx-body .pagetag{margin-top:0}
+  /* A Watch Guide is a film, not a collection: nothing to add to Goals. */
+  .favbox.is-guide .cdxtool--goal{display:none}
+  /* The bar is set at 600 already, so its bold needs the 700 face to show. */
+  .cdx-backbar b{font-weight:700}
+  /* A note is set regular; only what the copy marks with <b> is bold. */
+  .tabnote__t b{font-weight:700}
+  /* 700 against 600 barely reads in this face, so the guide's sentence steps
+     down a weight and lets the two words carry the bold. */
+  .cdx-backbar.is-guide span{font-weight:400}
+  /* The guide's panel is a frame for now — hold the shape its content will fill. */
 
   /* Untouched rows read at full strength like every other row; only the empty
      tick strip says they haven't been started. */
@@ -1812,21 +1823,20 @@
   <div class="hp-panel" data-panel="canon" hidden>
     {% if is_owner and 'canon' not in user.dismissed_tab_notes %}{% include 'partials/_tab_note.html' with key='canon' text="The CineBrats canon is our curated selection of cinema&rsquo;s most essential films. The more you see, the higher your <a href='/guide/#what-is-a-cinephilia-score-and-how-is-it-calculate'>Cinephilia Score</a>. Set goals to help you explore the full canon." %}{% endif %}
     <section class="favs">
+      {% comment %}What the Canon tab's note says while a Watch Guide is mounted — swapped in and out by the drill-in script. Editorial copy, written here only.{% endcomment %}
+      <template data-guide-note>Our <b>Watch Guides</b> tell you why a film matters, give you the history and context you need to appreciate it, and round up what cinema&rsquo;s sharpest critics have said about it.</template>
       <div class="favbox cdx-stage" data-cdx-stage>
         {% comment %}Only mounted while a collection page is showing — see .favbox.is-cdx.{% endcomment %}
         <div class="cdxtools" data-cdx-tools>
           {% if is_owner and user.goals_enabled %}
+            {% comment %}A disabled button fires no events, so the tooltip that explains a full goals list rides on this wrapper.{% endcomment %}
+            <span class="cdxtool-wrap" data-cdx-goal-wrap>
             <button type="button" class="cdxtool cdxtool--goal" data-cdx-goal>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg>
               <span data-cdx-goal-label>Add to Goals</span>
             </button>
+            </span>
           {% endif %}
-          {% comment %}Explains what it is you are looking at, and hands off to the Guide for the long version.{% endcomment %}
-          <a class="cdxtool cdxtool--info" href="{% url 'guide' %}"
-             data-tip="The CineBrats Canon is an obsessively curated set of cinema&#39;s most essential films, grouped into Collections by Movement, Auteur, or List. Open the Guide to learn more."
-             aria-label="What is the Canon? Open the Guide">
-            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg>
-          </a>
         </div>
       <div class="cdx-list" data-cdx-list>
         {% with c=canon %}
@@ -1942,19 +1952,20 @@
 
       {# the collection page, slid in over the list #}
       <div class="cdx-detail" data-cdx-detail hidden>
-        {% comment %}The way back is the same full-width bar the public /canon
-        drill-in uses, moved under the collection's own title by the script that
-        injects the body — it replaced a breadcrumb that read as page chrome.{% endcomment %}
-        <button type="button" class="cdx-backbar" data-cdx-back aria-label="Back to all collections" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-          <span>You&rsquo;re viewing a single collection in the CineBrats canon. Want to see more?</span>
-        </button>
         <div class="cdx-body" data-cdx-body></div>
       </div>
       </div>
     </section>
   </div>
 </section>
+
+{% comment %}The way back out of a collection or a Watch Guide: a toast in the page's bottom-left corner, shown only while one is open. It lives out here, not inside the drill-in, because the drill-in slides on a transform and a fixed element inside one would ride along with it.{% endcomment %}
+<button type="button" class="cdx-backbar" data-cdx-back aria-label="Back to all collections">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  <span data-cdx-back-text
+        data-c="You&rsquo;re viewing a single collection in the CineBrats canon. Want to see more?"
+        data-f="You&rsquo;re viewing a single film&rsquo;s &lt;b&gt;Watch Guide&lt;/b&gt; from the CineBrats canon. Want to see more?">You&rsquo;re viewing a single collection in the CineBrats canon. Want to see more?</span>
+</button>
 
 {# toast host (the film modal itself is part of the site chrome) #}
 <div class="toast" data-toast aria-live="polite"></div>
@@ -2108,9 +2119,28 @@
     var list = stage.querySelector('[data-cdx-list]');
     var detail = stage.querySelector('[data-cdx-detail]');
     var body = stage.querySelector('[data-cdx-body]');
-    var backbar = stage.querySelector('.cdx-backbar');
+    var backbar = document.querySelector('.cdx-backbar');
     var busy = false;
     var openSlug = null;
+    // What is mounted: 'c' a collection (openSlug is its slug) or 'f' a film's
+    // Watch Guide (openGuide is its TMDB id). One stage, two kinds of page.
+    var openKind = null, openGuide = null;
+    var backText = backbar && backbar.querySelector('[data-cdx-back-text]');
+    function fragUrl(kind, key) { return '/' + kind + '/' + key + '/fragment/'; }
+    // The Canon tab's note explains the canon; on a guide it explains guides.
+    var noteText = document.querySelector('.hp-panel[data-panel="canon"] .tabnote__t');
+    var guideNote = document.querySelector('template[data-guide-note]');
+    var canonNoteHtml = noteText ? noteText.innerHTML : '';
+    function setKind(kind) {
+      if (noteText && guideNote) {
+        noteText.innerHTML = kind === 'f' ? guideNote.innerHTML : canonNoteHtml;
+      }
+      if (boxEl) boxEl.classList.toggle('is-guide', kind === 'f');
+      if (backbar) backbar.classList.toggle('is-guide', kind === 'f');
+      // Both wordings are fixed strings from the template (the guide's carries a <b>).
+      if (backText) backText.innerHTML = backText.getAttribute('data-' + (kind === 'f' ? 'f' : 'c'));
+      if (backbar) backbar.setAttribute('aria-label', kind === 'f' ? 'Back to the canon' : 'Back to all collections');
+    }
 
     function clearAnim(el) { el.classList.remove('is-entering', 'is-leaving'); }
 
@@ -2118,17 +2148,27 @@
     // collection's page is mounted the breadcrumb names where you are instead,
     // so the header would be a stale second title.
     var boxEl = stage.closest('.favbox');
-    function setChrome(onDetail) { if (boxEl) boxEl.classList.toggle('is-cdx', !!onDetail); }
+    function setChrome(onDetail) {
+      if (boxEl) boxEl.classList.toggle('is-cdx', !!onDetail);
+      // The way back is a toast: up while a page is open, gone with it.
+      if (backbar) backbar.classList.toggle('is-on', !!onDetail);
+    }
 
     // Permalink. An open collection is addressable as #/c/<slug>, so a refresh
     // or a shared link lands straight on that page. A hash keeps this purely
     // client-side — no extra server route, and the page itself is unchanged.
+    // A film's Watch Guide is the same idea at #/f/<tmdb_id>.
     var HASH_RE = /^#\/c\/([A-Za-z0-9_-]+)\/?$/;
+    var GUIDE_RE = /^#\/f\/(\d+)\/?$/;
     function slugFromHash() { var m = HASH_RE.exec(location.hash || ''); return m ? m[1] : null; }
-    function writeHash(slug, replace) {
+    function guideFromHash() { var m = GUIDE_RE.exec(location.hash || ''); return m ? m[1] : null; }
+    // `kind` picks the address: a collection's, a guide's, or (key null) the
+    // bare page — except that leaving a guide lands on #canon, the tab it
+    // sits in, so the address still says where you are.
+    function writeHash(slug, replace, kind) {
       if (!window.history || !history.pushState) return;
-      var url = location.pathname + location.search + (slug ? '#/c/' + slug : '');
-      history[replace ? 'replaceState' : 'pushState'](null, '', url);
+      var hash = slug ? '#/' + (kind || 'c') + '/' + slug : (kind === 'f' ? '#canon' : '');
+      history[replace ? 'replaceState' : 'pushState'](null, '', location.pathname + location.search + hash);
     }
 
     // ---- collection-page tools (Share · Add to Goals) --------------------
@@ -2146,6 +2186,18 @@
       goalLabel.textContent = on ? 'In Goals' : 'Add to Goals';
       goalBtn.setAttribute('aria-label',
         on ? 'In Goals' : 'Add this collection to Goals');
+      // Say why it will not press: every goal slot is taken.
+      var wrap = goalBtn.closest('[data-cdx-goal-wrap]');
+      if (wrap) {
+        if (!on && id != null && CBGoals.full()) {
+          wrap.setAttribute('data-tip', 'You already have ' + CBGoals.max + ' goals. Remove one to add this collection.');
+        } else {
+          wrap.removeAttribute('data-tip');
+          wrap.removeAttribute('aria-label');
+          wrap.removeAttribute('tabindex');
+        }
+        if (window.CBTip) CBTip.refresh();
+      }
     }
     // A goal set or removed anywhere on the page re-evaluates the button.
     document.addEventListener('cb:goals-change', syncTools);
@@ -2161,22 +2213,18 @@
     function toDetail(slug, opts) {
       if (busy) return;
       opts = opts || {};
+      var kind = opts.kind || 'c';
       busy = true;
-      fetch('/c/' + slug + '/fragment/')
+      fetch(fragUrl(kind, slug))
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (!d || !d.ok) throw new Error();
           body.innerHTML = d.html;
-          // The bar belongs under the collection's own title, so it is moved
-          // into the freshly injected body rather than sitting above it.
-          var title = body.querySelector('.coll__title');
-          if (backbar) {
-            backbar.hidden = false;
-            if (title && title.parentNode) title.parentNode.insertBefore(backbar, title.nextSibling);
-            else body.insertBefore(backbar, body.firstChild);
-          }
-          openSlug = slug; syncTools();
-          if (opts.hash !== false) writeHash(slug, !!opts.replace);
+          openKind = kind;
+          openSlug = kind === 'c' ? slug : null;
+          openGuide = kind === 'f' ? slug : null;
+          setKind(kind); syncTools();
+          if (opts.hash !== false) writeHash(slug, !!opts.replace, kind);
           function mount() {
             list.hidden = true; clearAnim(list);
             detail.hidden = false; clearAnim(detail);
@@ -2202,7 +2250,7 @@
         })
         .catch(function () {
           busy = false;
-          if (window.CBToast) CBToast('Could not open that collection.', 'error');
+          if (window.CBToast) CBToast(kind === 'f' ? 'Could not open that watch guide.' : 'Could not open that collection.', 'error');
         });
     }
 
@@ -2213,20 +2261,14 @@
     // the rest of the page moved on. No animation and no history write: the
     // same collection simply restates itself.
     function refreshDetail() {
-      if (!openSlug || detail.hidden || busy) return;
-      var slug = openSlug;
-      fetch('/c/' + slug + '/fragment/')
+      var slug = openSlug || openGuide, kind = openKind;
+      if (!slug || detail.hidden || busy) return;
+      fetch(fragUrl(kind, slug))
         .then(function (r) { return r.json(); })
         .then(function (d) {
           // Bail if the member navigated away while this was in flight.
-          if (!d || !d.ok || openSlug !== slug || detail.hidden) return;
+          if (!d || !d.ok || (openSlug || openGuide) !== slug || openKind !== kind || detail.hidden) return;
           body.innerHTML = d.html;
-          var title = body.querySelector('.coll__title');
-          if (backbar) {
-            backbar.hidden = false;
-            if (title && title.parentNode) title.parentNode.insertBefore(backbar, title.nextSibling);
-            else body.insertBefore(backbar, body.firstChild);
-          }
           syncTools();
           if (window.CBCampaignsInit) window.CBCampaignsInit();
           if (window.CBTip) window.CBTip.refresh();
@@ -2241,11 +2283,11 @@
       if (busy) return;
       opts = opts || {};
       busy = true;
-      if (opts.hash !== false) writeHash(null);
+      if (opts.hash !== false) writeHash(null, false, openKind);
       clearAnim(detail); detail.classList.add('is-leaving');
       setTimeout(function () {
         detail.hidden = true; clearAnim(detail); setChrome(false);
-        openSlug = null;
+        openSlug = null; openKind = null; openGuide = null; setKind(null);
         // drop the embedded page so its campaign panel re-wires on the next open
         body.innerHTML = '';
         list.hidden = false; clearAnim(list); list.classList.add('is-entering');
@@ -2273,7 +2315,7 @@
     window.CBCanonReset = function () {
       if (detail.hidden) return;
       detail.hidden = true; setChrome(false);
-      openSlug = null;
+      openSlug = null; openKind = null; openGuide = null; setKind(null);
       writeHash(null, true);
       body.innerHTML = '';
       clearAnim(detail); clearAnim(list);
@@ -2286,17 +2328,25 @@
 
     // Browser Back/Forward walks the same trail the links laid down.
     window.addEventListener('popstate', function () {
-      var slug = slugFromHash();
-      if (slug && detail.hidden) return toDetail(slug, { hash: false, instant: true });
-      if (!slug && !detail.hidden) return toList({ hash: false });
+      var slug = slugFromHash(), guide = guideFromHash();
+      if (guide && openGuide !== guide) return toDetail(guide, { kind: 'f', hash: false, instant: true });
+      if (slug && openSlug !== slug) return toDetail(slug, { hash: false, instant: true });
+      if (!slug && !guide && !detail.hidden) return toList({ hash: false });
     });
 
     // On load, a #/c/<slug> permalink selects the Canon tab and mounts that
     // collection. Read the slug first — switching tabs clears the hash.
-    var initial = slugFromHash();
-    if (initial) {
+    // The film modal's Watch Guide link, when it is opened on this very page.
+    window.CBWatchGuide = function (id) {
       if (window.CBHomeTab) window.CBHomeTab('canon');
-      toDetail(initial, { replace: true, instant: true });
+      toDetail(String(id), { kind: 'f' });
+    };
+
+    var initial = slugFromHash(), initialGuide = guideFromHash();
+    if (initial || initialGuide) {
+      if (window.CBHomeTab) window.CBHomeTab('canon');
+      if (initialGuide) toDetail(initialGuide, { kind: 'f', replace: true, instant: true });
+      else toDetail(initial, { replace: true, instant: true });
     }
   })();
 

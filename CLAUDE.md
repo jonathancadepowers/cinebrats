@@ -352,6 +352,118 @@ large, and the film list at the foot.
 - Rendered on `/home-preview` → **Badges** tab (a section per Lens, always all
   three); the client rasterises the inline SVG to PNG via canvas for download/share.
 
+## Watch Guides (`catalog.WatchGuide` + `ai/watch_guide.py`)
+
+One page per CANON film, telling a reader why to watch it and what to know
+first. It is a drill-in on the member page's Canon tab, addressed by hash:
+**`/<slug>/#/f/<tmdb_id>`** (the sibling of a collection's `#/c/<slug>`), fetched
+from **`GET /f/<tmdb_id>/fragment/`** (`catalog.views.watch_guide_fragment`,
+member-only for now; 404 for a film outside the canon). The film modal's
+**Watch Guide** pill links to it. **The public, indexable version of the page is
+NOT built yet** — that is the point of the feature (search traffic) and the next
+piece of work.
+
+- **Three sections, each a collapsed `<details>` card under a black band**
+  (`partials/_watch_guide_body.html`): **The Case** (why it earns your time, no
+  spoilers), **The Briefing** (the context it assumes you have, no spoilers) and
+  **The Debrief** (after you have seen it). The first two are WRITTEN — five
+  points each, a short bold claim and a sentence or two behind it. **The Debrief
+  carries no writing of ours**: it is five links out (YouTube, Rotten Tomatoes,
+  Substack, Reddit, Criterion), each a search for this film on that site, built
+  by `_watch_guide_debrief_links`. Section titles, subtitles and spoiler flags
+  live in `catalog.views._WATCH_GUIDE_SECTIONS`.
+- **The guide's styles travel WITH the fragment** (`partials/_watch_guide_css.html`,
+  included by the body partial), not in the host page. The guide is fetched
+  fresh while the page around it may have been open for an hour; styles kept in
+  the host page dressed new markup in old CSS and the first list of points
+  arrived as a bare `<ol>`. Keep new guide styles in that partial.
+- **The written part is `catalog.WatchGuide`** (`catalog/0045`): OneToOne to
+  `Film` (PROTECT — films are never deleted), `case` and `briefing` as JSON
+  lists of `{"lead", "text"}`, plain text, plus `written_by`. **One per FILM,
+  not per membership** — a film in five collections is written about once.
+  `WatchGuide.points(section)` is the reader the page uses; it skips anything
+  malformed because the JSON is hand-editable. Stored text is plain and the
+  template autoescapes it — never mark it safe.
+- **Writing is one model call per film — `ai/watch_guide.py`.** The seeded,
+  editable **`watch_guide` Prompt** (`ai/0024`, wired to the Google `LLM` row,
+  the model that already closes the build; registered in
+  `ops/config_manifest.py`) holds the voice and rules; the film and the JSON
+  contract are appended in code, so editing the prompt cannot break the shape
+  the page needs. `parse_reply` stores a guide WHOLE OR NOT AT ALL: exactly five
+  points in each section, each a short claim plus its support, or `GuideError`.
+  The model is told to decline (`{"error": ...}`) rather than guess at a film it
+  does not know.
+  - **What goes to the model about a film is its title, its year and the names
+    of the collections it is in — nothing else.** No overview, no director, no
+    credits: that is TMDB's descriptive data and stays out (see the TMDB rule).
+    `tests/test_watch_guide_writing.py::TestThePromptSent` pins it.
+  - **A film that has a guide is never written again** unless forced, so a film
+    arriving in another collection costs nothing and an interrupted run loses
+    nothing.
+- **Two callers, one path (`write_many`).**
+  - **The collection build writes guides as its last step** (`"guides"`, in both
+    `STEPS` and `MANUAL_STEPS`, so the automated build, the manual List upload
+    and `import_manual_list` all get it). `_resolve_and_create` now saves the
+    collection link and result FIRST, then runs `_write_watch_guides`, then
+    marks the run COMPLETED — so a run that dies in the stage still points at
+    the collection it made. **Nothing in the stage can fail the build**: a film
+    that fails is counted in `result["guides"]`, alerted to
+    `ops.InfraNotification` (`source="watch_guide"`) and left for the backfill.
+    It calls `_set_step` per film, which is also what keeps `updated_at` moving
+    so the stall reaper sees a 250-film batch as alive. **A kill stops the films
+    not yet started but does not raise** — the collection exists by then, so the
+    run finishes COMPLETED and says how many were not started.
+  - **`write_watch_guides` backfills the canon.** **With no flags it only
+    COUNTS** (`GUIDES_MISSING=<n>`) — the `/admin` Jobs page runs commands with
+    no arguments inside a web request, and that must never be a long paid batch.
+    `--write` does the work; `--limit N`, `--workers N`, `--film <tmdb_id>`
+    (repeatable) narrow it; `--force` rewrites and REQUIRES `--film`, so a canon
+    of edited guides cannot be overwritten by accident. It prints
+    `GUIDES_WRITTEN` / `GUIDES_FAILED` / `GUIDES_MISSING` lines (read those over
+    `heroku run`, never the exit code), records an `ops.Log` row per writing run
+    and alerts on failures. Run it on a one-off dyno, never from the web dyno.
+- **Once a build's collection exists, nothing may say it does not.** The guides
+  stage keeps the run non-terminal for minutes after the collection is live, so
+  the three places that used to assume "non-terminal means nothing was saved"
+  now look at `orch.collection_id`: **`reap_stalled_builds`** finishes such a
+  run as COMPLETED with a guides note (and a `watch_guide` warning) instead of
+  FAILED "Nothing was saved"; **`cancel_build`** stores
+  `_GUIDES_STOPPED_MESSAGE`, not "no collection is created"; and the build
+  page's FAILED branch links the collection and drops "Try again". The failure
+  each prevents is an editor rebuilding a collection that already exists, which
+  would double every film's membership count.
+- **A batch gives up on an outage, not on a film.** `write_guide` raises
+  `GuideCallError` when the model cannot be reached; `_MAX_CALL_FAILURES_IN_A_ROW`
+  (6) of those running stops the batch (`gave_up`), the rest returned as
+  `stopped`. A film the model declines or answers badly is about that film and
+  never counts. **An interrupt cancels the queue**: `write_many` sets the stop
+  flag and cancels unstarted futures on any exception from the calling thread,
+  and the command turns SIGTERM (how a one-off dyno is stopped) into an
+  interrupt, so nothing queued is still sent — and paid for — after a stop.
+- **A non-forced write is insert-only (`get_or_create`).** The call can take
+  minutes; a guide that appeared meanwhile (another run, an editor) stands.
+- **`/admin` → Exchanges copes with a backfill's run**, which holds two log legs
+  per film: the list totals tokens without loading bodies, and the detail page
+  shows the latest `_EXCHANGE_LEGS_SHOWN` (200) legs and says how many exist.
+- **`write_many(workers=1)` runs inline on the caller's thread and connection**;
+  more than one uses a thread pool whose workers each open and close their own
+  connection. Tests set `watch_guide.DEFAULT_WORKERS = 1`, because a pool thread
+  cannot see a test's uncommitted rows.
+- **`ai.integrations._call_google` now enforces its `timeout`** (the SDK takes
+  milliseconds). It did not before, so a stalled call never returned — fatal for
+  a batch of per-film calls. `max_tokens` is still NOT applied on that platform:
+  its output limit also counts the model's reasoning, so a cap sized for the
+  reply can cut the reply off.
+- **The page chrome around the guide:** the red "way back" bar for BOTH drill-ins
+  on the member page is now a toast in the bottom-left corner (`.cdx-backbar`,
+  outside the drill-in because a fixed element inside a transformed one rides
+  with it), stacked with the other toasts by the stacker in `base.html`, which
+  also lifts the stack above the footer rail while that toast is showing. The
+  Canon tab's note swaps to a Watch Guide wording while a guide is open. The
+  collection page's Analysis cell and the guide's Trailer cell are an icon only.
+- Tested in `tests/test_watch_guide.py` (the page) and
+  `tests/test_watch_guide_writing.py` (the call, the build stage, the command).
+
 ## Tracking feed (`tracking` app) — "Things You're Tracking"
 
 A **generic, DRY** per-user activity feed shown on `/settings`. One reframe underpins it: a **subscription** (a durable follow *edge*) and an **event** (a point-in-time fact) are different things — the feed stores *events*; follow *edges* come in Phase 2.

@@ -324,3 +324,45 @@ class HeroImage(models.Model):
 
     def __str__(self):
         return self.credit or self.image.name
+
+
+class WatchGuide(models.Model):
+    """The written part of a film's Watch Guide: The Case (why the film earns
+    your time) and The Briefing (the context it assumes you have).
+
+    One per FILM, not per membership — a film sits in many collections and is
+    written about once. Each section is a list of ``{"lead": ..., "text": ...}``
+    points: a short claim and the sentence or two behind it, both plain text.
+    Written by ``ai.watch_guide`` (when a collection is built, or by the
+    ``write_watch_guides`` backfill) and editable afterwards; nothing rewrites a
+    guide that already exists unless asked to.
+
+    ``film`` is PROTECT for the reason Tracks' is: films are never deleted, and
+    this makes that structural.
+    """
+
+    film = models.OneToOneField(
+        Film, on_delete=models.PROTECT, related_name="watch_guide"
+    )
+    case = models.JSONField(default=list, blank=True)
+    briefing = models.JSONField(default=list, blank=True)
+    # Which model wrote it ("Google (gemini-…)"), for the record. Blank for a
+    # guide written or wholly rewritten by hand.
+    written_by = models.CharField(max_length=120, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Watch Guide: {self.film.title}"
+
+    def points(self, section):
+        """``section``'s points as ``(lead, text)`` pairs, skipping anything
+        malformed — the stored JSON is hand-editable."""
+        value = getattr(self, section, None)
+        if not isinstance(value, list):
+            return []
+        return [
+            (str(p["lead"]), str(p["text"]))
+            for p in value
+            if isinstance(p, dict) and p.get("lead") and p.get("text")
+        ]

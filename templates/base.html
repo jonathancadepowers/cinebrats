@@ -7,7 +7,7 @@
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@100;200;300;400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,400;1,9..144,500&family=Plus+Jakarta+Sans:wght@600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@100;200;300;400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,400;1,9..144,500&family=Plus+Jakarta+Sans:wght@600&display=swap" rel="stylesheet">
   <style>
     /* ============================================================
        CineBrats — site base. Swiss data-viz on a cool neutral canvas:
@@ -635,12 +635,23 @@
   // onboarding toast sits at the base; transient toasts stack above it.
   (function(){
     var EDGE = 22, GAP = 10;   // px; EDGE ~= 1.4rem
-    function toasts(){ return Array.prototype.slice.call(document.querySelectorAll('.learn-toast, .cb-onb-toast, .toast')); }
-    // base -> up: persistent learn-more CTA, then onboarding, then transient toasts
-    function rank(t){ return t.classList.contains('learn-toast') ? 0 : t.classList.contains('cb-onb-toast') ? 1 : 2; }
+    function toasts(){ return Array.prototype.slice.call(document.querySelectorAll('.learn-toast, .cdx-backbar, .cb-onb-toast, .toast')); }
+    // base -> up: persistent learn-more CTA, the member page's way back out of a
+    // collection or Watch Guide, then onboarding, then transient toasts
+    function rank(t){ return t.classList.contains('learn-toast') ? 0 : t.classList.contains('cdx-backbar') ? 1 : t.classList.contains('cb-onb-toast') ? 2 : 3; }
+    // The member page's way-back toast stays up for as long as a collection or
+    // Watch Guide is open, so unlike a passing message it would sit ON the
+    // footer rail once the page is scrolled to its end. While it is showing,
+    // the whole stack rides above whatever part of the rail is in view.
+    var foot = document.querySelector('.footbar');
+    function persistentOn(){ return !!document.querySelector('.cdx-backbar.is-on'); }
+    function footLift(){
+      if (!foot || !persistentOn()) return 0;
+      return Math.max(0, window.innerHeight - foot.getBoundingClientRect().top);
+    }
     function layout(){
       var list = toasts().sort(function(a, b){ return rank(a) - rank(b); });
-      var bottom = EDGE;
+      var bottom = EDGE + footLift();
       list.forEach(function(t){
         if (!t.classList.contains('is-on')) return;   // skip hidden toasts — no reserved gap
         t.style.bottom = bottom + 'px';
@@ -659,6 +670,7 @@
         });
       }).observe(document.body, { childList: true, subtree: true });
       window.addEventListener('resize', layout);
+      window.addEventListener('scroll', function(){ if (persistentOn()) layout(); }, { passive: true });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();

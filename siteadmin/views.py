@@ -14,7 +14,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command, get_commands, load_command_class
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, ProtectedError, Q
+from django.db.models import Count, Prefetch, ProtectedError, Q, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -23,7 +23,14 @@ from django.views.decorators.http import require_POST
 
 from accounts.models import TasteQuestion
 from ai.lenses import LENSES
-from ai.models import LLM, AuteurArticle, AuteurSource, Orchestration, Prompt
+from ai.models import (
+    LLM,
+    AuteurArticle,
+    AuteurSource,
+    LLMLog,
+    Orchestration,
+    Prompt,
+)
 from campaigns.models import Campaign, CampaignReason, CampaignType
 from campaigns.services import EnactmentError, enact
 from catalog import tmdb
@@ -1164,7 +1171,14 @@ def _status_badge(status):
 def exchanges_list(request):
     qs = (
         Orchestration.objects.annotate(nlegs=Count("logs"))
-        .prefetch_related("logs__llm")
+        # Totals only: a run can hold thousands of legs (a Watch Guide backfill
+        # logs two per film), and their bodies are the full prompts and replies.
+        .prefetch_related(
+            Prefetch(
+                "logs",
+                queryset=LLMLog.objects.select_related("llm").defer("body"),
+            )
+        )
         .order_by("-created_at")
     )
     page = Paginator(qs, 50).get_page(request.GET.get("page"))
@@ -1181,20 +1195,36 @@ def exchanges_list(request):
     return render(request, "siteadmin/exchanges_list.html", {"page": page})
 
 
+_EXCHANGE_LEGS_SHOWN = 200
+
+
 @staff_required
 def exchange_detail(request, pk):
     orch = get_object_or_404(
         Orchestration.objects.select_related("lens", "collection"), pk=pk
     )
     orch.status_badge = _status_badge(orch.status)
-    legs = list(orch.logs.select_related("llm").order_by("timestamp", "id"))
-    total_tokens = sum(
-        (leg.input_tokens or 0) + (leg.output_tokens or 0) for leg in legs
+    logs = orch.logs.select_related("llm").order_by("timestamp", "id")
+    totals = orch.logs.aggregate(i=Sum("input_tokens"), o=Sum("output_tokens"))
+    total_tokens = (totals["i"] or 0) + (totals["o"] or 0)
+    # A backfill run holds two legs per film — thousands in all. Show the most
+    # recent, and say how many there are.
+    leg_count = logs.count()
+    legs = (
+        list(logs)[-_EXCHANGE_LEGS_SHOWN:]
+        if leg_count > _EXCHANGE_LEGS_SHOWN
+        else list(logs)
     )
     return render(
         request,
         "siteadmin/exchange_detail.html",
-        {"orch": orch, "legs": legs, "total_tokens": total_tokens},
+        {
+            "orch": orch,
+            "legs": legs,
+            "total_tokens": total_tokens,
+            "leg_count": leg_count,
+            "legs_hidden": leg_count - len(legs),
+        },
     )
 
 

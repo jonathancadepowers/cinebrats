@@ -29,6 +29,11 @@
     padding-bottom:2px;display:inline-flex;align-items:center;gap:.35em;transition:border-color .12s}
   .cmeta__link:hover,.cmeta__link:focus-visible{border-bottom-color:var(--ink)}
   .cmeta__link svg{width:.9em;height:.9em;flex:0 0 auto;opacity:.7}
+  /* An icon alone: the cell's label says what it is, the mark says it leaves. */
+  .cmeta__link--icon{border-bottom:0;padding:0;display:inline-flex}
+  .cmeta__link--icon svg{width:1.45em;height:1.45em;opacity:.8}
+  .cmeta__link--icon:hover svg,.cmeta__link--icon:focus-visible svg{opacity:1}
+  .cmeta__link--icon:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:3px}
 
   /* Films section — no border of its own now; .coll-panel is the outer box,
      so this is just whatever comes after the metrics divider. overflow stays

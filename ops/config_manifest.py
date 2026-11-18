@@ -42,6 +42,7 @@ REQUIRED_PROMPTS = (
     "collection_pairing",
     "auteur_sources",
     "auteur_article",
+    "watch_guide",
 )
 
 # Settings the app reads with a hard dependency (seeded by campaigns/scoring

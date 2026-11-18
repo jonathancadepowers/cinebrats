@@ -1,0 +1,107 @@
+{% comment %}
+  The Watch Guide's own styles. They travel WITH the guide's markup (included
+  by _watch_guide_body.html) rather than living in the host page: the guide is
+  fetched as a fragment, so a page left open across a change would otherwise
+  dress new markup in old styles — which is exactly how the first list of
+  points arrived as a bare numbered list.
+{% endcomment %}
+<style>
+  .wguide__unseen{display:block;width:1em;height:1em;color:var(--ink-2)}
+  .wguide__unrated{font-size:.62em;color:var(--ink-2)}
+  .wgsec__pending{margin:0;padding:1.4rem 1.25rem;font-size:1rem;color:var(--ink-2)}
+
+  /* ---- a section: masthead, then its points ---- */
+  /* The facts row is a panel alone now, so it closes on its own border. */
+  .wguide__facts .coll__meta{border-bottom:0}
+  .wgsec{margin-top:1.5rem;border:1px solid var(--ink);border-radius:10px;overflow:hidden}
+  .wgsec__head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+    cursor:pointer;list-style:none;user-select:none;-webkit-user-select:none;
+    column-gap:1.5rem;row-gap:.35rem;padding:1.15rem 1.25rem 1.1rem;
+    background:var(--ink);color:var(--canvas)}
+  .wgsec__head::-webkit-details-marker{display:none}
+  .wgsec__head:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+  /* The chevron says the band opens; it turns over once it has. */
+  .wgsec__title{grid-column:1;grid-row:1}
+  .wgsec__chev{grid-column:2;grid-row:1;justify-self:end;width:1.35rem;height:1.35rem;flex:0 0 auto;fill:none;stroke:currentColor;
+    stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.75;
+    transition:transform .18s ease,opacity .14s}
+  .wgsec__head:hover .wgsec__chev{opacity:1}
+  .wgsec[open] > .wgsec__head .wgsec__chev{transform:rotate(180deg)}
+  @media (prefers-reduced-motion:reduce){ .wgsec__chev{transition:none} }
+  .wgsec__title{margin:0;font-size:calc(clamp(1.15rem,2.2vw,1.6rem) + 1.5px);font-weight:700;line-height:1;
+    letter-spacing:-.025em;text-transform:uppercase;color:var(--canvas);
+    display:flex;align-items:center;gap:.22em}
+  .wgsec__ico{flex:0 0 auto;width:1.1em;height:1.1em;fill:none;stroke:currentColor;
+    stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .wgsec__sub{grid-column:1;grid-row:2;margin:0;font-size:1.06rem;line-height:1.45;
+    color:color-mix(in srgb,var(--canvas) 72%,transparent)}
+  /* The spoiler chip: bottom right of the band, level with the subtitle. Kept
+     quiet — an outline and muted type — so it informs without shouting; only
+     the warning carries colour. */
+  .wgchip{grid-column:2;grid-row:2;justify-self:end;align-self:end;display:inline-flex;
+    align-items:center;gap:.38rem;font-family:var(--mono);font-size:.56rem;font-weight:500;
+    letter-spacing:.12em;text-transform:uppercase;line-height:1;padding:.36rem .58rem;
+    border-radius:20px;white-space:nowrap;background:transparent;
+    border:1px solid color-mix(in srgb,var(--canvas) 28%,transparent);
+    color:color-mix(in srgb,var(--canvas) 68%,transparent)}
+  .wgchip::before{content:"";width:.36rem;height:.36rem;border-radius:50%;background:currentColor}
+  .wgchip--spoilers{color:#e08a80;border-color:color-mix(in srgb,#e08a80 45%,transparent)}
+
+  /* ---- the points: a ledger. Number, claim, evidence — three columns, so the
+     claims read straight down like a contents page and each one's support
+     sits level with it. ---- */
+  .wgpoints{list-style:none;margin:0;padding:.35rem 1.25rem 1.2rem;counter-reset:none}
+  .wgpoint{display:grid;grid-template-columns:4.6rem minmax(0,5fr) minmax(0,7fr);
+    column-gap:2rem;align-items:start;padding:1.15rem 0;border-bottom:1px solid var(--faint)}
+  .wgpoint:last-child{border-bottom:0;padding-bottom:.2rem}
+  .wgpoint__n{font-family:var(--mono);font-size:.72rem;font-weight:500;letter-spacing:.14em;
+    line-height:1;color:var(--accent);padding-top:.42rem;font-variant-numeric:tabular-nums}
+  .wgpoint__lead{margin:0;font-size:clamp(1.1rem,1.55vw,1.3rem);font-weight:600;line-height:1.2;
+    letter-spacing:-.018em;color:var(--ink);text-wrap:balance}
+  .wgpoint__text{margin:0;padding-top:.1rem;font-size:1.04rem;line-height:1.62;color:#3d3932;
+    max-width:36rem;text-wrap:pretty}
+
+  /* ---- the Debrief: one column per site, each a mark and a name. The whole
+     column is the link. ---- */
+  .wglinks{list-style:none;margin:0;padding:0;display:grid;
+    grid-template-columns:repeat(5,minmax(0,1fr))}
+  .wglinks__i{border-left:1px solid var(--faint)}
+  .wglinks__i:first-child{border-left:0}
+  .wglink{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.85rem;
+    height:100%;
+    min-height:9.5rem;padding:1.6rem .6rem 1.4rem;color:var(--ink);text-decoration:none;
+    transition:background .14s,color .14s}
+  .wglink:hover,.wglink:focus-visible{background:rgba(26,23,18,.045);outline:none}
+  .wglink:focus-visible{box-shadow:inset 0 0 0 2px var(--ink)}
+  .wglink__logo{width:2.6rem;height:2.6rem;fill:currentColor;flex:0 0 auto}
+  .wglink__name{font-family:var(--mono);font-size:.64rem;font-weight:500;letter-spacing:.12em;
+    text-transform:uppercase;line-height:1.35;text-align:center;color:var(--ink-2)}
+  .wglink:hover .wglink__name,.wglink:focus-visible .wglink__name{color:var(--ink)}
+
+  /* Tablet: the claim takes the row, its evidence drops beneath it. */
+  @media (max-width:900px){
+    .wgpoint{grid-template-columns:3.2rem minmax(0,1fr);column-gap:1rem;padding:1.05rem 0}
+    .wgpoint__lead{grid-column:2}
+    .wgpoint__text{grid-column:2;padding-top:.4rem}
+  }
+  @media (max-width:640px){
+    .wgsec{margin-top:1.1rem}
+    .wgsec__head{grid-template-columns:minmax(0,1fr) auto;padding:1rem .95rem .95rem}
+    .wgpoints{padding:.2rem .95rem .9rem}
+    /* On a phone the subtitle takes the full width and the chip sits under
+       it, still at the right. */
+    .wgsec__sub{grid-column:1 / -1}
+    .wgchip{grid-column:1 / -1;grid-row:3;margin-top:.35rem}
+    .wgsec__sub{font-size:1rem}
+    /* Still one row of five: the marks shrink and the names set smaller. */
+    .wglink{min-height:6.2rem;gap:.55rem;padding:1.1rem .15rem .9rem}
+    .wglink__logo{width:1.75rem;height:1.75rem}
+    .wglink__name{font-size:.5rem;letter-spacing:.06em}
+    /* The number sits above the claim, so the text keeps the full width. */
+    .wgpoint{grid-template-columns:minmax(0,1fr);row-gap:.4rem;padding:1rem 0}
+    .wgpoint__n{padding-top:0}
+    .wgpoint__lead,.wgpoint__text{grid-column:1}
+    .wgpoint__lead{font-size:1.14rem}
+    .wgpoint__text{padding-top:0;font-size:1rem;line-height:1.58}
+  }
+</style>

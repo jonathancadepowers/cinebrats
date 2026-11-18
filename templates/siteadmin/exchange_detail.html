@@ -26,7 +26,7 @@
         {% if orch.collection %}<dt class="col-sm-2 text-secondary">Collection</dt><dd class="col-sm-10">{{ orch.collection.name }}</dd>{% endif %}
         {% if orch.error %}<dt class="col-sm-2 text-danger">Error</dt><dd class="col-sm-10 text-danger">{{ orch.error }}</dd>{% endif %}
         <dt class="col-sm-2 text-secondary">Legs</dt>
-        <dd class="col-sm-10">{{ legs|length }}{% if total_tokens %} · {{ total_tokens }} tokens{% endif %}</dd>
+        <dd class="col-sm-10">{{ leg_count }}{% if legs_hidden %} (showing the latest {{ legs|length }}){% endif %}{% if total_tokens %} · {{ total_tokens }} tokens{% endif %}</dd>
       </dl>
     </div>
   </div>

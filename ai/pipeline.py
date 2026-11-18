@@ -13,6 +13,7 @@ staff-only, low-volume admin action. Graduating to Django-Q2/RQ later is a
 drop-in swap at ``start_collection_build_async``.
 """
 
+import contextlib
 import json
 import logging
 import re
@@ -74,6 +75,7 @@ STEPS = [
     ("synthesize", "Synthesis"),
     ("resolve", "Resolving films"),
     ("create", "Building collection"),
+    ("guides", "Writing Watch Guides"),
 ]
 
 # The manual List flow does curation + synthesis by hand in a chat LLM and
@@ -81,6 +83,7 @@ STEPS = [
 MANUAL_STEPS = [
     ("resolve", "Resolving films"),
     ("create", "Building collection"),
+    ("guides", "Writing Watch Guides"),
 ]
 
 
@@ -447,20 +450,121 @@ def _resolve_and_create(orch, lens, name, synth):
             {"title": fw["title"], "year": fw.get("year")} for fw in unresolved
         ],
     }
-    orch.status = Orchestration.Status.COMPLETED
     _set_step(
         orch,
         "create",
         "done",
         detail=f"Collection created with {len(resolved)} film(s).",
     )
-    orch.save(update_fields=["collection", "result", "status", "updated_at"])
+    # The collection exists from here on, so the run is tied to it BEFORE the
+    # guides are written: that stage can take a while, and a run that dies in
+    # it must still point at the collection it made.
+    orch.save(update_fields=["collection", "result", "updated_at"])
+
+    # ---- Stage 5: write each film's Watch Guide ----
+    orch.result["guides"] = _write_watch_guides(orch, [f for f, _c, _j in resolved])
+
+    # A kill that landed during the guides stage set FAILED and a message; the
+    # collection exists, so the run ends COMPLETED and that message goes.
+    orch.status = Orchestration.Status.COMPLETED
+    orch.error = ""
+    orch.save(update_fields=["result", "status", "error", "updated_at"])
     return orch
 
 
 # ---------------------------------------------------------- worker + helpers ---
 
 logger = logging.getLogger(__name__)
+
+
+def _write_watch_guides(orch, films):
+    """Write a Watch Guide for each of the new collection's films that has none
+    (``ai.watch_guide``), and return the tally for the build summary.
+
+    The collection is already saved, so nothing here may fail the build — a
+    film left without a guide is picked up by ``write_watch_guides`` later.
+    Failures go to the staff alert feed instead. A kill stops the films not yet
+    started but does not raise: the collection it would be "cancelling" exists.
+    """
+    tally = {"written": 0, "skipped": 0, "failed": 0, "stopped": 0, "note": ""}
+    try:
+        from catalog.models import Film
+
+        from . import watch_guide
+
+        _set_step(orch, "guides", "running", detail="Checking which films need one…")
+        pks = list(
+            watch_guide.films_without_guides(
+                Film.objects.filter(pk__in=[f.pk for f in films])
+            ).values_list("pk", flat=True)
+        )
+        tally["skipped"] = len(films) - len(pks)
+        if not pks:
+            _set_step(orch, "guides", "done", detail="Every film already has one.")
+            return tally
+
+        def progress(done, total, result):
+            # Also what keeps updated_at moving, so the stall reaper sees a
+            # long batch as alive.
+            _set_step(
+                orch,
+                "guides",
+                "running",
+                detail=f"Guide {done} of {total}: {_trim(result['title'], 60)}",
+            )
+
+        def killed():
+            orch.refresh_from_db(fields=["status"])
+            return orch.status == Orchestration.Status.FAILED
+
+        try:
+            out = watch_guide.write_many(
+                pks, orch, on_done=progress, should_stop=killed
+            )
+        except watch_guide.GuideError as exc:
+            # Not configured (no key, no prompt): one message, nothing attempted.
+            tally["note"] = str(exc)
+            _set_step(orch, "guides", "done", detail=f"Skipped — {exc}")
+            return tally
+
+        tally["skipped"] += len(out["skipped"])
+        for key in ("written", "failed", "stopped"):
+            tally[key] = len(out[key])
+        detail = f"Wrote {tally['written']} guide(s)."
+        if tally["failed"]:
+            detail += f" {tally['failed']} could not be written."
+            sample = "; ".join(
+                f"{r['title']}: {r.get('error', '')}" for r in out["failed"][:5]
+            )
+            _notify_guide_failures(orch, tally["failed"], sample)
+        if tally["stopped"]:
+            detail += f" {tally['stopped']} not started."
+        if out.get("gave_up"):
+            tally["note"] = "Stopped early: the model could not be reached."
+        _set_step(orch, "guides", "error" if tally["failed"] else "done", detail=detail)
+    except Exception as exc:
+        logger.exception("Watch guide stage failed for build %s", orch.pk)
+        tally["note"] = f"{type(exc).__name__}: {_trim(str(exc))}"
+        with contextlib.suppress(Exception):
+            _set_step(orch, "guides", "error", detail=tally["note"])
+            _notify_guide_failures(orch, len(films), tally["note"])
+    return tally
+
+
+def _notify_guide_failures(orch, count, detail):
+    """Best-effort staff alert that some guides were not written."""
+    with contextlib.suppress(Exception):
+        from ops.models import InfraNotification
+
+        InfraNotification.push(
+            f"{count} Watch Guide(s) could not be written"
+            if isinstance(count, int)
+            else "Watch Guides were left unwritten",
+            f"{detail}\n\nRun `write_watch_guides --write` to try them again.",
+            source="watch_guide",
+            level="warning",
+            related_pk=orch.pk,
+        )
 
 
 def _record_collection_created(collection):
@@ -920,6 +1024,15 @@ _STALLED_MESSAGE = (
     "kills the background job. Nothing was saved — just start the build again."
 )
 
+_GUIDES_STOPPED_MESSAGE = (
+    "Guide writing was stopped by an editor. The collection was already created "
+    "and is kept; films without a Watch Guide are picked up by "
+    "write_watch_guides."
+)
+_GUIDES_INTERRUPTED_NOTE = (
+    "Interrupted — the server restarted while Watch Guides were being written. "
+    "The collection was already created."
+)
 _CANCELED_MESSAGE = (
     "This build was cancelled by an editor. Its worker stops at the next stage "
     "boundary and no collection is created — just start the build again if you "
@@ -938,12 +1051,16 @@ def cancel_build(pk):
     ).first()
     if orch is None:
         return False
+    # Once the collection exists the only thing left running is guide writing,
+    # and "no collection is created" would be false — an editor acting on it
+    # would build the collection a second time.
+    made = orch.collection_id is not None
     for s in orch.progress or []:
         if s.get("state") == "running":
             s["state"] = "error"
-            s["detail"] = "Cancelled by an editor."
+            s["detail"] = "Stopped by an editor." if made else "Cancelled by an editor."
     orch.status = Orchestration.Status.FAILED
-    orch.error = _CANCELED_MESSAGE
+    orch.error = _GUIDES_STOPPED_MESSAGE if made else _CANCELED_MESSAGE
     orch.save(update_fields=["progress", "status", "error", "updated_at"])
     return True
 
@@ -965,6 +1082,32 @@ def reap_stalled_builds(pk=None):
 
     reaped = 0
     for orch in qs:
+        if orch.collection_id is not None:
+            # It died in the guides stage: the collection is live, so this is a
+            # finished build with guides still to write — never "nothing was
+            # saved", which invites building it twice.
+            for s in orch.progress or []:
+                if s.get("state") == "running":
+                    s["state"] = "error"
+                    s["detail"] = "Interrupted — the server restarted."
+            result = dict(orch.result or {})
+            result["guides"] = {
+                "written": 0,
+                "skipped": 0,
+                "failed": 0,
+                "stopped": 0,
+                **(result.get("guides") or {}),
+                "note": _GUIDES_INTERRUPTED_NOTE,
+            }
+            orch.result = result
+            orch.status = Orchestration.Status.COMPLETED
+            orch.error = ""
+            orch.save(
+                update_fields=["progress", "result", "status", "error", "updated_at"]
+            )
+            _notify_guide_failures(orch, "Some", _GUIDES_INTERRUPTED_NOTE)
+            reaped += 1
+            continue
         for s in orch.progress or []:
             if s.get("state") == "running":
                 s["state"] = "error"

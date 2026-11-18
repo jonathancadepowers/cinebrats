@@ -90,6 +90,7 @@ from catalog.views import (
     toggle_goal,
     top_search,
     unlog_film,
+    watch_guide_fragment,
 )
 from editorial.views import cast_vote as editorial_cast_vote
 from editorial.views import revoke_vote as editorial_revoke_vote
@@ -169,6 +170,13 @@ urlpatterns = [
         "c/<slug:collection_slug>/fragment/",
         collection_fragment,
         name="collection_fragment",
+    ),
+    # A film's Watch Guide, mounted by the member page's drill-in at
+    # #/f/<tmdb_id>.
+    path(
+        "f/<int:tmdb_id>/fragment/",
+        watch_guide_fragment,
+        name="watch_guide_fragment",
     ),
     path(
         "c/<slug:collection_slug>/posters/",
