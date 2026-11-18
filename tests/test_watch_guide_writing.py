@@ -66,6 +66,27 @@ class TestTheSeededPrompt:
         assert prompt.primary_llm.platform == LLM.Platform.GOOGLE
         assert "NO SPOILERS" in prompt.body
 
+    def test_the_briefing_starts_from_what_will_confuse_a_viewer_today(self):
+        body = Prompt.objects.get(name="watch_guide").body
+        assert "five things most likely to confuse a modern-day viewer" in body
+        # Both worlds: the one on screen and the one it was made in.
+        assert "the one the story is set in and the one the film was made" in body
+        assert "do not explain story events" in body
+        # The wording it replaced is gone, and the rest of the prompt is intact.
+        assert "first audience walked in knowing" not in body
+        assert "NO SPOILERS" in body
+        assert "THE CASE" in body
+
+    def test_a_reworded_prompt_is_left_alone_by_the_briefing_update(self):
+        import importlib
+
+        from django.apps import apps
+
+        mig = importlib.import_module("ai.migrations.0025_watch_guide_briefing_brief")
+        Prompt.objects.filter(name="watch_guide").update(body="An editor's own text.")
+        mig.forwards(apps, None)
+        assert Prompt.objects.get(name="watch_guide").body == "An editor's own text."
+
     def test_it_is_a_registered_requirement(self):
         from ops.config_manifest import REQUIRED_PROMPTS
 
