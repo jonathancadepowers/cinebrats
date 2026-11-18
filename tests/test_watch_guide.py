@@ -43,6 +43,87 @@ class TestTheFragment:
         assert client.get(_url(999999999)).status_code == 404
 
 
+class TestLookUps:
+    """A name the writer marked with [[double brackets]] becomes a link to a
+    Wikipedia search for it."""
+
+    def _guide(self, client, text, lead="A claim."):
+        from catalog.models import WatchGuide
+
+        client.force_login(UserFactory())
+        film = _canon_film()
+        point = {"lead": lead, "text": text}
+        WatchGuide.objects.create(film=film, case=[], briefing=[point] * 5)
+        html = client.get(_url(film.tmdb_id)).json()["html"]
+        return html.split('data-wg-section="briefing"')[1].split("</details>")[0]
+
+    def test_a_marked_name_links_to_a_wikipedia_search_in_a_new_tab(self, client):
+        section = self._guide(
+            client, "In 1860 [[Giuseppe Garibaldi]] led the Redshirts into Sicily."
+        )
+        assert (
+            'In 1860 <a class="wgwiki" href="https://en.wikipedia.org/wiki/'
+            'Special:Search?search=Giuseppe+Garibaldi" target="_blank" '
+            'rel="noopener">Giuseppe Garibaldi</a> led the Redshirts into Sicily.'
+        ) in section
+        assert "[[" not in section and "]]" not in section
+
+    def test_a_name_with_awkward_characters_is_encoded_and_escaped(self, client):
+        section = self._guide(client, "See [[Rock & Roll <AT&T>]] and [[Amélie]].")
+        assert "search=Rock+%26+Roll+%3CAT%26T%3E" in section
+        assert ">Rock &amp; Roll &lt;AT&amp;T&gt;</a>" in section
+        assert "search=Am%C3%A9lie" in section
+        assert "<AT&T>" not in section
+
+    def test_markup_around_a_marked_name_is_still_escaped(self, client):
+        section = self._guide(client, "<script>x</script> [[Sicily]] <b>bold</b>")
+        assert "<script>" not in section and "<b>bold</b>" not in section
+        assert "&lt;script&gt;x&lt;/script&gt;" in section
+        assert ">Sicily</a>" in section
+
+    def test_a_marked_name_cannot_carry_a_link_of_its_own(self, client):
+        section = self._guide(
+            client, '[[" onmouseover="x]] and [[javascript:alert(1)]]'
+        )
+        assert 'onmouseover="x' not in section
+        assert (
+            section.count('href="https://en.wikipedia.org/wiki/Special:Search?search=')
+            == 10
+        )
+        assert 'href="javascript' not in section
+
+    def test_half_open_brackets_are_dropped_not_shown(self, client):
+        section = self._guide(client, "A stray ]] here, then [[broken, and [[]] too.")
+        assert "[[" not in section and "]]" not in section
+        assert "A stray  here, then broken, and  too." in section
+        assert "wgwiki" not in section.split("</style>")[-1]
+
+    def test_a_claim_never_carries_a_link(self, client):
+        section = self._guide(
+            client, "Plain.", lead="Set during [[Italian unification]]."
+        )
+        assert (
+            '<h3 class="wgpoint__lead">Set during Italian unification.</h3>' in section
+        )
+        assert "wgwiki" not in section.split("</h3>")[0]
+
+    def test_text_with_no_marks_is_untouched(self, client):
+        section = self._guide(client, "Nothing to look up here.")
+        assert '<p class="wgpoint__text">Nothing to look up here.</p>' in section
+
+
+class TestTheDebriefsSubtitle:
+    def test_it_says_when_and_what(self, client):
+        client.force_login(UserFactory())
+        html = client.get(_url(_canon_film().tmdb_id)).json()["html"]
+        section = html.split('data-wg-section="debrief"')[1].split("</details>")[0]
+        assert (
+            "Once you&#x27;ve finished the film, watch and read what others made of it."
+            in section.replace("\u2019", "&#x27;").replace("&rsquo;", "&#x27;")
+        )
+        assert "What it all meant" not in section
+
+
 class TestTheDescription:
     def test_the_films_overview_sits_under_its_title(self, client):
         client.force_login(UserFactory())

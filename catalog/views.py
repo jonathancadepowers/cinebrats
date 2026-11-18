@@ -641,7 +641,9 @@ _WATCH_GUIDE_SECTIONS = [
         "key": "debrief",
         "title": "The Debrief",
         "spoilers": True,
-        "sub": "What it all meant. Read after you\u2019ve seen it.",
+        "sub": (
+            "Once you\u2019ve finished the film, watch and read what others made of it."
+        ),
     },
 ]
 

@@ -109,6 +109,17 @@ Reply with ONE JSON object and nothing else — no preamble, no code fence:
 bold line). "text" is one to three plain sentences backing it up.
 - Plain text only: no markdown, no asterisks, no HTML, no line breaks, no \
 footnotes or citations.
+- LOOK-UPS. In "text" only, wrap a name or term in double square brackets when \
+a curious reader may want to look it up: a person, an event, a movement, a \
+place, an organisation, another film or book — for example \
+[[Giuseppe Garibaldi]]. Each one becomes a link to a Wikipedia search for the \
+words inside the brackets, and those words are also what the reader sees: so \
+give the name in full as it reads naturally in the sentence ("Giuseppe \
+Garibaldi", not "Garibaldi"), keep the brackets tight around the name alone, \
+and never add a Wikipedia-style label such as "(film)" or "(1995 film)". Mark \
+a name only the FIRST time it appears anywhere in your reply, at most three in \
+any one "text", and never mark this film itself. Do not put brackets in a \
+"lead".
 - If you do not know this film well enough to write all of this accurately, do \
 not guess. Reply instead with: {{"error": "<one sentence saying why>"}}
 """
@@ -158,6 +169,14 @@ _TAG = re.compile(r"</?[a-zA-Z][^<>]*>")
 _EMPHASIS = re.compile(r"(?<![\w*])([*_])(?=\S)([^*_\n]+?)(?<=\S)\1(?![\w*])")
 
 
+_MARKED = re.compile(r"\[\[([^\[\]]*)\]\]")
+
+
+def _unmark(value):
+    """``value`` with any ``[[look-up]]`` brackets removed and the words kept."""
+    return _MARKED.sub(r"\1", value).replace("[[", "").replace("]]", "")
+
+
 def _clean(value):
     """One line of plain text: markup the model was told not to use is taken
     out (it would otherwise show on the page as stray characters), whitespace
@@ -188,10 +207,12 @@ def parse_reply(text):
             raw_lead, raw_body = item.get("lead"), item.get("text")
             if not isinstance(raw_lead, str) or not isinstance(raw_body, str):
                 raise GuideError(f"A point in '{section}' was not plain text.")
-            lead, body = _clean(raw_lead), _clean(raw_body)
+            # A claim carries no look-ups; its supporting text may.
+            lead, body = _clean(_unmark(raw_lead)), _clean(raw_body)
             if not lead or not body:
                 raise GuideError(f"A point in '{section}' was missing text.")
-            if len(lead) > _LEAD_MAX or len(body) > _TEXT_MAX:
+            # Measured as it will read: look-up brackets are not prose.
+            if len(lead) > _LEAD_MAX or len(_unmark(body)) > _TEXT_MAX:
                 raise GuideError(f"A point in '{section}' ran far too long.")
             points.append({"lead": lead, "text": body})
         out[section] = points

@@ -154,6 +154,31 @@ class TestParsingTheReply:
         with pytest.raises(watch_guide.GuideError, match=r"not plain text|missing"):
             watch_guide.parse_reply(_reply(case=pts)[0])
 
+    def test_look_ups_are_kept_in_the_text_and_taken_out_of_the_claim(self):
+        pts = _points("Briefing")
+        pts[0] = {
+            "lead": "It is set during [[Italian unification]].",
+            "text": "[[Giuseppe Garibaldi]] led the Redshirts into [[Sicily]].",
+        }
+        out = watch_guide.parse_reply(_reply(briefing=pts)[0])
+        assert out["briefing"][0] == {
+            "lead": "It is set during Italian unification.",
+            "text": "[[Giuseppe Garibaldi]] led the Redshirts into [[Sicily]].",
+        }
+
+    def test_the_model_is_told_how_to_mark_them(self):
+        text = watch_guide.build_prompt("RULES", FilmFactory())
+        assert "[[Giuseppe Garibaldi]]" in text
+        assert "Wikipedia" in text
+        assert 'Do not put brackets in a "lead"' in text
+
+    def test_brackets_do_not_count_against_a_points_length(self):
+        pts = _points("Case")
+        words = "word " * 120  # 600 characters of prose
+        pts[0] = {"lead": "Fine.", "text": words + " ".join(["[[Name]]"] * 12)}
+        assert len(pts[0]["text"]) > watch_guide._TEXT_MAX
+        assert watch_guide.parse_reply(_reply(case=pts)[0])["case"][0]["text"]
+
     def test_markdown_and_stray_whitespace_are_cleaned_out(self):
         pts = _points("Case")
         pts[0] = {"lead": "  **It changed\n action.** ", "text": "It  did."}

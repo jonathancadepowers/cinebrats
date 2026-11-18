@@ -397,6 +397,18 @@ piece of work.
     of the collections it is in — nothing else.** No overview, no director, no
     credits: that is TMDB's descriptive data and stays out (see the TMDB rule).
     `tests/test_watch_guide_writing.py::TestThePromptSent` pins it.
+  - **The model marks what is worth looking up.** In a point's `text` it wraps
+    a name or term in double square brackets — `[[Giuseppe Garibaldi]]` — and
+    the page turns each into a link to a **Wikipedia search** for those words
+    (`catalog/templatetags/watch_guide.py`: `wiki_links` for the text,
+    `wiki_plain` for the bold claim, which never carries a link). A search, not
+    an article address, so a slightly-off name still lands somewhere. The
+    brackets are stored as written, so an editor can add or remove them by hand;
+    half-open brackets are dropped, and every piece is escaped. The marking rule
+    is part of the output contract in code, not the editable prompt. The model
+    is told to write the name as it reads in the sentence, never with a
+    Wikipedia label like "(1995 film)", because the bracketed words are also
+    what the reader sees.
   - **A film that has a guide is never written again** unless forced, so a film
     arriving in another collection costs nothing and an interrupted run loses
     nothing.

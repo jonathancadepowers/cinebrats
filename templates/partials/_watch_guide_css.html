@@ -104,6 +104,13 @@
     text-transform:uppercase;line-height:1.35;text-align:center;color:var(--ink-2)}
   .wglink:hover .wglink__name,.wglink:focus-visible .wglink__name{color:var(--ink)}
 
+  /* A name or term marked for looking up: a quiet underline, the link's own
+     colour only on hover, so a paragraph with three of them still reads as
+     prose. */
+  .wgwiki{color:inherit;text-decoration:underline;text-decoration-thickness:1px;
+    text-underline-offset:3px;text-decoration-color:#a9a49c;transition:color .12s,text-decoration-color .12s}
+  .wgwiki:hover,.wgwiki:focus-visible{color:var(--accent);text-decoration-color:var(--accent)}
+
   /* Tablet: the claim takes the row, its evidence drops beneath it. */
   @media (max-width:900px){
     .wgpoint{grid-template-columns:3.2rem minmax(0,1fr);column-gap:1rem;padding:1.05rem 0}

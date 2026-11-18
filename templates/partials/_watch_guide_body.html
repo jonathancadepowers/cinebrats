@@ -1,4 +1,4 @@
-{% comment %}
+{% load watch_guide %}{% comment %}
   A film's Watch Guide, injected into the member page's Canon drill-in at
   #/f/<tmdb_id>. Deliberately the collection page's own skeleton — same chip,
   title, metrics row and panel classes — so the two read as one family. The
@@ -99,8 +99,8 @@
             {% for lead, text in sec.points %}
               <li class="wgpoint">
                 <span class="wgpoint__n" aria-hidden="true">{{ forloop.counter|stringformat:"02d" }}</span>
-                <h3 class="wgpoint__lead">{{ lead }}</h3>
-                <p class="wgpoint__text">{{ text }}</p>
+                <h3 class="wgpoint__lead">{{ lead|wiki_plain }}</h3>
+                <p class="wgpoint__text">{{ text|wiki_links }}</p>
               </li>
             {% endfor %}
           </ol>
