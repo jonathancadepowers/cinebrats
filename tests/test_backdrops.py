@@ -164,17 +164,21 @@ class TestTheRowOfStills:
         spares = row.split('data-spares="')[1].split('"')[0].split()
         assert len(spares) == stored - BACKDROP_ROW
         assert 'role="img"' in row
-        assert html.index('class="wguide__desc"') < html.index('class="wgstills"')
+        # Facts row under the title, then the description, the stills, the sections.
+        assert (
+            html.index('class="coll__title"')
+            < html.index('class="coll__meta"')
+            < html.index('class="wguide__desc"')
+            < html.index('class="wgstills"')
+            < html.index('data-wg-section="case"')
+        )
+        # Black and white at rest, colour under the pointer.
+        assert ".wgstills__img:hover{filter:none}" in html
+        assert "filter:grayscale(1)" in html
 
         assert html.count('class="wgstills__img"') == BACKDROP_ROW
         for i in range(BACKDROP_ROW):
             assert f"https://image.tmdb.org/t/p/w780/s{i}.jpg" in html
-        # Above the facts row, below the title.
-        assert (
-            html.index('class="coll__title"')
-            < html.index('class="wgstills"')
-            < html.index('class="coll__meta"')
-        )
         assert 'loading="lazy"' in html
 
     @pytest.mark.parametrize(

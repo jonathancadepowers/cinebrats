@@ -56,7 +56,13 @@ class TestTheDescription:
             '<p class="wguide__desc">A young girl becomes trapped in a strange '
             "world of spirits.</p>"
         )
-        assert title_at < desc_at < html.index('class="coll__meta"')
+        # Title, then the facts row, then the description, then the sections.
+        assert (
+            title_at
+            < html.index('class="coll__meta"')
+            < desc_at
+            < html.index('data-wg-section="case"')
+        )
 
     def test_it_is_escaped(self, client):
         client.force_login(UserFactory())
