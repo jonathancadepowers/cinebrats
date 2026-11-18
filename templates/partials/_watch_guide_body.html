@@ -7,6 +7,8 @@
   {% include 'partials/_watch_guide_css.html' %}
   <span class="pagetag">CineBrats Watch Guide</span>
   <h1 class="coll__title">{{ film.title }}</h1>
+  {% comment %}The same description the film's modal shows outside a collection: the film's own overview. Plain text, escaped.{% endcomment %}
+  {% if film.overview %}<p class="wguide__desc">{{ film.overview }}</p>{% endif %}
 
   <div class="wguide" data-watch-guide="{{ film.tmdb_id }}">
     <div class="coll-panel wguide__facts">

@@ -43,6 +43,33 @@ class TestTheFragment:
         assert client.get(_url(999999999)).status_code == 404
 
 
+class TestTheDescription:
+    def test_the_films_overview_sits_under_its_title(self, client):
+        client.force_login(UserFactory())
+        film = _canon_film(
+            title="Spirited Away",
+            overview="A young girl becomes trapped in a strange world of spirits.",
+        )
+        html = client.get(_url(film.tmdb_id)).json()["html"]
+        title_at = html.index('<h1 class="coll__title">Spirited Away</h1>')
+        desc_at = html.index(
+            '<p class="wguide__desc">A young girl becomes trapped in a strange '
+            "world of spirits.</p>"
+        )
+        assert title_at < desc_at < html.index('class="coll__meta"')
+
+    def test_it_is_escaped(self, client):
+        client.force_login(UserFactory())
+        film = _canon_film(overview="A <b>bold</b> claim & more.")
+        html = client.get(_url(film.tmdb_id)).json()["html"]
+        assert "A &lt;b&gt;bold&lt;/b&gt; claim &amp; more." in html
+
+    def test_a_film_with_no_overview_shows_no_empty_paragraph(self, client):
+        client.force_login(UserFactory())
+        html = client.get(_url(_canon_film(overview="").tmdb_id)).json()["html"]
+        assert "wguide__desc" not in html.split("</style>")[-1]
+
+
 class TestTheMemberPageKnowsTheAddress:
     def test_the_drill_in_reads_a_guide_hash_and_words_its_way_back(self, client):
         member = UserFactory()
