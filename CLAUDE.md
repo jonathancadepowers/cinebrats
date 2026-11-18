@@ -497,6 +497,13 @@ piece of work.
     signed in. **So the page ALWAYS copies the prompt as well as opening the
     link** — re-check the formats if a site changes, but the paste fallback
     means a changed format degrades instead of breaking.
+  - **A member can use a tool that is not on the list** — tool `custom` plus
+    `User.ai_companion_custom_url` (`accounts/0057`). The prompt goes where the
+    address says `{prompt}`; an address without it is simply opened and the
+    member pastes. **The address becomes a link the page opens, so
+    `companion.clean_custom_url` allows only a plain http(s) address** (http is
+    for a tool someone runs on their own machine) — never `javascript:` or
+    `data:` — and the page checks the scheme again before `window.open`.
   - **The prompt's wording lives in `prompt_parts`** (head / the words that
     introduce the note / tail). The page joins the parts itself, so the prompt
     follows the note with no round trip; `compose()` is the same join for
@@ -517,6 +524,13 @@ piece of work.
   a batch of per-film calls. `max_tokens` is still NOT applied on that platform:
   its output limit also counts the model's reasoning, so a cap sized for the
   reply can cut the reply off.
+- **The facts row is ONE row** (release year, director, collections, points,
+  trailer, AI Watch Companion — the viewer's own rating was removed to make
+  room). `fitFacts()` in the host page measures it after every mount, resize and
+  font load: if the cells would wrap, the director's cell (`data-wg-director`)
+  is hidden (`.is-tight`), and if that is not enough the cells close up
+  (`.is-snug`). A phone is too narrow for one row whatever is dropped and wraps
+  there, as every facts row on the site does.
 - **The page chrome around the guide:** the red "way back" bar for BOTH drill-ins
   on the member page is now a toast in the bottom-left corner (`.cdx-backbar`,
   outside the drill-in because a fixed element inside a transformed one rides

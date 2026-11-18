@@ -31,13 +31,14 @@
   }
   /* The companion's robot is a button dressed as the row's other icon link. */
   .wgbot{background:none;border:0;cursor:pointer;color:var(--ink);font:inherit}
-  .wguide__unseen{display:block;width:1em;height:1em;color:var(--ink-2)}
-  .wguide__unrated{font-size:.62em;color:var(--ink-2)}
   .wgsec__pending{margin:0;padding:1.4rem 1.25rem;font-size:1rem;color:var(--ink-2)}
 
   /* ---- a section: masthead, then its points ---- */
   /* The facts row is a panel alone now, so it closes on its own border. */
   .wguide__facts .coll__meta{border-bottom:0}
+  /* One row, always: when the facts would wrap, the director gives way. */
+  .wguide__facts .coll__meta.is-tight [data-wg-director]{display:none}
+  .wguide__facts .coll__meta.is-snug{column-gap:1.5rem}
   .wgsec{margin-top:1.5rem;border:1px solid var(--ink);border-radius:10px;overflow:hidden}
   .wgsec__head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
     cursor:pointer;list-style:none;user-select:none;-webkit-user-select:none;

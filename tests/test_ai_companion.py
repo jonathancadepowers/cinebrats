@@ -172,7 +172,12 @@ class TestSavingFromTheModal:
         resp = client.post(
             self.url, {"tool": "grok", "note": "  In Texas.\n\n Aged 44. "}
         )
-        assert resp.json() == {"ok": True, "tool": "grok", "note": "In Texas. Aged 44."}
+        assert resp.json() == {
+            "ok": True,
+            "tool": "grok",
+            "custom_url": "",
+            "note": "In Texas. Aged 44.",
+        }
         member.refresh_from_db()
         assert (member.ai_companion_tool, member.ai_companion_note) == (
             "grok",
@@ -264,3 +269,144 @@ class TestTheModalOnTheMemberPage:
         # Both steps, and the launch control.
         assert 'data-wc-step="setup"' in page and 'data-wc-step="ready"' in page
         assert "data-wc-launch" in page
+        assert "Edit the prompt if you like.</p>" in page
+        assert "apply this once" not in page
+        assert ">Change My Preferred AI Tool</a>" in page
+
+
+class TestAMembersOwnTool:
+    save = "/settings/ai-companion/"
+
+    @pytest.mark.parametrize(
+        ("address", "name", "takes_prompt"),
+        [
+            ("https://chat.example.com/?q={prompt}", "chat.example.com", True),
+            ("https://chat.example.com/new", "chat.example.com", False),
+            ("http://localhost:3000/?q={prompt}&model=llama", "localhost", True),
+        ],
+    )
+    def test_an_address_becomes_a_tool_named_by_its_host(
+        self, address, name, takes_prompt
+    ):
+        t = companion.custom_tool(address)
+        assert t["key"] == "custom"
+        assert t["name"] == name
+        assert (t["prefill"] is not None) is takes_prompt
+        assert "{prompt}" not in t["home"]
+
+    def test_the_prompt_goes_where_the_address_says(self):
+        prompt = 'Line one & two?\n"Quoted" {braces}'
+        url = urlparse(
+            companion.launch_url(
+                "custom", prompt, "http://localhost:3000/?q={prompt}&model=llama"
+            )
+        )
+        assert (url.scheme, url.netloc) == ("http", "localhost:3000")
+        assert parse_qs(url.query) == {"q": [prompt], "model": ["llama"]}
+
+    def test_an_address_with_no_placeholder_is_simply_opened(self):
+        assert (
+            companion.launch_url("custom", "anything", "https://chat.example.com/new")
+            == "https://chat.example.com/new"
+        )
+
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            "javascript:alert(1)",
+            "data:text/html,<script>x</script>",
+            "ftp://example.com/",
+            "chat.example.com",
+            "https://",
+            "https://exa mple.com/",
+            "https://example.com/" + "a" * 600,
+        ],
+    )
+    def test_anything_but_a_plain_web_address_is_refused(self, client, bad):
+        assert companion.custom_tool(bad) is None
+        member = UserFactory(ai_companion_tool="claude")
+        client.force_login(member)
+        resp = client.post(self.save, {"tool": "custom", "custom_url": bad, "note": ""})
+        assert resp.status_code == 400
+        member.refresh_from_db()
+        assert member.ai_companion_tool == "claude"
+        assert member.ai_companion_custom_url == ""
+
+    def test_choosing_your_own_tool_needs_its_address(self, client):
+        client.force_login(UserFactory())
+        resp = client.post(self.save, {"tool": "custom", "custom_url": "", "note": ""})
+        assert resp.status_code == 400
+        assert "address" in resp.json()["error"]
+
+    def test_saving_one_stores_it_and_the_guide_button_carries_it(self, client):
+        member = UserFactory()
+        client.force_login(member)
+        address = "https://chat.example.com/?q={prompt}"
+        resp = client.post(
+            self.save, {"tool": "custom", "custom_url": address, "note": ""}
+        )
+        assert resp.json() == {
+            "ok": True,
+            "tool": "custom",
+            "custom_url": address,
+            "note": "",
+        }
+        member.refresh_from_db()
+        assert member.ai_companion_custom_url == address
+
+        b = _button(client, _film())
+        assert b["data-tool"] == "custom"
+        assert b["data-custom-url"] == address
+
+    def test_the_settings_card_offers_it_and_shows_the_address_only_when_chosen(
+        self, client
+    ):
+        client.force_login(UserFactory())
+        card = client.get("/settings/").content.decode().split('id="ai-companion"')[1]
+        card = card.split("</section>")[0]
+        assert '<option value="custom">My own tool (custom address)</option>' in card
+        assert "data-aic-custom hidden" in card
+
+        member = UserFactory(
+            ai_companion_tool="custom",
+            ai_companion_custom_url="https://chat.example.com/?q={prompt}",
+        )
+        client.force_login(member)
+        card = client.get("/settings/").content.decode().split('id="ai-companion"')[1]
+        card = card.split("</section>")[0]
+        assert '<option value="custom" selected>' in card
+        assert "data-aic-custom>" in card
+        assert 'value="https://chat.example.com/?q={prompt}"' in card
+
+    def test_the_settings_card_saves_it_and_refuses_a_bad_one(self, client):
+        member = UserFactory()
+        client.force_login(member)
+        client.post(
+            "/settings/",
+            {
+                "form": "ai_companion",
+                "tool": "custom",
+                "custom_url": "https://x.example/?q={prompt}",
+            },
+        )
+        member.refresh_from_db()
+        assert member.ai_companion_tool == "custom"
+        client.post(
+            "/settings/",
+            {
+                "form": "ai_companion",
+                "tool": "custom",
+                "custom_url": "javascript:alert(1)",
+            },
+        )
+        member.refresh_from_db()
+        assert member.ai_companion_custom_url == "https://x.example/?q={prompt}"
+
+    def test_the_modal_offers_it_too(self, client):
+        member = UserFactory()
+        client.force_login(member)
+        page = client.get(f"/{member.profile_slug}/").content.decode()
+        assert "My own tool (custom address)" in page
+        assert "data-wc-custom-row" in page
+        # The page itself refuses anything that is not http(s) before opening it.
+        assert "parsed.protocol !== 'https:' && parsed.protocol !== 'http:'" in page

@@ -209,6 +209,9 @@
   .aic{display:flex;flex-direction:column;gap:var(--set-gap)}
   .aic__opt{font-weight:400;opacity:.75}
   .aic__foot{display:flex;justify-content:flex-end}
+  .aic__hint{margin:0;font-size:.82rem;line-height:1.45;color:var(--ink-2)}
+  .aic__hint code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
+  .aic [data-aic-custom][hidden]{display:none}
   .wh-btn{background:none;border:1px solid var(--faint);border-radius:6px;font-family:var(--sans);
     font-size:.78rem;color:var(--ink-2);padding:.35rem .7rem;cursor:pointer}
   .wh-btn:hover{border-color:var(--ink-2);color:var(--ink)}
@@ -1051,10 +1054,18 @@
           <input type="hidden" name="form" value="ai_companion">
           <div class="set-field">
             <label class="set-flabel" for="id_ai_companion_tool">My AI tool</label>
-            <select class="set-input" id="id_ai_companion_tool" name="tool">
+            <select class="set-input" id="id_ai_companion_tool" name="tool"
+                    onchange="this.form.querySelector('[data-aic-custom]').hidden = this.value !== '{{ companion_custom }}'">
               <option value="">Ask me the first time</option>
               {% for t in companion_tools %}<option value="{{ t.key }}"{% if user.ai_companion_tool == t.key %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+              <option value="{{ companion_custom }}"{% if user.ai_companion_tool == companion_custom %} selected{% endif %}>My own tool (custom address)</option>
             </select>
+          </div>
+          <div class="set-field" data-aic-custom{% if user.ai_companion_tool != companion_custom %} hidden{% endif %}>
+            <label class="set-flabel" for="id_ai_companion_custom_url">My tool&rsquo;s web address</label>
+            <input class="set-input" id="id_ai_companion_custom_url" name="custom_url" type="url" inputmode="url" autocapitalize="off" spellcheck="false"
+                   maxlength="{{ companion_url_max }}" value="{{ user.ai_companion_custom_url }}" placeholder="https://chat.example.com/?q={{ companion_placeholder }}">
+            <p class="aic__hint">Put <code>{{ companion_placeholder }}</code> where the prompt belongs in the address. Leave it out and the prompt is copied for you to paste.</p>
           </div>
           <div class="set-field">
             <label class="set-flabel" for="id_ai_companion_note">Always tell it this about me <span class="aic__opt">(optional)</span></label>

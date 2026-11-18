@@ -705,21 +705,9 @@ def _watch_guide_companion(film, user):
         **companion.prompt_parts(film),
         "tools": json.dumps(companion.TOOLS),
         "tool": getattr(user, "ai_companion_tool", "") or "",
+        "custom_url": getattr(user, "ai_companion_custom_url", "") or "",
         "note": getattr(user, "ai_companion_note", "") or "",
         "note_max": companion.NOTE_MAX,
-    }
-
-
-def _watch_guide_viewer(film, user):
-    """The viewer's own standing with the film: whether they have logged it,
-    and the rating they gave (blank for a film logged without one)."""
-    if not user.is_authenticated:
-        return {"viewer_seen": False, "viewer_rating": ""}
-    row = UserFilm.objects.filter(user=user, film=film).values("rating").first()
-    rating = row["rating"] if row else None
-    return {
-        "viewer_seen": row is not None,
-        "viewer_rating": f"{rating:.2f}" if rating is not None else "",
     }
 
 
@@ -740,7 +728,6 @@ def watch_guide_fragment(request, tmdb_id):
             "metrics": _watch_guide_metrics(film, idx),
             "sections": _watch_guide_sections(film),
             "companion": _watch_guide_companion(film, request.user),
-            **_watch_guide_viewer(film, request.user),
         },
         request=request,
     )

@@ -1186,6 +1186,10 @@
     border:1px solid var(--faint);border-radius:8px}
   .wc__input:focus{outline:none;border-color:var(--ink-2)}
   textarea.wc__input{resize:vertical;min-height:4.6rem}
+  .wc__input--tight{margin-bottom:.45rem}
+  .wc__hint{margin:0 0 1.1rem;font-size:.82rem;line-height:1.45;color:var(--ink-2)}
+  .wc__hint code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
+  .wc [data-wc-custom-row][hidden]{display:none}
   textarea.wc__prompt{min-height:17rem;font-size:.9rem;line-height:1.5;margin-bottom:.9rem}
   .wc__foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   .wc__change{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;
@@ -2016,6 +2020,11 @@
       <p class="tkmodal__intro">Ask an AI about a film while you watch it, and get answers that don&rsquo;t spoil it. First, choose the AI tool you use. You can change it any time in Settings.</p>
       <label class="wc__label" for="wc-tool">My AI tool</label>
       <select class="wc__input" id="wc-tool" data-wc-tool></select>
+      <div data-wc-custom-row hidden>
+        <label class="wc__label" for="wc-url">My tool&rsquo;s web address</label>
+        <input class="wc__input wc__input--tight" id="wc-url" data-wc-url type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://chat.example.com/?q={prompt}">
+        <p class="wc__hint">Put <code>{prompt}</code> where the prompt belongs in the address. Leave it out and the prompt is copied for you to paste.</p>
+      </div>
       <label class="wc__label" for="wc-note">Always tell it this about me <span>(optional)</span></label>
       <textarea class="wc__input" id="wc-note" data-wc-note rows="3" placeholder="For example: where you live, your age, the languages you speak, how much film history you know."></textarea>
       <div class="wc__foot">
@@ -2025,11 +2034,11 @@
     </div>
 
     <div data-wc-step="ready" hidden>
-      <p class="tkmodal__intro">This is a quick way to open <b data-wc-toolname></b> with a prompt about <b data-wc-film></b> already written. Ask it about anything you don&rsquo;t understand while you watch; it&rsquo;s told not to spoil what&rsquo;s ahead. Edit the prompt if you like. Your edits apply this once.</p>
+      <p class="tkmodal__intro">This is a quick way to open <b data-wc-toolname></b> with a prompt about <b data-wc-film></b> already written. Ask it about anything you don&rsquo;t understand while you watch; it&rsquo;s told not to spoil what&rsquo;s ahead. Edit the prompt if you like.</p>
       <label class="wc__label" for="wc-prompt">The prompt</label>
       <textarea class="wc__input wc__prompt" id="wc-prompt" data-wc-prompt spellcheck="false"></textarea>
       <div class="wc__foot">
-        <a class="wc__change" href="{% url 'account_settings' %}#ai-companion">Change my AI tool</a>
+        <a class="wc__change" href="{% url 'account_settings' %}#ai-companion">Change My Preferred AI Tool</a>
         <button type="button" class="wc__go" data-wc-launch data-umami-event="watch-guide-companion-launch"><span data-wc-launch-label></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></button>
       </div>
       <p class="wc__say" data-wc-after hidden></p>
@@ -2313,6 +2322,7 @@
             if (window.CBCampaignsInit) window.CBCampaignsInit();
             if (window.CBTip) window.CBTip.refresh();
             if (window.CBLocalize) window.CBLocalize();
+            fitFacts();
             busy = false;
           }
           if (opts.instant) return mount();
@@ -2324,6 +2334,30 @@
           if (window.CBToast) CBToast(kind === 'f' ? 'Could not open that watch guide.' : 'Could not open that collection.', 'error');
         });
     }
+
+    // A Watch Guide's facts row is ONE row. If its cells would wrap onto a
+    // second line at this width, the director's cell is hidden; if that is not
+    // enough the cells close up. Measured again from scratch whenever the width
+    // (or the fonts) change. A phone is too narrow for one row whatever is
+    // dropped, and wraps as every facts row on the site does there.
+    function fitFacts() {
+      var row = body.querySelector('.wguide__facts .coll__meta');
+      if (!row) return;
+      row.classList.remove('is-tight', 'is-snug');
+      var cells = row.children;
+      if (cells.length < 2) return;
+      function wraps() { return cells[cells.length - 1].offsetTop > cells[0].offsetTop; }
+      if (!wraps()) return;
+      row.classList.add('is-tight');           // first, the director gives way
+      if (wraps()) row.classList.add('is-snug');   // then the cells close up
+    }
+    var fitQueued = false;
+    window.addEventListener('resize', function () {
+      if (fitQueued) return;
+      fitQueued = true;
+      requestAnimationFrame(function () { fitQueued = false; fitFacts(); });
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitFacts);
 
     // Re-render the OPEN collection in place after a log/unlog. The page-level
     // refresh only swaps #live-top / #live-allfilms / #live-activity /
@@ -2344,6 +2378,7 @@
           if (window.CBCampaignsInit) window.CBCampaignsInit();
           if (window.CBTip) window.CBTip.refresh();
           if (window.CBLocalize) window.CBLocalize();
+          fitFacts();
         })
         .catch(function () {});
     }
@@ -2422,7 +2457,28 @@
       var saveBtn = q('[data-wc-save]');
       var src = null, tools = [];   // the robot button that opened us; the tools it listed
 
-      function tool(key) { for (var i = 0; i < tools.length; i++) if (tools[i].key === key) return tools[i]; return null; }
+      var urlBox = q('[data-wc-url]'), customRow = q('[data-wc-custom-row]');
+      var PLACE = '{prompt}';
+      // The member's own tool, from the address they gave: named by its host,
+      // taking the prompt where the address says {prompt} (or by clipboard when
+      // it does not). Only a plain http(s) address is ever opened.
+      function customTool(raw) {
+        var url = (raw || '').trim();
+        if (!url || /\s/.test(url)) return null;
+        var parsed;
+        try { parsed = new URL(url.split(PLACE).join('prompt')); } catch (e) { return null; }
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+        var takes = url.indexOf(PLACE) !== -1;
+        return { key: 'custom', name: parsed.hostname, home: url.split(PLACE).join(''),
+                 prefill: takes ? url.split(PLACE).join('{q}') : null };
+      }
+      function tool(key) {
+        if (key === 'custom') return customTool(src.getAttribute('data-custom-url'));
+        for (var i = 0; i < tools.length; i++) if (tools[i].key === key) return tools[i];
+        return null;
+      }
+      function syncCustomRow() { customRow.hidden = toolSel.value !== 'custom'; }
+      toolSel.addEventListener('change', syncCustomRow);
       function compose(note) {
         return src.getAttribute('data-head') + (note ? src.getAttribute('data-about') + note : '') +
                src.getAttribute('data-tail');
@@ -2446,8 +2502,10 @@
       function setup() {
         toolSel.innerHTML = '<option value="">Choose…</option>' + tools.map(function (t) {
           return '<option value="' + t.key + '">' + t.name.replace(/[<>&"]/g, '') + '</option>';
-        }).join('');
+        }).join('') + '<option value="custom">My own tool (custom address)</option>';
         toolSel.value = src.getAttribute('data-tool') || '';
+        urlBox.value = src.getAttribute('data-custom-url') || '';
+        syncCustomRow();
         noteBox.value = src.getAttribute('data-note') || '';
         errBox.hidden = true;
         show('setup');
@@ -2457,6 +2515,8 @@
         try { tools = JSON.parse(btn.getAttribute('data-tools') || '[]'); } catch (e) { tools = []; }
         noteBox.maxLength = parseInt(btn.getAttribute('data-note-max'), 10) || 600;
         modal.hidden = false;
+        // A saved choice that no longer resolves (a custom address gone bad)
+        // falls back to choosing again.
         if (tool(btn.getAttribute('data-tool'))) ready(); else setup();
       }
       function close() { modal.hidden = true; }
@@ -2481,8 +2541,14 @@
           errBox.hidden = false;
           return;
         }
+        if (toolSel.value === 'custom' && !customTool(urlBox.value)) {
+          errBox.textContent = 'Enter a web address that starts with https:// (or http://).';
+          errBox.hidden = false;
+          return;
+        }
         var body = new FormData();
         body.append('tool', toolSel.value);
+        body.append('custom_url', urlBox.value);
         body.append('note', noteBox.value);
         saveBtn.disabled = true;
         fetch(src.getAttribute('data-save-url'), {
@@ -2495,9 +2561,11 @@
             // Every robot on the page (the guide may be re-rendered) learns the choice.
             document.querySelectorAll('[data-wc-open]').forEach(function (b) {
               b.setAttribute('data-tool', res.d.tool);
+              b.setAttribute('data-custom-url', res.d.custom_url || '');
               b.setAttribute('data-note', res.d.note);
             });
             src.setAttribute('data-tool', res.d.tool);
+            src.setAttribute('data-custom-url', res.d.custom_url || '');
             src.setAttribute('data-note', res.d.note);
             ready();
           })
@@ -2512,7 +2580,7 @@
         var t = tool(src.getAttribute('data-tool'));
         if (!t) return setup();
         var text = promptBox.value;
-        var url = t.prefill ? t.prefill.replace('{q}', encodeURIComponent(text)) : t.home;
+        var url = t.prefill ? t.prefill.split('{q}').join(encodeURIComponent(text)) : t.home;
         // A link can only carry so much; past that, the clipboard carries it.
         var linked = !!t.prefill && url.length <= 6000;
         if (!linked) url = t.home;

@@ -31,7 +31,7 @@ class TestTheFragment:
         assert data["tmdb_id"] == film.tmdb_id
         assert "CineBrats Watch Guide" in data["html"]
         assert '<h1 class="coll__title">Stranger Than Paradise</h1>' in data["html"]
-        assert data["html"].count('<div class="cmeta') == 7
+        assert data["html"].count('<div class="cmeta') == 6
 
     def test_a_film_outside_the_canon_has_no_guide(self, client):
         client.force_login(UserFactory())
@@ -77,6 +77,13 @@ class TestTheDescription:
 
 
 class TestTheMemberPageKnowsTheAddress:
+    def test_the_page_fits_the_facts_row_to_one_line(self, client):
+        member = UserFactory()
+        client.force_login(member)
+        html = client.get(f"/{member.profile_slug}/").content.decode()
+        assert "function fitFacts()" in html
+        assert "row.classList.add('is-tight')" in html
+
     def test_the_drill_in_reads_a_guide_hash_and_words_its_way_back(self, client):
         member = UserFactory()
         client.force_login(member)
@@ -131,9 +138,7 @@ class TestTheMetricsRow:
         )
 
         assert {
-            k: v
-            for k, v in cells.items()
-            if k not in ("Your Rating", "Trailer", "AI Watch Companion")
+            k: v for k, v in cells.items() if k not in ("Trailer", "AI Watch Companion")
         } == {
             "Release Year": "1999",
             "Director": "Wachowski",
@@ -159,41 +164,33 @@ class TestTheMetricsRow:
         assert _director_surnames(director) == surname
 
 
-class TestYourRatingAndTheTrailer:
-    def _cell(self, client, film):
-        html = client.get(_url(film.tmdb_id)).json()["html"]
-        return html.split("data-wg-rating")[1].split("</div>")[0]
-
-    def test_an_unseen_film_shows_the_not_seen_mark(self, client):
-        client.force_login(UserFactory())
-        cell = self._cell(client, _canon_film())
-        assert 'aria-label="Not seen"' in cell
-
-    def test_a_rated_film_shows_the_members_own_rating(self, client):
-        from scoring import mutations
-
-        member, other = UserFactory(), UserFactory()
-        film = _canon_film()
-        mutations.log_film(member, film, rating="0.75")
-        mutations.log_film(other, film, rating="0.25")
-        client.force_login(member)
-
-        cell = self._cell(client, film)
-        assert "0.75" in cell
-        assert "0.25" not in cell
-        assert "Not seen" not in cell
-
-    def test_a_film_logged_without_a_rating_says_so(self, client):
+class TestTheToolbar:
+    def test_it_no_longer_carries_the_viewers_rating(self, client):
         from scoring import mutations
 
         member = UserFactory()
         film = _canon_film()
-        mutations.log_film(member, film, rating=None)
+        mutations.log_film(member, film, rating="0.75")
         client.force_login(member)
+        html = client.get(_url(film.tmdb_id)).json()["html"]
+        assert "Your Rating" not in html
+        assert "0.75" not in html.split("</style>")[-1]
 
-        cell = self._cell(client, film)
-        assert "Unrated" in cell
-        assert "Not seen" not in cell
+    def test_the_director_is_the_cell_marked_to_give_way(self, client):
+        """The row must stay on one line; the host page hides the marked cell
+        when it would wrap."""
+        import re
+
+        client.force_login(UserFactory())
+        html = client.get(
+            _url(_canon_film(director="Luchino Visconti").tmdb_id)
+        ).json()["html"]
+        marked = re.findall(
+            r'<div class="cmeta" data-wg-director>\s*<span class="cmeta__label">([^<]*)<',
+            html,
+        )
+        assert marked == ["Director"]
+        assert ".coll__meta.is-tight [data-wg-director]{display:none}" in html
 
     def test_the_trailer_link_is_a_youtube_search_for_this_film(self, client):
         import datetime

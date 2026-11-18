@@ -9,12 +9,13 @@ they want every prompt to carry (``User.ai_companion_note``).
 Three things are defined ONCE here, and read by the Watch Guide, the modal and
 /settings alike:
 
-* ``TOOLS`` — the assistants on offer and how each takes a prompt in its link.
+* ``TOOLS`` — the assistants on offer and how each takes a prompt in its link,
+  plus ``CUSTOM``: the member's own, at an address they give.
 * ``prompt_parts`` / ``compose`` — the wording of the prompt.
 * ``clean_note`` — the bounds on the standing note.
 """
 
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 # How long a member's standing note may be. It rides in a link's query string
 # along with the prompt, and a link has practical limits.
@@ -66,6 +67,15 @@ TOOLS = (
 TOOL_KEYS = tuple(t["key"] for t in TOOLS)
 TOOL_CHOICES = tuple((t["key"], t["name"]) for t in TOOLS)
 
+# A member may point the companion at an assistant that is not on the list —
+# another service, or one they host themselves — by giving its address
+# (``User.ai_companion_custom_url``). Where the address contains
+# ``CUSTOM_PLACEHOLDER`` the prompt is put there; an address without it is
+# simply opened, and the member pastes the prompt the page has copied.
+CUSTOM = "custom"
+CUSTOM_PLACEHOLDER = "{prompt}"
+CUSTOM_URL_MAX = 500
+
 _HEAD = """I'm watching the film {film} right now, and I'd like you to be my \
 viewing companion.
 
@@ -87,9 +97,51 @@ _ABOUT = "\n\nAbout me, so you can pitch your answers: "
 _TAIL = '\n\nFor now, just reply "Ready" and wait for my first question.'
 
 
-def tool(key):
-    """The assistant with this key, or None."""
+def tool(key, custom_url=""):
+    """The assistant with this key, or None. ``custom`` is built from the
+    member's own address, and is None without a usable one."""
+    if key == CUSTOM:
+        return custom_tool(custom_url)
     return next((t for t in TOOLS if t["key"] == key), None)
+
+
+def clean_custom_url(raw):
+    """A member's own assistant address as ``(url, error)``.
+
+    It becomes a link the page opens, so it must be a plain web address:
+    http or https (http is allowed for an assistant someone runs on their own
+    machine), a host, no spaces, and bounded. Anything else — above all a
+    ``javascript:`` address — is refused. Blank is fine and means "none".
+    """
+    url = str(raw or "").strip()
+    if not url:
+        return "", ""
+    problem = "Enter a web address that starts with https:// (or http://)."
+    if len(url) > CUSTOM_URL_MAX or any(c.isspace() for c in url):
+        return "", problem
+    try:
+        parts = urlsplit(url.replace(CUSTOM_PLACEHOLDER, "prompt"))
+    except ValueError:
+        return "", problem
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return "", problem
+    return url, ""
+
+
+def custom_tool(url):
+    """The member's own assistant, in the same shape as an entry of ``TOOLS``
+    (named by its host), or None when ``url`` is not a usable address."""
+    url, error = clean_custom_url(url)
+    if not url or error:
+        return None
+    host = urlsplit(url.replace(CUSTOM_PLACEHOLDER, "prompt")).hostname or "my AI tool"
+    takes_prompt = CUSTOM_PLACEHOLDER in url
+    return {
+        "key": CUSTOM,
+        "name": host,
+        "home": url.replace(CUSTOM_PLACEHOLDER, ""),
+        "prefill": url.replace(CUSTOM_PLACEHOLDER, "{q}") if takes_prompt else None,
+    }
 
 
 def clean_note(raw):
@@ -117,12 +169,13 @@ def compose(film, note=""):
     return parts["head"] + middle + parts["tail"]
 
 
-def launch_url(key, prompt):
+def launch_url(key, prompt, custom_url=""):
     """Where the button sends a member: the assistant's new-chat link with the
     prompt in it, or just its front door when it takes none."""
-    t = tool(key)
+    t = tool(key, custom_url)
     if t is None:
         return ""
     if not t["prefill"]:
         return t["home"]
-    return t["prefill"].format(q=quote(prompt, safe=""))
+    # replace(), not format(): a member's own address may hold other braces.
+    return t["prefill"].replace("{q}", quote(prompt, safe=""))

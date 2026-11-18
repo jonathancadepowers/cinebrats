@@ -229,6 +229,9 @@ class User(AbstractUser):
     # sent anywhere by CineBrats; they only shape a link the member opens.
     ai_companion_tool = models.CharField(max_length=20, blank=True, default="")
     ai_companion_note = models.TextField(blank=True, default="")
+    # The address of an assistant that is not on the list, for a member whose
+    # tool is "custom". Validated by companion.clean_custom_url.
+    ai_companion_custom_url = models.CharField(max_length=500, blank=True, default="")
     # Which of the member-page tabs have had their explainer note dismissed.
     # A list of tab keys rather than a column per tab, so adding a tab needs no
     # migration. Empty = every note shows, which is what a new account gets.
