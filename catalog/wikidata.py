@@ -1,6 +1,7 @@
 """Tiny Wikidata lookup (stdlib only) — used to resolve a film's Rotten
 Tomatoes slug from its Wikidata QID (property P1258)."""
 
+import http.client
 import json
 import urllib.error
 import urllib.parse
@@ -13,7 +14,13 @@ USER_AGENT = "CineBrats/1.0 (https://cinebrats.com)"
 
 
 def rotten_tomatoes_slug(wikidata_id):
-    """Return the Rotten Tomatoes ID (P1258), e.g. 'm/my_night_at_mauds', or ''."""
+    """The film's Rotten Tomatoes ID (P1258), e.g. 'm/my_night_at_mauds'.
+
+    Three answers, and the difference matters to whoever stores it: the slug;
+    ``""`` when Wikidata definitely has none; ``None`` when the lookup FAILED
+    (a timeout, a throttle, an error reply) and nothing was learned — a caller
+    must not overwrite a slug it already holds on a ``None``.
+    """
     if not wikidata_id:
         return ""
     params = urllib.parse.urlencode(
@@ -30,9 +37,20 @@ def rotten_tomatoes_slug(wikidata_id):
     try:
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as resp:
             data = json.loads(resp.read().decode())
-        claims = data.get("claims", {}).get("P1258", [])
+        if not isinstance(data, dict) or "error" in data or "claims" not in data:
+            return None
+        claims = data["claims"].get("P1258", [])
         if claims:
             return claims[0]["mainsnak"]["datavalue"]["value"]
-    except (urllib.error.URLError, TimeoutError, ValueError, KeyError, IndexError):
-        pass
+    except (
+        urllib.error.URLError,
+        http.client.HTTPException,
+        OSError,
+        ValueError,
+        KeyError,
+        IndexError,
+        AttributeError,
+        TypeError,
+    ):
+        return None
     return ""

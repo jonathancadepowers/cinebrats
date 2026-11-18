@@ -1,3 +1,4 @@
+import re
 from urllib.parse import quote_plus
 
 from django.db import models
@@ -155,6 +156,11 @@ class Collection(models.Model):
         return self.name
 
 
+# How many stills fill the Watch Guide's image row.
+BACKDROP_ROW = 4
+_TMDB_IMAGE_PATH = re.compile(r"^/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$")
+
+
 class Film(models.Model):
     """A film, sourced exclusively from TMDB.
 
@@ -196,6 +202,11 @@ class Film(models.Model):
     # from "was never in it" (any film a member searched for, logged or put in
     # a Track — thousands of them, all legitimate). Set by ``CollectionFilm.save``.
     ever_in_canon = models.BooleanField(default=False, db_index=True)
+    # TMDB image paths for this film's best text-free backdrops, best first (see
+    # ``catalog.tmdb.pick_backdrops``). Part of the refreshable TMDB cache, like
+    # ``poster_path``. NULL means "never asked" — which is how the backfill finds
+    # the films still to fetch — while an empty list means TMDB has none.
+    backdrops = models.JSONField(null=True, blank=True, default=None)
 
     @property
     def reviews_url(self):
@@ -211,6 +222,32 @@ class Film(models.Model):
         if not self.poster_path:
             return ""
         return f"https://image.tmdb.org/t/p/w185{self.poster_path}"
+
+    def _backdrop_urls(self):
+        paths = self.backdrops if isinstance(self.backdrops, list) else []
+        # A TMDB file path is "/<name>.<ext>" and nothing else; anything that
+        # could point the image at another host or carry a query is dropped.
+        return [
+            f"https://image.tmdb.org/t/p/w780{p}"
+            for p in paths
+            if isinstance(p, str) and _TMDB_IMAGE_PATH.match(p)
+        ]
+
+    @property
+    def backdrop_row(self):
+        """The stills for the Watch Guide's image row — exactly
+        ``BACKDROP_ROW`` of them, or none at all. A film with too few to fill
+        the row shows no row: three images and a gap reads as something broken.
+        """
+        urls = self._backdrop_urls()
+        return urls[:BACKDROP_ROW] if len(urls) >= BACKDROP_ROW else []
+
+    @property
+    def backdrop_spares(self):
+        """The stills kept beyond the row, for the page to fall back on when
+        TMDB no longer serves one of the four."""
+        urls = self._backdrop_urls()
+        return urls[BACKDROP_ROW:] if len(urls) >= BACKDROP_ROW else []
 
     @property
     def tmdb_url(self):

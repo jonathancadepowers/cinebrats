@@ -445,6 +445,35 @@ piece of work.
 - **`/admin` → Exchanges copes with a backfill's run**, which holds two log legs
   per film: the list totals tokens without loading bodies, and the detail page
   shows the latest `_EXCHANGE_LEGS_SHOWN` (200) legs and says how many exist.
+- **A row of four stills sits under the description — or no row at all.**
+  `Film.backdrops` (`catalog/0046`) holds the TMDB paths of the film's best
+  TEXT-FREE backdrops, best first (`catalog.tmdb.pick_backdrops`: no language
+  set, near 16:9, wide enough, ranked by TMDB's own ratings, eight kept).
+  **NULL means "never asked", `[]` means TMDB has none** — the difference is how
+  the backfill finds its work. `Film.backdrop_row` is exactly `BACKDROP_ROW` (4)
+  URLs or `[]`: a film that cannot fill the row shows none, because three
+  images and a gap reads as broken. The other kept paths are `backdrop_spares`,
+  carried on the row for `window.CBStillFailed` (host page) to swap in when TMDB
+  no longer serves an image; with no spare left the row removes itself. Stored
+  paths are matched against `_TMDB_IMAGE_PATH` before use — the JSON is
+  hand-editable and the value becomes an image URL.
+  - **Backdrops arrive on the SAME TMDB call as everything else**: `sync_film`
+    appends `images` with `include_image_language=null`. `sync_film` is the one
+    ingestion path, so the collection build, campaigns, Tracks, the logger and
+    the scheduled refresh all fill them with no code of their own.
+  - **`sync_film` only overwrites what TMDB/Wikidata actually answered.** A
+    reply with no `images` block leaves `backdrops` alone, and
+    `wikidata.rotten_tomatoes_slug` is three-valued — the slug, `""` for
+    "definitely none", **`None` for "the lookup failed"** — so a throttled
+    Wikidata call no longer blanks a film's Reviews link. (It used to return
+    `""` for both, which a thousand back-to-back re-syncs would have exposed.)
+  - **Existing films: `refresh_tmdb --missing-backdrops`** re-syncs canon films
+    whose backdrops were never asked for; **`--film <tmdb_id>`** re-syncs named
+    films we already hold (it never ingests — a mistyped id is reported, not
+    created) and prints how many backdrops each kept. In the backfill `--limit`
+    caps films FILLED, not films tried, so one that keeps failing cannot stall
+    the run behind it. The two modes cannot be combined.
+  - Tested in `tests/test_backdrops.py`.
 - **`write_many(workers=1)` runs inline on the caller's thread and connection**;
   more than one uses a thread pool whose workers each open and close their own
   connection. Tests set `watch_guide.DEFAULT_WORKERS = 1`, because a pool thread

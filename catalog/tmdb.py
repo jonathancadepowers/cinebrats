@@ -172,13 +172,67 @@ def hydrate_favorites(tmdb_ids):
     return out
 
 
+# How many backdrops to keep per film: the row on the Watch Guide shows four,
+# and a few spare cost nothing.
+_BACKDROPS_KEPT = 8
+# A backdrop is a 16:9 still. TMDB holds the odd mis-shaped upload; anything
+# far off that shape would be cropped badly in a row of 16:9 frames.
+_BACKDROP_ASPECT = (1.6, 1.95)
+_BACKDROP_MIN_WIDTH = 1000
+
+
+def pick_backdrops(images):
+    """The film's best TEXT-FREE backdrops, best first, as TMDB file paths.
+
+    ``images`` is the ``images`` block of a movie payload. Only backdrops TMDB
+    marks as carrying no language are taken — one with a language set has the
+    title or a tagline printed across it, and a row of stills should be stills.
+    Ranked as TMDB's own users rate them (average, then how many voted).
+    """
+    out = []
+    for img in (images or {}).get("backdrops") or []:
+        if not isinstance(img, dict) or img.get("iso_639_1"):
+            continue
+        path = img.get("file_path")
+        if not isinstance(path, str) or not path.startswith("/") or "/" in path[1:]:
+            continue
+        try:
+            aspect = float(img.get("aspect_ratio") or 0)
+            width = int(img.get("width") or 0)
+            rank = (
+                float(img.get("vote_average") or 0),
+                int(img.get("vote_count") or 0),
+            )
+        except (TypeError, ValueError):
+            continue
+        if not (_BACKDROP_ASPECT[0] <= aspect <= _BACKDROP_ASPECT[1]):
+            continue
+        if width < _BACKDROP_MIN_WIDTH:
+            continue
+        out.append((rank, path))
+    # Stable: equal ratings keep TMDB's own order.
+    out.sort(key=lambda pair: pair[0], reverse=True)
+    seen, paths = set(), []
+    for _rank, path in out:
+        if path not in seen:
+            seen.add(path)
+            paths.append(path)
+    return paths[:_BACKDROPS_KEPT]
+
+
 def sync_film(tmdb_id):
     """Fetch a movie from TMDB and create/update the matching Film.
 
     Hard-fails if TMDB has no release date (our ingestion rule). Sets
     tmdb_synced_at to now (UTC). Returns (film, created).
     """
-    data = _get(f"/movie/{tmdb_id}", append_to_response="credits,external_ids")
+    # ``images`` rides along on the same call. ``include_image_language=null``
+    # asks for the text-free ones only, which is all ``pick_backdrops`` keeps.
+    data = _get(
+        f"/movie/{tmdb_id}",
+        append_to_response="credits,external_ids,images",
+        include_image_language="null",
+    )
     release_date = (data.get("release_date") or "").strip()
     if not release_date:
         raise TMDBError(
@@ -191,19 +245,25 @@ def sync_film(tmdb_id):
     ]
     wikidata_id = (data.get("external_ids", {}).get("wikidata_id") or "").strip()
     rt_slug = wikidata.rotten_tomatoes_slug(wikidata_id)
-    film, created = Film.objects.update_or_create(
-        tmdb_id=data["id"],
-        defaults={
-            "title": data.get("title") or data.get("original_title") or "",
-            "alternate_title": data.get("original_title") or None,
-            "director": ", ".join(directors) or None,
-            "country": ", ".join(countries) or None,
-            "release_date": date.fromisoformat(release_date),
-            "poster_path": data.get("poster_path") or None,
-            "wikidata_id": wikidata_id or None,
-            "rt_slug": rt_slug or None,
-            "overview": (data.get("overview") or "").strip(),
-            "tmdb_synced_at": timezone.now(),
-        },
-    )
+    fields = {
+        "title": data.get("title") or data.get("original_title") or "",
+        "alternate_title": data.get("original_title") or None,
+        "director": ", ".join(directors) or None,
+        "country": ", ".join(countries) or None,
+        "release_date": date.fromisoformat(release_date),
+        "poster_path": data.get("poster_path") or None,
+        "wikidata_id": wikidata_id or None,
+        "overview": (data.get("overview") or "").strip(),
+        "tmdb_synced_at": timezone.now(),
+    }
+    # Only when TMDB actually answered about images. A reply with no images
+    # block (a partial response) must not wipe the stills a film already has,
+    # nor mark a never-asked film as having none.
+    # Likewise the Rotten Tomatoes slug: None means the Wikidata lookup failed,
+    # not that there is no slug, so whatever the film holds is kept.
+    if rt_slug is not None:
+        fields["rt_slug"] = rt_slug or None
+    if isinstance(data.get("images"), dict):
+        fields["backdrops"] = pick_backdrops(data["images"])
+    film, created = Film.objects.update_or_create(tmdb_id=data["id"], defaults=fields)
     return film, created

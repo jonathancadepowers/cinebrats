@@ -9,6 +9,18 @@
   /* The film in a sentence or two, under its title — the modal's own type. */
   .wguide__desc{margin:.75rem 0 0;max-width:52rem;font-size:1.08rem;line-height:1.58;color:var(--ink)}
   @media (max-width:640px){ .wguide__desc{font-size:1rem;margin-top:.6rem} }
+  /* The stills: one row of four 16:9 frames, edge to edge with the panels
+     below. On a phone the row keeps its single line and scrolls sideways,
+     each frame snapping into place, with the next one peeking in. */
+  .wgstills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;margin:1.1rem 0 0}
+  .wgstills__img{display:block;width:100%;height:auto;aspect-ratio:16 / 9;object-fit:cover;
+    border-radius:8px;background:rgba(26,23,18,.08)}
+  @media (max-width:640px){
+    .wgstills{display:flex;gap:.45rem;margin-top:.9rem;overflow-x:auto;scroll-snap-type:x mandatory;
+      -webkit-overflow-scrolling:touch;scrollbar-width:none}
+    .wgstills::-webkit-scrollbar{display:none}
+    .wgstills__img{flex:0 0 82%;width:82%;scroll-snap-align:start}
+  }
   .wguide__unseen{display:block;width:1em;height:1em;color:var(--ink-2)}
   .wguide__unrated{font-size:.62em;color:var(--ink-2)}
   .wgsec__pending{margin:0;padding:1.4rem 1.25rem;font-size:1rem;color:var(--ink-2)}

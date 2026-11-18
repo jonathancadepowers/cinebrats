@@ -2336,6 +2336,17 @@
 
     // On load, a #/c/<slug> permalink selects the Canon tab and mounts that
     // collection. Read the slug first — switching tabs clears the hash.
+    // A still on a Watch Guide that failed to load (TMDB dropped the image):
+    // take the next spare the row carries; with none left, drop the row.
+    window.CBStillFailed = function (img) {
+      var row = img.closest && img.closest('.wgstills');
+      if (!row) return;
+      var spares = (row.getAttribute('data-spares') || '').split(' ').filter(Boolean);
+      var next = spares.shift();
+      row.setAttribute('data-spares', spares.join(' '));
+      if (next) img.src = next; else row.remove();
+    };
+
     // The film modal's Watch Guide link, when it is opened on this very page.
     window.CBWatchGuide = function (id) {
       if (window.CBHomeTab) window.CBHomeTab('canon');

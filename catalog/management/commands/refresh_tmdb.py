@@ -23,7 +23,7 @@ Modes:
 import time
 from datetime import timedelta
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Q
 from django.utils import timezone
 
@@ -58,6 +58,20 @@ class Command(BaseCommand):
             help="Cap how many films to refresh this run (0 = all).",
         )
         parser.add_argument(
+            "--missing-backdrops",
+            action="store_true",
+            help="Instead of stale films, re-sync CANON films whose backdrops "
+            "have never been fetched (the Watch Guide's image row).",
+        )
+        parser.add_argument(
+            "--film",
+            type=int,
+            action="append",
+            default=[],
+            metavar="TMDB_ID",
+            help="Re-sync exactly this film, stale or not (repeatable).",
+        )
+        parser.add_argument(
             "--dry-run",
             action="store_true",
             help="List what would be refreshed; make no changes; exit 0.",
@@ -78,44 +92,111 @@ class Command(BaseCommand):
         dry = options["dry_run"]
         cutoff = timezone.now() - timedelta(days=days)
 
+        named, backfill = options["film"], options["missing_backdrops"]
+        if named and backfill:
+            raise CommandError(
+                "--film and --missing-backdrops are separate modes; pass one."
+            )
+        not_held = []
         qs = Film.objects.filter(
             Q(tmdb_synced_at__lt=cutoff) | Q(tmdb_synced_at__isnull=True)
         ).order_by("tmdb_synced_at")
-        if limit and limit > 0:
+        what = f"older than {days} days"
+        if named:
+            # Only films we hold: this re-syncs, it does not ingest, so a
+            # mistyped id cannot pull an arbitrary film into the database.
+            wanted = list(dict.fromkeys(named))
+            qs = Film.objects.filter(tmdb_id__in=wanted).order_by("title")
+            held = set(qs.values_list("tmdb_id", flat=True))
+            not_held = [i for i in wanted if i not in held]
+            for tmdb_id in not_held:
+                self.stderr.write(f"  not held — nothing to re-sync: {tmdb_id}")
+            what = "named"
+        elif backfill:
+            # NULL is "never asked"; an empty list is TMDB's answer and is not
+            # asked again here (the ordinary refresh re-checks it in time).
+            qs = (
+                Film.objects.filter(
+                    backdrops__isnull=True,
+                    orphaned_via_campaign=False,
+                    memberships__isnull=False,
+                )
+                .distinct()
+                .order_by("tmdb_id")
+            )
+            what = "in the canon with backdrops never fetched"
+        # In the backfill, --limit caps films actually FILLED, not films tried:
+        # one that keeps failing sits first in the order and would otherwise
+        # use up the limit on every run and stall everything behind it. A named
+        # film is never dropped by a limit.
+        if limit and limit > 0 and not backfill and not named:
             qs = qs[:limit]
         stale = list(qs.values_list("tmdb_id", "title", "tmdb_synced_at"))
 
         if not stale:
-            msg = f"No films older than {days} days — TMDB cache is fresh."
-            self.stdout.write(self.style.SUCCESS(msg))
+            msg = f"No films {what} — "
+            msg += (
+                "nothing to refresh." if named or backfill else "TMDB cache is fresh."
+            )
+            if not_held:
+                msg += f" {len(not_held)} named id(s) not held: " + ", ".join(
+                    str(i) for i in not_held
+                )
+                self.stdout.write(msg)
+            else:
+                self.stdout.write(self.style.SUCCESS(msg))
             if not dry:
-                self._record(Log.Result.SUCCESS, msg)
+                self._record(
+                    Log.Result.WARNING if not_held else Log.Result.SUCCESS, msg
+                )
             return
 
         if dry:
-            self.stdout.write(
-                f"{len(stale)} film(s) would be refreshed (older than {days} days):"
-            )
+            self.stdout.write(f"{len(stale)} film(s) would be refreshed ({what}):")
             for tmdb_id, title, synced in stale:
                 self.stdout.write(f"  {tmdb_id}  {title}  (synced {synced})")
             return
 
-        refreshed = failed = 0
+        refreshed = unanswered = 0
+        failed_ids = []
         last = len(stale) - 1
         for i, (tmdb_id, title, _synced) in enumerate(stale):
             try:
-                tmdb.sync_film(tmdb_id)
-                refreshed += 1
+                film, _created = tmdb.sync_film(tmdb_id)
+                if backfill and film.backdrops is None:
+                    # TMDB answered without an images block: still never asked.
+                    unanswered += 1
+                else:
+                    refreshed += 1
+                if named:
+                    self.stdout.write(
+                        f"  {tmdb_id}  {title}: "
+                        f"{len(film.backdrops or [])} backdrop(s) kept"
+                    )
             except Exception as exc:
-                failed += 1
+                failed_ids.append(tmdb_id)
                 self.stderr.write(f"  skip {tmdb_id} ({title}): {exc}")
+            if backfill and limit and limit > 0 and refreshed >= limit:
+                break
             if _DELAY_SECONDS and i < last:
                 time.sleep(_DELAY_SECONDS)
 
+        failed = len(failed_ids)
         msg = f"Refreshed {refreshed} film(s)"
         if failed:
             msg += (
                 f"; {failed} could not be refreshed (left stale, will retry next run)"
             )
+            if backfill or named:
+                msg += ": " + ", ".join(str(i) for i in failed_ids[:50])
+        if unanswered:
+            msg += f"; {unanswered} answered without images (will be asked again)"
+        if not_held:
+            msg += f"; {len(not_held)} named id(s) not held: " + ", ".join(
+                str(i) for i in not_held
+            )
         self.stdout.write(self.style.SUCCESS(msg + "."))
-        self._record(Log.Result.WARNING if failed else Log.Result.SUCCESS, msg + ".")
+        self._record(
+            Log.Result.WARNING if failed or not_held else Log.Result.SUCCESS,
+            msg + ".",
+        )
