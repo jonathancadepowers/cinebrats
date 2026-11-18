@@ -474,6 +474,40 @@ piece of work.
     caps films FILLED, not films tried, so one that keeps failing cannot stall
     the run behind it. The two modes cannot be combined.
   - Tested in `tests/test_backdrops.py`.
+- **The AI Watch Companion — a robot on the guide's toolbar (`accounts/companion.py`).**
+  It opens a modal that hands the member a ready-written prompt about the film
+  ("I'm watching X right now… ask as I watch… no spoilers past where I am…
+  say so if you don't know… keep it concise") and a button that opens it in
+  **the member's own AI tool, in a new tab**. **CineBrats calls no model here**
+  — it writes a prompt and builds a link.
+  - **Two stored preferences on `User`** (`accounts/0056`): `ai_companion_tool`
+    (blank until chosen) and `ai_companion_note`, a standing note about the
+    member that every prompt carries (`clean_note`, capped at `NOTE_MAX`).
+    Set in the modal the first time, or any time in **/settings → AI Watch
+    Companion** (`form=ai_companion`); both go through
+    `accounts.views._save_ai_companion`, so they cannot disagree about what is
+    valid. The modal saves via `POST /settings/ai-companion/`
+    (`ai_companion_save`). The settings card is its own form, so saving any
+    other part of the page cannot wipe it.
+  - **`companion.TOOLS` is the one list of assistants** (Claude, ChatGPT,
+    Gemini, Le Chat, Grok) and how each takes a prompt in its link. **Gemini
+    takes none** (`prefill=None`): there the page copies the prompt and opens
+    Gemini for the member to paste. Checked signed-out on 18 Nov 2026: Grok
+    shows the prompt; ChatGPT, Claude and Le Chat only act on theirs once
+    signed in. **So the page ALWAYS copies the prompt as well as opening the
+    link** — re-check the formats if a site changes, but the paste fallback
+    means a changed format degrades instead of breaking.
+  - **The prompt's wording lives in `prompt_parts`** (head / the words that
+    introduce the note / tail). The page joins the parts itself, so the prompt
+    follows the note with no round trip; `compose()` is the same join for
+    tests. It names the film by title and year only. The member can edit the
+    prompt in the modal; edits apply to that launch and are never stored.
+  - **The robot button carries the film's name as `data-film-title`, never
+    `data-film`.** `data-film` is the shared film modal's trigger, and using it
+    opened that modal underneath the companion.
+  - The modal's markup and script are in `home_page.html` (members only); the
+    button, with everything the modal needs as `data-*`, is in the fragment.
+  - Tested in `tests/test_ai_companion.py`.
 - **`write_many(workers=1)` runs inline on the caller's thread and connection**;
   more than one uses a thread pool whose workers each open and close their own
   connection. Tests set `watch_guide.DEFAULT_WORKERS = 1`, because a pool thread

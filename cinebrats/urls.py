@@ -35,6 +35,7 @@ from accounts.views import (
     account_settings,
     activity_log_group,
     activity_watched_group,
+    ai_companion_save,
     beta_notice_dismiss,
     community,
     favorites_clear,
@@ -218,6 +219,7 @@ urlpatterns = [
     # The member page's Taste-tab editors (per-question pencil · Top Ten modal
     # · Moments modal). Same validation as the /settings sections.
     path("settings/taste/answer/", taste_answer_set, name="taste_answer_set"),
+    path("settings/ai-companion/", ai_companion_save, name="ai_companion_save"),
     path("settings/top-ten/", top_ten_save, name="top_ten_save"),
     path("settings/moments/", moments_save, name="moments_save"),
     path(

@@ -223,6 +223,12 @@ class User(AbstractUser):
     # when True we never set the cookie and delete it on their next authenticated
     # request. (Functional cookie — see the /settings copy.)
     member_cookie_disabled = models.BooleanField(default=False)
+    # AI Watch Companion (see accounts/companion.py): the chat assistant this
+    # member opens a film's prompt in — blank until they choose one — and a
+    # standing note about themselves that every prompt carries. Neither is ever
+    # sent anywhere by CineBrats; they only shape a link the member opens.
+    ai_companion_tool = models.CharField(max_length=20, blank=True, default="")
+    ai_companion_note = models.TextField(blank=True, default="")
     # Which of the member-page tabs have had their explainer note dismissed.
     # A list of tab keys rather than a column per tab, so adding a tab needs no
     # migration. Empty = every note shows, which is what a new account gets.

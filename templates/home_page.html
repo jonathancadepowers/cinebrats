@@ -1172,6 +1172,41 @@
   .tkmodal__x:hover{color:var(--ink)}
   .tkmodal__intro{font-family:var(--sans);font-size:.85rem;line-height:1.5;color:var(--ink-2);margin:0 0 1.2rem}
   .tkmodal__row{margin-bottom:1.2rem}
+  /* AI Watch Companion — the Watch Guide's modal, on the .tkmodal shell. */
+  .wc{width:min(620px,94vw);max-height:92vh;overflow-y:auto}
+  .wc .tkmodal__head strong{display:inline-flex;align-items:center;gap:.5rem}
+  .wc .tkmodal__head svg{width:1.15rem;height:1.15rem;flex:0 0 auto}
+  .wc .tkmodal__intro{font-size:.92rem;margin-bottom:1rem}
+  .wc .tkmodal__intro b{color:var(--ink);font-weight:600}
+  .wc__label{display:block;margin:0 0 .4rem;font-family:var(--mono);font-size:.62rem;font-weight:600;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+  .wc__label span{font-weight:400;letter-spacing:.06em}
+  .wc__input{display:block;width:100%;box-sizing:border-box;margin:0 0 1.1rem;padding:.65rem .75rem;
+    font-family:var(--sans);font-size:.95rem;line-height:1.45;color:var(--ink);background:#fff;
+    border:1px solid var(--faint);border-radius:8px}
+  .wc__input:focus{outline:none;border-color:var(--ink-2)}
+  textarea.wc__input{resize:vertical;min-height:4.6rem}
+  textarea.wc__prompt{min-height:17rem;font-size:.9rem;line-height:1.5;margin-bottom:.9rem}
+  .wc__foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+  .wc__change{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
+  .wc__change:hover{color:var(--ink)}
+  .wc__go{margin-left:auto;display:inline-flex;align-items:center;gap:.45rem;cursor:pointer;
+    font-family:var(--mono);font-size:.7rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--canvas);background:var(--ink);border:1px solid var(--ink);border-radius:22px;
+    padding:.62rem 1.05rem;transition:background .14s,border-color .14s}
+  .wc__go:hover,.wc__go:focus-visible{background:var(--accent);border-color:var(--accent);outline:none}
+  .wc__go[disabled]{opacity:.5;cursor:default}
+  .wc__go svg{width:.9rem;height:.9rem;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round}
+  .wc__say{margin:.9rem 0 0;font-size:.86rem;line-height:1.45;color:var(--ink-2)}
+  .wc__say[hidden],.wc [data-wc-step][hidden]{display:none}
+  .wc__say--err{color:var(--accent)}
+  @media (max-width:640px){
+    .wc__input{font-size:16px}
+    textarea.wc__prompt{min-height:13rem}
+    .wc__go{width:100%;justify-content:center;margin-left:0}
+  }
   .trkopt{display:flex;align-items:center;gap:.6rem;padding:.45rem 0;cursor:pointer;
     font-family:var(--sans);font-size:.88rem;color:var(--ink)}
   .trkopt input{flex:0 0 auto}
@@ -1967,6 +2002,42 @@
         data-f="You&rsquo;re viewing a single film&rsquo;s &lt;b&gt;Watch Guide&lt;/b&gt; from the CineBrats canon. Want to see more?">You&rsquo;re viewing a single collection in the CineBrats canon. Want to see more?</span>
 </button>
 
+{% if user.is_authenticated %}
+{% comment %}AI Watch Companion. Opened by the robot on a Watch Guide's toolbar, which carries the film's prompt and this viewer's saved choices. Two steps: choose your AI tool (first time only), then the prompt and the button that opens it. Nothing here calls a model: the button opens the member's own assistant in a new tab.{% endcomment %}
+<div class="tkmodal" data-wc-modal hidden>
+  <div class="tkmodal__back" data-wc-close></div>
+  <div class="tkmodal__panel wc" role="dialog" aria-modal="true" aria-labelledby="wc-title">
+    <div class="tkmodal__head">
+      <strong id="wc-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.200v3.300"/><circle cx="12" cy="2.600" r="1" fill="currentColor" stroke="none"/><rect x="4.500" y="6.500" width="15" height="12" rx="3"/><path d="M2.500 11v4M21.500 11v4"/><circle cx="9.200" cy="11.600" r="1.150" fill="currentColor" stroke="none"/><circle cx="14.800" cy="11.600" r="1.150" fill="currentColor" stroke="none"/><path d="M9.500 15h5"/></svg>AI Watch Companion</strong>
+      <button type="button" class="tkmodal__x" data-wc-close aria-label="Close">&times;</button>
+    </div>
+
+    <div data-wc-step="setup" hidden>
+      <p class="tkmodal__intro">Ask an AI about a film while you watch it, and get answers that don&rsquo;t spoil it. First, choose the AI tool you use. You can change it any time in Settings.</p>
+      <label class="wc__label" for="wc-tool">My AI tool</label>
+      <select class="wc__input" id="wc-tool" data-wc-tool></select>
+      <label class="wc__label" for="wc-note">Always tell it this about me <span>(optional)</span></label>
+      <textarea class="wc__input" id="wc-note" data-wc-note rows="3" placeholder="For example: where you live, your age, the languages you speak, how much film history you know."></textarea>
+      <div class="wc__foot">
+        <button type="button" class="wc__go" data-wc-save>Save and continue</button>
+      </div>
+      <p class="wc__say wc__say--err" data-wc-err hidden></p>
+    </div>
+
+    <div data-wc-step="ready" hidden>
+      <p class="tkmodal__intro">This is a quick way to open <b data-wc-toolname></b> with a prompt about <b data-wc-film></b> already written. Ask it about anything you don&rsquo;t understand while you watch; it&rsquo;s told not to spoil what&rsquo;s ahead. Edit the prompt if you like. Your edits apply this once.</p>
+      <label class="wc__label" for="wc-prompt">The prompt</label>
+      <textarea class="wc__input wc__prompt" id="wc-prompt" data-wc-prompt spellcheck="false"></textarea>
+      <div class="wc__foot">
+        <a class="wc__change" href="{% url 'account_settings' %}#ai-companion">Change my AI tool</a>
+        <button type="button" class="wc__go" data-wc-launch data-umami-event="watch-guide-companion-launch"><span data-wc-launch-label></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></button>
+      </div>
+      <p class="wc__say" data-wc-after hidden></p>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 {# toast host (the film modal itself is part of the site chrome) #}
 <div class="toast" data-toast aria-live="polite"></div>
 {% endblock %}
@@ -2336,6 +2407,138 @@
 
     // On load, a #/c/<slug> permalink selects the Canon tab and mounts that
     // collection. Read the slug first — switching tabs clears the hash.
+    // ---- AI Watch Companion ------------------------------------------------
+    // The robot on a guide's toolbar carries everything: the prompt in three
+    // parts, the tools on offer, and this viewer's saved tool and note. The
+    // modal is two steps — choose a tool (first time), then the prompt and the
+    // button that opens it in the member's own assistant.
+    (function () {
+      var modal = document.querySelector('[data-wc-modal]');
+      if (!modal) return;
+      var q = function (sel) { return modal.querySelector(sel); };
+      var steps = { setup: q('[data-wc-step="setup"]'), ready: q('[data-wc-step="ready"]') };
+      var toolSel = q('[data-wc-tool]'), noteBox = q('[data-wc-note]'), errBox = q('[data-wc-err]');
+      var promptBox = q('[data-wc-prompt]'), launch = q('[data-wc-launch]'), after = q('[data-wc-after]');
+      var saveBtn = q('[data-wc-save]');
+      var src = null, tools = [];   // the robot button that opened us; the tools it listed
+
+      function tool(key) { for (var i = 0; i < tools.length; i++) if (tools[i].key === key) return tools[i]; return null; }
+      function compose(note) {
+        return src.getAttribute('data-head') + (note ? src.getAttribute('data-about') + note : '') +
+               src.getAttribute('data-tail');
+      }
+      function show(step) {
+        steps.setup.hidden = step !== 'setup';
+        steps.ready.hidden = step !== 'ready';
+      }
+      function ready() {
+        var t = tool(src.getAttribute('data-tool'));
+        if (!t) return setup();
+        q('[data-wc-toolname]').textContent = t.name;
+        q('[data-wc-film]').textContent = src.getAttribute('data-film-title');
+        promptBox.value = compose(src.getAttribute('data-note'));
+        // A tool that takes no prompt in its link gets the prompt by clipboard.
+        q('[data-wc-launch-label]').textContent = t.prefill ? 'Open in ' + t.name : 'Copy prompt & open ' + t.name;
+        after.hidden = true;
+        show('ready');
+        promptBox.scrollTop = 0;
+      }
+      function setup() {
+        toolSel.innerHTML = '<option value="">Choose…</option>' + tools.map(function (t) {
+          return '<option value="' + t.key + '">' + t.name.replace(/[<>&"]/g, '') + '</option>';
+        }).join('');
+        toolSel.value = src.getAttribute('data-tool') || '';
+        noteBox.value = src.getAttribute('data-note') || '';
+        errBox.hidden = true;
+        show('setup');
+      }
+      function open(btn) {
+        src = btn;
+        try { tools = JSON.parse(btn.getAttribute('data-tools') || '[]'); } catch (e) { tools = []; }
+        noteBox.maxLength = parseInt(btn.getAttribute('data-note-max'), 10) || 600;
+        modal.hidden = false;
+        if (tool(btn.getAttribute('data-tool'))) ready(); else setup();
+      }
+      function close() { modal.hidden = true; }
+
+      function copy(text) {
+        // Best effort, and never the thing a click waits on.
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(); });
+          }
+        } catch (e) {}
+        return Promise.resolve(legacyCopy());
+      }
+      function legacyCopy() {
+        try { promptBox.focus(); promptBox.select(); return document.execCommand('copy'); }
+        catch (e) { return false; }
+      }
+
+      saveBtn.addEventListener('click', function () {
+        if (!toolSel.value) {
+          errBox.textContent = 'Choose the AI tool you use.';
+          errBox.hidden = false;
+          return;
+        }
+        var body = new FormData();
+        body.append('tool', toolSel.value);
+        body.append('note', noteBox.value);
+        saveBtn.disabled = true;
+        fetch(src.getAttribute('data-save-url'), {
+          method: 'POST', body: body, credentials: 'same-origin',
+          headers: { 'X-CSRFToken': (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '' }
+        }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            saveBtn.disabled = false;
+            if (!res.ok || !res.d.ok) throw new Error((res.d && res.d.error) || '');
+            // Every robot on the page (the guide may be re-rendered) learns the choice.
+            document.querySelectorAll('[data-wc-open]').forEach(function (b) {
+              b.setAttribute('data-tool', res.d.tool);
+              b.setAttribute('data-note', res.d.note);
+            });
+            src.setAttribute('data-tool', res.d.tool);
+            src.setAttribute('data-note', res.d.note);
+            ready();
+          })
+          .catch(function (e) {
+            saveBtn.disabled = false;
+            errBox.textContent = e.message || 'That could not be saved. Try again.';
+            errBox.hidden = false;
+          });
+      });
+
+      launch.addEventListener('click', function () {
+        var t = tool(src.getAttribute('data-tool'));
+        if (!t) return setup();
+        var text = promptBox.value;
+        var url = t.prefill ? t.prefill.replace('{q}', encodeURIComponent(text)) : t.home;
+        // A link can only carry so much; past that, the clipboard carries it.
+        var linked = !!t.prefill && url.length <= 6000;
+        if (!linked) url = t.home;
+        // Opened inside the click, so the browser does not treat it as a pop-up.
+        window.open(url, '_blank', 'noopener');
+        copy(text).then(function (copied) {
+          var name = t.name;
+          after.textContent = linked
+            ? (copied ? name + ' is open in a new tab. The prompt is copied too, so if its box comes up empty, just paste.'
+                      : name + ' is open in a new tab with the prompt in its box.')
+            : (copied ? 'The prompt is copied and ' + name + ' is open in a new tab. Paste it into the box there.'
+                      : name + ' is open in a new tab. Copy the prompt above and paste it into the box there.');
+          after.hidden = false;
+        });
+      });
+
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('[data-wc-open]');
+        if (btn) { e.preventDefault(); return open(btn); }
+        if (!modal.hidden && e.target.closest && e.target.closest('[data-wc-close]')) close();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !modal.hidden) { e.stopPropagation(); close(); }
+      }, true);
+    })();
+
     // A still on a Watch Guide that failed to load (TMDB dropped the image):
     // take the next spare the row carries; with none left, drop the row.
     window.CBStillFailed = function (img) {

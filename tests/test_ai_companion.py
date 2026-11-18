@@ -1,0 +1,266 @@
+"""The AI Watch Companion: the prompt a Watch Guide hands to a member's own AI
+tool, the tool and standing note they choose, and the two places they set them."""
+
+import datetime
+import html as html_lib
+import json
+import re
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+from django.urls import reverse
+
+from accounts import companion
+from tests.factories import CollectionFilmFactory, FilmFactory, UserFactory
+
+pytestmark = pytest.mark.django_db
+
+
+def _film(**kw):
+    kw.setdefault("title", "The Leopard")
+    kw.setdefault("release_date", datetime.date(1963, 3, 27))
+    film = FilmFactory(**kw)
+    CollectionFilmFactory(film=film)
+    return film
+
+
+def _button(client, film):
+    """The robot button's attributes, as the page will read them."""
+    html = client.get(reverse("watch_guide_fragment", args=[film.tmdb_id])).json()[
+        "html"
+    ]
+    tag = re.search(r"<button[^>]*data-wc-open[^>]*>", html, re.S).group(0)
+    return {
+        k: html_lib.unescape(v) for k, v in re.findall(r'(data-[a-z-]+)="([^"]*)"', tag)
+    }
+
+
+class TestThePrompt:
+    def test_it_names_the_film_and_sets_the_rules(self):
+        text = companion.compose(_film())
+        assert "The Leopard (1963)" in text
+        assert "right now" in text
+        assert "things I don't understand" in text
+        # The three rules the member asked for.
+        assert "No spoilers" in text and "how far into the film I am" in text
+        assert "Don't make anything up" in text
+        assert "reasonably concise" in text
+        assert "About me" not in text
+
+    def test_a_standing_note_is_folded_in_between_the_rules_and_the_sign_off(self):
+        text = companion.compose(
+            _film(), "I live in Texas.  I am 44.\nI speak English."
+        )
+        assert (
+            "About me, so you can pitch your answers: I live in Texas. I am 44. I speak English."
+            in text
+        )
+        assert (
+            text.index("reasonably concise")
+            < text.index("About me")
+            < text.index("Ready")
+        )
+
+    def test_the_parts_the_page_joins_are_the_whole_prompt(self):
+        film = _film()
+        p = companion.prompt_parts(film)
+        assert p["head"] + p["tail"] == companion.compose(film)
+        assert p["head"] + p["about"] + "x" + p["tail"] == companion.compose(film, "x")
+
+    def test_a_note_is_bounded(self):
+        assert len(companion.clean_note("a" * 5000)) == companion.NOTE_MAX
+        assert companion.clean_note(None) == ""
+
+    def test_only_the_title_and_year_identify_the_film(self):
+        film = _film(
+            director="Luchino Visconti", overview="A prince watches his world end."
+        )
+        text = companion.compose(film)
+        assert "Visconti" not in text
+        assert "prince" not in text
+
+
+class TestTheToolsOnOffer:
+    def test_the_five_assistants_in_order(self):
+        assert companion.TOOL_KEYS == ("claude", "chatgpt", "gemini", "mistral", "grok")
+
+    @pytest.mark.parametrize(
+        ("key", "host", "path"),
+        [
+            ("claude", "claude.ai", "/new"),
+            ("chatgpt", "chatgpt.com", "/"),
+            ("mistral", "chat.mistral.ai", "/chat"),
+            ("grok", "grok.com", "/"),
+        ],
+    )
+    def test_a_link_carries_the_whole_prompt_intact(self, key, host, path):
+        prompt = 'Line one & two?\n"Quoted" — 100% #1'
+        url = urlparse(companion.launch_url(key, prompt))
+        assert (url.scheme, url.netloc, url.path) == ("https", host, path)
+        assert parse_qs(url.query)["q"] == [prompt]
+
+    def test_gemini_takes_no_prompt_in_its_link(self):
+        assert (
+            companion.launch_url("gemini", "anything")
+            == "https://gemini.google.com/app"
+        )
+        assert companion.tool("gemini")["prefill"] is None
+
+    def test_an_unknown_tool_goes_nowhere(self):
+        assert companion.launch_url("hal9000", "x") == ""
+
+
+class TestTheToolbarButton:
+    def test_it_carries_the_prompt_the_tools_and_the_viewers_choices(self, client):
+        member = UserFactory(ai_companion_tool="claude", ai_companion_note="I am 44.")
+        client.force_login(member)
+        film = _film()
+        b = _button(client, film)
+
+        assert b["data-film-title"] == "The Leopard"
+        assert b["data-head"] + b["data-about"] + "I am 44." + b[
+            "data-tail"
+        ] == companion.compose(film, "I am 44.")
+        assert b["data-tool"] == "claude"
+        assert b["data-note"] == "I am 44."
+        assert json.loads(b["data-tools"]) == list(companion.TOOLS)
+        assert b["data-save-url"] == reverse("ai_companion_save")
+        assert int(b["data-note-max"]) == companion.NOTE_MAX
+
+    def test_it_is_not_a_film_modal_trigger(self, client):
+        """REGRESSION: the button carried the film's name as ``data-film``,
+        which is the shared film modal's own trigger — so clicking the robot
+        opened the film modal underneath the companion."""
+        client.force_login(UserFactory())
+        assert "data-film" not in _button(client, _film())
+
+    def test_a_member_who_has_not_chosen_carries_blanks(self, client):
+        client.force_login(UserFactory())
+        b = _button(client, _film())
+        assert b["data-tool"] == ""
+        assert b["data-note"] == ""
+
+    def test_the_cell_is_labelled_and_sits_in_the_facts_row(self, client):
+        client.force_login(UserFactory())
+        html = client.get(
+            reverse("watch_guide_fragment", args=[_film().tmdb_id])
+        ).json()["html"]
+        row = html.split('class="coll__meta"')[1].split("</details>")[0]
+        assert (
+            '<span class="cmeta__label">AI Watch Companion</span>'
+            in row.split("data-wg-section")[0]
+        )
+
+    def test_a_title_with_markup_cannot_break_out_of_the_button(self, client):
+        client.force_login(UserFactory(ai_companion_note='"><script>x</script>'))
+        film = _film(title='Evil "Film" <b>')
+        raw = client.get(reverse("watch_guide_fragment", args=[film.tmdb_id])).json()[
+            "html"
+        ]
+        assert "<script>x</script>" not in raw
+        b = _button(client, film)
+        assert b["data-film-title"] == 'Evil "Film" <b>'
+        assert b["data-note"] == '"><script>x</script>'
+
+
+class TestSavingFromTheModal:
+    url = "/settings/ai-companion/"
+
+    def test_it_stores_the_tool_and_a_tidied_note(self, client):
+        member = UserFactory()
+        client.force_login(member)
+        resp = client.post(
+            self.url, {"tool": "grok", "note": "  In Texas.\n\n Aged 44. "}
+        )
+        assert resp.json() == {"ok": True, "tool": "grok", "note": "In Texas. Aged 44."}
+        member.refresh_from_db()
+        assert (member.ai_companion_tool, member.ai_companion_note) == (
+            "grok",
+            "In Texas. Aged 44.",
+        )
+
+    def test_an_unknown_tool_is_refused_and_nothing_changes(self, client):
+        member = UserFactory(ai_companion_tool="claude", ai_companion_note="kept")
+        client.force_login(member)
+        resp = client.post(self.url, {"tool": "hal9000", "note": "new"})
+        assert resp.status_code == 400
+        assert resp.json()["ok"] is False
+        member.refresh_from_db()
+        assert (member.ai_companion_tool, member.ai_companion_note) == (
+            "claude",
+            "kept",
+        )
+
+    def test_a_blank_tool_clears_the_choice(self, client):
+        member = UserFactory(ai_companion_tool="claude")
+        client.force_login(member)
+        assert client.post(self.url, {"tool": "", "note": ""}).json()["ok"] is True
+        member.refresh_from_db()
+        assert member.ai_companion_tool == ""
+
+    def test_it_is_for_members_and_only_by_post(self, client):
+        assert client.post(self.url, {"tool": "claude"}).status_code == 302
+        client.force_login(UserFactory())
+        assert client.get(self.url).status_code == 405
+
+    def test_one_member_cannot_touch_anothers_choice(self, client):
+        other = UserFactory(ai_companion_tool="gemini")
+        client.force_login(UserFactory())
+        client.post(self.url, {"tool": "grok", "note": ""})
+        other.refresh_from_db()
+        assert other.ai_companion_tool == "gemini"
+
+
+class TestTheSettingsCard:
+    def test_it_shows_the_members_choice_and_note(self, client):
+        client.force_login(
+            UserFactory(ai_companion_tool="mistral", ai_companion_note="I am 44.")
+        )
+        body = client.get("/settings/").content.decode()
+        card = body.split('id="ai-companion"')[1].split("</section>")[0]
+        assert "AI Watch Companion" in card
+        assert '<option value="mistral" selected>Le Chat (Mistral)</option>' in card
+        assert ">I am 44.</textarea>" in card
+        for key in companion.TOOL_KEYS:
+            assert f'<option value="{key}"' in card
+
+    def test_saving_the_card_stores_it(self, client):
+        member = UserFactory()
+        client.force_login(member)
+        resp = client.post(
+            "/settings/",
+            {"form": "ai_companion", "tool": "chatgpt", "note": "In Texas."},
+        )
+        assert resp.status_code == 302
+        member.refresh_from_db()
+        assert (member.ai_companion_tool, member.ai_companion_note) == (
+            "chatgpt",
+            "In Texas.",
+        )
+
+    def test_saving_another_part_of_settings_leaves_it_alone(self, client):
+        """The trap this page has fallen into before: a form that did not carry
+        a section wiping it."""
+        member = UserFactory(ai_companion_tool="claude", ai_companion_note="kept")
+        client.force_login(member)
+        client.post("/settings/", {"form": "profile", "bio": "hello"})
+        client.post("/settings/", {"form": "webhooks_enabled"})
+        member.refresh_from_db()
+        assert (member.ai_companion_tool, member.ai_companion_note) == (
+            "claude",
+            "kept",
+        )
+
+
+class TestTheModalOnTheMemberPage:
+    def test_a_member_gets_the_modal_and_a_visitor_does_not(self, client):
+        member = UserFactory()
+        anon = client.get(f"/{member.profile_slug}/").content.decode()
+        assert "data-wc-modal" not in anon.split("</style>")[-1].split("<script")[0]
+        client.force_login(member)
+        page = client.get(f"/{member.profile_slug}/").content.decode()
+        assert '<div class="tkmodal" data-wc-modal hidden>' in page
+        assert 'href="/settings/#ai-companion"' in page
+        # Both steps, and the launch control.
+        assert 'data-wc-step="setup"' in page and 'data-wc-step="ready"' in page
+        assert "data-wc-launch" in page

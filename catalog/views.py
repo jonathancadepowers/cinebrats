@@ -695,6 +695,21 @@ def _watch_guide_sections(film):
     return sections
 
 
+def _watch_guide_companion(film, user):
+    """What the AI Watch Companion's button carries for ``film`` and this
+    viewer: the prompt in its three parts, the assistants on offer, and the
+    viewer's own choice and standing note (both blank until they set them)."""
+    from accounts import companion
+
+    return {
+        **companion.prompt_parts(film),
+        "tools": json.dumps(companion.TOOLS),
+        "tool": getattr(user, "ai_companion_tool", "") or "",
+        "note": getattr(user, "ai_companion_note", "") or "",
+        "note_max": companion.NOTE_MAX,
+    }
+
+
 def _watch_guide_viewer(film, user):
     """The viewer's own standing with the film: whether they have logged it,
     and the rating they gave (blank for a film logged without one)."""
@@ -724,6 +739,7 @@ def watch_guide_fragment(request, tmdb_id):
             "film": film,
             "metrics": _watch_guide_metrics(film, idx),
             "sections": _watch_guide_sections(film),
+            "companion": _watch_guide_companion(film, request.user),
             **_watch_guide_viewer(film, request.user),
         },
         request=request,

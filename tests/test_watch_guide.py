@@ -31,7 +31,7 @@ class TestTheFragment:
         assert data["tmdb_id"] == film.tmdb_id
         assert "CineBrats Watch Guide" in data["html"]
         assert '<h1 class="coll__title">Stranger Than Paradise</h1>' in data["html"]
-        assert data["html"].count('<div class="cmeta') == 6
+        assert data["html"].count('<div class="cmeta') == 7
 
     def test_a_film_outside_the_canon_has_no_guide(self, client):
         client.force_login(UserFactory())
@@ -131,7 +131,9 @@ class TestTheMetricsRow:
         )
 
         assert {
-            k: v for k, v in cells.items() if k not in ("Your Rating", "Trailer")
+            k: v
+            for k, v in cells.items()
+            if k not in ("Your Rating", "Trailer", "AI Watch Companion")
         } == {
             "Release Year": "1999",
             "Director": "Wachowski",

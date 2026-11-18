@@ -43,6 +43,26 @@
           </a>
         </span>
       </div>
+      {% comment %}Opens the AI Watch Companion's modal (markup and script live in the host page). Everything the modal needs rides on this button: the prompt in three parts, the assistants on offer, and this viewer's own choice and standing note. The film's name is data-film-title, NOT data-film — that attribute is the shared film modal's trigger, and would open it underneath.{% endcomment %}
+      <div class="cmeta cmeta--analysis">
+        <span class="cmeta__label">AI Watch Companion</span>
+        <span class="cmeta__value">
+          <button type="button" class="cmeta__link cmeta__link--icon wgbot" data-wc-open
+                  data-film-title="{{ film.title }}" data-head="{{ companion.head }}" data-about="{{ companion.about }}" data-tail="{{ companion.tail }}"
+                  data-tools="{{ companion.tools }}" data-tool="{{ companion.tool }}" data-note="{{ companion.note }}"
+                  data-note-max="{{ companion.note_max }}" data-save-url="{% url 'ai_companion_save' %}" data-umami-event="watch-guide-companion"
+                  aria-label="AI Watch Companion for {{ film.title }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3.200v3.300"/><circle cx="12" cy="2.600" r="1" fill="currentColor" stroke="none"/>
+              <rect x="4.500" y="6.500" width="15" height="12" rx="3"/>
+              <path d="M2.500 11v4M21.500 11v4"/>
+              <circle cx="9.200" cy="11.600" r="1.150" fill="currentColor" stroke="none"/><circle cx="14.800" cy="11.600" r="1.150" fill="currentColor" stroke="none"/>
+              <path d="M9.500 15h5"/>
+            </svg>
+          </button>
+        </span>
+      </div>
     </div>
     </div>
 

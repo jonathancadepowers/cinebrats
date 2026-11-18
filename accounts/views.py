@@ -24,7 +24,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from django_countries import countries
 
-from accounts import avatars
+from accounts import avatars, companion
 from accounts.bands import RATING_BANDS, band_index
 from accounts.card import _count, render_card, render_instagram_card
 from accounts.models import (
@@ -1018,6 +1018,12 @@ def account_settings(request):
                 if user.member_cookie_disabled
                 else "We'll remember this device.",
             )
+        elif which == "ai_companion":
+            error = _save_ai_companion(user, request.POST)
+            if error:
+                messages.error(request, error)
+            else:
+                messages.success(request, "AI Watch Companion saved.")
         elif which == "webhooks_enabled":
             # Master switch for outbound film-log webhooks (instant toggle). OFF by
             # default; nothing fires until it's on AND a URL is configured.
@@ -1117,6 +1123,8 @@ def account_settings(request):
             "ai_next_available": user.ai_next_available_at(),
             # Outbound webhooks (Integrations card).
             "webhooks": list(user.webhooks.all()),
+            "companion_tools": companion.TOOLS,
+            "companion_note_max": companion.NOTE_MAX,
             # Scoring Timeline — the ledger of how this score was built. Page 1
             # here; "Load more" pages through the profile_timeline endpoint.
             "timeline_rows": timeline_rows,
@@ -1506,6 +1514,39 @@ def _taste_edit_context(request):
     """The context the three Taste-tab partials share when re-rendered for the
     owner after a modal save."""
     return {"is_owner": True, "settings_url": reverse("account_settings")}
+
+
+def _save_ai_companion(user, data):
+    """Store a member's AI Watch Companion choices from ``data`` (``tool`` and
+    ``note``). Returns an error sentence, or "" when saved. One rule for both
+    callers — the /settings card and the Watch Guide's modal — so they cannot
+    disagree about what is valid. A blank tool is allowed: it means "ask me
+    again", and is how a member clears their choice."""
+    tool = (data.get("tool") or "").strip()
+    if tool and tool not in companion.TOOL_KEYS:
+        return "That isn't one of the AI tools on offer."
+    user.ai_companion_tool = tool
+    user.ai_companion_note = companion.clean_note(data.get("note"))
+    user.save(update_fields=["ai_companion_tool", "ai_companion_note"])
+    return ""
+
+
+@login_required
+@require_POST
+def ai_companion_save(request):
+    """POST /settings/ai-companion/ — save the member's AI tool and standing
+    note from the Watch Guide's modal, answering with what was stored (the note
+    comes back tidied and bounded, and the page builds its prompt from that)."""
+    error = _save_ai_companion(request.user, request.POST)
+    if error:
+        return JsonResponse({"ok": False, "error": error}, status=400)
+    return JsonResponse(
+        {
+            "ok": True,
+            "tool": request.user.ai_companion_tool,
+            "note": request.user.ai_companion_note,
+        }
+    )
 
 
 @login_required

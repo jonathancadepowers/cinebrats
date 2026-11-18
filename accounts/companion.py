@@ -1,0 +1,128 @@
+"""The AI Watch Companion: a ready-made prompt a member can open in the chat
+assistant they already use, to ask questions about a film while they watch it.
+
+Nothing here calls a model. The member's own browser opens their own assistant
+with the prompt in the link; CineBrats only writes the prompt and remembers
+which assistant they prefer (``User.ai_companion_tool``) and the standing note
+they want every prompt to carry (``User.ai_companion_note``).
+
+Three things are defined ONCE here, and read by the Watch Guide, the modal and
+/settings alike:
+
+* ``TOOLS`` — the assistants on offer and how each takes a prompt in its link.
+* ``prompt_parts`` / ``compose`` — the wording of the prompt.
+* ``clean_note`` — the bounds on the standing note.
+"""
+
+from urllib.parse import quote
+
+# How long a member's standing note may be. It rides in a link's query string
+# along with the prompt, and a link has practical limits.
+NOTE_MAX = 600
+
+# Each assistant: its key (what is stored), its name, where it lives, and the
+# link that opens a new chat with a prompt already in the box — ``{q}`` is the
+# URL-encoded prompt. ``prefill`` is None for one that takes no prompt in its
+# link at all: there the page copies the prompt and opens ``home``, and the
+# member pastes.
+#
+# Checked in a signed-out browser on 18 November 2026: Grok shows the prompt;
+# Gemini ignores every query parameter; ChatGPT, Claude and Le Chat only act on
+# theirs once signed in (Claude and Le Chat go to a sign-in page first). So the
+# page ALWAYS copies the prompt as well as opening the link — whatever a given
+# assistant does with the link today, the prompt is one paste away.
+TOOLS = (
+    {
+        "key": "claude",
+        "name": "Claude",
+        "home": "https://claude.ai/new",
+        "prefill": "https://claude.ai/new?q={q}",
+    },
+    {
+        "key": "chatgpt",
+        "name": "ChatGPT",
+        "home": "https://chatgpt.com/",
+        "prefill": "https://chatgpt.com/?q={q}",
+    },
+    {
+        "key": "gemini",
+        "name": "Gemini",
+        "home": "https://gemini.google.com/app",
+        "prefill": None,
+    },
+    {
+        "key": "mistral",
+        "name": "Le Chat (Mistral)",
+        "home": "https://chat.mistral.ai/chat",
+        "prefill": "https://chat.mistral.ai/chat?q={q}",
+    },
+    {
+        "key": "grok",
+        "name": "Grok",
+        "home": "https://grok.com/",
+        "prefill": "https://grok.com/?q={q}",
+    },
+)
+TOOL_KEYS = tuple(t["key"] for t in TOOLS)
+TOOL_CHOICES = tuple((t["key"], t["name"]) for t in TOOLS)
+
+_HEAD = """I'm watching the film {film} right now, and I'd like you to be my \
+viewing companion.
+
+As I watch, I'm going to ask you questions about it — mostly about things I \
+don't understand: the history, the culture, the politics, who someone is, why \
+something matters.
+
+How to answer:
+- No spoilers. Be very careful not to tell me too much. Always be aware of how \
+far into the film I am: with each question I'll tell you roughly where I am, \
+and you must not reveal or hint at anything that happens after that point. If \
+I haven't told you, ask before you answer.
+- If you don't know the answer, say so. Don't make anything up — "I don't \
+know" is a fine answer.
+- Keep your answers reasonably concise. I'm in the middle of a film."""
+
+_ABOUT = "\n\nAbout me, so you can pitch your answers: "
+
+_TAIL = '\n\nFor now, just reply "Ready" and wait for my first question.'
+
+
+def tool(key):
+    """The assistant with this key, or None."""
+    return next((t for t in TOOLS if t["key"] == key), None)
+
+
+def clean_note(raw):
+    """A member's standing note as it is stored: one tidy block, bounded."""
+    text = " ".join(str(raw or "").split())
+    return text[:NOTE_MAX]
+
+
+def prompt_parts(film):
+    """The prompt for ``film`` in the three pieces the page assembles:
+    everything before the member's note, the words that introduce the note, and
+    everything after it. The page joins them itself so the prompt can follow the
+    note as the member types it, with no round trip — and leaves the middle out
+    entirely when there is no note."""
+    year = film.release_date.year if film.release_date else None
+    name = f"{film.title} ({year})" if year else film.title
+    return {"head": _HEAD.format(film=name), "about": _ABOUT, "tail": _TAIL}
+
+
+def compose(film, note=""):
+    """The whole prompt, exactly as the page assembles it."""
+    parts = prompt_parts(film)
+    note = clean_note(note)
+    middle = parts["about"] + note if note else ""
+    return parts["head"] + middle + parts["tail"]
+
+
+def launch_url(key, prompt):
+    """Where the button sends a member: the assistant's new-chat link with the
+    prompt in it, or just its front door when it takes none."""
+    t = tool(key)
+    if t is None:
+        return ""
+    if not t["prefill"]:
+        return t["home"]
+    return t["prefill"].format(q=quote(prompt, safe=""))
