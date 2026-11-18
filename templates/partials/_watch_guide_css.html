@@ -9,10 +9,10 @@
   /* The film in a sentence or two, under its title — the modal's own type. */
   .wguide__desc{margin:1.15rem 0 0;max-width:52rem;font-size:1.08rem;line-height:1.58;color:var(--ink)}
   @media (max-width:640px){ .wguide__desc{font-size:1rem;margin-top:.95rem} }
-  /* The stills: one row of four 16:9 frames, edge to edge with the panels
-     around them. On a phone the row keeps its single line and scrolls sideways,
+  /* The stills: one row of four 16:9 frames opening the page, above the
+     Watch Guide chip and the title, edge to edge with the panels below. On a phone the row keeps its single line and scrolls sideways,
      each frame snapping into place, with the next one peeking in. */
-  .wgstills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;margin:1.1rem 0 0}
+  .wgstills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;margin:0 0 1.25rem}
   .wgstills__img{display:block;width:100%;height:auto;aspect-ratio:16 / 9;object-fit:cover;
     border-radius:8px;background:rgba(26,23,18,.08);
     /* Black and white at rest, so four stills from four moods sit as one row
@@ -24,7 +24,7 @@
   @media (hover:none){ .wgstills__img:active{filter:none} }
   @media (prefers-reduced-motion:reduce){ .wgstills__img{transition:none} }
   @media (max-width:640px){
-    .wgstills{display:flex;gap:.45rem;margin-top:.9rem;overflow-x:auto;scroll-snap-type:x mandatory;
+    .wgstills{display:flex;gap:.45rem;margin-bottom:1rem;overflow-x:auto;scroll-snap-type:x mandatory;
       -webkit-overflow-scrolling:touch;scrollbar-width:none}
     .wgstills::-webkit-scrollbar{display:none}
     .wgstills__img{flex:0 0 82%;width:82%;scroll-snap-align:start}

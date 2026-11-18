@@ -5,6 +5,12 @@
   panel below the metrics is still empty, filled in later.
 {% endcomment %}
   {% include 'partials/_watch_guide_css.html' %}
+  {% comment %}A row of stills — only for a film with enough to fill it (Film.backdrop_row is all four or none). Hot-linked from TMDB like the posters. The row is one image to a screen reader, named once. An image TMDB no longer serves is swapped for a spare, and with none left the whole row goes (CBStillFailed, in the host page): a row with a hole reads as broken.{% endcomment %}
+  {% with stills=film.backdrop_row %}{% if stills %}
+  <div class="wgstills" role="img" aria-label="Stills from {{ film.title }}" data-spares="{{ film.backdrop_spares|join:' ' }}">
+    {% for src in stills %}<img class="wgstills__img" src="{{ src }}" alt="" loading="lazy" decoding="async" width="780" height="439" onerror="window.CBStillFailed&&CBStillFailed(this)">{% endfor %}
+  </div>
+  {% endif %}{% endwith %}
   <span class="pagetag">CineBrats Watch Guide</span>
   <h1 class="coll__title">{{ film.title }}</h1>
 
@@ -42,12 +48,6 @@
 
   {% comment %}The same description the film's modal shows outside a collection: the film's own overview. Plain text, escaped.{% endcomment %}
   {% if film.overview %}<p class="wguide__desc">{{ film.overview }}</p>{% endif %}
-  {% comment %}A row of stills — only for a film with enough to fill it (Film.backdrop_row is all four or none). Hot-linked from TMDB like the posters. The row is one image to a screen reader, named once. An image TMDB no longer serves is swapped for a spare, and with none left the whole row goes (CBStillFailed, in the host page): a row with a hole reads as broken.{% endcomment %}
-  {% with stills=film.backdrop_row %}{% if stills %}
-  <div class="wgstills" role="img" aria-label="Stills from {{ film.title }}" data-spares="{{ film.backdrop_spares|join:' ' }}">
-    {% for src in stills %}<img class="wgstills__img" src="{{ src }}" alt="" loading="lazy" decoding="async" width="780" height="439" onerror="window.CBStillFailed&&CBStillFailed(this)">{% endfor %}
-  </div>
-  {% endif %}{% endwith %}
 
     {% comment %}Each section is a card of its own, under a dark title band, so the three read as three chapters and not one long panel. A native details element, closed until opened: the band is its summary, so it works with no script and the text stays in the page for search engines.{% endcomment %}
       {% comment %}The guide's sections, in reading order. Each opens with its title and mark, a chip saying whether it is safe to read before watching, and a line on what it is and when to read it; then its points.{% endcomment %}

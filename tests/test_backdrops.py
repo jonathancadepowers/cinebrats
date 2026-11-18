@@ -164,12 +164,13 @@ class TestTheRowOfStills:
         spares = row.split('data-spares="')[1].split('"')[0].split()
         assert len(spares) == stored - BACKDROP_ROW
         assert 'role="img"' in row
-        # Facts row under the title, then the description, the stills, the sections.
+        # The stills open the page: above the chip, the title and all the rest.
         assert (
-            html.index('class="coll__title"')
+            html.index('class="wgstills"')
+            < html.index('class="pagetag"')
+            < html.index('class="coll__title"')
             < html.index('class="coll__meta"')
             < html.index('class="wguide__desc"')
-            < html.index('class="wgstills"')
             < html.index('data-wg-section="case"')
         )
         # Black and white at rest, colour under the pointer.
