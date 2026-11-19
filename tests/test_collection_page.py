@@ -223,7 +223,7 @@ class TestEverythingPointsAtTheNewAddress:
     def test_the_canon_page_links_each_card_to_the_collections_page(self):
         col, _films = _collection()
         html = Client().get(reverse("canon")).content.decode()
-        card = re.search(r'<a class="cn__card"[^>]*>', html).group(0)
+        card = re.search(r'<a class="hub-card [^>]*>', html).group(0)
         assert f'href="/c/{col.slug}/"' in card
 
     def test_an_old_hash_address_on_the_canon_page_is_forwarded(self):

@@ -99,8 +99,6 @@ class LoginRequiredMiddleware:
         # drill-in IS the collection page — so this fragment endpoint is one
         # of the few things left under /c/<slug>/.
         "collection_fragment",
-        # Card-grid poster filler on /canon/ — decorative, no viewer data.
-        "collection_poster_sample",
         # Crawler plumbing — must answer without a session.
         "robots",
         "sitemap",

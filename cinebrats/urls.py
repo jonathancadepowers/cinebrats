@@ -76,7 +76,6 @@ from catalog.views import (
     collection_films,
     collection_fragment,
     collection_page,
-    collection_poster_sample,
     guest_import,
     log_film,
     logger_add_film,
@@ -191,11 +190,6 @@ urlpatterns = [
         "f/<int:tmdb_id>/fragment/",
         watch_guide_fragment,
         name="watch_guide_fragment",
-    ),
-    path(
-        "c/<slug:collection_slug>/posters/",
-        collection_poster_sample,
-        name="collection_poster_sample",
     ),
     # /logger/ is now a signed-in-only batch-logging tool — the old anonymous
     # rate-10-films/AI-pairing homepage flow lived here and is retired (see the

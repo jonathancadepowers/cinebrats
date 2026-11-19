@@ -39,9 +39,11 @@ class TestTheRowIsSharedNotCopied:
         canon = client.get("/canon/").content.decode()
         logger = client.get("/logger/").content.decode()
 
-        assert canon.count("CBRow.film(") == 2  # the two top-bar modals
-        assert "CBRow.collection(" in canon  # only the canon search has these
-        assert logger.count("CBRow.film(") == 3  # ...plus the Logger's own
+        # The two top-bar modals on any page, plus the canon page's own
+        # search, which is a fourth list built through the same row.
+        assert canon.count("CBRow.film(") == 3
+        assert "CBRow.collection(" in canon  # the canon searches have these
+        assert logger.count("CBRow.film(") == 3  # the top bar's two + the Logger's
 
     def test_no_list_still_has_its_own_row_markup(self, client):
         """The classes the three lists used before they were unified. If one
@@ -65,12 +67,14 @@ class TestTheRowIsSharedNotCopied:
         ):
             assert not re.search(rf"\b{re.escape(dead)}\b", html), f"{dead} is back"
 
-    def test_the_row_is_member_only(self, client):
-        """It is only ever rendered by member-only controls, so it does not
-        ride in a logged-out visitor's page."""
-        html = client.get("/canon/").content.decode()
-
-        assert "window.CBRow = " not in html
+    def test_a_logged_out_page_carries_it_only_where_a_public_list_needs_it(
+        self, client
+    ):
+        """The top bar's lists are member-only, so the row does not ride in a
+        logged-out visitor's page — except /canon/, whose own search is open
+        to everyone and loads the row for them, once."""
+        assert "window.CBRow = " not in client.get("/guide/").content.decode()
+        assert client.get("/canon/").content.decode().count("window.CBRow = ") == 1
 
 
 class TestWhatTheRowPromises:

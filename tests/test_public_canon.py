@@ -112,16 +112,22 @@ class TestLearnMoreToast:
     modal show on Canon & Guide for logged-out visitors WITHOUT the cb_member
     cookie; the modal's CTA routes to onboarding (the public homepage)."""
 
-    def test_toast_and_modal_on_anon_canon(self, client):
+    def test_the_canon_page_explains_itself_and_carries_no_toast(self, client):
+        # The toast and its pitch modal used to ride on /canon/ too. The canon
+        # page now says what CineBrats is in its own opening and offers the
+        # wizard directly, so a toast saying the same thing again is gone.
         body = client.get("/canon/").content.decode()
-        assert 'class="learn-toast' in body  # the persistent toast markup
+        assert 'class="learn-toast' not in body
+        assert 'id="pitch"' not in body
+        assert "A canon, organized" in body
+        assert 'class="cb-join"' in body
+
+    def test_the_toast_is_not_dismissable_and_opens_the_pitch_modal(self, client):
+        body = client.get("/guide/").content.decode()
         assert "measure your film literacy" in body  # its copy
         assert "More info" in body  # the modal-opening link text
         assert "learn-toast__x" not in body  # NON-dismissable (no close button)
-        # "Learn more" opens the reusable pitch modal, whose CTA routes to onboarding
         assert "data-open-pitch" in body
-        assert 'id="pitch"' in body
-        assert 'class="pitch__go-btn" href="/"' in body
         assert "Become a CineBrat Now!" in body  # the CTA copy
         assert 'class="pitch__go"' in body  # CTA box (replaced the sign-in buttons)
 

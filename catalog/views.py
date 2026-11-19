@@ -1124,34 +1124,17 @@ CANON_CARD_COLORS = {
 }
 
 
-def _interleave_by_lens(cards):
-    """Shuffle the collections but spread the Lenses evenly through the result.
+class CanonView(TemplateView):
+    """/canon/ — the public hub: what CineBrats is, the canon's true size, and
+    every collection as a card that links to its own page (``/c/<slug>/``),
+    grouped by Lens in a fixed order. Data: ``catalog.hub``.
 
-    A plain shuffle clumps: roughly two in three collections are Auteurs, so the
-    first screenful comes out all Auteurs often enough to look sorted. Instead
-    each Lens is shuffled on its own and then dealt across the whole sequence at
-    its own stride, so a Movement or a List keeps turning up rather than sitting
-    in a block. Order still changes on every load.
+    No viewer data of any kind, so it reads the same to a stranger and to a
+    member; a member's own progress through the same catalog lives on their
+    page's Canon tab.
     """
-    groups = defaultdict(list)
-    for card in cards:
-        groups[card["lens"]].append(card)
-    spread = []
-    for group in groups.values():
-        random.shuffle(group)
-        # position each item at its fraction through its own group, so a small
-        # group is spaced widely and a large one fills the gaps between
-        for i, card in enumerate(group):
-            spread.append(((i + 0.5) / len(group), random.random(), card))
-    spread.sort(key=lambda t: (t[0], t[1]))
-    return [card for _, _, card in spread]
 
-
-class CanonHubView(TemplateView):
-    """The rebuilt /canon/: the public hub (``canon_hub.html``; data in
-    ``catalog.hub``). Served at ``/canon/?preview=hub`` for now."""
-
-    template_name = "canon_hub.html"
+    template_name = "canon.html"
 
     def get_context_data(self, **kwargs):
         from .hub import hub_context
@@ -1159,138 +1142,7 @@ class CanonHubView(TemplateView):
         ctx = super().get_context_data(**kwargs)
         ctx.update(hub_context())
         ctx.update(_canon_seo(ctx, self.request))
-        # A preview is not the page to index; /canon/ still is.
-        ctx["hub_preview"] = True
         return ctx
-
-
-class CanonView(TemplateView):
-    """/canon/ — the public introduction to the canon.
-
-    Deliberately the simplest page on the site: the explanation, then one card
-    per collection, shuffled. No viewer data of any kind — no goals, no seen
-    counts, no score — so it reads the same to a stranger and to a member. The
-    member's own progress through the same catalog lives on their page's Canon
-    tab, which is a different surface for a different job.
-
-    The shuffle is per request and mixes the Lenses together, so the canon reads
-    as one body of films rather than three filing cabinets, and no collection
-    keeps a permanent place at the top.
-    """
-
-    template_name = "canon.html"
-
-    def dispatch(self, request, *args, **kwargs):
-        # The rebuilt page is reachable at ?preview=hub until it is signed off
-        # and takes this address over.
-        if request.GET.get("preview") == "hub":
-            return CanonHubView.as_view()(request, *args, **kwargs)
-        return super().dispatch(request, *args, **kwargs)
-
-    def get_context_data(self, **kwargs):
-        from scoring.scoring import get_canon_index
-
-        ctx = super().get_context_data(**kwargs)
-        # The learn-more toast + "What is CineBrats?" modal shown to logged-out
-        # visitors need these; they used to ride on the browse page, which is
-        # gone — /canon is the public canon surface now.
-        if not self.request.user.is_authenticated:
-            ctx.update(pitch_modal_context())
-
-        # Size and date range per collection, in one query. Campaign-orphaned
-        # films are excluded, so these agree with the figures everywhere else.
-        years = defaultdict(list)
-        for cid, year in CollectionFilm.objects.filter(
-            film__orphaned_via_campaign=False
-        ).values_list("collection_id", "film__release_date__year"):
-            if year:
-                years[cid].append(year)
-        idx = get_canon_index()
-        sizes = idx["coll_size"]
-
-        cards = []
-        for c in Collection.objects.select_related("lens"):
-            yrs = years.get(c.id, [])
-            lo, hi = (min(yrs), max(yrs)) if yrs else (None, None)
-            # The name is always broken after its first word — "Alfred" /
-            # "Hitchcock" — rather than left to the browser's own wrapping, so
-            # every card commits to the same two-line shape regardless of how
-            # long the name is. A one-word name (e.g. "Mumblecore") just has no
-            # second line; the card's fixed height still reserves the space.
-            first, _, rest = c.name.partition(" ")
-            cards.append(
-                {
-                    "name": c.name,
-                    "name_first": first,
-                    "name_rest": rest,
-                    "slug": c.slug,
-                    "lens": c.lens.slug,
-                    "lens_name": c.lens.singular,
-                    "films": sizes.get(c.id, 0),
-                    # en dash, and a single year when a collection spans one
-                    "span": (
-                        "" if lo is None else str(lo) if lo == hi else f"{lo}–{hi}"
-                    ),
-                    # Raw years for the Filter tool's Decade option — client-side
-                    # only, never rendered as text (the "span" string above is
-                    # what's shown).
-                    "year_lo": lo or "",
-                    "year_hi": hi or "",
-                }
-            )
-        cards = _interleave_by_lens(cards)
-        for card in cards:
-            bg = CANON_CARD_COLORS.get(card["lens"], "#736e64")
-            card["bg"] = bg
-            card["ink"] = _readable_text(bg)
-        ctx["cards"] = cards
-        ctx["collection_count"] = len(cards)
-        ctx["film_count"] = len(idx["film_ids"])
-        ctx["max_points"] = fmt_points(idx["max_score"])
-
-        # The Collections figure is a breakdown, not a bare count: how the 87
-        # collections split across the three Lenses, as a proportional bar +
-        # legend. Same colours as the cards, so a viewer connects the two.
-        by_lens = defaultdict(int)
-        lens_names = {}
-        for card in cards:
-            by_lens[card["lens"]] += 1
-            lens_names[card["lens"]] = card["lens_name"] + "s"  # singular -> plural
-        total = len(cards) or 1
-        # A proportional colour bar, same palette as the cards below — but the
-        # breakdown itself carries no visible label or number, so it has to
-        # name itself only on hover/focus (see the template's data-tip).
-        ctx["lens_breakdown"] = [
-            {
-                "name": lens_names[slug],
-                "count": by_lens[slug],
-                "pct": round(100 * by_lens[slug] / total, 2),
-                "color": CANON_CARD_COLORS[slug],
-            }
-            for slug in ("movements", "auteurs", "lists")
-            if by_lens.get(slug)
-        ]
-        all_years = [y for yrs in years.values() for y in yrs]
-        ctx["canon_span"] = f"{min(all_years)}–{max(all_years)}" if all_years else ""
-        ctx["criteria_faqs"] = _criteria_faqs()
-        ctx.update(_canon_seo(ctx, self.request))
-        return ctx
-
-
-def _criteria_faqs():
-    """The Criteria modal's content — pulled live from the two /guide FAQ
-    entries that explain what CineBrats is and how Collections are built, so
-    the modal never drifts from the Guide's own wording. Fixed order,
-    independent of each entry's own ``order`` field on /guide."""
-    from ops.models import Faq
-
-    order = {
-        "What is CineBrats? Who's it for?": 0,
-        "How are Collections constructed?": 1,
-    }
-    faqs = list(Faq.objects.filter(question__in=order.keys(), hidden=False))
-    faqs.sort(key=lambda f: order[f.question])
-    return faqs
 
 
 @require_GET
@@ -1329,27 +1181,6 @@ def canon_search(request):
             ],
         }
     )
-
-
-@require_GET
-def collection_poster_sample(request, collection_slug):
-    """A small random sample of one collection's poster URLs — decorative
-    filler for a /canon/ card whose name is short enough to leave the bottom
-    of the card empty (see the fill-in-idle-space script in canon.html).
-    Public, carries no viewer data.
-    """
-    collection = get_object_or_404(Collection, slug=collection_slug)
-    n = min(int(request.GET.get("n") or 8), 12)
-    film_ids = list(
-        Film.objects.filter(
-            memberships__collection=collection, orphaned_via_campaign=False
-        )
-        .exclude(poster_path="")
-        .values_list("id", flat=True)
-    )
-    sample_ids = random.sample(film_ids, min(n, len(film_ids)))
-    posters = [f.poster_url for f in Film.objects.filter(id__in=sample_ids)]
-    return JsonResponse({"ok": True, "posters": posters})
 
 
 def _canon_seo(ctx, request):

@@ -59,163 +59,6 @@ class TestItIsPublic:
         assert r.status_code == 200
         assert "The Film Canon" in r.content.decode()
 
-    def test_it_shows_the_four_headline_figures(self, anon_client, canon):
-        """Replaced the explanatory paragraph with a clean metrics row: a
-        breakdown of collections by Lens, films, the time frame, and points."""
-        body = anon_client.get("/canon/").content.decode()
-        labels = re.findall(r'<span class="cn__fig__l">([^<]+)</span>', body)
-        assert labels == [
-            "CineBrats Collections",
-            "Films in the CineBrats Canon",
-            "Time Frame Covered",
-            "Max Cinephilia Points Available",
-        ]
-        assert "–" in re.search(
-            r'Time Frame Covered</span><span class="cn__fig__v">([^<]*)', body
-        ).group(1)
-
-    def test_the_collections_figure_is_a_lens_breakdown(self, anon_client, canon):
-        """The big number every sibling box gets, plus a real proportional
-        colour bar (coloured to match the cards below) sized by share of the
-        total. No visible numbers, no legend — identity only shows up on
-        hover/focus, in the tooltip."""
-        from catalog.views import CANON_CARD_COLORS
-
-        body = anon_client.get("/canon/").content.decode()
-        viz = re.search(
-            r'<div class="cn__fig cn__fig--viz">(.*?)</div>\s*<div class="cn__fig">',
-            body,
-            re.S,
-        ).group(1)
-        assert re.search(
-            r'<span class="cn__fig__v cn__viz__n">' + str(len(canon)) + r"</span>",
-            viz,
-        )
-        segs = re.findall(
-            r'class="cn__viz__seg" style="width:([\d.]+)%;background:(#[0-9a-f]{6})" data-tip="([^"]+)"',
-            viz,
-        )
-        assert len(segs) == 3  # every Lens represented in this fixture
-        assert {c for _, c, _ in segs} == set(CANON_CARD_COLORS.values())
-        total_pct = sum(float(p) for p, _, _ in segs)
-        assert (
-            99.5 <= total_pct <= 100.5
-        )  # rounds to ~100%, not exactly by construction
-        # a Lens's name is only ever inside an attribute (the tooltip, and the
-        # aggregate aria-label for screen readers) — strip both and confirm
-        # nothing visible on the page names them
-        visible = re.sub(r'(?:data-tip|aria-label)="[^"]*"', "", viz)
-        assert not re.search(r"\bMovements?\b|\bAuteurs?\b|\bLists?\b", visible)
-        for _, _, tip in segs:
-            assert "&mdash;" in tip  # "<name> &mdash; <count>"
-
-    def test_every_collection_is_a_card_carrying_only_its_name(
-        self, anon_client, canon
-    ):
-        body = anon_client.get("/canon/").content.decode()
-        cards = re.findall(r'<a class="cn__card".*?</a>', body, re.S)
-        assert len(cards) == Collection.objects.count()
-        for card in cards:
-            assert 'class="cn__card__n1">' in card
-            assert 'class="cn__card__lens"' in card
-            # size and date range, and nothing beyond that — no posters, no
-            # tiles, nothing belonging to a viewer
-            assert re.search(r'<span class="cn__card__m">\d+ films?', card)
-            assert "image.tmdb.org" not in card
-
-    def test_a_multi_word_name_breaks_after_its_first_word(self, anon_client, db):
-        """Not left to the browser's own wrapping at the card's width — a name
-        breaks after word one even when it would otherwise fit on one line."""
-        lens = LensFactory(slug="auteurs", name="Auteurs")
-        CollectionFactory(lens=lens, name="Alfred Hitchcock", slug="hitch")
-        bump_canon_version()
-        body = anon_client.get("/canon/").content.decode()
-        card = re.search(
-            r'<a class="cn__card" href="/c/hitch/".*?</a>', body, re.S
-        ).group(0)
-        assert '<span class="cn__card__n1">Alfred</span>' in card
-        assert '<span class="cn__card__n2">Hitchcock</span>' in card
-
-    def test_a_long_remainder_wraps_rather_than_truncates(self, anon_client, db):
-        """The rule changed mid-session: a name that organically needs a third
-        or fourth line gets it, instead of being cut off with an ellipsis."""
-        body = anon_client.get("/canon/").content.decode()
-        assert "white-space:nowrap" not in re.search(
-            r"\.cn__card__n2\{[^}]+\}", body
-        ).group(0)
-        assert "align-items:start" in re.search(
-            r"\.cn__grid\{[^}]+\}", body, re.S
-        ).group(0)
-
-    def test_a_one_word_name_has_no_second_line(self, anon_client, db):
-        lens = LensFactory(slug="movements", name="Movements")
-        CollectionFactory(lens=lens, name="Mumblecore", slug="mumble")
-        bump_canon_version()
-        body = anon_client.get("/canon/").content.decode()
-        card = re.search(
-            r'<a class="cn__card" href="/c/mumble/".*?</a>', body, re.S
-        ).group(0)
-        assert '<span class="cn__card__n1">Mumblecore</span>' in card
-        assert "cn__card__n2" not in card
-
-    def test_a_cards_colour_is_its_lens_not_a_random_pick(self, anon_client, canon):
-        """Exactly three colours on the page, one per Lens, so colour carries
-        information (Movement/Auteur/List) instead of decorating at random."""
-        from catalog.views import CANON_CARD_COLORS
-
-        body = anon_client.get("/canon/").content.decode()
-        cards = re.findall(r'<a class="cn__card".*?</a>', body, re.S)
-        assert len(cards) == len(canon)
-        seen_colors = set()
-        for card in cards:
-            slug = re.search(r'data-lens="([a-z]+)"', card).group(1)
-            bg = re.search(r'style="background:(#[0-9a-f]{6})', card).group(1)
-            assert bg == CANON_CARD_COLORS[slug], f"{slug} card used the wrong colour"
-            seen_colors.add(bg)
-        assert seen_colors == set(CANON_CARD_COLORS.values())
-
-    def test_the_order_reshuffles_and_mixes_the_lenses(self, anon_client, db):
-        """A plain shuffle clumps, because most collections are Auteurs. Build a
-        lopsided canon and check the Lenses still interleave."""
-        lenses = {
-            slug: LensFactory(slug=slug, name=slug.title())
-            for slug in ("movements", "auteurs", "lists")
-        }
-        for slug, n in (("auteurs", 20), ("movements", 6), ("lists", 3)):
-            for i in range(n):
-                CollectionFactory(
-                    lens=lenses[slug], name=f"{slug} {i}", slug=f"{slug}-{i}"
-                )
-        bump_canon_version()
-
-        def order(body):
-            return re.findall(r'<a class="cn__card" href="/c/([a-z0-9-]+)/"', body)
-
-        def lens_seq(body):
-            return re.findall(r'class="cn__card__lens" data-lens="([a-z]+)"', body)
-
-        first = anon_client.get("/canon/").content.decode()
-        second = anon_client.get("/canon/").content.decode()
-        assert order(first) != order(second)  # reshuffled
-        assert set(order(first)) == set(order(second))  # same collections
-        seq = lens_seq(first)
-        assert seq, "cards should carry a lens mark"
-        # a run of the dominant lens across a whole row of four means it clumped
-        assert not any(len(set(seq[i : i + 4])) == 1 for i in range(len(seq) - 3)), (
-            f"lenses clumped: {seq}"
-        )
-
-    def test_it_offers_the_four_canon_tools(self, anon_client, canon):
-        """Criteria / Search / Recommend / Filter, each a tooltipped control
-        opening a dialog. Random was retired — see test_random_is_gone."""
-        body = anon_client.get("/canon/").content.decode()
-        tools = re.findall(r'data-cntool="([a-z]+)"', body)
-        assert tools == ["criteria", "search", "recommend", "filter"]
-        for button in re.findall(r"<button[^>]*data-cntool=.*?</button>", body, re.S):
-            assert "data-tip=" in button  # named by tooltip, not a label
-            assert 'aria-haspopup="dialog"' in button
-        assert "data-cnmodal" in body
-
     def test_random_is_gone(self, anon_client, canon):
         """The "pick something at random" tool was retired across the site:
         the /canon tool, its modal pane and the endpoint that fed its spin
@@ -268,11 +111,10 @@ class TestTheDrillIn:
         self, anon_client, canon
     ):
         body = anon_client.get("/canon/").content.decode()
-        cards = re.findall(r'<a class="cn__card"[^>]*>', body)
+        cards = re.findall(r'<a class="hub-card [^>]*>', body)
         assert cards
         for card in cards:
             assert re.search(r'href="/c/[a-z0-9-]+/"', card)
-            assert "data-cn-slug=" in card  # the filter and search still key on it
 
     def test_nothing_is_swapped_in_on_the_page_any_more(self, anon_client, canon):
         body = anon_client.get("/canon/").content.decode()
@@ -357,51 +199,6 @@ class TestCanonSearch:
         CollectionFilmFactory(collection=canon["movements"], film=film)
         resp = anon_client.get("/canon/search/?q=stalk")
         assert resp.status_code == 200
-
-
-class TestCollectionPosterSample:
-    """/c/<slug>/posters/ — the card grid's idle-space filler. A random
-    sample of poster URLs for one collection, scoped to that collection only
-    and never counting a film with no poster."""
-
-    def test_it_returns_only_that_collections_posters(self, anon_client, canon):
-        # The fixture already seeds 2 posters into "movements" — this checks
-        # a third one is included and the sibling lens's poster is not.
-        film = FilmFactory(title="Stalker", poster_path="/stalker.jpg")
-        CollectionFilmFactory(collection=canon["movements"], film=film)
-        other_film = FilmFactory(title="Elsewhere", poster_path="/elsewhere.jpg")
-        CollectionFilmFactory(collection=canon["auteurs"], film=other_film)
-        body = anon_client.get(f"/c/{canon['movements'].slug}/posters/?n=8").json()
-        assert body["ok"] is True
-        assert len(body["posters"]) == 3
-        assert film.poster_url in body["posters"]
-        assert other_film.poster_url not in body["posters"]
-
-    def test_a_film_with_no_poster_is_excluded(self, anon_client, canon):
-        film = FilmFactory(title="No Poster", poster_path="")
-        CollectionFilmFactory(collection=canon["movements"], film=film)
-        body = anon_client.get(f"/c/{canon['movements'].slug}/posters/").json()
-        # Only the 2 posters the fixture already seeded — the poster-less one
-        # never counts, and none of its entries are blank.
-        assert len(body["posters"]) == 2
-        assert all(body["posters"])
-
-    def test_it_caps_at_a_dozen(self, anon_client, canon):
-        for i in range(20):
-            CollectionFilmFactory(
-                collection=canon["movements"],
-                film=FilmFactory(title=f"Film {i}", poster_path=f"/{i}.jpg"),
-            )
-        body = anon_client.get(f"/c/{canon['movements'].slug}/posters/?n=50").json()
-        assert len(body["posters"]) <= 12
-
-    def test_it_works_logged_out(self, anon_client, canon):
-        resp = anon_client.get(f"/c/{canon['movements'].slug}/posters/")
-        assert resp.status_code == 200
-
-    def test_unknown_slug_404s(self, anon_client, canon):
-        resp = anon_client.get("/c/not-a-real-collection/posters/")
-        assert resp.status_code == 404
 
 
 class TestSeo:

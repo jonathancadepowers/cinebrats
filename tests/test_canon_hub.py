@@ -21,9 +21,7 @@ from tests.factories import (
 
 pytestmark = pytest.mark.django_db
 
-# Where the hub lives. It is behind ?preview=hub until it is signed off; this
-# one line moves the whole suite when it takes /canon/ over.
-HUB = reverse("canon") + "?preview=hub"
+HUB = reverse("canon")
 
 
 def _film(title, year, **kw):
