@@ -299,6 +299,18 @@ class TestThePage:
         ):
             assert rule in html
 
+    def test_every_still_is_black_and_white_until_it_is_pointed_at(self, canon):
+        html = _html()
+        # All three kinds of still: the hero's wall, a collection's card, a
+        # featured guide. Colour comes back on hover, and on keyboard focus.
+        assert (
+            ".hub-wall__i img,.hub-card__img img,.hub-guide__img img{filter:grayscale(1)"
+            in html
+        )
+        for trigger in (".hub-wall__i", ".hub-card", ".hub-guide"):
+            assert f"{trigger}:hover img" in html
+            assert f"{trigger}:focus-visible img" in html
+
     def test_the_tmdb_credit_is_on_the_page(self, canon):
         assert "not endorsed, certified, or otherwise approved by TMDB" in _html()
 

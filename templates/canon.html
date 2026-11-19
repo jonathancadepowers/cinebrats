@@ -151,7 +151,17 @@
   .hub-guide__y{font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;color:var(--ink-2)}
   .hub-guide__l{font-size:.88rem;line-height:1.4;color:var(--ink-2)}
 
-  @media (prefers-reduced-motion:reduce){ .hub-card{transition:none} .hub-card:hover{transform:none} }
+  /* Every still on the page is black and white until it is pointed at: the
+     wall reads as one surface, and colour becomes the sign of what is under
+     the cursor. Keyboard focus brings it back too. */
+  .hub-wall__i img,.hub-card__img img,.hub-guide__img img{filter:grayscale(1);transition:filter .25s ease}
+  .hub-wall__i:hover img,.hub-wall__i:focus-visible img,
+  .hub-card:hover img,.hub-card:focus-visible img,
+  .hub-guide:hover img,.hub-guide:focus-visible img{filter:none}
+  @media (prefers-reduced-motion:reduce){
+    .hub-card{transition:none} .hub-card:hover{transform:none}
+    .hub-wall__i img,.hub-card__img img,.hub-guide__img img{transition:none}
+  }
   @media (max-width:900px){
     .hub-grid--dense{grid-template-columns:repeat(3,minmax(0,1fr))}
     .hub-guides{grid-template-columns:repeat(2,minmax(0,1fr))}
