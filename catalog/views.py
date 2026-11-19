@@ -616,13 +616,22 @@ def _director_surnames(director):
     return " & ".join(names)
 
 
-def _watch_guide_metrics(film, idx):
+def _watch_guide_collections(film):
+    """The names of the collections ``film`` belongs to, in name order — what
+    the metrics row's collections count lists when it is hovered."""
+    return list(
+        CollectionFilm.objects.filter(film=film)
+        .order_by("collection__name")
+        .values_list("collection__name", flat=True)
+    )
+
+
+def _watch_guide_metrics(film, idx, collection_names):
     """The Watch Guide's metrics row, as ``(label, value)`` pairs."""
-    collections = CollectionFilm.objects.filter(film=film).count()
     return [
         ("Release Year", film.release_date.year if film.release_date else "—"),
         ("Director", _director_surnames(film.director) or "—"),
-        ("Collections", commas(collections)),
+        ("Collections", commas(len(collection_names))),
         ("Cinephilia Points", fmt_points(idx["value"].get(film.pk, 0))),
     ]
 
@@ -732,11 +741,13 @@ def watch_guide_fragment(request, tmdb_id):
     idx = get_canon_index()
     if film.pk not in idx["canon_film_ids"]:
         raise Http404("No watch guide for a film outside the canon.")
+    collection_names = _watch_guide_collections(film)
     html = render_to_string(
         "partials/_watch_guide_body.html",
         {
             "film": film,
-            "metrics": _watch_guide_metrics(film, idx),
+            "metrics": _watch_guide_metrics(film, idx, collection_names),
+            "collection_names": collection_names,
             "sections": _watch_guide_sections(film),
             "companion": _watch_guide_companion(film, request.user),
         },

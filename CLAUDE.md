@@ -666,6 +666,13 @@ piece of work.
   is hidden (`.is-tight`), and if that is not enough the cells close up
   (`.is-snug`). A phone is too narrow for one row whatever is dropped and wraps
   there, as every facts row on the site does.
+- **The facts row's collections count names its collections** on hover, focus
+  or tap: the itemized tooltip (`.tip-rich`), in name order, on a trigger
+  (`.wgtip`) that takes the member page's light metric underline (`.metric__v`:
+  1px dotted, darker on hover) in place of the tooltip's heavier default. **On a
+  phone the box hangs from the facts panel, not from the number** — anchored to
+  the number it ran off the right edge of the screen as soon as a collection's
+  name was long. Tested in `tests/test_watch_guide.py::TestTheMetricsRow`.
 - **The page chrome around the guide:** the red "way back" bar for BOTH drill-ins
   on the member page is now a toast in the bottom-left corner (`.cdx-backbar`,
   outside the drill-in because a fixed element inside a transformed one rides

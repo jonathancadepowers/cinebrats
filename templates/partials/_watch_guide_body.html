@@ -21,7 +21,8 @@
         {% comment %}The director is the one cell the row can do without: the host page hides it (see fitFacts) whenever the row would otherwise wrap onto a second line.{% endcomment %}
         <div class="cmeta"{% if label == "Director" %} data-wg-director{% endif %}>
           <span class="cmeta__label">{{ label }}</span>
-          <span class="cmeta__value">{{ value }}</span>
+          {% comment %}The collections count names its collections on hover, focus or tap: the site's itemized tooltip, under the light underline the member page's own metrics carry (.wgtip).{% endcomment %}
+          <span class="cmeta__value">{% if label == "Collections" and collection_names %}<span class="tip-rich__wrap wgtip" tabindex="0">{{ value }}<span class="tip-rich" role="tooltip"><span class="tip-rich__head">Collections</span><ul>{% for name in collection_names %}<li>{{ name }}</li>{% endfor %}</ul></span></span>{% else %}{{ value }}{% endif %}</span>
         </div>
       {% endfor %}
       <div class="cmeta cmeta--analysis">

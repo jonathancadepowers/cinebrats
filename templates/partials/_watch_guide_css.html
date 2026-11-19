@@ -36,6 +36,21 @@
   /* ---- a section: masthead, then its points ---- */
   /* The facts row is a panel alone now, so it closes on its own border. */
   .wguide__facts .coll__meta{border-bottom:0}
+  /* The collections count is a tooltip trigger. It takes the member page's
+     light metric underline (.metric__v) in place of the tooltip's heavier
+     default, and its box sheds the big number's own type settings. */
+  .wguide .wgtip{border-bottom:1px dotted var(--faint);padding-bottom:1px}
+  .wguide .wgtip:hover,.wguide .wgtip:focus-visible{border-bottom-color:var(--ink-2)}
+  .wguide .wgtip .tip-rich{letter-spacing:normal;white-space:normal;text-align:left}
+  @media (max-width:640px){
+    /* On a phone the box hangs from the facts panel, not from the number:
+       anchored to the number it runs off the right edge of the screen as soon
+       as a collection's name is long. */
+    .wguide__facts .coll__meta{position:relative}
+    .wguide .wgtip{position:static}
+    .wguide .wgtip .tip-rich{left:1.25rem;right:1.25rem;min-width:0;max-width:none;
+      bottom:calc(100% + .35rem)}
+  }
   /* One row, always: when the facts would wrap, the director gives way. */
   .wguide__facts .coll__meta.is-tight [data-wg-director]{display:none}
   .wguide__facts .coll__meta.is-snug{column-gap:1.5rem}

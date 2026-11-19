@@ -213,7 +213,10 @@ class TestTheMetricsRow:
         html = client.get(_url(film.tmdb_id)).json()["html"]
         cells = dict(
             re.findall(
-                r'cmeta__label">([^<]*)</span>\s*<span class="cmeta__value">([^<]*)<',
+                # A value may sit inside one wrapping span (the collections
+                # count is a tooltip trigger).
+                r'cmeta__label">([^<]*)</span>\s*<span class="cmeta__value">'
+                r"(?:<span[^>]*>)?([^<]*)<",
                 html,
             )
         )
@@ -226,6 +229,36 @@ class TestTheMetricsRow:
             "Collections": "2",
             "Cinephilia Points": fmt_points(get_canon_index()["value"][film.pk]),
         }
+
+    def test_the_collections_count_names_its_collections_on_hover(self, client):
+        import re
+
+        from tests.factories import CollectionFactory
+
+        client.force_login(UserFactory())
+        film = FilmFactory(title="Parasite")
+        for name in ("The Award Winners", "Greatest 250 <Films>"):
+            CollectionFilmFactory(film=film, collection=CollectionFactory(name=name))
+
+        html = client.get(_url(film.tmdb_id)).json()["html"]
+        cell = re.search(
+            r'cmeta__label">Collections</span>\s*<span class="cmeta__value">(.*?)'
+            r"</span>\s*</div>",
+            html,
+            re.S,
+        ).group(1)
+
+        # The itemized tooltip, on a trigger a keyboard and a tap can reach.
+        assert 'class="tip-rich__wrap wgtip" tabindex="0"' in cell
+        assert '<span class="tip-rich__head">Collections</span>' in cell
+        # Every collection by name, in name order, escaped.
+        assert re.findall(r"<li>(.*?)</li>", cell) == [
+            "Greatest 250 &lt;Films&gt;",
+            "The Award Winners",
+        ]
+        assert "title=" not in cell
+        # The light underline is the guide's own and travels with the fragment.
+        assert ".wguide .wgtip{" in html
 
     @pytest.mark.parametrize(
         ("director", "surname"),
