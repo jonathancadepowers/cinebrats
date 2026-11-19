@@ -63,26 +63,45 @@
   .hub-num dd{margin:0;font-weight:700;font-size:clamp(1.55rem,4.1vw,2.9rem);line-height:1;letter-spacing:-.05em;
     font-variant-numeric:tabular-nums;white-space:nowrap}
 
-  /* ---- the bar over the collections: where to jump, what to find ---- */
-  .hub-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem 1rem;margin:2.6rem 0 0;padding:.7rem .8rem;
-    border:1px solid var(--faint);border-radius:10px;background:var(--panel);scroll-margin-top:5rem}
-  .hub-jump{display:flex;flex-wrap:wrap;gap:.35rem}
-  .hub-jump a{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
-    color:var(--ink);text-decoration:none;border:1px solid var(--faint);border-radius:999px;padding:.38rem .7rem}
-  .hub-jump a:hover,.hub-jump a:focus-visible{border-color:var(--ink);outline:none}
-  .hub-find{position:relative;flex:1 1 15rem;min-width:0}
-  .hub-find__in{width:100%;font:inherit;font-size:.95rem;color:var(--ink);background:var(--canvas);
-    border:1px solid var(--faint);border-radius:999px;padding:.5rem .95rem}
-  .hub-find__in:focus{outline:none;border-color:var(--ink)}
+  /* ---- the bar over the collections: an open bar, no box. A large search
+     field over a heavy rule; under it, the jump links on the left and the
+     release-decade range on the right, each behind a small label. ---- */
+  .hub-bar{margin:clamp(2.4rem,5vw,3.6rem) 0 0;scroll-margin-top:5rem}
+  .hub-find{position:relative;display:flex;align-items:center;gap:clamp(.7rem,1.6vw,1.1rem);
+    padding:0 0 .7rem;border-bottom:2px solid var(--ink)}
+  .hub-find__ico{width:clamp(20px,2.4vw,26px);height:clamp(20px,2.4vw,26px);flex:0 0 auto;fill:none;
+    stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .hub-find__in{flex:1 1 auto;min-width:0;font:inherit;font-size:clamp(1.35rem,3.4vw,2.35rem);font-weight:600;
+    letter-spacing:-.035em;color:var(--ink);background:none;border:0;border-radius:0;padding:.1rem 0;
+    -webkit-appearance:none;appearance:none}
+  .hub-find__in::placeholder{color:color-mix(in srgb,var(--ink-2) 72%,var(--canvas))}
+  .hub-find__in:focus{outline:none}
+  .hub-find__in::-webkit-search-cancel-button{display:none}
+  .hub-find:focus-within{border-bottom-color:var(--accent)}
+  .hub-find__key{flex:0 0 auto;font-family:var(--mono);font-size:.7rem;color:var(--ink-2);
+    border:1px solid var(--faint);border-radius:4px;padding:.2rem .5rem;line-height:1.2}
   .hub-res{position:absolute;left:0;right:0;top:calc(100% + .35rem);z-index:40;max-height:min(24rem,60vh);
-    overflow-y:auto;padding:.35rem;background:var(--panel);border:1px solid var(--ink);border-radius:10px;
+    overflow-y:auto;padding:.35rem;background:var(--panel);border:1px solid var(--ink);border-radius:0;
     box-shadow:0 14px 34px rgba(0,0,0,.16)}
   .hub-res[hidden]{display:none}
   .hub-res__none{margin:0;padding:.6rem .55rem;color:var(--ink-2);font-size:.9rem}
-  .hub-era{display:flex;align-items:center;gap:.45rem;font-family:var(--mono);font-size:.62rem;font-weight:500;
-    letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
-  .hub-era select{font:inherit;font-size:.66rem;letter-spacing:.08em;color:var(--ink);background:var(--canvas);
-    border:1px solid var(--faint);border-radius:999px;padding:.36rem .6rem}
+  .hub-bar__row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.8rem 2rem;
+    margin:.95rem 0 0}
+  .hub-bar__lbl{font-family:var(--mono);font-size:.64rem;font-weight:500;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .hub-jump{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem 1.5rem}
+  .hub-jump .hub-bar__lbl{margin-right:.3rem}
+  /* The links and the decade pickers are one kind of thing: plain words with
+     a hairline under them. */
+  .hub-jump a,.hub-era select{font:inherit;font-size:1.02rem;font-weight:600;letter-spacing:-.01em;color:var(--ink);
+    text-decoration:none;border-bottom:1px solid var(--faint);padding:0 0 .12rem}
+  .hub-jump a:hover,.hub-jump a:focus-visible{border-bottom-color:var(--ink);outline:none}
+  .hub-era{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem .7rem}
+  .hub-era .hub-bar__lbl{margin-right:.3rem}
+  .hub-era select{background:none;border-top:0;border-left:0;border-right:0;border-radius:0;cursor:pointer;
+    -webkit-appearance:none;appearance:none}
+  .hub-era select:hover,.hub-era select:focus-visible{border-bottom-color:var(--ink);outline:none}
+  .hub-era__dash{color:var(--ink-2)}
   .hub-clear{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
     color:var(--accent);background:none;border:0;padding:.3rem .2rem;cursor:pointer;text-decoration:underline;
     text-underline-offset:3px}
@@ -150,6 +169,8 @@
     .hub-card{transition:none}
     .hub-card__img img,.hub-guide__img img,.hub-more svg{transition:none}
   }
+  /* No keyboard to press "/" on. */
+  @media (hover:none){ .hub-find__key{display:none} }
   @media (max-width:900px){
     .hub-guides{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
@@ -163,8 +184,10 @@
     .hub-num:nth-child(n+3){border-top:1px solid var(--faint)}
     .hub-num dd{font-size:clamp(1.55rem,8.4vw,2.2rem)}
     .hub-bar{margin-top:2rem}
-    .hub-find{flex-basis:100%}
-    .hub-find__in,.hub-era select{font-size:16px}
+    .hub-find__key{display:none}
+    .hub-bar__row{flex-direction:column;gap:.9rem}
+    .hub-jump{gap:.4rem 1.1rem}
+    .hub-jump a,.hub-era select{font-size:16px}
     /* One to a row: the six a section shows stack, full width. */
     .hub-grid{grid-template-columns:minmax(0,1fr);gap:.6rem}
     .hub-card__n{font-size:1.05rem}
@@ -213,25 +236,30 @@
 </dl>
 
 <div class="hub-bar" id="collections">
-  <nav class="hub-jump" aria-label="Jump to a section">
-    {% for sec in hub_sections %}<a href="#{{ sec.slug }}">{{ sec.label }}</a>{% endfor %}
-    {% if hub_guides %}<a href="#watch-guides">Watch Guides</a>{% endif %}
-  </nav>
   <div class="hub-find" data-hub-find>
+    <svg class="hub-find__ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M20 20l-4.900-4.900"/></svg>
     <input class="hub-find__in" type="search" id="hub-find" data-hub-q autocomplete="off" spellcheck="false"
            placeholder="Find a collection or a film" aria-label="Find a collection or a film"
            aria-controls="hub-res" aria-expanded="false" data-umami-event="canon-search">
+    <kbd class="hub-find__key" aria-hidden="true">/</kbd>
     <div class="hub-res" id="hub-res" role="listbox" data-hub-res hidden></div>
   </div>
-  {% if hub_decades %}
-  <div class="hub-era">
-    <label for="hub-from">From</label>
-    <select id="hub-from" data-hub-from>{% for d in hub_decades %}<option value="{{ d }}">{{ d }}s</option>{% endfor %}</select>
-    <label for="hub-to">to</label>
-    <select id="hub-to" data-hub-to>{% for d in hub_decades %}<option value="{{ d }}"{% if forloop.last %} selected{% endif %}>{{ d }}s</option>{% endfor %}</select>
-    <button type="button" class="hub-clear" data-hub-clear hidden>Clear</button>
+  <div class="hub-bar__row">
+    <nav class="hub-jump" aria-label="Jump to a section">
+      <span class="hub-bar__lbl">Jump to</span>
+      {% for sec in hub_sections %}<a href="#{{ sec.slug }}">{{ sec.label }}</a>{% endfor %}
+      {% if hub_guides %}<a href="#watch-guides">Watch Guides</a>{% endif %}
+    </nav>
+    {% if hub_decades %}
+    <div class="hub-era">
+      <span class="hub-bar__lbl">Released</span>
+      <select id="hub-from" data-hub-from aria-label="Released from">{% for d in hub_decades %}<option value="{{ d }}">{{ d }}s</option>{% endfor %}</select>
+      <span class="hub-era__dash" aria-hidden="true">&ndash;</span>
+      <select id="hub-to" data-hub-to aria-label="Released to">{% for d in hub_decades %}<option value="{{ d }}"{% if forloop.last %} selected{% endif %}>{{ d }}s</option>{% endfor %}</select>
+      <button type="button" class="hub-clear" data-hub-clear hidden>Clear</button>
+    </div>
+    {% endif %}
   </div>
-  {% endif %}
 </div>
 
 {% for sec in hub_sections %}
@@ -359,6 +387,16 @@
         if (hit) location.href = hit.url;
       });
       document.addEventListener('click', function (e) { if (!box.contains(e.target)) shut(); });
+      // "/" anywhere on the page puts the cursor in the search field, unless
+      // the reader is already typing somewhere.
+      document.addEventListener('keydown', function (e) {
+        if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          var t = e.target, tag = t && t.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+          e.preventDefault();
+          input.focus();
+        }
+      });
     }
 
     // ---- "N more": open a section to all its collections, or close it again ----

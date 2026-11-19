@@ -257,6 +257,49 @@ class TestTheCollectionSections:
         assert "is-capped" not in movements
 
 
+class TestTheSearchAndFilterBar:
+    """An open bar, no box: a large search field over a heavy rule, then a row
+    with the jump links on the left and the release-decade range on the
+    right."""
+
+    def _bar(self, html):
+        start = html.index('<div class="hub-bar" id="collections">')
+        return html[start : html.index('<section class="hub-sec"', start)]
+
+    def test_the_search_field_comes_first_with_its_icon_and_key(self, canon):
+        bar = self._bar(_html())
+        find = bar[bar.index('class="hub-find"') : bar.index('class="hub-bar__row"')]
+        assert find.index("<svg") < find.index("<input")
+        assert '<kbd class="hub-find__key" aria-hidden="true">/</kbd>' in find
+        assert 'placeholder="Find a collection or a film"' in find
+
+    def test_the_jump_links_and_the_decades_share_one_labelled_row(self, canon):
+        bar = self._bar(_html())
+        row = bar[bar.index('class="hub-bar__row"') :]
+        assert (
+            row.index(">Jump to<")
+            < row.index('href="#lists"')
+            < row.index(">Released<")
+        )
+        assert (
+            row.index(">Released<")
+            < row.index("data-hub-from")
+            < row.index("data-hub-to")
+        )
+        assert 'aria-label="Released from"' in row and 'aria-label="Released to"' in row
+        assert ">From<" not in row
+
+    def test_slash_puts_the_cursor_in_the_search_field(self, canon):
+        html = _html()
+        assert "e.key === '/'" in html
+        assert "input.focus()" in html
+
+    def test_the_bar_is_not_a_box(self, canon):
+        html = _html()
+        rule = re.search(r"\.hub-bar\{[^}]*\}", html).group(0)
+        assert "background" not in rule and "border:" not in rule
+
+
 class TestTheNumbersAreTheCanons:
     def test_they_count_canon_films_not_every_film_we_hold(self, canon):
         nums = _nums(_html())
