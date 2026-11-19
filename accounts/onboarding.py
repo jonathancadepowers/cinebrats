@@ -32,6 +32,7 @@ import time
 from django.core.cache import cache
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_GET, require_POST
@@ -178,6 +179,49 @@ def _demo_badges(limit=14):
         }
         for c in rows
     ]
+
+
+# How many real Watch Guides the homepage's third box cycles through.
+DEMO_GUIDES = 6
+_GUIDE_LEADS = 3
+
+
+def _demo_guides(limit=DEMO_GUIDES):
+    """Real Watch Guides for the homepage's Film Guides box: canon films only,
+    a fresh random handful each load, each with its title, year, director(s),
+    its public page and the first three claims of its case for watching —
+    the bold lines, with the Wikipedia brackets taken out."""
+    from catalog.models import WatchGuide
+    from catalog.templatetags.watch_guide import wiki_plain
+
+    rows = (
+        WatchGuide.objects.filter(
+            film_id__in=get_canon_index()["canon_film_ids"],
+            film__orphaned_via_campaign=False,
+        )
+        .select_related("film")
+        .order_by("?")[: limit * 2]
+    )
+    guides = []
+    for guide in rows:
+        leads = [wiki_plain(lead) for lead, _ in guide.points("case")][:_GUIDE_LEADS]
+        if len(leads) < _GUIDE_LEADS:
+            continue
+        film = guide.film
+        guides.append(
+            {
+                "title": film.title,
+                "year": film.release_date.year if film.release_date else "",
+                "director": " & ".join(
+                    d.strip() for d in (film.director or "").split(",") if d.strip()
+                ),
+                "url": reverse("watch_guide_page", args=[film.tmdb_id]),
+                "leads": leads,
+            }
+        )
+        if len(guides) == limit:
+            break
+    return guides
 
 
 def _canon_cards(limit=24):
@@ -353,6 +397,7 @@ def onboarding(request):
             "canon_cards": _canon_cards(),
             "canon_span": _canon_span(),
             "demo_badges": _demo_badges(),
+            "demo_guides": _demo_guides(),
             "canon_max_points": fmt_points(get_canon_index()["max_score"]),
             # the ceiling the Letterboxd step teases before any upload happens
             "canon_max_score": fmt_points(get_canon_index()["max_score"]),

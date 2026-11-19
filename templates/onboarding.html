@@ -373,11 +373,11 @@ leave if they want to.{% endcomment %}
     .obd-rail__line{flex:1 1 100%;order:3}
   }
 
-  /* -- The closing pair: score on the left, a working logger on the right ---
-     One grid row, so the two panels are the same height whatever is in them. */
+  /* -- The closing three: score, badges, guides ---
+     One grid row, so the panels are the same height whatever is in them. */
   .obd-duo{scroll-margin-top:5.5rem;margin-top:4rem;padding:4rem 0 5rem;
     border-top:1px solid var(--obd-hair);display:grid;
-    grid-template-columns:repeat(2,minmax(0,1fr));gap:2.5rem;align-items:stretch}
+    grid-template-columns:repeat(3,minmax(0,1fr));gap:2rem;align-items:stretch}
   .obd-panel{display:flex;flex-direction:column;min-width:0;padding:2rem;
     border:1px solid var(--obd-hair);background:rgba(255,255,255,.015)}
   .obd-panel__eyebrow{margin:0 0 1.6rem;font-family:var(--mono);font-size:.62rem;
@@ -435,13 +435,51 @@ leave if they want to.{% endcomment %}
   @keyframes obd-bmodal-in{from{opacity:0}to{opacity:1}}
   .obd-bmodal__art svg{width:auto;height:92vh;max-width:90vw;display:block;
     box-shadow:0 18px 60px rgba(0,0,0,.6)}
+  /* the guide deck: one real guide's case for watching at a time, matched in
+     height to the dial and the band so the three headings start on one line */
+  .obd-gdeck{position:relative;height:13rem;margin:0 0 1.8rem;flex:none}
+  .obd-gcard{position:absolute;inset:0;display:flex;flex-direction:column;padding:1.1rem 1.2rem;
+    background:#f1ede4;color:#141310;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.45);
+    opacity:0;visibility:hidden;transition:opacity .6s ease,visibility .6s,transform .18s}
+  .obd-gcard.is-on{opacity:1;visibility:visible}
+  .obd-gcard:hover,.obd-gcard:focus-visible{transform:translateY(-3px)}
+  .obd-gcard__top{display:flex;justify-content:space-between;gap:1rem;padding-bottom:.55rem;
+    border-bottom:2px solid #141310;font-family:var(--mono);font-size:.55rem;font-weight:600;
+    letter-spacing:.16em;text-transform:uppercase}
+  .obd-gcard__top span:last-child{color:var(--obd-accent)}
+  .obd-gcard__t{margin-top:.7rem;font-family:var(--serif);font-weight:700;font-size:1.3rem;line-height:1.1;
+    overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .obd-gcard__m{margin-top:.3rem;font-family:var(--mono);font-size:.58rem;letter-spacing:.08em;
+    color:#5c584f;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .obd-gcard__l{list-style:none;margin:auto 0 0;padding:0;display:flex;flex-direction:column;gap:.4rem}
+  .obd-gcard__l li{display:flex;align-items:baseline;gap:.55rem;font-family:var(--sans);font-size:.78rem;
+    font-weight:600;line-height:1.3}
+  .obd-gcard__l li span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+  .obd-gcard__l b{flex:none;font-family:var(--mono);font-size:.58rem;font-weight:600;color:var(--obd-accent)}
+  @media (prefers-reduced-motion:reduce){.obd-gcard{transition:none}}
   .obd-panel--score .obd-panel__list,
-  .obd-panel--badges .obd-panel__list{margin-top:auto;padding-top:1.2rem}
+  .obd-panel--badges .obd-panel__list,
+  .obd-panel--guides .obd-panel__list{margin-top:auto;padding-top:1.2rem}
+  /* three across gets too narrow for the dial and the plates below this: the
+     first two sit side by side and the guides take the row beneath, card on
+     the left and its words beside it, rather than one card stretched across */
+  @media (max-width:1080px){
+    .obd-duo{grid-template-columns:repeat(2,minmax(0,1fr));gap:2.5rem}
+    .obd-panel--guides{grid-column:1/-1}
+    .obd-panel--guides:has(.obd-gdeck){display:grid;grid-template-columns:minmax(0,22rem) minmax(0,1fr);
+      column-gap:2.5rem;align-content:start}
+    .obd-panel--guides:has(.obd-gdeck) > *{grid-column:2}
+    .obd-panel--guides:has(.obd-gdeck) > .obd-panel__eyebrow{grid-column:1/-1}
+    .obd-panel--guides:has(.obd-gdeck) > .obd-gdeck{grid-column:1;grid-row:2/span 3;margin:0}
+  }
   @media (max-width:760px){
     .obd-duo{grid-template-columns:1fr;gap:1.2rem;padding:2.5rem 0 3rem}
     .obd-panel{padding:1.3rem}
     .obd-dial{width:10rem;height:10rem}
     .obd-band{height:10rem}
+    .obd-gdeck{height:11.5rem}
+    .obd-panel--guides:has(.obd-gdeck){display:flex}
+    .obd-panel--guides:has(.obd-gdeck) > .obd-gdeck{margin:0 0 1.8rem}
   }
 
   /* -- Features row: one artifact per column, not an icon-in-a-circle grid -- */
@@ -1189,10 +1227,9 @@ leave if they want to.{% endcomment %}
         {% endif %}
       </div>
 
-      {% comment %}Two panels, side by side and the same height by construction (one grid row,
-      stretched). Left explains the Cinephilia Score and shows it; right is a working
-      logger — rating a film there moves the dial here, because the points are the real
-      ones. Nothing is saved; it is a demonstration, not an account.{% endcomment %}
+      {% comment %}Three panels, side by side and the same height by construction (one grid row,
+      stretched): the Cinephilia Score, the Shareable Badges and the Film Guides, each
+      with one artifact up top, matched in height so the three headings line up.{% endcomment %}
       <div class="obd-duo" id="features">
         <section class="obd-panel obd-panel--score">
           <p class="obd-panel__eyebrow">01 &middot; The Cinephilia Score</p>
@@ -1240,6 +1277,36 @@ leave if they want to.{% endcomment %}
             <li><b>&bull;</b><span>Earned by completing a Collection</span></li>
             <li><b>&bull;</b><span>Printed with your name and films</span></li>
             <li><b>&bull;</b><span>Yours to download or share</span></li>
+          </ul>
+        </section>
+
+        {% comment %}Real Watch Guides, a fresh handful each load: the card shows one guide's case for watching and turns to the next every few seconds (holding while it is hovered or focused). Each card opens that film's public guide.{% endcomment %}
+        <section class="obd-panel obd-panel--guides" data-ob-guides>
+          <p class="obd-panel__eyebrow">03 &middot; Film Guides</p>
+          {% if demo_guides %}
+          <div class="obd-gdeck" data-ob-gdeck>
+            {% for g in demo_guides %}
+            <a class="obd-gcard{% if forloop.first %} is-on{% endif %}" href="{{ g.url }}" target="_blank" rel="noopener" data-ob-gcard>
+              <span class="obd-gcard__top"><span>Watch Guide</span><span>The Case</span></span>
+              <span class="obd-gcard__t">{{ g.title }}</span>
+              <span class="obd-gcard__m">{{ g.year }}{% if g.director %} &middot; {{ g.director }}{% endif %}</span>
+              <ol class="obd-gcard__l">
+                {% for lead in g.leads %}<li><b>0{{ forloop.counter }}</b><span>{{ lead }}</span></li>{% endfor %}
+              </ol>
+            </a>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <h3 class="obd-panel__t">A Guide to Every Film in the Canon</h3>
+          <p class="obd-panel__d">Every film in the canon has a <a href="{% url 'watch_guide_random' %}" target="_blank" rel="noopener">Watch Guide</a> of its own, free to read with no account. It tells you why the film is worth your time and what it expects you to know going in, all without spoilers. When the credits roll, it points you to where critics, video essayists and other fans are talking about it.</p>
+          <ul class="obd-panel__list obd-lens">
+            <li class="obd-lens__head">Inside Every Guide</li>
+            {% comment %}The Case: a spark, the reason to press play.{% endcomment %}
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5l1.9 5.6 5.6 1.9-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9z"/></svg><span>Why it&rsquo;s worth your time</span></li>
+            {% comment %}The Briefing: an open book, the context the film assumes.{% endcomment %}
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M10 5.5C8.3 4.3 5.8 4 3 4.3v11c2.8-.3 5.3 0 7 1.2 1.7-1.2 4.2-1.5 7-1.2v-11c-2.8-.3-5.3 0-7 1.2zM10 5.5v11"/></svg><span>What to know before you watch</span></li>
+            {% comment %}The Debrief: an arrow out, to the conversation after.{% endcomment %}
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3.5h5.5V9M16.5 3.5L9 11M14 12v4.5H3.5V6H8"/></svg><span>Where to go once the credits roll</span></li>
           </ul>
         </section>
       </div>
@@ -1772,6 +1839,29 @@ leave if they want to.{% endcomment %}
     document.addEventListener('keydown', function(e){
       if (e.key === 'Escape' && !modal.hidden) close();
     });
+  })();
+
+  // ================= The guide deck =========================================
+  // One real guide shows at a time and the deck turns to the next every few
+  // seconds, holding while the pointer or focus is on it. Under reduced motion
+  // it stays on the first.
+  (function(){
+    var deck = document.querySelector('[data-ob-gdeck]');
+    if (!deck) return;
+    var cards = deck.querySelectorAll('[data-ob-gcard]');
+    if (cards.length < 2 || window.matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    var at = 0, held = false;
+    function hold(on){ return function(){ held = on; }; }
+    deck.addEventListener('mouseenter', hold(true));
+    deck.addEventListener('mouseleave', hold(false));
+    deck.addEventListener('focusin', hold(true));
+    deck.addEventListener('focusout', hold(false));
+    setInterval(function(){
+      if (held || document.hidden) return;
+      cards[at].classList.remove('is-on');
+      at = (at + 1) % cards.length;
+      cards[at].classList.add('is-on');
+    }, 5500);
   })();
 
   // ================= Step 1: Taste — one card unveils at a time =================

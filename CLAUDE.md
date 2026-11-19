@@ -448,6 +448,7 @@ piece of work.
     film page**, dated by when its guide last changed (`ops.seo._film_entries`).
   - The shared top bar is NOT changed for these pages: it is the homepage's
     top bar too, and the homepage stays as it is.
+- **The homepage's closing panels are three: Score, Badges, Film Guides** (`.obd-duo` in `onboarding.html`, one row of three, the first two side by side with the guides beneath at ≤1080px, one column at ≤760px). The guides box (`03 · Film Guides`) shows a deck of real guides from `accounts.onboarding._demo_guides` — canon films only, `DEMO_GUIDES` (6) drawn fresh each load, each card the film's title, year, director(s) and the first three claims of its Case, brackets stripped — turning every 5.5s (held on hover or focus, still under reduced motion), each card linking to the film's public page. Its deck is the same height as the dial and the badge band so the three headings line up. Tested in `tests/test_home_guides_panel.py`.
 - **Three sections, each a collapsed `<details>` card under a black band**
   (`partials/_watch_guide_body.html`): **The Case** (why it earns your time, no
   spoilers), **The Briefing** (the context it assumes you have, no spoilers) and
