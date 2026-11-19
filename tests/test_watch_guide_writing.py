@@ -225,6 +225,17 @@ class TestWritingOneGuide:
         assert m.call_args[1]["max_tokens"] >= 4000
         assert m.call_args[1]["timeout"] >= 60
 
+    def test_a_slow_model_is_given_time_to_finish(self, wired):
+        # A model that reasons at length took more than three minutes on about
+        # one film in six, and every one of those was cut off and paid for
+        # twice. The limit is there to catch a stalled call, not a slow one.
+        film, orch = _canon_film(title="Dunkirk"), _orch()
+        with mock.patch("ai.watch_guide.call_and_log", return_value=_reply()) as m:
+            watch_guide.write_guide(
+                film, orch, prompt=Prompt.objects.get(name="watch_guide"), llm=wired
+            )
+        assert m.call_args[1]["timeout"] >= 600
+
     def test_a_film_that_has_one_is_not_written_again(self, wired):
         film = _canon_film()
         WatchGuide.objects.create(

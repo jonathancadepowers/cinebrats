@@ -576,6 +576,15 @@ piece of work.
   a batch of per-film calls. `max_tokens` is still NOT applied on that platform:
   its output limit also counts the model's reasoning, so a cap sized for the
   reply can cut the reply off.
+- **A guide call may take ten minutes (`watch_guide._TIMEOUT = 600`).** The limit
+  is there to catch a stalled call, not a slow one. At 180 seconds
+  `gemini-4-carbon` was cut off on about one film in six (`504
+  DEADLINE_EXCEEDED`), each of which was paid for and tried again — and a
+  timeout counts toward the six-in-a-row give-up, so a slow model could stop a
+  batch that had no outage. **Google's daily request limit is per MODEL and set
+  by the project's usage tier**, not by the spend cap: the first full backfill
+  stopped at 250 requests a day on `gemini-3.1-pro-preview`. Check
+  aistudio.google.com/rate-limit before a large batch.
 - **The facts row is ONE row** (release year, director, collections, points,
   trailer, AI Watch Companion — the viewer's own rating was removed to make
   room). `fitFacts()` in the host page measures it after every mount, resize and

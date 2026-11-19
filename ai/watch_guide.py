@@ -41,7 +41,11 @@ POINTS = 5  # per section — the page is designed around five
 # One film's ten short points are a few hundred words. The ceiling is generous
 # because a reasoning model spends output tokens thinking before it writes.
 _MAX_TOKENS = 6000
-_TIMEOUT = 180  # seconds, per film
+# Seconds, per film. Long on purpose: it is there to catch a call that has
+# stalled, not one that is slow. A model that reasons at length went past three
+# minutes on about one film in six, and each of those was cut off, paid for and
+# then tried again.
+_TIMEOUT = 600
 DEFAULT_WORKERS = 4
 
 # A claim is a line, its support a sentence or two. Anything far outside that is
