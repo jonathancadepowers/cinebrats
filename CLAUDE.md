@@ -444,6 +444,32 @@ piece of work.
   page's FAILED branch links the collection and drops "Try again". The failure
   each prevents is an editor rebuilding a collection that already exists, which
   would double every film's membership count.
+- **A film the model declines is looked up, then remembered.** A decline
+  (`{"error": ...}` → `GuideDeclinedError`) is tried ONCE more with web search on —
+  `build_prompt(..., research=True)` appends the `_RESEARCH` note and the call
+  goes out with `web_tools=True`. The note adds a way to find things out and
+  nothing more about the film (title, year and collections, as before), and
+  **bars themoviedb.org as a source**, so the TMDB rule holds for what the
+  model reads as well as what we send. A guide written that way is labelled
+  `written_by="… , with web search"`. Only a decline triggers the search — a
+  malformed reply or a failed call says nothing about the film.
+  - **Declined again, the film is set aside: `catalog.WatchGuideDecline`**
+    (`catalog/0047`; OneToOne to `Film`, PROTECT, the model's `reason`,
+    `declined_at`). `watch_guide.films_to_write` — what BOTH batch callers now
+    use — leaves it out for `DECLINE_DAYS` (90), so a run does not pay to be
+    declined again and the alert fires once, not on every run. After that it
+    is tried again (a newer model may know a recent film). Writing the guide
+    deletes the row; deleting the row in Django admin has it tried next run;
+    **`--film <tmdb_id>` tries a film whatever is remembered.**
+  - **`GUIDES_MISSING` still counts every canon film with no guide**, set-aside
+    ones included; **`GUIDES_DECLINED=<n>`** says how many of those are set
+    aside. A run with nothing but set-aside films left writes nothing and
+    says so.
+  - **`ai.integrations._call_google` used to accept `web_tools` and ignore it**
+    — a caller asking for web search got a plain call and no sign of it. It
+    now passes Google Search as a tool and records the queries the model ran
+    in the logged reply, as the other two platforms do. Google bills each
+    search query (free up to a monthly allowance, then per thousand).
 - **A batch gives up on an outage, not on a film.** `write_guide` raises
   `GuideCallError` when the model cannot be reached; `_MAX_CALL_FAILURES_IN_A_ROW`
   (6) of those running stops the batch (`gave_up`), the rest returned as

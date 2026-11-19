@@ -20,8 +20,15 @@ What is sent to the model about a film is its title, its year and the names of
 the CineBrats collections it belongs to. Nothing from TMDB's descriptive data
 (the overview, the credits) goes out: the model writes from what it knows of the
 film, and is told to decline when it does not know it well enough.
+
+A film it declines is tried ONCE more with web search switched on, so a film
+newer than the model, or too obscure for it, can still be written from what
+reliable sources say. A film it declines even then is remembered
+(``catalog.WatchGuideDecline``) and left alone for ``DECLINE_DAYS``: asking
+again tomorrow would be paid for and declined again.
 """
 
+import datetime
 import json
 import logging
 import re
@@ -29,6 +36,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from django.db import IntegrityError, close_old_connections, connection
+from django.utils import timezone
 
 from .integrations import _trim, call_and_log  # call_and_log is patched in tests
 
@@ -62,6 +70,21 @@ class GuideError(Exception):
 class GuideCallError(GuideError):
     """The model could not be reached at all — a fault of the provider or the
     network, not of this film. Enough of these in a row stops a batch."""
+
+
+class GuideDeclinedError(GuideError):
+    """The model said it does not know this film well enough to write about
+    it. ``reason`` is its own sentence saying why."""
+
+    def __init__(self, reason):
+        self.reason = reason
+        super().__init__(f"The model declined: {reason}")
+
+
+# How long a film the model declined — even after looking it up — is left
+# alone. Long enough that asking again is not money spent on the same answer,
+# short enough that a newer model gets its turn at a recent film.
+DECLINE_DAYS = 90
 
 
 # How many films in a row may fail to REACH the model before a batch gives up.
@@ -129,9 +152,24 @@ not guess. Reply instead with: {{"error": "<one sentence saying why>"}}
 """
 
 
-def build_prompt(body, film):
+# Appended for the second try at a film the model declined. It adds a way to
+# find things out, and nothing more about the film itself.
+_RESEARCH = """
+RESEARCH
+This film is not one to write from memory. You have web search for this call: \
+look the film up — who made it, what happens in it, how it was made and how it \
+was received — and write the guide from what reliable sources say about it. \
+Never use themoviedb.org as a source. Write nothing your sources do not \
+support, and make sure they are about THIS film and not another of the same \
+name. If the search still turns up too little to write all of this accurately, \
+reply with the same {"error": "..."} object.
+"""
+
+
+def build_prompt(body, film, *, research=False):
     """The full prompt for ``film``: the editable body, then the film, then the
-    output contract."""
+    output contract — and, for the second try at a film the model declined
+    (``research``), the note saying it may look the film up."""
     year = film.release_date.year if film.release_date else ""
     names = list(
         film.memberships.select_related("collection")
@@ -143,7 +181,8 @@ def build_prompt(body, film):
         lines.append(f"Year: {year}")
     if names:
         lines.append("In the CineBrats canon as part of: " + "; ".join(names))
-    return body.rstrip() + "\n" + "\n".join(lines) + "\n" + _CONTRACT.format(n=POINTS)
+    text = body.rstrip() + "\n" + "\n".join(lines) + "\n" + _CONTRACT.format(n=POINTS)
+    return text + _RESEARCH if research else text
 
 
 # -------------------------------------------------------------------- reply ---
@@ -197,7 +236,7 @@ def parse_reply(text):
     raises ``GuideError``; a guide is stored whole or not at all."""
     obj = _json_object(text)
     if obj.get("error"):
-        raise GuideError(f"The model declined: {_trim(str(obj['error']))}")
+        raise GuideDeclinedError(_trim(str(obj["error"])))
     out = {}
     for section in SECTIONS:
         items = obj.get(section)
@@ -233,46 +272,92 @@ def write_guide(film, orch, *, prompt, llm, force=False):
     had a guide and ``force`` was not set (nothing is sent, nothing changes).
     Raises ``GuideError`` when the model could not be reached or its reply was
     not a usable guide; nothing is stored in that case.
+
+    A film the model declines is tried once more with web search. Declined
+    again, it raises ``GuideDeclinedError`` and the decline is remembered, so the
+    batch callers leave the film alone for ``DECLINE_DAYS``. Calling this
+    directly always tries the film, whatever is remembered.
     """
-    from catalog.models import WatchGuide
+    from catalog.models import WatchGuide, WatchGuideDecline
 
     existing = WatchGuide.objects.filter(film=film).first()
     if existing is not None and not force:
         return existing, False
 
-    try:
-        reply, _meta = call_and_log(
-            orch,
-            llm,
-            build_prompt(prompt.body, film),
-            max_tokens=_MAX_TOKENS,
-            timeout=_TIMEOUT,
-        )
-    except Exception as exc:
-        raise GuideCallError(
-            f"The model call failed: {type(exc).__name__}: {_trim(str(exc))}"
-        ) from exc
-    content = parse_reply(reply)
+    def ask(research):
+        try:
+            reply, _meta = call_and_log(
+                orch,
+                llm,
+                build_prompt(prompt.body, film, research=research),
+                max_tokens=_MAX_TOKENS,
+                timeout=_TIMEOUT,
+                web_tools=research,
+            )
+        except Exception as exc:
+            raise GuideCallError(
+                f"The model call failed: {type(exc).__name__}: {_trim(str(exc))}"
+            ) from exc
+        return parse_reply(reply)
 
-    fields = {**content, "written_by": llm_label(llm)}
+    written_by = llm_label(llm)
+    try:
+        content = ask(research=False)
+    except GuideDeclinedError:
+        try:
+            content = ask(research=True)
+        except GuideDeclinedError as exc:
+            WatchGuideDecline.objects.update_or_create(
+                film=film,
+                defaults={"reason": exc.reason, "declined_at": timezone.now()},
+            )
+            raise
+        written_by += ", with web search"
+
+    fields = {**content, "written_by": written_by}
     if force:
         guide, _created = WatchGuide.objects.update_or_create(
             film=film, defaults=fields
         )
-        return guide, True
-    # Insert only. The call above can take minutes; if another run (or an
-    # editor) gave the film a guide meanwhile, theirs stands and this one is
-    # dropped rather than written over it.
-    try:
-        guide, created = WatchGuide.objects.get_or_create(film=film, defaults=fields)
-    except IntegrityError:
-        return WatchGuide.objects.get(film=film), False
+        created = True
+    else:
+        # Insert only. The call above can take minutes; if another run (or an
+        # editor) gave the film a guide meanwhile, theirs stands and this one
+        # is dropped rather than written over it.
+        try:
+            guide, created = WatchGuide.objects.get_or_create(
+                film=film, defaults=fields
+            )
+        except IntegrityError:
+            guide, created = WatchGuide.objects.get(film=film), False
+    # The film has a guide now, so there is no decline left to remember.
+    WatchGuideDecline.objects.filter(film=film).delete()
     return guide, created
 
 
 def films_without_guides(queryset):
     """The films in ``queryset`` that have no guide yet."""
     return queryset.filter(watch_guide__isnull=True)
+
+
+def _decline_cutoff():
+    return timezone.now() - datetime.timedelta(days=DECLINE_DAYS)
+
+
+def films_set_aside(queryset):
+    """The films in ``queryset`` with no guide that the model declined recently
+    enough to be left alone."""
+    return films_without_guides(queryset).filter(
+        watch_guide_decline__declined_at__gte=_decline_cutoff()
+    )
+
+
+def films_to_write(queryset):
+    """The films in ``queryset`` a batch should attempt: no guide, and not one
+    the model declined within the last ``DECLINE_DAYS``."""
+    return films_without_guides(queryset).exclude(
+        watch_guide_decline__declined_at__gte=_decline_cutoff()
+    )
 
 
 def canon_films():
@@ -320,6 +405,8 @@ def _write_one(film_pk, orch_pk, prompt_pk, llm_pk, force, stop, own_connection)
             "outcome": "failed",
             "error": str(exc),
             "call_failed": isinstance(exc, GuideCallError),
+            # Declined even after a web search: now set aside, not retried.
+            "declined": isinstance(exc, GuideDeclinedError),
         }
     except Exception as exc:  # a worker must never take the batch down
         logger.exception("Watch guide worker failed for film %s", film_pk)

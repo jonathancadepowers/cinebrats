@@ -493,14 +493,20 @@ def _write_watch_guides(orch, films):
         from . import watch_guide
 
         _set_step(orch, "guides", "running", detail="Checking which films need one…")
-        pks = list(
-            watch_guide.films_without_guides(
-                Film.objects.filter(pk__in=[f.pk for f in films])
-            ).values_list("pk", flat=True)
-        )
+        mine = Film.objects.filter(pk__in=[f.pk for f in films])
+        # Not the films the model declined lately: asking again would be paid
+        # for and declined again.
+        pks = list(watch_guide.films_to_write(mine).values_list("pk", flat=True))
+        aside = watch_guide.films_set_aside(mine).count()
         tally["skipped"] = len(films) - len(pks)
         if not pks:
-            _set_step(orch, "guides", "done", detail="Every film already has one.")
+            detail = "Every film already has one."
+            if aside:
+                detail = (
+                    f"Nothing to write: {aside} film(s) the model declined "
+                    "before are set aside."
+                )
+            _set_step(orch, "guides", "done", detail=detail)
             return tally
 
         def progress(done, total, result):
@@ -560,7 +566,9 @@ def _notify_guide_failures(orch, count, detail):
             f"{count} Watch Guide(s) could not be written"
             if isinstance(count, int)
             else "Watch Guides were left unwritten",
-            f"{detail}\n\nRun `write_watch_guides --write` to try them again.",
+            f"{detail}\n\nRun `write_watch_guides --write` to try them again. A "
+            "film the model declined is set aside and is only tried when named "
+            "with `--film <tmdb_id>`.",
             source="watch_guide",
             level="warning",
             related_pk=orch.pk,

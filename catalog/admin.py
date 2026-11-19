@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from .models import Collection, CollectionFilm, Film, HeroImage, Lens, WatchGuide
+from .models import (
+    Collection,
+    CollectionFilm,
+    Film,
+    HeroImage,
+    Lens,
+    WatchGuide,
+    WatchGuideDecline,
+)
 
 
 @admin.register(Lens)
@@ -54,3 +62,10 @@ class WatchGuideAdmin(admin.ModelAdmin):
     search_fields = ("film__title",)
     autocomplete_fields = ("film",)
     readonly_fields = ("created_at", "updated_at")
+
+
+@admin.register(WatchGuideDecline)
+class WatchGuideDeclineAdmin(admin.ModelAdmin):
+    list_display = ("film", "declined_at", "reason")
+    search_fields = ("film__title",)
+    autocomplete_fields = ("film",)

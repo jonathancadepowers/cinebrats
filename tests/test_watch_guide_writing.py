@@ -1,6 +1,7 @@
 """Writing Watch Guides: the per-film model call, the build stage that makes it
 for a new collection's films, and the command that backfills the canon."""
 
+import datetime
 import json
 from unittest import mock
 
@@ -8,10 +9,11 @@ import pytest
 from cryptography.fernet import Fernet
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.utils import timezone
 
 from ai import pipeline, watch_guide
 from ai.models import LLM, LLMLog, Orchestration, Prompt
-from catalog.models import WatchGuide
+from catalog.models import WatchGuide, WatchGuideDecline
 from ops.models import InfraNotification, Log
 from tests.factories import (
     CollectionFactory,
@@ -95,8 +97,6 @@ class TestTheSeededPrompt:
 
 class TestThePromptSent:
     def test_it_names_the_film_its_year_and_its_collections(self):
-        import datetime
-
         film = FilmFactory(title="Stalker", release_date=datetime.date(1979, 5, 25))
         CollectionFilmFactory(
             film=film, collection=CollectionFactory(name="Slow Cinema")
@@ -382,9 +382,11 @@ class TestWritingMany:
         declined = ('{"error": "unknown film"}', {})
         with mock.patch("ai.watch_guide.call_and_log", return_value=declined) as m:
             out = watch_guide.write_many([f.pk for f in films], _orch())
-        assert m.call_count == 10
+        # Two calls a film: the plain one, then the one with web search.
+        assert m.call_count == 20
         assert out["gave_up"] is False
         assert len(out["failed"]) == 10
+        assert all(r["declined"] for r in out["failed"])
 
     def test_a_broken_progress_callback_loses_nothing(self, wired):
         films = [_canon_film() for _ in range(2)]
@@ -893,3 +895,234 @@ class TestWritingOnSeveralThreads:
             )
         # Two workers were mid-film; the other thirty-odd never started.
         assert len(calls) <= 6
+
+
+# ------------------------------------------- declined films: search, then remember
+
+_DECLINED = ('{"error": "I do not know this film well enough."}', {})
+
+
+def _prompt():
+    return Prompt.objects.get(name="watch_guide")
+
+
+class TestADeclinedFilmIsLookedUp:
+    def test_it_is_tried_once_more_with_web_search(self, wired):
+        film = _canon_film(title="Fjord")
+        with mock.patch(
+            "ai.watch_guide.call_and_log", side_effect=[_DECLINED, _reply()]
+        ) as m:
+            guide, written = watch_guide.write_guide(
+                film, _orch(), prompt=_prompt(), llm=wired
+            )
+
+        assert written is True
+        assert m.call_count == 2
+        first, second = m.call_args_list
+        assert not first[1].get("web_tools")
+        assert second[1]["web_tools"] is True
+        assert "Title: Fjord" in second[0][2]
+        assert "web search" in second[0][2]
+        assert guide.points("case")[0] == ("Case claim 0.", "Case support 0.")
+        # An editor can tell a researched guide from one written from memory.
+        assert guide.written_by == watch_guide.llm_label(wired) + ", with web search"
+        assert not WatchGuideDecline.objects.filter(film=film).exists()
+
+    def test_a_film_the_model_knows_is_never_searched(self, wired):
+        film = _canon_film()
+        with mock.patch("ai.watch_guide.call_and_log", return_value=_reply()) as m:
+            watch_guide.write_guide(film, _orch(), prompt=_prompt(), llm=wired)
+        assert m.call_count == 1
+        assert not m.call_args[1].get("web_tools")
+
+    def test_a_malformed_reply_is_not_a_reason_to_search(self, wired):
+        # Search answers "I do not know this film", not "I answered badly".
+        film = _canon_film()
+        with (
+            mock.patch(
+                "ai.watch_guide.call_and_log", return_value=("garbage", {})
+            ) as m,
+            pytest.raises(watch_guide.GuideError),
+        ):
+            watch_guide.write_guide(film, _orch(), prompt=_prompt(), llm=wired)
+        assert m.call_count == 1
+        assert not WatchGuideDecline.objects.filter(film=film).exists()
+
+    def test_the_search_call_says_no_more_about_the_film_and_bars_tmdb(self):
+        film = FilmFactory(
+            title="Stalker",
+            overview="A guide leads two men into the Zone.",
+            director="Andrei Tarkovsky",
+        )
+        text = watch_guide.build_prompt("RULES", film, research=True)
+        assert "Title: Stalker" in text
+        assert "the Zone" not in text
+        assert "Tarkovsky" not in text
+        assert "themoviedb.org" in text
+        assert f"Exactly {watch_guide.POINTS} points" in text
+        # The plain call carries none of the research wording.
+        assert "themoviedb.org" not in watch_guide.build_prompt("RULES", film)
+
+
+class TestADeclineIsRemembered:
+    def test_a_film_declined_even_with_search_is_set_aside_with_the_reason(self, wired):
+        film = _canon_film()
+        with (
+            mock.patch("ai.watch_guide.call_and_log", return_value=_DECLINED) as m,
+            pytest.raises(watch_guide.GuideDeclinedError),
+        ):
+            watch_guide.write_guide(film, _orch(), prompt=_prompt(), llm=wired)
+        assert m.call_count == 2
+        assert not WatchGuide.objects.filter(film=film).exists()
+        assert "do not know this film" in film.watch_guide_decline.reason
+
+    def test_a_call_that_never_reached_the_model_is_not_remembered(self, wired):
+        film = _canon_film()
+        with (
+            mock.patch("ai.watch_guide.call_and_log", side_effect=RuntimeError("down")),
+            pytest.raises(watch_guide.GuideCallError),
+        ):
+            watch_guide.write_guide(film, _orch(), prompt=_prompt(), llm=wired)
+        assert not WatchGuideDecline.objects.filter(film=film).exists()
+
+    def test_a_search_call_that_fails_leaves_the_film_for_next_time(self, wired):
+        film = _canon_film()
+        with (
+            mock.patch(
+                "ai.watch_guide.call_and_log",
+                side_effect=[_DECLINED, RuntimeError("search unavailable")],
+            ),
+            pytest.raises(watch_guide.GuideCallError),
+        ):
+            watch_guide.write_guide(film, _orch(), prompt=_prompt(), llm=wired)
+        assert not WatchGuideDecline.objects.filter(film=film).exists()
+
+    def test_the_next_run_does_not_pay_to_be_declined_again(self, wired, capsys):
+        _canon_film(title="Unknown")
+        with mock.patch("ai.watch_guide.call_and_log", return_value=_DECLINED) as m:
+            call_command("write_watch_guides", "--write")
+            first = capsys.readouterr()
+            call_command("write_watch_guides", "--write")
+            second = capsys.readouterr()
+
+        assert m.call_count == 2  # the first run's two calls; the second made none
+        assert "GUIDES_FAILED=1" in first.out
+        assert "GUIDES_DECLINED=1" in first.out
+        assert "GUIDES_MISSING=1" in first.out
+        assert "GUIDES_WRITTEN=0" in second.out
+        assert "GUIDES_FAILED=0" in second.out
+        assert "GUIDES_DECLINED=1" in second.out
+        assert "GUIDES_MISSING=1" in second.out
+        # Alerted the once, not on every run after.
+        assert InfraNotification.objects.filter(source="watch_guide").count() == 1
+
+    def test_a_declined_film_is_not_promised_a_retry_next_run(self, wired, capsys):
+        _canon_film(title="Unknown")
+        with mock.patch("ai.watch_guide.call_and_log", return_value=_DECLINED):
+            call_command("write_watch_guides", "--write")
+        log = Log.objects.get(source="write_watch_guides")
+        assert "set aside" in log.message
+        assert "retried next run" not in log.message
+
+    def test_the_count_says_how_many_are_set_aside(self, wired, capsys):
+        aside, _due = _canon_film(), _canon_film()
+        WatchGuideDecline.objects.create(film=aside, reason="Unknown.")
+        with mock.patch("ai.watch_guide.call_and_log") as m:
+            call_command("write_watch_guides")
+        m.assert_not_called()
+        out = capsys.readouterr().out
+        assert "GUIDES_MISSING=2" in out
+        assert "GUIDES_DECLINED=1" in out
+
+    def test_it_is_tried_again_once_the_decline_has_aged_out(self, wired, capsys):
+        film = _canon_film()
+        old = timezone.now() - datetime.timedelta(days=watch_guide.DECLINE_DAYS + 1)
+        WatchGuideDecline.objects.create(film=film, reason="Unknown.", declined_at=old)
+        with mock.patch("ai.watch_guide.call_and_log", return_value=_reply()) as m:
+            call_command("write_watch_guides", "--write")
+        assert m.call_count == 1
+        assert WatchGuide.objects.filter(film=film).exists()
+        # Written now, so there is nothing left to remember.
+        assert not WatchGuideDecline.objects.filter(film=film).exists()
+
+    def test_a_film_declined_again_is_set_aside_from_today(self, wired):
+        film = _canon_film()
+        old = timezone.now() - datetime.timedelta(days=watch_guide.DECLINE_DAYS + 1)
+        WatchGuideDecline.objects.create(film=film, reason="Old.", declined_at=old)
+        with mock.patch("ai.watch_guide.call_and_log", return_value=_DECLINED):
+            call_command("write_watch_guides", "--write")
+        decline = WatchGuideDecline.objects.get(film=film)
+        assert decline.declined_at > old
+        assert "do not know this film" in decline.reason
+
+    def test_naming_the_film_tries_it_whatever_was_remembered(self, wired):
+        film = _canon_film()
+        WatchGuideDecline.objects.create(film=film, reason="Unknown.")
+        with mock.patch("ai.watch_guide.call_and_log", return_value=_reply()) as m:
+            call_command("write_watch_guides", "--write", "--film", str(film.tmdb_id))
+        assert m.call_count == 1
+        assert WatchGuide.objects.filter(film=film).exists()
+        assert not WatchGuideDecline.objects.filter(film=film).exists()
+
+    def test_a_build_does_not_pay_for_a_film_already_set_aside(self, wired):
+        aside, new = FilmFactory(title="Aside"), FilmFactory(title="New")
+        WatchGuideDecline.objects.create(film=aside, reason="Unknown.")
+        with mock.patch("ai.watch_guide.call_and_log", return_value=_reply()) as m:
+            orch = _run_build(["Aside", "New"], [aside, new])
+        assert m.call_count == 1
+        assert orch.result["guides"]["written"] == 1
+        assert orch.result["guides"]["failed"] == 0
+        assert not WatchGuide.objects.filter(film=aside).exists()
+
+    def test_a_build_of_only_set_aside_films_does_not_claim_they_have_guides(
+        self, wired
+    ):
+        aside = FilmFactory(title="Aside")
+        WatchGuideDecline.objects.create(film=aside, reason="Unknown.")
+        with mock.patch("ai.watch_guide.call_and_log") as m:
+            orch = _run_build(["Aside"], [aside])
+        m.assert_not_called()
+        detail = _step(orch, "guides")["detail"]
+        assert "already has one" not in detail
+        assert "set aside" in detail
+
+
+class TestGoogleWebSearch:
+    def _client(self, queries=None):
+        resp = mock.Mock()
+        resp.text = "written"
+        resp.usage_metadata.prompt_token_count = 10
+        resp.usage_metadata.candidates_token_count = 20
+        cand = mock.Mock()
+        cand.finish_reason = "STOP"
+        cand.grounding_metadata.web_search_queries = queries
+        resp.candidates = [cand]
+        client = mock.Mock()
+        client.models.generate_content.return_value = resp
+        return client
+
+    def test_asking_for_web_tools_turns_google_search_on(self, wired):
+        from ai import integrations
+
+        client = self._client(queries=["Fjord 2026 film", "Fjord Mungiu"])
+        with mock.patch("google.genai.Client", return_value=client):
+            text, meta = integrations._call_google(
+                wired, "prompt", timeout=30, web_tools=True
+            )
+        config = client.models.generate_content.call_args[1]["config"]
+        assert config.tools[0].google_search is not None
+        assert text == "written"
+        # What it searched for is kept, for the run's record.
+        assert meta["tool_activity"] == [
+            ("search", "Fjord 2026 film"),
+            ("search", "Fjord Mungiu"),
+        ]
+
+    def test_an_ordinary_call_has_no_search(self, wired):
+        from ai import integrations
+
+        client = self._client()
+        with mock.patch("google.genai.Client", return_value=client):
+            _text, meta = integrations._call_google(wired, "prompt", timeout=30)
+        assert not client.models.generate_content.call_args[1].get("config")
+        assert "tool_activity" not in meta

@@ -330,7 +330,15 @@ def _call_google(
         api_key=llm.api_key,
         http_options=types.HttpOptions(timeout=int(timeout * 1000)),
     )
-    resp = client.models.generate_content(model=llm.model, contents=prompt)
+    kwargs = {}
+    if web_tools:
+        # Google Search, run by the model as it sees fit. This flag used to be
+        # accepted and ignored on this platform, so a caller asking for web
+        # search got a plain call and no sign of it.
+        kwargs["config"] = types.GenerateContentConfig(
+            tools=[types.Tool(google_search=types.GoogleSearch())]
+        )
+    resp = client.models.generate_content(model=llm.model, contents=prompt, **kwargs)
     text = resp.text or ""
     meta = {}
     try:
@@ -344,4 +352,12 @@ def _call_google(
         }
     except Exception:
         pass
+    if web_tools:
+        try:
+            queries = resp.candidates[0].grounding_metadata.web_search_queries
+            activity = [("search", str(q)) for q in (queries or [])]
+            if activity:
+                meta["tool_activity"] = activity
+        except Exception:
+            pass
     return text, meta

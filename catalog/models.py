@@ -403,3 +403,28 @@ class WatchGuide(models.Model):
             for p in value
             if isinstance(p, dict) and p.get("lead") and p.get("text")
         ]
+
+
+class WatchGuideDecline(models.Model):
+    """A film the model would not write a Watch Guide for — it said it does not
+    know the film well enough, and said so again after looking it up on the web.
+
+    Remembered so the film is not sent, paid for and declined again on every
+    run: ``ai.watch_guide`` leaves it alone until the decline has aged out
+    (``ai.watch_guide.DECLINE_DAYS``), by which time a newer model may know it.
+    Deleting the row has the film tried again on the next run; writing its
+    guide removes the row.
+
+    Only a DECLINE is kept here. A call that failed or a reply that was
+    malformed says nothing about the film and is simply tried again.
+    """
+
+    film = models.OneToOneField(
+        Film, on_delete=models.PROTECT, related_name="watch_guide_decline"
+    )
+    # The model's own sentence saying why.
+    reason = models.TextField(blank=True, default="")
+    declined_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"Watch Guide declined: {self.film.title}"
