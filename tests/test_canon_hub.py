@@ -10,6 +10,7 @@ from django.test import Client
 from django.urls import reverse
 
 from catalog.models import WatchGuide
+from scoring.models import UserScore
 from scoring.scoring import bump_canon_version
 from tests.factories import (
     CollectionFactory,
@@ -144,8 +145,8 @@ class TestTheOpeningChips:
             "Recommend a Movie",
             "See your progress",
         ]
-        assert 'class="cb-join"' not in html
-        assert 'class="cb-join"' in _html()
+        assert 'class="hub-score"' not in html
+        assert 'class="hub-score"' in _html()
 
     def test_a_search_engine_is_told_not_to_follow_the_random_one(self, canon):
         html = _html()
@@ -229,24 +230,12 @@ class TestTheCollectionSections:
         assert "fresh" not in intro and "random" not in intro
         assert '<a class="hub-jump__s" href="#watch-guides">Film Guides</a>' in html
 
-    def test_the_join_box_asks_for_your_cinephilia_score_and_says_what_it_is(
-        self, canon
-    ):
-        box = re.search(
-            r'<aside class="cb-join" id="join">(.*?)</aside>', _html(), re.S
-        ).group(1)
-        assert '<p class="cb-join__h">What’s your Cinephilia Score?</p>' in box
-        assert (
-            '<p class="cb-join__p">One number for how much of the canon you’ve seen, '
-            "weighted toward the films that matter most.</p>" in box
-        )
-
     def test_a_featured_guide_names_its_year_and_director_parted_by_a_dot(self, canon):
         html = _html()
         sec = html[html.index('<section class="hub-sec" id="watch-guides">') :]
         assert re.search(
             r'<span class="hub-guide__y">1996<span class="hub-guide__dot" aria-hidden="true"></span>'
-            r"Joel Coen &amp; Ethan Coen</span>",
+            r'<span class="hub-guide__by">Joel Coen &amp; Ethan Coen</span></span>',
             sec,
         )
         rule = re.search(r"\.hub-guide__dot\{[^}]*\}", html).group(0)
@@ -393,6 +382,88 @@ class TestTheSearchAndFilterBar:
             ".hub-clear[hidden]{display:none}",
         ):
             assert rule in html
+
+
+def _score(total, **user):
+    return UserScore.objects.create(user=UserFactory(**user), total_score=total)
+
+
+class TestTheScoreInvitation:
+    """The foot of the page: a dark panel showing a real member's Cinephilia
+    Score, changing at an uneven pace, beside the question and the way in."""
+
+    def _box(self, html):
+        return re.search(
+            r'<aside class="hub-score" id="join">(.*?)</aside>', html, re.S
+        ).group(1)
+
+    def test_it_asks_the_question_says_what_the_score_is_and_offers_the_wizard(
+        self, canon
+    ):
+        box = self._box(_html())
+        assert '<h2 class="hub-score__h">What’s your Cinephilia Score?</h2>' in box
+        assert (
+            '<p class="hub-score__p">One number for how much of the canon you’ve seen, '
+            "weighted toward the films that matter most.</p>" in box
+        )
+        assert f'<a class="hub-score__b" href="{reverse("home")}"' in box
+        assert "Find out" in box
+        assert "data-open-signin" in box
+
+    def test_the_figures_are_real_members_scores_and_only_public_ones(self, canon):
+        public = ["812.40", "96.07", "300.50", "41.25", "1004.00"]
+        for total in public:
+            _score(total)
+        _score("455.00", profile_private=True)  # a private profile's score stays out
+        _score("0.00")  # nobody's starting score is worth showing
+        html = _html()
+        data = json.loads(
+            re.search(
+                r'<script id="hub-scores" type="application/json">(.*?)</script>',
+                html,
+                re.S,
+            ).group(1)
+        )
+        assert sorted(data["scores"]) == sorted(float(t) for t in public)
+        assert data["max"] > 0
+        # The panel opens on one of them, formatted as every score is.
+        box = self._box(html)
+        shown = re.search(
+            r'<b class="hub-score__n" data-hub-score-n>([^<]*)</b>', box
+        ).group(1)
+        assert shown in ("812.40", "96.07", "300.50", "41.25", "1,004.00")
+
+    def test_with_too_few_members_it_falls_back_to_figures_across_the_canon(
+        self, canon
+    ):
+        data = json.loads(
+            re.search(
+                r'<script id="hub-scores" type="application/json">(.*?)</script>',
+                _html(),
+                re.S,
+            ).group(1)
+        )
+        assert data["scores"] == []
+        assert "BANDS" in _html()  # the homepage's spread of invented figures
+
+    def test_it_changes_at_an_uneven_pace_and_holds_still_for_reduced_motion(
+        self, canon
+    ):
+        html = _html()
+        assert "setTimeout(beat, 2200 + Math.random() * 3800)" in html
+        assert "prefers-reduced-motion:reduce" in html
+
+    def test_the_bar_fills_to_the_scores_share_of_the_canon(self, canon):
+        _score("100.00")
+        box = self._box(_html())
+        assert re.search(
+            r'<span class="hub-score__fill" data-hub-score-fill style="width:[\d.]+%"></span>',
+            box,
+        )
+
+    def test_the_changing_panel_is_hidden_from_screen_readers(self, canon):
+        box = self._box(_html())
+        assert '<div class="hub-score__show" aria-hidden="true">' in box
 
 
 class TestTheNumbersAreTheCanons:

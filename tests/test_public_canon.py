@@ -120,7 +120,7 @@ class TestLearnMoreToast:
         assert 'class="learn-toast' not in body
         assert 'id="pitch"' not in body
         assert 'class="hub-title"' in body
-        assert 'class="cb-join"' in body
+        assert 'class="hub-score"' in body
 
     def test_the_toast_is_not_dismissable_and_opens_the_pitch_modal(self, client):
         body = client.get("/guide/").content.decode()

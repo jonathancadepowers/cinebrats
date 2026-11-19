@@ -199,6 +199,46 @@ def _featured_guides(films, spine_ids):
     ]
 
 
+# The foot of the page shows members' real scores, cycling. Enough of them to
+# feel like a crowd; with fewer than this the page invents figures instead.
+SCORES_SHOWN = 300
+_MIN_REAL_SCORES = 5
+
+
+def _member_scores():
+    """Real Cinephilia Scores to cycle through at the foot of the page: every
+    member above zero whose profile is public (a private profile's score is
+    nobody else's to show), at most ``SCORES_SHOWN`` of them, in a fresh
+    order. No name or anything else goes with a figure."""
+    from scoring.models import UserScore
+
+    scores = [
+        round(float(s), 2)
+        for s in UserScore.objects.filter(
+            total_score__gt=0, user__profile_private=False
+        ).values_list("total_score", flat=True)
+    ]
+    random.shuffle(scores)
+    return scores[:SCORES_SHOWN]
+
+
+def _score_panel(max_score):
+    """The score the panel opens on, its share of the canon, and the figures
+    the page cycles through."""
+    from scoring.scoring import fmt_points
+
+    scores = _member_scores()
+    if len(scores) < _MIN_REAL_SCORES:
+        scores = []
+    first = scores[0] if scores else round(max_score * random.uniform(0.25, 0.4), 2)
+    share = 100 * first / max_score if max_score else 0
+    return {
+        "hub_score_first": fmt_points(first),
+        "hub_score_pct": f"{min(share, 100):.1f}",
+        "hub_scores": {"scores": scores, "max": round(float(max_score), 2)},
+    }
+
+
 def hub_context():
     """Everything the hub template renders, as one dict."""
     from scoring.scoring import get_canon_index
@@ -210,7 +250,9 @@ def hub_context():
     cards = [card for sec in sections for card in sec["cards"]]
     guides = _featured_guides(films, spine_ids)
     span, lo, hi = _span(years)
+    score_panel = _score_panel(float(idx["max_score"]))
     return {
+        **score_panel,
         "cards": cards,
         "film_count": len(films),
         "collection_count": len(cards),

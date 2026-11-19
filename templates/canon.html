@@ -167,8 +167,11 @@
   .hub-guide__img img{display:block;width:100%;height:100%;object-fit:cover}
   .hub-guide__txt{display:flex;flex-direction:column;gap:.3rem;padding:.7rem .8rem .85rem}
   .hub-guide__t{font-weight:600;line-height:1.2;letter-spacing:-.01em}
-  .hub-guide__y{display:flex;flex-wrap:wrap;align-items:center;font-family:var(--mono);font-size:.58rem;
+  .hub-guide__y{display:flex;align-items:center;min-width:0;font-family:var(--mono);font-size:.58rem;
     letter-spacing:.1em;color:var(--ink-2)}
+  /* A long name (two directors) is cut short rather than leaving the dot
+     stranded at the end of a line. */
+  .hub-guide__by{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   /* The black dot between the year and the director. */
   .hub-guide__dot{display:inline-block;width:4px;height:4px;flex:0 0 auto;margin:0 .55em;border-radius:50%;
     background:var(--ink)}
@@ -180,7 +183,30 @@
   .hub-card__img img,.hub-guide__img img{filter:grayscale(1);transition:filter .25s ease}
   .hub-card:hover img,.hub-card:focus-visible img,
   .hub-guide:hover img,.hub-guide:focus-visible img{filter:none}
+  /* ---- the invitation: a real score, changing, beside the question ---- */
+  .hub-score{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:clamp(2.6rem,5vw,3.6rem) 0 0;
+    border:1px solid var(--faint);border-radius:12px;overflow:hidden;background:var(--panel);scroll-margin-top:5rem}
+  .hub-score__show{display:flex;flex-direction:column;justify-content:center;gap:clamp(1.2rem,3vw,2.2rem);
+    padding:clamp(1.6rem,4vw,3rem);background:var(--ink);color:var(--canvas);min-width:0}
+  .hub-score__lbl{font-family:var(--mono);font-size:.7rem;font-weight:500;letter-spacing:.24em;text-transform:uppercase;
+    color:color-mix(in srgb,var(--canvas) 70%,var(--ink))}
+  .hub-score__n{font-family:var(--mono);font-weight:700;font-size:clamp(2.6rem,7vw,5.2rem);line-height:1;
+    letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .hub-score__bar{display:block;height:6px;border-radius:999px;background:color-mix(in srgb,var(--canvas) 18%,var(--ink));overflow:hidden}
+  .hub-score__fill{display:block;height:100%;border-radius:999px;background:var(--canvas);transition:width .65s cubic-bezier(.2,.8,.3,1)}
+  .hub-score__say{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+    padding:clamp(1.6rem,4vw,3rem);min-width:0}
+  .hub-score__h{margin:0;font-size:clamp(1.7rem,3.4vw,2.6rem);font-weight:800;letter-spacing:-.035em;line-height:1.05}
+  .hub-score__p{margin:1rem 0 0;color:var(--ink-2);font-size:1.08rem;line-height:1.5;max-width:28rem}
+  .hub-score__b{display:inline-flex;align-items:center;margin:1.6rem 0 0;font-family:var(--mono);font-size:.78rem;
+    font-weight:600;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;background:var(--ink);
+    color:var(--canvas);border-radius:999px;padding:1rem 2rem}
+  .hub-score__b:hover,.hub-score__b:focus-visible{background:var(--accent);outline:none}
+  .hub-score__in{margin:1rem 0 0;color:var(--ink-2);font-size:.95rem}
+  .hub-score__in a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+
   @media (prefers-reduced-motion:reduce){
+    .hub-score__fill{transition:none}
     .hub-card{transition:none}
     .hub-card__img img,.hub-guide__img img,.hub-more svg{transition:none}
   }
@@ -220,6 +246,8 @@
     .hub-grid{grid-template-columns:minmax(0,1fr);gap:.6rem}
     .hub-card__n{font-size:1.05rem}
     .hub-guides{gap:.5rem}
+    /* The score over the question. */
+    .hub-score{grid-template-columns:minmax(0,1fr)}
     .hub-sec{margin-top:2rem}
   }
 </style>
@@ -332,7 +360,7 @@
         <span class="hub-guide__img"><img src="{{ g.still }}" alt="" loading="lazy" decoding="async" width="780" height="439" onerror="this.remove()"></span>
         <span class="hub-guide__txt">
           <span class="hub-guide__t">{{ g.title }}</span>
-          {% if g.year or g.director %}<span class="hub-guide__y">{{ g.year }}{% if g.year and g.director %}<span class="hub-guide__dot" aria-hidden="true"></span>{% endif %}{{ g.director }}</span>{% endif %}
+          {% if g.year or g.director %}<span class="hub-guide__y">{{ g.year }}{% if g.year and g.director %}<span class="hub-guide__dot" aria-hidden="true"></span>{% endif %}{% if g.director %}<span class="hub-guide__by">{{ g.director }}</span>{% endif %}</span>{% endif %}
           <span class="hub-guide__l">{{ g.lead }}</span>
         </span>
       </a>
@@ -341,7 +369,23 @@
 </section>
 {% endif %}
 
-{% include 'partials/_join_box.html' with heading="What’s your Cinephilia Score?" text="One number for how much of the canon you’ve seen, weighted toward the films that matter most." event="canon-cta" %}
+{% if not user.is_authenticated %}
+{% comment %}The invitation at the foot of the page. The dark panel shows a real member's score (public profiles only, no name), changing every few seconds at an uneven pace; it is decoration to a screen reader, which gets the question and the way in.{% endcomment %}
+<aside class="hub-score" id="join">
+  <div class="hub-score__show" aria-hidden="true">
+    <span class="hub-score__lbl">Cinephilia Score</span>
+    <b class="hub-score__n" data-hub-score-n>{{ hub_score_first }}</b>
+    <span class="hub-score__bar"><span class="hub-score__fill" data-hub-score-fill style="width:{{ hub_score_pct }}%"></span></span>
+  </div>
+  <div class="hub-score__say">
+    <h2 class="hub-score__h">What’s your Cinephilia Score?</h2>
+    <p class="hub-score__p">One number for how much of the canon you’ve seen, weighted toward the films that matter most.</p>
+    <a class="hub-score__b" href="{% url 'home' %}" data-umami-event="canon-cta">Find out</a>
+    <span class="hub-score__in">Already a member? <a href="#" data-open-signin>Sign in</a></span>
+  </div>
+</aside>
+{{ hub_scores|json_script:"hub-scores" }}
+{% endif %}
 
 {{ hub_search|json_script:"hub-search" }}
 {% include 'partials/_back_to_top.html' %}
@@ -490,6 +534,45 @@
       });
     });
     if (clear) clear.addEventListener('click', function () { lo = hi = anchor = null; era(); });
+
+    // ---- the score at the foot: real members' scores, one after another ----
+    // Each change counts up or down to the next figure and moves the bar to
+    // its share of the canon, then waits an uneven while: a fixed beat reads
+    // as a machine. With too few members to show, the page invents figures
+    // spread across the canon, as the homepage does.
+    (function () {
+      var num = document.querySelector('[data-hub-score-n]');
+      var fill = document.querySelector('[data-hub-score-fill]');
+      var raw = document.getElementById('hub-scores');
+      if (!num || !fill || !raw) return;
+      var data = {};
+      try { data = JSON.parse(raw.textContent) || {}; } catch (e) {}
+      var MAX = data.max || 0, scores = data.scores || [];
+      if (!MAX || window.matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+      var BANDS = [[0.03, 0.07], [0.10, 0.20], [0.25, 0.40], [0.45, 0.65], [0.72, 0.94]];
+      var i = 0, b = 0;
+      function next() {
+        if (scores.length) { i = (i + 1) % scores.length; return scores[i]; }
+        var band = BANDS[b++ % BANDS.length];
+        return MAX * (band[0] + Math.random() * (band[1] - band[0]));
+      }
+      function fmt(n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+      function beat() {
+        var score = next();
+        fill.style.width = Math.min(100, 100 * score / MAX).toFixed(1) + '%';
+        var from = parseFloat(num.textContent.replace(/,/g, '')) || 0;
+        var t0 = performance.now(), DUR = 650;
+        (function tick(now) {
+          var k = Math.min(1, ((now || performance.now()) - t0) / DUR);
+          num.textContent = fmt(from + (score - from) * (1 - Math.pow(1 - k, 3)));
+          if (k < 1) requestAnimationFrame(tick);
+        })();
+        // frames can be withheld in a background tab: land on the figure anyway
+        setTimeout(function () { num.textContent = fmt(score); }, DUR + 60);
+        setTimeout(beat, 2200 + Math.random() * 3800);
+      }
+      setTimeout(beat, 2200 + Math.random() * 3800);
+    })();
   })();
 </script>
 {% endblock %}
