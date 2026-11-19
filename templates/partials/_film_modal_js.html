@@ -219,13 +219,16 @@ window.CBToast = (function(){
       el.alsoChips.textContent = 'None';
       el.also.hidden = false;
     }
-    // Watch Guide — one per CANON film, addressed by TMDB id on the member's
-    // own page. The id is read out of the TMDB link the payload already has.
+    // Watch Guide — one per CANON film, addressed by TMDB id: on the member's
+    // own page for a member, on the film's public page for a visitor with no
+    // account. The id is read out of the TMDB link the payload already has.
     if (guide) {
       var gid = (/\/movie\/(\d+)/.exec(d.tmdb || '') || [])[1];
       guide.hidden = !(gid && others.length);
       guide.setAttribute('data-guide', gid || '');
-      guide.href = gid ? guide.getAttribute('data-home') + '#/f/' + gid : '#';
+      guide.href = !gid ? '#'
+        : guide.hasAttribute('data-public') ? '/f/' + gid + '/'
+        : guide.getAttribute('data-home') + '#/f/' + gid;
     }
     el.reviews.href = d.reviews || '#';
     el.credits.href = d.tmdb || '#';

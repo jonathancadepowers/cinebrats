@@ -189,10 +189,13 @@ class TestTheFilmModalLinksToTheGuide:
         # .act sets display, so the hidden attribute needs its own rule.
         assert ".act[hidden]{display:none}" in html
 
-    def test_a_logged_out_visitor_does_not(self, client):
+    def test_a_logged_out_visitor_gets_one_for_the_public_page(self, client):
+        # It used to be members-only; a film has a public page now
+        # (tests/test_shared_links.py covers where it leads).
         member = UserFactory()
         html = client.get(f"/{member.profile_slug}/").content.decode()
-        assert 'id="fm-guide"' not in html
+        assert html.count('id="fm-guide"') == 1
+        assert "data-home=" not in html
 
 
 class TestTheMetricsRow:

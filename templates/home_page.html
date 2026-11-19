@@ -940,6 +940,9 @@
   .cdx-body .pagetag{margin-top:0}
   /* A Watch Guide is a film, not a collection: nothing to add to Goals. */
   .favbox.is-guide .cdxtool--goal{display:none}
+  /* A guide opens on its row of stills, so there the Copy link chip sits over
+     an image: it gets the panel's own ground to stay readable. */
+  .favbox.is-guide .cdxtool--copy{background:var(--panel)}
   /* The bar is set at 600 already, so its bold needs the 700 face to show. */
   .cdx-backbar b{font-weight:700}
   /* A note is set regular; only what the copy marks with <b> is bold. */
@@ -1878,6 +1881,11 @@
             </button>
             </span>
           {% endif %}
+          {% comment %}Copies the PUBLIC address of what is open (/c/<slug>/ or /f/<tmdb_id>/), never this drill-in's own /<member>/#/… one: a link that opens for anyone, account or not, and credits the page it is about.{% endcomment %}
+          <button type="button" class="cdxtool cdxtool--copy" data-cdx-copy aria-label="Copy link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1"/><path d="M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></svg>
+            <span>Copy link</span>
+          </button>
         </div>
       <div class="cdx-list" data-cdx-list>
         {% with c=canon %}
@@ -2217,6 +2225,10 @@
     var openKind = null, openGuide = null;
     var backText = backbar && backbar.querySelector('[data-cdx-back-text]');
     function fragUrl(kind, key) { return '/' + kind + '/' + key + '/fragment/'; }
+    // The same thing's PUBLIC page: /c/<slug>/ or /f/<tmdb_id>/. It is what
+    // Copy link hands out, and where a visitor with no account is sent.
+    function publicPath(kind, key) { return '/' + kind + '/' + encodeURIComponent(key) + '/'; }
+    var ANON = {% if user.is_authenticated %}false{% else %}true{% endif %};
     // The Canon tab's note explains the canon; on a guide it explains guides.
     var noteText = document.querySelector('.hp-panel[data-panel="canon"] .tabnote__t');
     var guideNote = document.querySelector('template[data-guide-note]');
@@ -2264,6 +2276,23 @@
     // ---- collection-page tools (Share · Add to Goals) --------------------
     var tools = stage.querySelector('[data-cdx-tools]');
     var goalBtn = tools && tools.querySelector('[data-cdx-goal]');
+    var copyBtn = tools && tools.querySelector('[data-cdx-copy]');
+    if (copyBtn) copyBtn.addEventListener('click', function () {
+      if (!openKind) return;
+      var text = location.origin + publicPath(openKind, openKind === 'f' ? openGuide : openSlug);
+      function copied() { if (window.CBToast) CBToast('Link copied.', 'ok'); }
+      // Older app views refuse the clipboard API: fall back to a selection.
+      function legacy() {
+        var t = document.createElement('textarea');
+        t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select();
+        try { if (document.execCommand('copy')) copied(); } catch (e) {}
+        t.remove();
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(copied, legacy);
+      } else { legacy(); }
+    });
     var goalLabel = goalBtn && goalBtn.querySelector('[data-cdx-goal-label]');
 
     // The goals box owns goal state; this only reflects it.
@@ -2304,6 +2333,11 @@
       if (busy) return;
       opts = opts || {};
       var kind = opts.kind || 'c';
+      // A visitor with no account has no drill-in to open: the guide's body
+      // is members-only, and the public page says the same thing with a way
+      // to join on it. A shared /<member>/#/… link arrives here with
+      // opts.replace set, so the drill-in address does not stay in history.
+      if (ANON) { location[opts.replace ? 'replace' : 'assign'](publicPath(kind, slug)); return; }
       busy = true;
       fetch(fragUrl(kind, slug))
         .then(function (r) { return r.json(); })

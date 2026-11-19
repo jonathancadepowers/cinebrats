@@ -26,6 +26,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z"/></svg>Watch Guide</a>
           <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
+          {% else %}
+          {% comment %}A visitor with no account gets the same button for a canon film, addressed to the film's PUBLIC page (/f/<tmdb_id>/); data-public tells the script which address to build.{% endcomment %}
+          <a class="act act--guide" id="fm-guide" href="#" data-public data-umami-event="film-watch-guide" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z"/></svg>Watch Guide</a>
           {% endif %}
           <button type="button" class="modal__close" data-close aria-label="Close">&times;</button>
         </div>
