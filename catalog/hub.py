@@ -241,9 +241,10 @@ def _score_panel(max_score):
 
 def hub_context():
     """Everything the hub template renders, as one dict."""
-    from scoring.scoring import get_canon_index
+    from scoring.scoring import catalog_stats, get_canon_index
 
     idx = get_canon_index()
+    stats = catalog_stats()
     films, years, directors = _canon_films(idx)
     by_lens, lens_names, spine_ids = _collections(films)
     sections = _sections(by_lens, lens_names, films, idx["value"])
@@ -254,11 +255,13 @@ def hub_context():
     return {
         **score_panel,
         "cards": cards,
-        "film_count": len(films),
-        "collection_count": len(cards),
+        # The canon's size has ONE definition, catalog_stats(), shared with
+        # the homepage, the sign-up wizard and the member page.
+        "film_count": stats["film_count"],
+        "collection_count": stats["collection_count"],
         "hub_numbers": {
-            "films": len(films),
-            "collections": len(cards),
+            "films": stats["film_count"],
+            "collections": stats["collection_count"],
             "directors": len(directors),
             # A plain hyphen here: in the numbers band's tight, heavy setting an
             # en dash runs into the digits on either side. The cards keep theirs.

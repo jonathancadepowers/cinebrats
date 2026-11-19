@@ -64,8 +64,8 @@ class TestTheGuidesBox:
         panel = _panel(_home(client))
         assert "A Guide to Every Film in the Canon" in panel
         assert "Why the film is worth watching" in panel
-        assert "Background to know beforehand, spoiler-free" in panel
-        assert "Links to reviews, video essays and discussion" in panel
+        assert "Spoiler-free background" in panel
+        assert "Links to reviews and essays" in panel
 
     def test_it_shows_a_real_guide_and_links_to_it(self, client):
         film = _guide()

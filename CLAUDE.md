@@ -79,6 +79,8 @@ treated as a miss and recomputed. **If you add, rename or remove a key in
 `catalog_index()`, update `_INDEX_KEYS`** — `scoring/tests.py::CanonIndexCacheShapeTests`
 fails if you don't, and also covers the stale-entry and junk-entry paths.
 
+**The canon's SIZE has one definition: `scoring.scoring.catalog_stats()`** (`film_count` = `len(canon_film_ids)`, `collection_count`). Every page that prints it — the homepage's numbers band, the sign-up wizard, `/canon/`'s numbers and SEO title, the member page, the Guide's score entry — reads it from there. The index's **`film_ids` is a trap for counting**: it holds every film the scorer knows, logged films in no collection included, and the homepage once printed "5,975 Films" off it while the canon held 1,109. Only `scoring/scoring.py` may read `film_ids`; `tests/test_canon_film_count.py` fails if any other module does, and checks each page's printed figure against `catalog_stats()` with non-canon and campaign-orphaned films in the database.
+
 **What's computed vs cached:**
 - **Individual profile page → computed on demand** (no storage). Cheap for one user even at large user counts (touches only that user's `user_films` + the bounded canon). Always real-time.
 - **Leaderboard / median / percentile → needs a cache**, because ranking needs every user's score at once; recomputing all users per page load doesn't scale.

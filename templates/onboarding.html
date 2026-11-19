@@ -457,6 +457,8 @@ leave if they want to.{% endcomment %}
   .obd-gcard__l li span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
   .obd-gcard__l b{flex:none;font-family:var(--mono);font-size:.58rem;font-weight:600;color:var(--obd-accent)}
   @media (prefers-reduced-motion:reduce){.obd-gcard{transition:none}}
+  /* each line of "Inside Every Guide" stays on one line */
+  .obd-panel--guides .obd-lens li span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .obd-panel--score .obd-panel__list,
   .obd-panel--badges .obd-panel__list,
   .obd-panel--guides .obd-panel__list{margin-top:auto;padding-top:1.2rem}
@@ -1304,9 +1306,9 @@ leave if they want to.{% endcomment %}
             {% comment %}The Case: a spark, the reason to press play.{% endcomment %}
             <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5l1.9 5.6 5.6 1.9-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9z"/></svg><span>Why the film is worth watching</span></li>
             {% comment %}The Briefing: an open book, the context the film assumes.{% endcomment %}
-            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M10 5.5C8.3 4.3 5.8 4 3 4.3v11c2.8-.3 5.3 0 7 1.2 1.7-1.2 4.2-1.5 7-1.2v-11c-2.8-.3-5.3 0-7 1.2zM10 5.5v11"/></svg><span>Background to know beforehand, spoiler-free</span></li>
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M10 5.5C8.3 4.3 5.8 4 3 4.3v11c2.8-.3 5.3 0 7 1.2 1.7-1.2 4.2-1.5 7-1.2v-11c-2.8-.3-5.3 0-7 1.2zM10 5.5v11"/></svg><span>Spoiler-free background</span></li>
             {% comment %}The Debrief: an arrow out, to the conversation after.{% endcomment %}
-            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3.5h5.5V9M16.5 3.5L9 11M14 12v4.5H3.5V6H8"/></svg><span>Links to reviews, video essays and discussion</span></li>
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3.5h5.5V9M16.5 3.5L9 11M14 12v4.5H3.5V6H8"/></svg><span>Links to reviews and essays</span></li>
           </ul>
         </section>
       </div>

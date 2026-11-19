@@ -50,7 +50,7 @@ from accounts.views import (
 from catalog.models import Collection, Film
 from catalog.taste import COLLECTION_TYPES, FOREIGN_CHOICES, decade_labels
 from catalog.tmdb import movie_basics, search_movie, search_person
-from scoring.scoring import fmt_points, get_canon_index
+from scoring.scoring import catalog_stats, fmt_points, get_canon_index
 
 # Minimum query length before either search endpoint hits TMDB — matches the
 # equivalent authenticated endpoints (accounts.views.favorites_search/person_search).
@@ -357,6 +357,7 @@ def onboarding(request):
         for i in range(0, len(taste_rows), TASTE_GROUP_SIZE)
     ]
     labels, default_idx = decade_labels()
+    canon_stats = catalog_stats()
     return render(
         request,
         "onboarding.html",
@@ -391,9 +392,10 @@ def onboarding(request):
             # a little different every visit. The mosaic shows film TITLES ONLY, no
             # poster art — TMDB imagery is barred on marketing surfaces by its
             # license (see catalog.views.pitch_modal_context for the same rule).
-            # thousands separator, like every other figure on the site
-            "canon_film_count": f"{len(get_canon_index()['film_ids']):,}",
-            "canon_collection_count": f"{Collection.objects.count():,}",
+            # The canon's size has ONE definition, catalog_stats(); the
+            # templates add the thousands separator (|commas).
+            "canon_film_count": canon_stats["film_count"],
+            "canon_collection_count": canon_stats["collection_count"],
             "canon_cards": _canon_cards(),
             "canon_span": _canon_span(),
             "demo_badges": _demo_badges(),
