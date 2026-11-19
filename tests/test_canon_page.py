@@ -328,7 +328,15 @@ class TestCanonSearch:
         CollectionFilmFactory(collection=canon["movements"], film=film)
         body = anon_client.get("/canon/search/?q=stalk").json()
         assert body["ok"] is True
-        assert body["films"] == [{"id": film.id, "title": "Stalker", "year": 1979}]
+        assert body["films"] == [
+            {
+                "id": film.id,
+                "title": "Stalker",
+                "year": 1979,
+                "director": "",
+                "url": f"/f/{film.tmdb_id}/",
+            }
+        ]
 
     def test_a_short_query_returns_nothing(self, anon_client, canon):
         film = FilmFactory(title="Stalker")

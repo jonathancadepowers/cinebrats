@@ -1147,6 +1147,23 @@ def _interleave_by_lens(cards):
     return [card for _, _, card in spread]
 
 
+class CanonHubView(TemplateView):
+    """The rebuilt /canon/: the public hub (``canon_hub.html``; data in
+    ``catalog.hub``). Served at ``/canon/?preview=hub`` for now."""
+
+    template_name = "canon_hub.html"
+
+    def get_context_data(self, **kwargs):
+        from .hub import hub_context
+
+        ctx = super().get_context_data(**kwargs)
+        ctx.update(hub_context())
+        ctx.update(_canon_seo(ctx, self.request))
+        # A preview is not the page to index; /canon/ still is.
+        ctx["hub_preview"] = True
+        return ctx
+
+
 class CanonView(TemplateView):
     """/canon/ — the public introduction to the canon.
 
@@ -1162,6 +1179,13 @@ class CanonView(TemplateView):
     """
 
     template_name = "canon.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        # The rebuilt page is reachable at ?preview=hub until it is signed off
+        # and takes this address over.
+        if request.GET.get("preview") == "hub":
+            return CanonHubView.as_view()(request, *args, **kwargs)
+        return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         from scoring.scoring import get_canon_index
@@ -1297,6 +1321,9 @@ def canon_search(request):
                     "id": f.id,
                     "title": f.title,
                     "year": f.release_date.year if f.release_date else "",
+                    "director": f.director or "",
+                    # The film's own page, which the canon hub's search opens.
+                    "url": reverse("watch_guide_page", args=[f.tmdb_id]),
                 }
                 for f in films
             ],

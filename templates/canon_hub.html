@@ -1,0 +1,402 @@
+{% extends "base.html" %}
+{% load cb_text %}
+{% comment %}
+  /canon/ — the public hub. It says what CineBrats is, shows the canon's true
+  size, and puts every collection one plain link away, grouped by Lens in a
+  fixed order. It carries no viewer data, so it reads the same to a stranger
+  and to a member; only the second hero button and the join box differ.
+  Data: catalog/hub.py.
+{% endcomment %}
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block head %}
+<meta name="description" content="{{ meta_description }}">
+<link rel="canonical" href="{{ canonical_url }}">
+{% if hub_preview %}<meta name="robots" content="noindex">{% endif %}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CineBrats">
+<meta property="og:title" content="{{ share_title }}">
+<meta property="og:description" content="{{ meta_description }}">
+<meta property="og:url" content="{{ canonical_url }}">
+{% if hub_hero %}<meta property="og:image" content="{{ hub_hero.0.still }}">{% endif %}
+<meta name="twitter:card" content="{% if hub_hero %}summary_large_image{% else %}summary{% endif %}">
+<meta name="twitter:title" content="{{ share_title }}">
+<meta name="twitter:description" content="{{ meta_description }}">
+<script type="application/ld+json">{{ jsonld|safe }}</script>
+{% comment %}The search here lists its results with the site's one shared result row. The base template only loads that for members (the top bar's search is theirs), so a logged-out visitor's copy is loaded here.{% endcomment %}
+{% if not user.is_authenticated %}{% include 'partials/_result_row.html' %}{% endif %}
+<style>
+  /* ---- hero: what CineBrats is, beside a wall of stills from the canon ---- */
+  .hub-hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(1.4rem,3vw,2.6rem);
+    align-items:center;margin:0 0 2rem}
+  .hub-hero--bare{grid-template-columns:minmax(0,1fr)}
+  .hub-hero__say{min-width:0}
+  .hub-title{font-weight:700;text-transform:uppercase;letter-spacing:-.01em;line-height:1.02;
+    font-size:clamp(2.1rem,4.6vw,3.4rem);margin:.55rem 0 0}
+  .hub-deck{margin:.6rem 0 0;font-family:var(--serif);font-style:italic;color:var(--ink-2);
+    font-size:clamp(1.02rem,1.7vw,1.2rem);line-height:1.4}
+  .hub-what{margin:1.1rem 0 0;font-size:1.04rem;line-height:1.6;max-width:36rem}
+  .hub-hero__do{display:flex;flex-wrap:wrap;gap:.6rem;margin:1.4rem 0 0}
+  .hub-btn{display:inline-flex;align-items:center;font-family:var(--mono);font-size:.68rem;font-weight:600;
+    letter-spacing:.12em;text-transform:uppercase;text-decoration:none;white-space:nowrap;
+    background:var(--ink);color:var(--canvas);border:1px solid var(--ink);border-radius:999px;padding:.72rem 1.25rem}
+  .hub-btn:hover,.hub-btn:focus-visible{background:var(--accent);border-color:var(--accent);outline:none}
+  .hub-btn--line{background:none;color:var(--ink)}
+  .hub-btn--line:hover,.hub-btn--line:focus-visible{background:var(--ink);border-color:var(--ink);color:var(--canvas)}
+
+  /* One large still and four small: a 2x2 block beside a double-height one. */
+  .hub-wall{display:grid;grid-template-columns:2fr 1fr 1fr;grid-auto-rows:1fr;gap:.4rem;min-width:0}
+  .hub-wall__i{position:relative;display:block;overflow:hidden;border-radius:7px;background:var(--faint);
+    aspect-ratio:16/9;min-width:0}
+  .hub-wall__i:first-child{grid-row:span 2;aspect-ratio:auto}
+  .hub-wall--one{grid-template-columns:minmax(0,1fr)}
+  .hub-wall--one .hub-wall__i:first-child{grid-row:auto;aspect-ratio:16/9}
+  .hub-wall__i img{display:block;width:100%;height:100%;object-fit:cover}
+  /* The caption is white type on the picture itself, over a dark foot. */
+  .hub-wall__cap{position:absolute;left:0;right:0;bottom:0;padding:1.4rem .6rem .45rem;
+    font-family:var(--mono);font-size:.56rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+    color:#fff;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0));
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hub-wall__i:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+  /* ---- the canon's size, counted from the canon ---- */
+  .hub-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem;margin:0}
+  .hub-num{margin:0;padding:.95rem 1.05rem;border:1px solid var(--faint);border-radius:10px;background:var(--panel);
+    display:flex;flex-direction:column-reverse;gap:.5rem;min-width:0}
+  .hub-num dt{font-family:var(--mono);font-size:.62rem;font-weight:500;letter-spacing:.15em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .hub-num dd{margin:0;font-size:clamp(1.4rem,2.6vw,1.9rem);line-height:1;letter-spacing:-.01em;
+    font-variant-numeric:tabular-nums}
+
+  /* ---- how it works ---- */
+  .hub-how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;margin:.7rem 0 0}
+  .hub-how__i{padding:1.15rem 1.15rem 1.25rem;border:1px solid var(--faint);border-radius:10px;min-width:0}
+  .hub-how__i svg{width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:1.7;
+    stroke-linecap:round;stroke-linejoin:round}
+  .hub-how__h{margin:.7rem 0 0;font-size:1.05rem;font-weight:700;letter-spacing:-.01em}
+  .hub-how__p{margin:.4rem 0 0;color:var(--ink-2);line-height:1.55}
+
+  /* ---- the bar over the collections: where to jump, what to find ---- */
+  .hub-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem 1rem;margin:2.6rem 0 0;padding:.7rem .8rem;
+    border:1px solid var(--faint);border-radius:10px;background:var(--panel);scroll-margin-top:5rem}
+  .hub-jump{display:flex;flex-wrap:wrap;gap:.35rem}
+  .hub-jump a{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--ink);text-decoration:none;border:1px solid var(--faint);border-radius:999px;padding:.38rem .7rem}
+  .hub-jump a:hover,.hub-jump a:focus-visible{border-color:var(--ink);outline:none}
+  .hub-find{position:relative;flex:1 1 15rem;min-width:0}
+  .hub-find__in{width:100%;font:inherit;font-size:.95rem;color:var(--ink);background:var(--canvas);
+    border:1px solid var(--faint);border-radius:999px;padding:.5rem .95rem}
+  .hub-find__in:focus{outline:none;border-color:var(--ink)}
+  .hub-res{position:absolute;left:0;right:0;top:calc(100% + .35rem);z-index:40;max-height:min(24rem,60vh);
+    overflow-y:auto;padding:.35rem;background:var(--panel);border:1px solid var(--ink);border-radius:10px;
+    box-shadow:0 14px 34px rgba(0,0,0,.16)}
+  .hub-res[hidden]{display:none}
+  .hub-res__none{margin:0;padding:.6rem .55rem;color:var(--ink-2);font-size:.9rem}
+  .hub-era{display:flex;align-items:center;gap:.45rem;font-family:var(--mono);font-size:.62rem;font-weight:500;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+  .hub-era select{font:inherit;font-size:.66rem;letter-spacing:.08em;color:var(--ink);background:var(--canvas);
+    border:1px solid var(--faint);border-radius:999px;padding:.36rem .6rem}
+  .hub-clear{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--accent);background:none;border:0;padding:.3rem .2rem;cursor:pointer;text-decoration:underline;
+    text-underline-offset:3px}
+  .hub-clear[hidden]{display:none}
+
+  /* ---- a Lens: its heading, a line about it, its collections ---- */
+  .hub-sec{margin:2.4rem 0 0;scroll-margin-top:5rem}
+  .hub-sec[hidden]{display:none}
+  .hub-sec__head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;
+    border-bottom:1px solid var(--ink);padding:0 0 .5rem}
+  .hub-sec__h{margin:0;font-size:clamp(1.3rem,2.4vw,1.7rem);font-weight:700;text-transform:uppercase;letter-spacing:-.01em}
+  .hub-sec__n{font-family:var(--mono);font-size:.64rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--ink-2);white-space:nowrap}
+  .hub-sec__intro{margin:.7rem 0 0;color:var(--ink-2);line-height:1.5;max-width:44rem}
+  .hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;margin:1rem 0 0}
+  .hub-grid--dense{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+  /* A card is its Lens's colour with the collection's still over it; the still
+     is one of its own films. With no still the colour stands alone. */
+  .hub-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;border-radius:9px;
+    text-decoration:none;color:#fff;background:#837d72;transition:transform .14s ease,box-shadow .14s ease}
+  .hub-card[hidden]{display:none}
+  .hub-card--lists{background:#7f8089}
+  .hub-card--auteurs{background:#5f5a51}
+  .hub-card:hover,.hub-card:focus-visible{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.18);outline:none}
+  .hub-card:focus-visible{box-shadow:0 0 0 2px var(--canvas),0 0 0 4px var(--ink)}
+  .hub-card__img{display:block;aspect-ratio:16/9;background:rgba(0,0,0,.14);overflow:hidden}
+  .hub-card__img img{display:block;width:100%;height:100%;object-fit:cover}
+  .hub-card__txt{display:flex;flex-direction:column;gap:.3rem;padding:.7rem .8rem .8rem}
+  .hub-card__n{font-size:1.02rem;font-weight:600;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}
+  .hub-card__m{font-family:var(--mono);font-size:.58rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;
+    color:rgba(255,255,255,.86)}
+  .hub-grid--dense .hub-card__n{font-size:.94rem}
+  /* The Greatest 250 leads its section across the full row. */
+  .hub-card--lead{grid-column:1/-1;flex-direction:row;align-items:stretch}
+  .hub-card--lead .hub-card__img{flex:0 0 46%;aspect-ratio:16/8}
+  .hub-card--lead .hub-card__txt{justify-content:center;padding:1.2rem 1.4rem;gap:.5rem}
+  .hub-card--lead .hub-card__n{font-size:clamp(1.3rem,2.6vw,1.9rem);font-weight:700}
+  .hub-card--lead .hub-card__m{font-size:.66rem}
+
+  /* ---- start with a film ---- */
+  .hub-guides{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem;margin:1rem 0 0}
+  .hub-guide{display:flex;flex-direction:column;min-width:0;text-decoration:none;color:var(--ink);
+    border:1px solid var(--faint);border-radius:9px;overflow:hidden;background:var(--panel);
+    transition:border-color .14s ease}
+  .hub-guide:hover,.hub-guide:focus-visible{border-color:var(--ink);outline:none}
+  .hub-guide__img{display:block;aspect-ratio:16/9;background:var(--faint);overflow:hidden}
+  .hub-guide__img img{display:block;width:100%;height:100%;object-fit:cover}
+  .hub-guide__txt{display:flex;flex-direction:column;gap:.3rem;padding:.7rem .8rem .85rem}
+  .hub-guide__t{font-weight:600;line-height:1.2;letter-spacing:-.01em}
+  .hub-guide__y{font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;color:var(--ink-2)}
+  .hub-guide__l{font-size:.88rem;line-height:1.4;color:var(--ink-2)}
+
+  @media (prefers-reduced-motion:reduce){ .hub-card{transition:none} .hub-card:hover{transform:none} }
+  @media (max-width:900px){
+    .hub-grid--dense{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .hub-guides{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:640px){
+    .hub-hero{grid-template-columns:minmax(0,1fr);gap:1.3rem;margin-bottom:1.5rem}
+    .hub-nums{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+    .hub-how{grid-template-columns:minmax(0,1fr);gap:.5rem}
+    .hub-bar{margin-top:2rem}
+    .hub-find{flex-basis:100%}
+    .hub-find__in,.hub-era select{font-size:16px}
+    .hub-grid,.hub-grid--dense{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+    .hub-card--lead{flex-direction:column}
+    .hub-card--lead .hub-card__img{flex:0 0 auto;aspect-ratio:16/9}
+    .hub-card--lead .hub-card__txt{padding:.8rem .9rem .95rem}
+    .hub-card__n,.hub-grid--dense .hub-card__n{font-size:.9rem}
+    .hub-guides{gap:.5rem}
+    .hub-sec{margin-top:2rem}
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="hub-hero{% if not hub_hero %} hub-hero--bare{% endif %}">
+  <div class="hub-hero__say">
+    <span class="pagetag">Canon</span>
+    <h1 class="hub-title">The CineBrats Film Canon</h1>
+    <p class="hub-deck">Cinema&rsquo;s essential films &mdash; obsessively curated, quantified, and organized.</p>
+    <p class="hub-what">CineBrats is a map of the films that matter and a measure of how much of it you&rsquo;ve seen: {{ hub_numbers.films|commas }} essential films, sorted by movement, by director and by the great lists, each with a guide to why it earns your time.</p>
+    <div class="hub-hero__do">
+      <a class="hub-btn" href="#collections" data-umami-event="canon-explore">Explore the canon</a>
+      {% if user.is_authenticated %}
+        <a class="hub-btn hub-btn--line" href="{% url 'my_profile' %}#canon">See your progress</a>
+      {% else %}
+        <a class="hub-btn hub-btn--line" href="{% url 'home' %}" data-umami-event="canon-hero-cta">Find out how much you&rsquo;ve seen</a>
+      {% endif %}
+    </div>
+  </div>
+  {% if hub_hero %}
+  <div class="hub-wall{% if hub_hero|length == 1 %} hub-wall--one{% endif %}">
+    {% for s in hub_hero %}
+      <a class="hub-wall__i" href="{{ s.url }}" data-umami-event="canon-hero-still">
+        <img src="{{ s.still }}" alt="{{ s.title }}{% if s.year %} ({{ s.year }}){% endif %}" width="780" height="439" decoding="async" onerror="this.closest('a').remove()">
+        <span class="hub-wall__cap" aria-hidden="true">{{ s.title }}</span>
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+<dl class="hub-nums">
+  <div class="hub-num"><dt>Films</dt><dd>{{ hub_numbers.films|commas }}</dd></div>
+  <div class="hub-num"><dt>Collections</dt><dd>{{ hub_numbers.collections|commas }}</dd></div>
+  <div class="hub-num"><dt>Directors</dt><dd>{{ hub_numbers.directors|commas }}</dd></div>
+  <div class="hub-num"><dt>Years covered</dt><dd>{{ hub_numbers.span }}</dd></div>
+</dl>
+
+<section class="hub-how" aria-label="How CineBrats works">
+  <div class="hub-how__i">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h7v6H4zM13 5.500h7v6h-7zM4 13.500h7v5H4zM13 13.500h7v5h-7z"/></svg>
+    <h2 class="hub-how__h">A canon, organized</h2>
+    <p class="hub-how__p">Every film here earned its place. They&rsquo;re grouped three ways: by the movement they belong to, by the director who made them, and by the lists that crowned them.</p>
+  </div>
+  <div class="hub-how__i">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.600 8.400l-2.100 5.100-5.100 2.100 2.100-5.100z"/></svg>
+    <h2 class="hub-how__h">A guide for every film</h2>
+    <p class="hub-how__p">Each film comes with a Watch Guide: The Case for why it earns your time, and The Briefing on what it assumes you already know. No spoilers.</p>
+  </div>
+  <div class="hub-how__i">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.500h16M7 16v-5M12 16V7M17 16v-8"/></svg>
+    <h2 class="hub-how__h">A score for what you&rsquo;ve seen</h2>
+    <p class="hub-how__p">Log the films you&rsquo;ve watched and your Cinephilia Score shows how much of the canon you know, and what to watch next.</p>
+  </div>
+</section>
+
+<div class="hub-bar" id="collections">
+  <nav class="hub-jump" aria-label="Jump to a section">
+    {% for sec in hub_sections %}<a href="#{{ sec.slug }}">{{ sec.label }}</a>{% endfor %}
+    {% if hub_guides %}<a href="#watch-guides">Watch Guides</a>{% endif %}
+  </nav>
+  <div class="hub-find" data-hub-find>
+    <input class="hub-find__in" type="search" id="hub-find" data-hub-q autocomplete="off" spellcheck="false"
+           placeholder="Find a collection or a film" aria-label="Find a collection or a film"
+           aria-controls="hub-res" aria-expanded="false" data-umami-event="canon-search">
+    <div class="hub-res" id="hub-res" role="listbox" data-hub-res hidden></div>
+  </div>
+  {% if hub_decades %}
+  <div class="hub-era">
+    <label for="hub-from">From</label>
+    <select id="hub-from" data-hub-from>{% for d in hub_decades %}<option value="{{ d }}">{{ d }}s</option>{% endfor %}</select>
+    <label for="hub-to">to</label>
+    <select id="hub-to" data-hub-to>{% for d in hub_decades %}<option value="{{ d }}"{% if forloop.last %} selected{% endif %}>{{ d }}s</option>{% endfor %}</select>
+    <button type="button" class="hub-clear" data-hub-clear hidden>Clear</button>
+  </div>
+  {% endif %}
+</div>
+
+{% for sec in hub_sections %}
+<section class="hub-sec" id="{{ sec.slug }}" data-hub-sec>
+  <div class="hub-sec__head">
+    <h2 class="hub-sec__h">{{ sec.label }}</h2>
+    <span class="hub-sec__n" data-hub-count data-total="{{ sec.count }}">{{ sec.count|commas }} collection{{ sec.count|pluralize }}</span>
+  </div>
+  {% if sec.intro %}<p class="hub-sec__intro">{{ sec.intro }}</p>{% endif %}
+  <div class="hub-grid{% if sec.slug == 'auteurs' %} hub-grid--dense{% endif %}">
+    {% for c in sec.cards %}
+      <a class="hub-card hub-card--{{ c.lens }}{% if c.is_spine %} hub-card--lead{% endif %}" href="{{ c.url }}"
+         data-hub-card data-lo="{{ c.year_lo }}" data-hi="{{ c.year_hi }}">
+        <span class="hub-card__img">{% if c.still %}<img src="{{ c.still }}" alt="" loading="lazy" decoding="async" width="300" height="169" onerror="this.remove()">{% endif %}</span>
+        <span class="hub-card__txt">
+          <span class="hub-card__n">{{ c.name }}</span>
+          <span class="hub-card__m">{{ c.films|commas }} film{{ c.films|pluralize }}{% if c.span %} &middot; {{ c.span }}{% endif %}</span>
+        </span>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+
+{% if hub_guides %}
+<section class="hub-sec" id="watch-guides">
+  <div class="hub-sec__head">
+    <h2 class="hub-sec__h">Start with a film</h2>
+    <span class="hub-sec__n">{{ hub_guides|length }} Watch Guides</span>
+  </div>
+  <p class="hub-sec__intro">Every film in the canon has a Watch Guide. Here are {{ hub_guides|length }} to begin with, drawn fresh each day.</p>
+  <div class="hub-guides">
+    {% for g in hub_guides %}
+      <a class="hub-guide" href="{{ g.url }}" data-umami-event="canon-guide">
+        <span class="hub-guide__img"><img src="{{ g.still }}" alt="" loading="lazy" decoding="async" width="780" height="439" onerror="this.remove()"></span>
+        <span class="hub-guide__txt">
+          <span class="hub-guide__t">{{ g.title }}</span>
+          {% if g.year %}<span class="hub-guide__y">{{ g.year }}</span>{% endif %}
+          <span class="hub-guide__l">{{ g.lead }}</span>
+        </span>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% include 'partials/_join_box.html' with heading="How much of it have you seen?" text="Run through a quick onboarding and CineBrats will tell you where you stand." event="canon-cta" %}
+
+{{ hub_search|json_script:"hub-search" }}
+{% include 'partials/_back_to_top.html' %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    if (window.cbTrack && !{{ user.is_authenticated|yesno:"true,false" }}) window.cbTrack('public_canon_view');
+
+    // ---- find: collections from this page, films from the canon ----
+    var box = document.querySelector('[data-hub-find]');
+    var input = box && box.querySelector('[data-hub-q]');
+    var res = box && box.querySelector('[data-hub-res]');
+    var collections = [];
+    try { collections = JSON.parse(document.getElementById('hub-search').textContent) || []; } catch (e) {}
+    var hits = [], active = -1, timer = null, asked = 0;
+
+    function fold(s) {
+      return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    }
+    function shut() {
+      if (!res) return;
+      res.hidden = true; res.innerHTML = ''; hits = []; active = -1;
+      input.setAttribute('aria-expanded', 'false');
+    }
+    function mark(i) {
+      var rows = res.querySelectorAll('.cbrow');
+      if (!rows.length) return;
+      active = (i + rows.length) % rows.length;
+      rows.forEach(function (r, n) { r.classList.toggle('is-active', n === active); });
+      rows[active].scrollIntoView({ block: 'nearest' });
+    }
+    function draw(found, films) {
+      hits = found.map(function (c) { return { kind: 'c', name: c.name, lens: c.lens, url: c.url }; })
+        .concat(films.map(function (f) { return { kind: 'f', title: f.title, year: f.year, director: f.director, url: f.url }; }));
+      if (!hits.length) {
+        res.innerHTML = '<p class="hub-res__none">Nothing in the canon by that name.</p>';
+      } else {
+        res.innerHTML = hits.map(function (h, i) {
+          return h.kind === 'c' ? window.CBRow.collection(h, i) : window.CBRow.film(h, i);
+        }).join('');
+      }
+      active = -1;
+      res.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    }
+    function search() {
+      var q = input.value.trim(), key = fold(q);
+      if (key.length < 2 || !window.CBRow) { shut(); return; }
+      var found = collections.filter(function (c) { return fold(c.name).indexOf(key) !== -1; }).slice(0, 6);
+      var mine = ++asked;
+      fetch('{% url "canon_search" %}?q=' + encodeURIComponent(q), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (r) { return r.ok ? r.json() : { films: [] }; })
+        .catch(function () { return { films: [] }; })
+        .then(function (j) { if (mine === asked) draw(found, (j && j.films) || []); });
+    }
+    if (input && res) {
+      input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(search, 200); });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { shut(); return; }
+        if (res.hidden) return;
+        if (e.key === 'ArrowDown') { e.preventDefault(); mark(active + 1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); mark(active - 1); }
+        else if (e.key === 'Enter' && hits.length) { e.preventDefault(); location.href = hits[active < 0 ? 0 : active].url; }
+      });
+      res.addEventListener('click', function (e) {
+        var row = e.target.closest('.cbrow');
+        var hit = row && hits[+row.getAttribute('data-i')];
+        if (hit) location.href = hit.url;
+      });
+      document.addEventListener('click', function (e) { if (!box.contains(e.target)) shut(); });
+    }
+
+    // ---- decades: keep the collections whose films fall inside the range ----
+    var from = document.querySelector('[data-hub-from]'), to = document.querySelector('[data-hub-to]');
+    var clear = document.querySelector('[data-hub-clear]');
+    function era() {
+      if (!from || !to) return;
+      var lo = +from.value, hi = +to.value + 9;
+      if (lo > hi) { to.value = from.value; hi = lo + 9; }
+      var open = from.selectedIndex === 0 && to.selectedIndex === to.options.length - 1;
+      document.querySelectorAll('[data-hub-sec]').forEach(function (sec) {
+        var shown = 0;
+        sec.querySelectorAll('[data-hub-card]').forEach(function (card) {
+          var a = +card.getAttribute('data-lo'), b = +card.getAttribute('data-hi');
+          var keep = open || (a && b && a <= hi && b >= lo);
+          card.hidden = !keep;
+          if (keep) shown++;
+        });
+        sec.hidden = !shown;
+        var count = sec.querySelector('[data-hub-count]');
+        var total = +count.getAttribute('data-total');
+        count.textContent = (open ? window.CBNum(total) : window.CBNum(shown) + ' of ' + window.CBNum(total)) +
+          ' collection' + (total === 1 ? '' : 's');
+      });
+      clear.hidden = open;
+    }
+    if (from && to) {
+      from.addEventListener('change', era);
+      to.addEventListener('change', era);
+      clear.addEventListener('click', function () {
+        from.selectedIndex = 0; to.selectedIndex = to.options.length - 1; era();
+      });
+    }
+  })();
+</script>
+{% endblock %}

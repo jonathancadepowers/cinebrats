@@ -1,0 +1,311 @@
+"""The rebuilt /canon/: the public hub that says what CineBrats is, states the
+canon's true size, and puts every collection one plain link away."""
+
+import datetime
+import json
+import re
+
+import pytest
+from django.test import Client
+from django.urls import reverse
+
+from catalog.models import WatchGuide
+from scoring.scoring import bump_canon_version
+from tests.factories import (
+    CollectionFactory,
+    CollectionFilmFactory,
+    FilmFactory,
+    LensFactory,
+    UserFactory,
+)
+
+pytestmark = pytest.mark.django_db
+
+# Where the hub lives. It is behind ?preview=hub until it is signed off; this
+# one line moves the whole suite when it takes /canon/ over.
+HUB = reverse("canon") + "?preview=hub"
+
+
+def _film(title, year, **kw):
+    return FilmFactory(title=title, release_date=datetime.date(year, 1, 1), **kw)
+
+
+@pytest.fixture
+def canon(db):
+    lenses = {
+        slug: LensFactory(slug=slug, name=name)
+        for slug, name in (
+            ("lists", "Lists"),
+            ("movements", "Movements"),
+            ("auteurs", "Auteurs"),
+        )
+    }
+    spine = CollectionFactory(
+        lens=lenses["lists"], name="Greatest 250 Films of All Time", is_spine=True
+    )
+    docs = CollectionFactory(lens=lenses["lists"], name="Greatest Documentaries")
+    wave = CollectionFactory(lens=lenses["movements"], name="French New Wave")
+    varda = CollectionFactory(lens=lenses["auteurs"], name="Agnès Varda")
+    ozu = CollectionFactory(lens=lenses["auteurs"], name="Yasujirō Ozu")
+
+    blows = _film(
+        "The 400 Blows", 1959, director="François Truffaut", backdrops=["/blows.jpg"]
+    )
+    cleo = _film(
+        "Cléo from 5 to 7", 1962, director="Agnès Varda", backdrops=["/cleo.jpg"]
+    )
+    story = _film("Tokyo Story", 1953, director="Yasujirō Ozu")
+    fargo = _film(
+        "Fargo", 1996, director="Joel Coen, Ethan Coen", backdrops=["/fargo.jpg"]
+    )
+    for col, films in (
+        (spine, (blows, cleo, story, fargo)),
+        (docs, (cleo,)),
+        (wave, (blows, cleo)),
+        (varda, (cleo,)),
+        (ozu, (story,)),
+    ):
+        for film in films:
+            CollectionFilmFactory(collection=col, film=film)
+    # A film a member logged that is in NO collection: held, but not canon.
+    _film("Some Home Movie", 2020, director="Nobody Famous", backdrops=["/home.jpg"])
+    point = [{"lead": "It rewrote the rules.", "text": "And everyone noticed."}]
+    for film in (blows, cleo, fargo):
+        WatchGuide.objects.create(film=film, case=point * 5, briefing=point * 5)
+    bump_canon_version()
+    return {
+        "spine": spine,
+        "docs": docs,
+        "wave": wave,
+        "varda": varda,
+        "ozu": ozu,
+        "films": {"blows": blows, "cleo": cleo, "story": story, "fargo": fargo},
+    }
+
+
+def _html(client=None):
+    r = (client or Client()).get(HUB)
+    assert r.status_code == 200
+    return r.content.decode()
+
+
+def _nums(html):
+    return dict(
+        re.findall(r'<div class="hub-num"><dt>([^<]*)</dt><dd>([^<]*)</dd></div>', html)
+    )
+
+
+def _card_names(html):
+    return re.findall(r'<span class="hub-card__n">([^<]*)</span>', html)
+
+
+def _film_rows(html):
+    """The film pages the hero and the featured row link to, in order."""
+    return re.findall(r'<a class="hub-(?:wall__i|guide)" href="(/f/\d+/)"', html)
+
+
+class TestTheNumbersAreTheCanons:
+    def test_they_count_canon_films_not_every_film_we_hold(self, canon):
+        nums = _nums(_html())
+        assert nums["Films"] == "4"  # the home movie is not in the canon
+        assert nums["Collections"] == "5"
+        assert nums["Years covered"] == "1953–1996"
+
+    def test_directors_are_people_so_a_pair_counts_as_two(self, canon):
+        # Truffaut, Varda, Ozu, and the two Coens.
+        assert _nums(_html())["Directors"] == "5"
+
+    def test_the_opening_statement_carries_the_same_film_count(self, canon):
+        assert re.search(r'class="hub-what">[^<]*\b4 essential films', _html())
+
+
+class TestTheCollections:
+    def test_they_are_grouped_by_lens_lists_first(self, canon):
+        html = _html()
+        assert re.findall(
+            r'<section class="hub-sec" id="([a-z-]+)" data-hub-sec>', html
+        ) == [
+            "lists",
+            "movements",
+            "auteurs",
+        ]
+
+    def test_the_greatest_250_leads_and_the_rest_follow_by_name(self, canon):
+        html = _html()
+        names = re.findall(r'<span class="hub-card__n">([^<]*)</span>', html)
+        assert names == [
+            "Greatest 250 Films of All Time",
+            "Greatest Documentaries",
+            "French New Wave",
+            "Yasujirō Ozu",  # a person sorts by surname: Ozu before Varda
+            "Agnès Varda",
+        ]
+        lead = re.search(
+            r'<a class="hub-card [^"]*hub-card--lead[^"]*" href="([^"]*)"', html
+        )
+        assert lead.group(1) == f"/c/{canon['spine'].slug}/"
+
+    def test_every_card_is_a_plain_link_to_the_collections_page(self, canon):
+        html = _html()
+        for key in ("spine", "docs", "wave", "varda", "ozu"):
+            assert f'href="/c/{canon[key].slug}/"' in html
+
+    def test_the_order_is_the_same_on_every_visit(self, canon):
+        assert _card_names(_html()) == _card_names(_html())
+
+    @staticmethod
+    def _stills(html):
+        """Each card's name mapped to the still it shows ("" for none)."""
+        out = {}
+        for img, name in re.findall(
+            r'<span class="hub-card__img">(.*?)</span>\s*<span class="hub-card__txt">\s*'
+            r'<span class="hub-card__n">([^<]*)</span>',
+            html,
+            re.S,
+        ):
+            found = re.search(r"(/[a-z]+\.jpg)", img)
+            out[name] = found.group(1) if found else ""
+        return out
+
+    def test_a_card_shows_a_still_from_one_of_its_own_films(self, canon):
+        html = _html()
+        stills = self._stills(html)
+        assert stills["Agnès Varda"] == "/cleo.jpg"
+        # Tokyo Story has no still, and it is Ozu's only film here.
+        assert stills["Yasujirō Ozu"] == ""
+        # Never a film outside the canon.
+        assert "/home.jpg" not in html
+
+    def test_a_card_passes_over_a_still_an_earlier_card_already_shows(self, canon):
+        """Cléo is in four collections, so it is the most valuable film and
+        the Greatest 250's pick. The French New Wave holds it too, and has
+        another film to show instead."""
+        stills = self._stills(_html())
+        assert stills["Greatest 250 Films of All Time"] == "/cleo.jpg"
+        assert stills["French New Wave"] == "/blows.jpg"
+
+    def test_a_card_says_how_many_films_and_which_years(self, canon):
+        assert re.search(
+            r"French New Wave</span>\s*<span class=\"hub-card__m\">2 films &middot; 1959–1962",
+            _html(),
+        )
+
+
+class TestWaysIn:
+    def test_the_hero_stills_and_featured_guides_link_to_film_pages(
+        self, canon, monkeypatch
+    ):
+        from catalog import hub
+
+        # A canon this small has three films with stills; leave some for the
+        # featured row, which never repeats a film the hero is showing.
+        monkeypatch.setattr(hub, "HERO_STILLS", 1)
+        html = _html()
+        wall = re.findall(r'<a class="hub-wall__i" href="(/f/\d+/)"', html)
+        guides = re.findall(r'<a class="hub-guide" href="(/f/\d+/)"', html)
+        with_stills = {
+            f"/f/{canon['films'][k].tmdb_id}/" for k in ("blows", "cleo", "fargo")
+        }
+        assert len(wall) == 1 and len(guides) == 2
+        assert set(wall) | set(guides) == with_stills
+        assert not set(wall) & set(guides)
+        assert "It rewrote the rules." in html
+
+    def test_the_two_rows_are_the_same_all_day(self, canon):
+        assert _film_rows(_html()) == _film_rows(_html())
+
+    def test_a_stranger_is_offered_the_wizard_twice_and_a_member_never(self, canon):
+        html = _html()
+        assert f'<a class="hub-btn hub-btn--line" href="{reverse("home")}"' in html
+        assert 'class="cb-join"' in html
+        member = Client()
+        member.force_login(UserFactory())
+        seen = _html(member)
+        assert 'class="cb-join"' not in seen
+        assert "See your progress" in seen
+        assert "Find out how much" not in seen
+
+    def test_it_says_what_cinebrats_is(self, canon):
+        html = _html()
+        for heading in (
+            "A canon, organized",
+            "A guide for every film",
+            "A score for what you&rsquo;ve seen",
+        ):
+            assert heading in html
+
+    def test_search_knows_every_collection_and_where_it_lives(self, canon):
+        html = _html()
+        data = json.loads(
+            re.search(
+                r'<script id="hub-search" type="application/json">(.*?)</script>',
+                html,
+                re.S,
+            ).group(1)
+        )
+        assert {c["name"] for c in data} == {
+            "Greatest 250 Films of All Time",
+            "Greatest Documentaries",
+            "French New Wave",
+            "Agnès Varda",
+            "Yasujirō Ozu",
+        }
+        assert all(c["url"].startswith("/c/") for c in data)
+
+    def test_search_has_the_shared_result_row_for_a_stranger_and_once_for_a_member(
+        self, canon
+    ):
+        # The base template loads it for members only; without it a visitor's
+        # search drew nothing at all.
+        assert _html().count("window.CBRow = (function") == 1
+        member = Client()
+        member.force_login(UserFactory())
+        assert _html(member).count("window.CBRow = (function") == 1
+
+    def test_a_film_found_by_search_carries_its_page_address(self, canon):
+        films = Client().get(reverse("canon_search") + "?q=fargo").json()["films"]
+        assert films[0]["url"] == f"/f/{canon['films']['fargo'].tmdb_id}/"
+        assert films[0]["director"] == "Joel Coen, Ethan Coen"
+
+
+class TestThePage:
+    def test_one_main_heading_and_the_canons_own_address_to_index(self, canon):
+        html = _html()
+        assert len(re.findall(r"<h1[ >]", html)) == 1
+        assert '<link rel="canonical" href="http://testserver/canon/">' in html
+        ld = json.loads(
+            re.search(r'application/ld\+json">(.*?)</script>', html, re.S).group(1)
+        )
+        assert ld["mainEntity"]["numberOfItems"] == 5
+
+    def test_nothing_on_it_is_about_the_reader(self, canon):
+        user = UserFactory()
+        member = Client()
+        member.force_login(user)
+        html = _html(member)
+        # The hub's own markup, from its hero to its last section.
+        own = html[
+            html.index('<section class="hub-hero') : html.index('id="hub-search"')
+        ]
+        for marker in ("Your Rating", "My % Complete", "data-film", user.profile_slug):
+            assert marker not in own
+
+    def test_things_toggled_by_the_hidden_attribute_have_their_own_rule(self, canon):
+        # A class that sets display beats a bare hidden attribute.
+        html = _html()
+        for rule in (
+            ".hub-card[hidden]{display:none}",
+            ".hub-sec[hidden]{display:none}",
+            ".hub-res[hidden]{display:none}",
+            ".hub-clear[hidden]{display:none}",
+        ):
+            assert rule in html
+
+    def test_the_tmdb_credit_is_on_the_page(self, canon):
+        assert "not endorsed, certified, or otherwise approved by TMDB" in _html()
+
+    def test_an_empty_canon_still_renders(self, db):
+        bump_canon_version()
+        html = _html()
+        assert "The CineBrats Film Canon" in html
+        assert 'class="hub-wall"' not in html
