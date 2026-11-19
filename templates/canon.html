@@ -93,8 +93,6 @@
   .hub-find__in::placeholder{color:color-mix(in srgb,var(--ink-2) 80%,var(--canvas))}
   .hub-find__in:focus{outline:none}
   .hub-find__in::-webkit-search-cancel-button{display:none}
-  .hub-find__key{flex:0 0 auto;font-family:var(--mono);font-size:.7rem;color:var(--ink-2);
-    border:1px solid var(--faint);border-radius:4px;padding:.2rem .5rem;line-height:1.2}
   .hub-res{position:absolute;left:0;right:0;top:calc(100% + .35rem);z-index:40;max-height:min(24rem,60vh);
     overflow-y:auto;padding:.35rem;background:var(--panel);border:1px solid var(--ink);border-radius:8px;
     box-shadow:0 14px 34px rgba(0,0,0,.16)}
@@ -112,6 +110,7 @@
   .hub-era__d:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
   .hub-era__d[aria-pressed="true"]{background:var(--ink);color:var(--canvas)}
   .hub-era__out{display:flex;align-items:baseline;gap:1.3rem}
+  .hub-era__out[hidden]{display:none}
   .hub-era__sum{font-size:1.1rem;font-weight:700;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
   .hub-era__sum[hidden]{display:none}
   .hub-clear{font-family:var(--mono);font-size:.64rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
@@ -126,11 +125,11 @@
     border-bottom:1px solid var(--ink);padding:0 0 .5rem}
   .hub-sec__h{display:flex;align-items:center;gap:.55rem;margin:0;font-size:clamp(1.3rem,2.4vw,1.7rem);
     font-weight:700;text-transform:uppercase;letter-spacing:-.01em}
-  .hub-sec__h svg{width:.95em;height:.95em;flex:0 0 auto;fill:none;stroke:var(--accent);stroke-width:2;
+  .hub-sec__h svg{width:.95em;height:.95em;flex:0 0 auto;fill:none;stroke:var(--ink);stroke-width:2;
     stroke-linecap:round;stroke-linejoin:round}
   .hub-sec__n{font-family:var(--mono);font-size:.64rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;
     color:var(--ink-2);white-space:nowrap}
-  .hub-sec__intro{margin:.7rem 0 0;color:var(--ink-2);line-height:1.5;max-width:44rem}
+  .hub-sec__intro{margin:.7rem 0 0;color:var(--ink-2);line-height:1.5}
   .hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem;margin:1rem 0 0}
   /* Two rows of three until the section is opened; the rest stay in the
      page for search engines and for the decade filter. */
@@ -168,7 +167,11 @@
   .hub-guide__img img{display:block;width:100%;height:100%;object-fit:cover}
   .hub-guide__txt{display:flex;flex-direction:column;gap:.3rem;padding:.7rem .8rem .85rem}
   .hub-guide__t{font-weight:600;line-height:1.2;letter-spacing:-.01em}
-  .hub-guide__y{font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;color:var(--ink-2)}
+  .hub-guide__y{display:flex;flex-wrap:wrap;align-items:center;font-family:var(--mono);font-size:.58rem;
+    letter-spacing:.1em;color:var(--ink-2)}
+  /* The black dot between the year and the director. */
+  .hub-guide__dot{display:inline-block;width:4px;height:4px;flex:0 0 auto;margin:0 .55em;border-radius:50%;
+    background:var(--ink)}
   .hub-guide__l{font-size:.88rem;line-height:1.4;color:var(--ink-2)}
 
   /* Every still on the page is black and white until it is pointed at: the
@@ -188,8 +191,6 @@
     .hub-era__strip{flex-basis:100%;order:1}
     .hub-era__out{margin-left:auto}
   }
-  /* No keyboard to press "/" on. */
-  @media (hover:none){ .hub-find__key{display:none} }
   @media (max-width:900px){
     .hub-guides{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
@@ -203,7 +204,6 @@
     .hub-num:nth-child(n+3){border-top:1px solid var(--faint)}
     .hub-num dd{font-size:clamp(1.55rem,8.4vw,2.2rem)}
     .hub-bar{margin-top:2rem}
-    .hub-find__key{display:none}
     /* The sections become a two-by-two block, full width, above the search. */
     .hub-jump{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
     .hub-jump__s{padding:.8rem .5rem;font-size:.66rem;letter-spacing:.12em}
@@ -267,14 +267,13 @@
   <div class="hub-bar__top">
     <nav class="hub-jump" aria-label="Jump to a section">
       {% for sec in hub_sections %}<a class="hub-jump__s" href="#{{ sec.slug }}">{{ sec.label }}</a>{% endfor %}
-      {% if hub_guides %}<a class="hub-jump__s" href="#watch-guides">Watch Guides</a>{% endif %}
+      {% if hub_guides %}<a class="hub-jump__s" href="#watch-guides">Film Guides</a>{% endif %}
     </nav>
     <div class="hub-find" data-hub-find>
       <svg class="hub-find__ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M20 20l-4.900-4.900"/></svg>
       <input class="hub-find__in" type="search" id="hub-find" data-hub-q autocomplete="off" spellcheck="false"
              placeholder="Find a collection or a film" aria-label="Find a collection or a film"
              aria-controls="hub-res" aria-expanded="false" data-umami-event="canon-search">
-      <kbd class="hub-find__key" aria-hidden="true">/</kbd>
       <div class="hub-res" id="hub-res" role="listbox" data-hub-res hidden></div>
     </div>
   </div>
@@ -282,7 +281,7 @@
   <div class="hub-era" role="group" aria-labelledby="hub-era-l">
     <span class="hub-bar__lbl" id="hub-era-l">Released</span>
     <div class="hub-era__strip">{% for d in hub_decades %}<button type="button" class="hub-era__d" data-hub-decade="{{ d }}" aria-pressed="false">{{ d }}s</button>{% endfor %}</div>
-    <span class="hub-era__out">
+    <span class="hub-era__out" data-hub-era-out hidden>
       <span class="hub-era__sum" data-hub-era-sum aria-live="polite" hidden></span>
       <button type="button" class="hub-clear" data-hub-clear hidden>Clear</button>
     </span>
@@ -323,17 +322,17 @@
 {% if hub_guides %}
 <section class="hub-sec" id="watch-guides">
   <div class="hub-sec__head">
-    <h2 class="hub-sec__h">{% include 'partials/_lens_icon.html' with slug='guides' %}Start with a film</h2>
+    <h2 class="hub-sec__h">{% include 'partials/_lens_icon.html' with slug='guides' %}Film Guides</h2>
     <span class="hub-sec__n">{{ hub_guides|length }} Watch Guides</span>
   </div>
-  <p class="hub-sec__intro">Every film in the canon has a Watch Guide. Here are {{ hub_guides|length }} to begin with, drawn fresh each time you visit.</p>
+  <p class="hub-sec__intro">Every film in the canon has a guide: why it&rsquo;s worth your time, what to know before you press play, and what others made of it once you&rsquo;ve watched.</p>
   <div class="hub-guides">
     {% for g in hub_guides %}
       <a class="hub-guide" href="{{ g.url }}" data-umami-event="canon-guide">
         <span class="hub-guide__img"><img src="{{ g.still }}" alt="" loading="lazy" decoding="async" width="780" height="439" onerror="this.remove()"></span>
         <span class="hub-guide__txt">
           <span class="hub-guide__t">{{ g.title }}</span>
-          {% if g.year %}<span class="hub-guide__y">{{ g.year }}</span>{% endif %}
+          {% if g.year or g.director %}<span class="hub-guide__y">{{ g.year }}{% if g.year and g.director %}<span class="hub-guide__dot" aria-hidden="true"></span>{% endif %}{{ g.director }}</span>{% endif %}
           <span class="hub-guide__l">{{ g.lead }}</span>
         </span>
       </a>
@@ -342,7 +341,7 @@
 </section>
 {% endif %}
 
-{% include 'partials/_join_box.html' with heading="How much of it have you seen?" text="Run through a quick onboarding and CineBrats will tell you where you stand." event="canon-cta" %}
+{% include 'partials/_join_box.html' with heading="What’s your Cinephilia Score?" text="One number for how much of the canon you’ve seen, weighted toward the films that matter most." event="canon-cta" %}
 
 {{ hub_search|json_script:"hub-search" }}
 {% include 'partials/_back_to_top.html' %}
@@ -447,6 +446,7 @@
     var cells = [].slice.call(document.querySelectorAll('[data-hub-decade]'));
     var sum = document.querySelector('[data-hub-era-sum]');
     var clear = document.querySelector('[data-hub-clear]');
+    var out = document.querySelector('[data-hub-era-out]');
     var lo = null, hi = null, anchor = null;
     function era() {
       var open = lo === null;
@@ -454,6 +454,7 @@
         var d = +c.getAttribute('data-hub-decade');
         c.setAttribute('aria-pressed', !open && d >= lo && d <= hi ? 'true' : 'false');
       });
+      out.hidden = open;
       sum.hidden = open;
       sum.textContent = open ? '' : (lo === hi ? lo + 's' : lo + 's \u2013 ' + hi + 's');
       clear.hidden = open;

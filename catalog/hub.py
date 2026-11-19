@@ -72,6 +72,7 @@ def _film_card(film, size=_LARGE):
     return {
         "title": film["title"],
         "year": film["year"] or "",
+        "director": film["director"],
         "url": reverse("watch_guide_page", args=[film["tmdb_id"]]),
         "still": f"{_IMAGES}{size}{film['path']}",
     }
@@ -90,6 +91,9 @@ def _canon_films(idx):
             "tmdb_id": tmdb_id,
             "title": title,
             "year": year,
+            "director": " & ".join(
+                d.strip() for d in (director or "").split(",") if d.strip()
+            ),
             "path": _first_still(backdrops),
         }
         if year:
@@ -214,7 +218,9 @@ def hub_context():
             "films": len(films),
             "collections": len(cards),
             "directors": len(directors),
-            "span": span,
+            # A plain hyphen here: in the numbers band's tight, heavy setting an
+            # en dash runs into the digits on either side. The cards keep theirs.
+            "span": span.replace("–", "-"),
         },
         "hub_sections": sections,
         "hub_guides": guides,

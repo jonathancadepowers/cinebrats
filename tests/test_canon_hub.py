@@ -208,6 +208,64 @@ class TestTheCollectionSections:
             "auteurs": "An Auteur is a director with a style of their own. Each collection holds that director&rsquo;s essential films.",
         }
 
+    def test_every_section_description_runs_the_full_width(self, canon):
+        rule = re.search(r"\.hub-sec__intro\{[^}]*\}", _html()).group(0)
+        assert "max-width" not in rule
+
+    def test_the_guides_section_is_called_film_guides_and_says_what_a_guide_holds(
+        self, canon
+    ):
+        html = _html()
+        sec = html[html.index('<section class="hub-sec" id="watch-guides">') :]
+        head = re.search(r'<h2 class="hub-sec__h">(.*?)</h2>', sec, re.S).group(1)
+        assert re.sub(r"<svg.*?</svg>", "", head, flags=re.S).strip() == "Film Guides"
+        intro = re.search(r'<p class="hub-sec__intro">([^<]*)</p>', sec).group(1)
+        assert intro == (
+            "Every film in the canon has a guide: why it&rsquo;s worth your time, "
+            "what to know before you press play, and what others made of it once "
+            "you&rsquo;ve watched."
+        )
+        # The draw is fresh on every load; the page does not say so.
+        assert "fresh" not in intro and "random" not in intro
+        assert '<a class="hub-jump__s" href="#watch-guides">Film Guides</a>' in html
+
+    def test_the_join_box_asks_for_your_cinephilia_score_and_says_what_it_is(
+        self, canon
+    ):
+        box = re.search(
+            r'<aside class="cb-join" id="join">(.*?)</aside>', _html(), re.S
+        ).group(1)
+        assert '<p class="cb-join__h">What’s your Cinephilia Score?</p>' in box
+        assert (
+            '<p class="cb-join__p">One number for how much of the canon you’ve seen, '
+            "weighted toward the films that matter most.</p>" in box
+        )
+
+    def test_a_featured_guide_names_its_year_and_director_parted_by_a_dot(self, canon):
+        html = _html()
+        sec = html[html.index('<section class="hub-sec" id="watch-guides">') :]
+        assert re.search(
+            r'<span class="hub-guide__y">1996<span class="hub-guide__dot" aria-hidden="true"></span>'
+            r"Joel Coen &amp; Ethan Coen</span>",
+            sec,
+        )
+        rule = re.search(r"\.hub-guide__dot\{[^}]*\}", html).group(0)
+        assert "border-radius:50%" in rule and "background:var(--ink)" in rule
+
+    def test_with_no_range_the_decade_strip_reaches_the_right_edge(self, canon):
+        # The range and its Clear sit in one holder that is itself hidden
+        # until there is a range, so at rest nothing (not even a gap) stands
+        # between the strip and the box's right edge.
+        html = _html()
+        assert '<span class="hub-era__out" data-hub-era-out hidden>' in html
+        assert ".hub-era__out[hidden]{display:none}" in html
+        assert "out.hidden = open;" in html
+
+    def test_the_heading_icons_are_drawn_in_black(self, canon):
+        rule = re.search(r"\.hub-sec__h svg\{[^}]*\}", _html()).group(0)
+        assert "stroke:var(--ink)" in rule
+        assert "var(--accent)" not in rule
+
     def test_each_heading_starts_with_an_icon(self, canon):
         html = _html()
         heads = re.findall(r'<h2 class="hub-sec__h">(.*?)</h2>', html, re.S)
@@ -278,7 +336,8 @@ class TestTheSearchAndFilterBar:
         ]
         find = top[top.index('class="hub-find"') :]
         assert find.index("<svg") < find.index("<input")
-        assert '<kbd class="hub-find__key" aria-hidden="true">/</kbd>' in find
+        # No key hint in the field: it was tried and removed.
+        assert "<kbd" not in find and "hub-find__key" not in _html()
         assert 'placeholder="Find a collection or a film"' in find
 
     def test_every_decade_the_canon_touches_is_a_button_in_one_strip(self, canon):
@@ -341,7 +400,9 @@ class TestTheNumbersAreTheCanons:
         nums = _nums(_html())
         assert nums["Films"] == "4"  # the home movie is not in the canon
         assert nums["Collections"] == "5"
-        assert nums["Years covered"] == "1953–1996"
+        # A plain hyphen: in the band's tight, heavy setting an en dash ran
+        # into the digits on either side.
+        assert nums["Years covered"] == "1953-1996"
 
     def test_directors_are_people_so_a_pair_counts_as_two(self, canon):
         # Truffaut, Varda, Ozu, and the two Coens.
