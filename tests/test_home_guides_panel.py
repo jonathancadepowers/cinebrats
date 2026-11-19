@@ -63,9 +63,9 @@ class TestTheGuidesBox:
         _guide()
         panel = _panel(_home(client))
         assert "A Guide to Every Film in the Canon" in panel
-        assert "Why it&rsquo;s worth your time" in panel
-        assert "What to know before you watch" in panel
-        assert "Where to go once the credits roll" in panel
+        assert "Why the film is worth watching" in panel
+        assert "Background to know beforehand, spoiler-free" in panel
+        assert "Links to reviews, video essays and discussion" in panel
 
     def test_it_shows_a_real_guide_and_links_to_it(self, client):
         film = _guide()
@@ -80,6 +80,13 @@ class TestTheGuidesBox:
         assert "It is patient." in panel
         assert "It ends quietly." in panel
         assert "[[" not in panel
+
+    def test_its_watch_guide_link_opens_the_canons_film_guides(self, client):
+        panel = _panel(_home(client))
+        assert (
+            '<a href="/canon/#watch-guides" target="_blank" rel="noopener">Watch Guide</a>'
+            in panel
+        )
 
     def test_with_no_guides_written_the_box_still_explains_itself(self, client):
         panel = _panel(_home(client))
