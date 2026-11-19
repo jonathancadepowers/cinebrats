@@ -1118,6 +1118,18 @@ class TestGoogleWebSearch:
             ("search", "Fjord Mungiu"),
         ]
 
+    def test_a_reply_that_lists_no_queries_is_still_marked_as_searched(self, wired):
+        # Seen on the first researched guides: the search ran (the replies knew
+        # what the model had just said it did not) and no queries came back.
+        from ai import integrations
+
+        client = self._client(queries=None)
+        with mock.patch("google.genai.Client", return_value=client):
+            _text, meta = integrations._call_google(
+                wired, "prompt", timeout=30, web_tools=True
+            )
+        assert meta["tool_activity"] == [("search", integrations._GOOGLE_NO_QUERIES)]
+
     def test_an_ordinary_call_has_no_search(self, wired):
         from ai import integrations
 

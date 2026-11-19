@@ -467,9 +467,14 @@ piece of work.
     says so.
   - **`ai.integrations._call_google` used to accept `web_tools` and ignore it**
     — a caller asking for web search got a plain call and no sign of it. It
-    now passes Google Search as a tool and records the queries the model ran
-    in the logged reply, as the other two platforms do. Google bills each
-    search query (free up to a monthly allowance, then per thousand).
+    now passes Google Search as a tool. **Google does not always say what it
+    searched for**: a short prose reply came back with its queries, but every
+    researched guide (a JSON reply) came back with no search metadata at all,
+    though the search plainly ran — the replies knew what the model had just
+    said it did not. So the logged reply lists the queries when Google gives
+    them and otherwise carries one line saying search was on
+    (`_GOOGLE_NO_QUERIES`). Google bills each search query (free up to a
+    monthly allowance, then per thousand).
 - **A batch gives up on an outage, not on a film.** `write_guide` raises
   `GuideCallError` when the model cannot be reached; `_MAX_CALL_FAILURES_IN_A_ROW`
   (6) of those running stops the batch (`gave_up`), the rest returned as

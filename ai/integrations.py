@@ -315,6 +315,9 @@ def _call_openai(
     return text, meta
 
 
+_GOOGLE_NO_QUERIES = "on — Google reported no queries for this reply"
+
+
 def _call_google(
     llm, prompt, max_tokens=_TEST_MAX_TOKENS, timeout=_TEST_TIMEOUT, web_tools=False
 ):
@@ -353,11 +356,16 @@ def _call_google(
     except Exception:
         pass
     if web_tools:
+        queries = []
         try:
-            queries = resp.candidates[0].grounding_metadata.web_search_queries
-            activity = [("search", str(q)) for q in (queries or [])]
-            if activity:
-                meta["tool_activity"] = activity
+            queries = resp.candidates[0].grounding_metadata.web_search_queries or []
         except Exception:
             pass
+        # Google lists its queries with some replies and not others: a reply
+        # that is JSON rather than cited prose has come back with no search
+        # metadata at all, though the search plainly ran. The log says the
+        # search was on either way, so a researched call can be told apart.
+        meta["tool_activity"] = [("search", str(q)) for q in queries] or [
+            ("search", _GOOGLE_NO_QUERIES)
+        ]
     return text, meta
