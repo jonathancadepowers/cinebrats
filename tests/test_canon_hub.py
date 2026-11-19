@@ -461,6 +461,29 @@ class TestTheScoreInvitation:
             box,
         )
 
+    def test_label_number_and_bar_sit_close_together_centred_as_one_group(self, canon):
+        html = _html()
+        show = re.search(r"\.hub-score__show\{[^}]*\}", html).group(0)
+        assert "justify-content:center" in show and "gap:0" in show
+        assert "margin:0 0 .7rem" in re.search(
+            r"\.hub-score__lbl\{[^}]*\}", html
+        ).group(0)
+        assert "margin:1.1rem 0 0" in re.search(
+            r"\.hub-score__bar\{[^}]*\}", html
+        ).group(0)
+
+    def test_the_question_side_is_held_close_and_centred_too(self, canon):
+        html = _html()
+        say = re.search(r"\.hub-score__say\{[^}]*\}", html).group(0)
+        assert "justify-content:center" in say
+        for cls, margin in (
+            ("p", "margin:.55rem 0 0"),
+            ("b", "margin:1.1rem 0 0"),
+            ("in", "margin:.7rem 0 0"),
+        ):
+            rule = re.search(rf"\.hub-score__{cls}\{{[^}}]*\}}", html).group(0)
+            assert margin in rule
+
     def test_the_changing_panel_is_hidden_from_screen_readers(self, canon):
         box = self._box(_html())
         assert '<div class="hub-score__show" aria-hidden="true">' in box

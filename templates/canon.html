@@ -186,23 +186,25 @@
   /* ---- the invitation: a real score, changing, beside the question ---- */
   .hub-score{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:clamp(2.6rem,5vw,3.6rem) 0 0;
     border:1px solid var(--faint);border-radius:12px;overflow:hidden;background:var(--panel);scroll-margin-top:5rem}
-  .hub-score__show{display:flex;flex-direction:column;justify-content:center;gap:clamp(1.2rem,3vw,2.2rem);
+  /* The label, the figure and its bar are one group, held close and centred
+     top to bottom in the panel. */
+  .hub-score__show{display:flex;flex-direction:column;justify-content:center;gap:0;
     padding:clamp(1.6rem,4vw,3rem);background:var(--ink);color:var(--canvas);min-width:0}
-  .hub-score__lbl{font-family:var(--mono);font-size:.7rem;font-weight:500;letter-spacing:.24em;text-transform:uppercase;
+  .hub-score__lbl{margin:0 0 .7rem;font-family:var(--mono);font-size:.7rem;font-weight:500;letter-spacing:.24em;text-transform:uppercase;
     color:color-mix(in srgb,var(--canvas) 70%,var(--ink))}
   .hub-score__n{font-family:var(--mono);font-weight:700;font-size:clamp(2.6rem,7vw,5.2rem);line-height:1;
     letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .hub-score__bar{display:block;height:6px;border-radius:999px;background:color-mix(in srgb,var(--canvas) 18%,var(--ink));overflow:hidden}
+  .hub-score__bar{display:block;margin:1.1rem 0 0;height:6px;border-radius:999px;background:color-mix(in srgb,var(--canvas) 18%,var(--ink));overflow:hidden}
   .hub-score__fill{display:block;height:100%;border-radius:999px;background:var(--canvas);transition:width .65s cubic-bezier(.2,.8,.3,1)}
   .hub-score__say{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
     padding:clamp(1.6rem,4vw,3rem);min-width:0}
   .hub-score__h{margin:0;font-size:clamp(1.7rem,3.4vw,2.6rem);font-weight:800;letter-spacing:-.035em;line-height:1.05}
-  .hub-score__p{margin:1rem 0 0;color:var(--ink-2);font-size:1.08rem;line-height:1.5;max-width:28rem}
-  .hub-score__b{display:inline-flex;align-items:center;margin:1.6rem 0 0;font-family:var(--mono);font-size:.78rem;
+  .hub-score__p{margin:.55rem 0 0;color:var(--ink-2);font-size:1.08rem;line-height:1.5;max-width:28rem}
+  .hub-score__b{display:inline-flex;align-items:center;margin:1.1rem 0 0;font-family:var(--mono);font-size:.78rem;
     font-weight:600;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;background:var(--ink);
     color:var(--canvas);border-radius:999px;padding:1rem 2rem}
   .hub-score__b:hover,.hub-score__b:focus-visible{background:var(--accent);outline:none}
-  .hub-score__in{margin:1rem 0 0;color:var(--ink-2);font-size:.95rem}
+  .hub-score__in{margin:.7rem 0 0;color:var(--ink-2);font-size:.95rem}
   .hub-score__in a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 
   @media (prefers-reduced-motion:reduce){
