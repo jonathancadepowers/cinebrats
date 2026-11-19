@@ -162,8 +162,11 @@ Generalizes across all three Lenses (Movement/Auteur/List). Rendering of the sec
   uses the same constant. Fame is no exception: *Un Chien Andalou*, *La Jetée*,
   *Night and Fog*, *Meshes of the Afternoon* and *The House Is Black* were all
   removed under this rule, and Renoir's 40-minute *A Day in the Country* stays
-  out. (The spine, "Greatest 250 Films of All Time", was left at 245 by that
-  cleanup and is owed five features.)
+  out. (That cleanup left the spine, "Greatest 250 Films of All Time", at 245;
+  *Beau Travail*, *Yi Yi*, *Sátántangó*, *Chungking Express* and *Parasite*
+  were moved up from "Beyond the Greatest 250" to make it 250 again. A film
+  cannot be on both: moving one is an add to the spine and a remove from
+  Beyond, and is worth the spine premium to anyone who has logged it.)
   - **`Film.runtime`** (`catalog/0048`; minutes, from the same TMDB call as
     everything else in `sync_film`). **NULL means "not known", never "short"**
     — TMDB answers 0 for a film it has no length for, and that never overwrites
