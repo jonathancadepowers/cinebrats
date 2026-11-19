@@ -281,12 +281,27 @@ leave if they want to.{% endcomment %}
   /* A fixed-width flex box only grows leftward from a negative left margin —
      a negative right margin alone doesn't stretch it (nothing follows it to
      reclaim the space) — so the width itself must account for both pulls. */
-  .obd-letter__cta{display:flex;align-items:center;justify-content:center;gap:.6rem;
+  /* THE call to action, so it glows: a slow red breath around the bar, a
+     soft band of light crossing it now and then, and the arrow leaning
+     forward at the top of each breath. Still under reduced motion. */
+  .obd-letter__cta{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:.6rem;
     width:calc(100% + 8rem);margin-left:-4rem;
     background:var(--obd-accent);color:#fff;text-decoration:none;font-family:var(--sans);
-    font-weight:600;font-size:1rem;padding:1.1rem;border:0;cursor:pointer;transition:background .15s ease}
-  .obd-letter__cta:hover{background:var(--obd-accent-hover)}
-  .obd-letter__cta svg{width:1.05rem;height:1.05rem;flex:none}
+    font-weight:600;font-size:1rem;padding:1.1rem;border:0;cursor:pointer;transition:background .15s ease;
+    animation:obd-cta-glow 3.2s ease-in-out infinite}
+  .obd-letter__cta::after{content:"";position:absolute;top:0;bottom:0;left:-30%;width:30%;pointer-events:none;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.16),transparent);
+    animation:obd-cta-sheen 6.4s ease-in-out infinite}
+  .obd-letter__cta:hover{background:var(--obd-accent-hover);animation-play-state:paused;
+    box-shadow:0 0 36px 6px rgba(214,58,58,.55)}
+  .obd-letter__cta svg{width:1.05rem;height:1.05rem;flex:none;animation:obd-cta-nudge 3.2s ease-in-out infinite}
+  @keyframes obd-cta-glow{
+    0%,100%{box-shadow:0 0 14px 0 rgba(181,42,42,.25)}
+    50%{box-shadow:0 0 34px 6px rgba(214,58,58,.5)}}
+  @keyframes obd-cta-sheen{0%,62%{left:-30%}100%{left:130%}}
+  @keyframes obd-cta-nudge{0%,35%,65%,100%{transform:translateX(0)}50%{transform:translateX(3px)}}
+  @media (prefers-reduced-motion:reduce){.obd-letter__cta,.obd-letter__cta::after,.obd-letter__cta svg{animation:none}
+    .obd-letter__cta{box-shadow:0 0 22px 2px rgba(181,42,42,.35)}}
 
   /* -- Canon spines: real Collection names, a genuine shelf -- */
   .obd-canon{padding:4rem 0 0;border-top:1px solid var(--obd-hair)}

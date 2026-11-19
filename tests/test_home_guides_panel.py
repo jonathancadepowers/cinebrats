@@ -127,3 +127,23 @@ class TestTheGuidesShown:
     def test_each_carries_three_claims(self):
         _guide(leads=["One.", "Two.", "Three.", "Four."])
         assert _demo_guides()[0]["leads"] == ["One.", "Two.", "Three."]
+
+
+@pytest.mark.django_db
+class TestTheCallToAction:
+    """The homepage's one call to action glows, gently, so the eye finds it."""
+
+    def test_the_join_bar_breathes_a_glow(self, client):
+        body = _home(client)
+        cta = re.search(r"\s\.obd-letter__cta\{position:relative[^}]*\}", body).group(0)
+        assert "animation:obd-cta-glow" in cta
+        assert "@keyframes obd-cta-glow" in body
+        assert "@keyframes obd-cta-sheen" in body
+
+    def test_it_holds_still_for_reduced_motion(self, client):
+        body = _home(client)
+        assert re.search(
+            r"@media \(prefers-reduced-motion:reduce\)\{\.obd-letter__cta,"
+            r"\.obd-letter__cta::after,\.obd-letter__cta svg\{animation:none\}",
+            body,
+        )
