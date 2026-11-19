@@ -55,6 +55,17 @@ def open_voting(campaign):
     return campaign
 
 
+def _refuse_short(film):
+    """The canon holds features only. A campaign for a short is refused when
+    it is made; this is the same rule at the last moment, with a message an
+    editor can act on rather than a refusal from deep in the save."""
+    if film.is_short:
+        raise EnactmentError(
+            f"“{film.title}” runs {film.runtime} minutes. The canon holds "
+            "feature films only."
+        )
+
+
 def enact(campaign, actor=None):
     """Apply a PASSED campaign's change to its collection and mark it ENACTED.
 
@@ -85,6 +96,7 @@ def enact(campaign, actor=None):
         from catalog.tmdb import sync_film
 
         new_film, created = sync_film(campaign.new_film_tmdb_id)
+        _refuse_short(new_film)
 
     if (
         campaign.type in (CampaignType.REMOVE, CampaignType.REPLACE)

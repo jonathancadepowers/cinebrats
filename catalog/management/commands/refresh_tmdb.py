@@ -18,6 +18,9 @@ Modes:
   --older-than-days N    staleness threshold in days (default 150).
   --limit N              cap how many to refresh this run (0 = all, the default).
   --dry-run              list what would be refreshed; make no changes; exit 0.
+  --missing-backdrops    instead: canon films whose stills were never fetched.
+  --missing-runtime      instead: canon films whose running time is not known.
+  --film TMDB_ID         instead: exactly this film (repeatable).
 """
 
 import time
@@ -36,6 +39,13 @@ from ops.models import Log
 DEFAULT_OLDER_THAN_DAYS = 150
 # Small politeness delay between TMDB calls (the client has no built-in backoff).
 _DELAY_SECONDS = 0.25
+
+# The backfill modes: the option that asks for one, the Film field it fills
+# (NULL there means "never answered"), and how each reads in the output.
+_BACKFILLS = {
+    "missing_backdrops": ("backdrops", "backdrops never fetched", "images"),
+    "missing_runtime": ("runtime", "no running time known", "a running time"),
+}
 
 
 class Command(BaseCommand):
@@ -62,6 +72,12 @@ class Command(BaseCommand):
             action="store_true",
             help="Instead of stale films, re-sync CANON films whose backdrops "
             "have never been fetched (the Watch Guide's image row).",
+        )
+        parser.add_argument(
+            "--missing-runtime",
+            action="store_true",
+            help="Instead of stale films, re-sync CANON films whose running "
+            "time is not known (what tells a feature from a short).",
         )
         parser.add_argument(
             "--film",
@@ -92,11 +108,15 @@ class Command(BaseCommand):
         dry = options["dry_run"]
         cutoff = timezone.now() - timedelta(days=days)
 
-        named, backfill = options["film"], options["missing_backdrops"]
-        if named and backfill:
+        named = options["film"]
+        modes = [key for key in _BACKFILLS if options[key]]
+        if len(modes) + bool(named) > 1:
             raise CommandError(
-                "--film and --missing-backdrops are separate modes; pass one."
+                "--film, --missing-backdrops and --missing-runtime are separate "
+                "modes; pass one."
             )
+        backfill = bool(modes)
+        field, wanting, answer = _BACKFILLS[modes[0]] if modes else ("", "", "")
         not_held = []
         qs = Film.objects.filter(
             Q(tmdb_synced_at__lt=cutoff) | Q(tmdb_synced_at__isnull=True)
@@ -113,18 +133,19 @@ class Command(BaseCommand):
                 self.stderr.write(f"  not held — nothing to re-sync: {tmdb_id}")
             what = "named"
         elif backfill:
-            # NULL is "never asked"; an empty list is TMDB's answer and is not
-            # asked again here (the ordinary refresh re-checks it in time).
+            # NULL is "never asked"; an empty list of backdrops is TMDB's
+            # answer and is not asked again here (the ordinary refresh
+            # re-checks it in time).
             qs = (
                 Film.objects.filter(
-                    backdrops__isnull=True,
                     orphaned_via_campaign=False,
                     memberships__isnull=False,
+                    **{f"{field}__isnull": True},
                 )
                 .distinct()
                 .order_by("tmdb_id")
             )
-            what = "in the canon with backdrops never fetched"
+            what = f"in the canon with {wanting}"
         # In the backfill, --limit caps films actually FILLED, not films tried:
         # one that keeps failing sits first in the order and would otherwise
         # use up the limit on every run and stall everything behind it. A named
@@ -163,8 +184,8 @@ class Command(BaseCommand):
         for i, (tmdb_id, title, _synced) in enumerate(stale):
             try:
                 film, _created = tmdb.sync_film(tmdb_id)
-                if backfill and film.backdrops is None:
-                    # TMDB answered without an images block: still never asked.
+                if backfill and getattr(film, field) is None:
+                    # TMDB answered without what was asked for: still unknown.
                     unanswered += 1
                 else:
                     refreshed += 1
@@ -190,7 +211,7 @@ class Command(BaseCommand):
             if backfill or named:
                 msg += ": " + ", ".join(str(i) for i in failed_ids[:50])
         if unanswered:
-            msg += f"; {unanswered} answered without images (will be asked again)"
+            msg += f"; {unanswered} answered without {answer} (will be asked again)"
         if not_held:
             msg += f"; {len(not_held)} named id(s) not held: " + ", ".join(
                 str(i) for i in not_held

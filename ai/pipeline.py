@@ -366,7 +366,7 @@ def _resolve_and_create(orch, lens, name, synth):
         orch, "resolve", "running", detail=f"Matching {len(wanted)} films to TMDB…"
     )
 
-    resolved, unresolved = [], []
+    resolved, unresolved, shorts = [], [], []
     asked_for = {}  # film pk -> the wanted-film dict, for the mismatch report
     for i, fw in enumerate(wanted, 1):
         year = fw.get("year")
@@ -381,12 +381,18 @@ def _resolve_and_create(orch, lens, name, synth):
             film, created = _resolve_film(fw)
         except Exception:
             film, created = None, False
-        if film:
+        if film and film.is_short:
+            # The canon holds features only. Left out here, by name, rather
+            # than refused at the save and taking the whole build down.
+            shorts.append(film)
+        elif film:
             resolved.append((film, created, fw.get("justification")))
             asked_for[film.pk] = fw
         else:
             unresolved.append(fw)
     tail = f", {len(unresolved)} couldn't be matched" if unresolved else ""
+    if shorts:
+        tail += f", {len(shorts)} left out as short films"
     _set_step(
         orch,
         "resolve",
@@ -448,6 +454,15 @@ def _resolve_and_create(orch, lens, name, synth):
         ],
         "unresolved": [
             {"title": fw["title"], "year": fw.get("year")} for fw in unresolved
+        ],
+        "shorts": [
+            {
+                "title": f.title,
+                "year": f.release_date.year if f.release_date else None,
+                "tmdb_id": f.tmdb_id,
+                "runtime": f.runtime,
+            }
+            for f in shorts
         ],
     }
     _set_step(

@@ -233,7 +233,12 @@
       if (!current || fcSelect.disabled) return;
       var id = fcSelect.value;
       document.getElementById('fcAddBtn').disabled = true;
-      post(current.addUrl, id).then(function(){ refresh(); });
+      post(current.addUrl, id)
+        .then(function(r){ return r.json().catch(function(){ return {}; }); })
+        .then(function(d){
+          if (d && d.error) window.admToast(d.error, 'error');
+          refresh();
+        });
     });
   })();
 </script>

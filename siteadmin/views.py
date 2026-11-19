@@ -1,6 +1,7 @@
 """Staff-only admin console (separate from Django's built-in admin and from the
 public site). Bootstrap UI, sidebar layout."""
 
+import contextlib
 from datetime import timedelta
 from functools import wraps
 from io import StringIO
@@ -34,7 +35,14 @@ from ai.models import (
 from campaigns.models import Campaign, CampaignReason, CampaignType
 from campaigns.services import EnactmentError, enact
 from catalog import tmdb
-from catalog.models import Collection, CollectionFilm, Film, HeroImage, Lens
+from catalog.models import (
+    FEATURE_MINUTES,
+    Collection,
+    CollectionFilm,
+    Film,
+    HeroImage,
+    Lens,
+)
 from editorial.models import (
     RETIRED_LENS_SLUGS,
     Nomination,
@@ -729,6 +737,7 @@ def collection_build(request, pk):
             "orch": orch,
             "terminal": terminal,
             "result": orch.result or {},
+            "feature_minutes": FEATURE_MINUTES,
         },
     )
 
@@ -962,9 +971,19 @@ def film_collections(request, pk):
 def film_collection_add(request, pk):
     film = get_object_or_404(Film, pk=pk)
     col = get_object_or_404(Collection, pk=request.POST.get("collection"))
+    from catalog.models import ShortFilmError
     from scoring.mutations import add_membership
 
-    add_membership(col, film, actor=request.user)
+    if film.runtime is None:
+        # Never asked how long it runs: ask before it can join the canon. If
+        # TMDB cannot say right now the film is not held back for that —
+        # `check_canon_films` reports a short that got in.
+        with contextlib.suppress(Exception):
+            film, _created = tmdb.sync_film(film.tmdb_id)
+    try:
+        add_membership(col, film, actor=request.user)
+    except ShortFilmError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
     return JsonResponse({"ok": True})
 
 

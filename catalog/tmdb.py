@@ -220,6 +220,25 @@ def pick_backdrops(images):
     return paths[:_BACKDROPS_KEPT]
 
 
+def _minutes(value):
+    """A TMDB running time as whole minutes, or None when there is none."""
+    try:
+        minutes = int(value)
+    except (TypeError, ValueError):
+        return None
+    return minutes if 0 < minutes < 32768 else None
+
+
+def movie_runtime(tmdb_id):
+    """A film's running time in minutes straight from TMDB, or None when TMDB
+    has none or cannot be reached — never raises. For asking about a film we
+    may not hold yet."""
+    try:
+        return _minutes(get_movie(tmdb_id).get("runtime"))
+    except Exception:
+        return None
+
+
 def sync_film(tmdb_id):
     """Fetch a movie from TMDB and create/update the matching Film.
 
@@ -265,5 +284,10 @@ def sync_film(tmdb_id):
         fields["rt_slug"] = rt_slug or None
     if isinstance(data.get("images"), dict):
         fields["backdrops"] = pick_backdrops(data["images"])
+    # And the running time: TMDB answers 0 or nothing for a film it has no
+    # length for, which is "not known", not "no minutes" — a stored one stays.
+    runtime = _minutes(data.get("runtime"))
+    if runtime:
+        fields["runtime"] = runtime
     film, created = Film.objects.update_or_create(tmdb_id=data["id"], defaults=fields)
     return film, created

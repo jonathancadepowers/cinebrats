@@ -59,7 +59,15 @@ from scoring.scoring import (
 )
 
 from .canon_search import search as search_held
-from .models import Collection, CollectionFilm, Film, HeroImage, Lens, WatchGuide
+from .models import (
+    FEATURE_MINUTES,
+    Collection,
+    CollectionFilm,
+    Film,
+    HeroImage,
+    Lens,
+    WatchGuide,
+)
 from .sorting import film_sort_key
 from .tmdb import (
     TMDBError,
@@ -2552,7 +2560,7 @@ _TOP_SEARCH_MAX = 16
 # call apiece, which is why the number we ask about is capped: a title search
 # returns a long tail of making-ofs, and we only need enough survivors to
 # fill the list.
-_FEATURE_MINUTES = 41
+_FEATURE_MINUTES = FEATURE_MINUTES  # the canon's own line (catalog.models)
 _TMDB_DETAIL_MAX = 10
 
 

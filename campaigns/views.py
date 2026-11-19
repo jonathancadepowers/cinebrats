@@ -290,6 +290,22 @@ def _render_panel(request, collection):
 # --------------------------------------------------------------- search ---------
 
 
+def _new_film_problem(collection, tmdb_id, title, year):
+    """Why this film cannot be proposed for ``collection`` — it is already
+    there, or it is a short (the canon holds features only) — or "" when it
+    can. The running time is asked of TMDB, since the film may not be one we
+    hold yet; if TMDB cannot say, the film is not held back for that."""
+    if _collection_has_film(collection, tmdb_id, title, year):
+        return "That film is already in this collection."
+    from catalog import tmdb
+    from catalog.models import FEATURE_MINUTES
+
+    minutes = tmdb.movie_runtime(tmdb_id)
+    if minutes and minutes < FEATURE_MINUTES:
+        return f"That film runs {minutes} minutes. The canon holds feature films only."
+    return ""
+
+
 def _collection_has_film(collection, tmdb_id=None, title=None, year=None):
     """Is a film already a member of ``collection``? Matches on TMDB id (the real
     identity) AND, as a safety net, on exact title + release year. The title/year
@@ -401,8 +417,9 @@ def campaign_create(request):
             return _err("Pick a film to add.")
         new_title = (request.POST.get("new_film_title") or "")[:255]
         new_year = int(request.POST.get("new_film_year") or 0) or None
-        if _collection_has_film(collection, tmdb_id, new_title, new_year):
-            return _err("That film is already in this collection.")
+        problem = _new_film_problem(collection, tmdb_id, new_title, new_year)
+        if problem:
+            return _err(problem)
         from catalog.tmdb import movie_directors
 
         new_fields = {

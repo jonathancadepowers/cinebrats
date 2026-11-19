@@ -161,6 +161,17 @@ BACKDROP_ROW = 4
 _TMDB_IMAGE_PATH = re.compile(r"^/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$")
 
 
+# The canon holds FEATURE films only. A film is a feature at this many minutes
+# or more; anything known to run shorter is a short and may not join a
+# collection. One line for the whole site: the search filter uses it too.
+FEATURE_MINUTES = 41
+
+
+class ShortFilmError(ValueError):
+    """A short film was offered to a collection. The message is safe to show
+    an editor."""
+
+
 class Film(models.Model):
     """A film, sourced exclusively from TMDB.
 
@@ -207,6 +218,9 @@ class Film(models.Model):
     # ``poster_path``. NULL means "never asked" — which is how the backfill finds
     # the films still to fetch — while an empty list means TMDB has none.
     backdrops = models.JSONField(null=True, blank=True, default=None)
+    # Running time in minutes, as TMDB gives it. NULL means not known — never
+    # asked, or TMDB has none — which is NOT evidence of a short.
+    runtime = models.PositiveSmallIntegerField(null=True, blank=True)
 
     @property
     def reviews_url(self):
@@ -232,6 +246,12 @@ class Film(models.Model):
             for p in paths
             if isinstance(p, str) and _TMDB_IMAGE_PATH.match(p)
         ]
+
+    @property
+    def is_short(self):
+        """True when the film is KNOWN to run under feature length. A film
+        whose running time is unknown is not called a short."""
+        return bool(self.runtime) and self.runtime < FEATURE_MINUTES
 
     @property
     def backdrop_row(self):
@@ -319,6 +339,16 @@ class CollectionFilm(models.Model):
 
     def save(self, *args, **kwargs):
         adding = self._state.adding
+        # The one door every membership comes through (the scoring service,
+        # the collection build, a campaign): the canon holds features only.
+        # Only on the way IN — a membership that exists stays editable, and a
+        # film found to be a short later is `check_canon_films`' to report.
+        if adding and self.film.is_short:
+            raise ShortFilmError(
+                f"“{self.film.title}” runs {self.film.runtime} minutes. The "
+                "canon holds feature films only "
+                f"({FEATURE_MINUTES} minutes or longer)."
+            )
         super().save(*args, **kwargs)
         if adding:
             Film.objects.filter(pk=self.film_id, ever_in_canon=False).update(

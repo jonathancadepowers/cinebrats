@@ -904,3 +904,51 @@ def test_duplicate_vote_blocked(db):
     CampaignVote.objects.create(campaign=campaign, user=user)
     with pytest.raises(IntegrityError), transaction.atomic():
         CampaignVote.objects.create(campaign=campaign, user=user)
+
+
+# ---- features only: a campaign cannot bring a short into the canon -----------
+
+
+def test_a_campaign_to_add_a_short_is_refused_when_it_is_made(db):
+    cf = CollectionFilmFactory()
+    payload = {
+        "type": "add",
+        "collection": cf.collection.slug,
+        "reasons": [_add_reason().id],
+        "new_film_tmdb_id": 662,
+        "new_film_title": "La Jetée",
+        "new_film_year": 1962,
+    }
+    with (
+        mock.patch("catalog.tmdb.movie_runtime", return_value=29),
+        mock.patch("catalog.tmdb.movie_directors", return_value="Chris Marker"),
+    ):
+        r = _client(UserFactory()).post(
+            "/campaigns/create/", payload, HTTP_X_REQUESTED_WITH="XMLHttpRequest"
+        )
+    body = r.json()
+    assert not body["ok"]
+    assert "feature films only" in body["error"]
+    assert not Campaign.objects.filter(new_film_tmdb_id=662).exists()
+
+
+def test_enacting_a_campaign_whose_film_is_a_short_adds_nothing(db):
+    cf = CollectionFilmFactory()
+    short = FilmFactory(tmdb_id=662, runtime=29)
+    campaign = Campaign.objects.create(
+        collection=cf.collection,
+        proposer=UserFactory(),
+        type=CampaignType.ADD,
+        status=Campaign.Status.PASSED,
+        new_film_tmdb_id=662,
+        new_film_title="La Jetée",
+        new_film_year=1962,
+    )
+    with (
+        mock.patch("catalog.tmdb.sync_film", return_value=(short, False)),
+        pytest.raises(EnactmentError, match="feature films only"),
+    ):
+        enact(campaign)
+    campaign.refresh_from_db()
+    assert campaign.status == Campaign.Status.PASSED
+    assert not CollectionFilm.objects.filter(film=short).exists()

@@ -157,6 +157,46 @@ Generalizes across all three Lenses (Movement/Auteur/List). Rendering of the sec
 ## Curation guidelines
 
 - **Collection size: aim for ~10–25 films per Collection; the single spine List ("Greatest 250 Films of All Time") is the deliberate large exception at ~250.** This is an editorial target, NOT a schema constraint — `collection_films` imposes no min/max. Do not add a film-count constraint to the DB.
+- **The canon holds FEATURE films only — no shorts.** A feature runs
+  `catalog.models.FEATURE_MINUTES` (41) or longer; the top bar's search filter
+  uses the same constant. Fame is no exception: *Un Chien Andalou*, *La Jetée*,
+  *Night and Fog*, *Meshes of the Afternoon* and *The House Is Black* were all
+  removed under this rule, and Renoir's 40-minute *A Day in the Country* stays
+  out. (The spine, "Greatest 250 Films of All Time", was left at 245 by that
+  cleanup and is owed five features.)
+  - **`Film.runtime`** (`catalog/0048`; minutes, from the same TMDB call as
+    everything else in `sync_film`). **NULL means "not known", never "short"**
+    — TMDB answers 0 for a film it has no length for, and that never overwrites
+    a stored one. `Film.is_short` is true only for a KNOWN running time under
+    the line.
+  - **The door is `CollectionFilm.save()` on create**, which raises
+    `ShortFilmError`. Every membership comes through it — `add_membership`
+    (admin, campaigns) and the build's `get_or_create` — so there is no path
+    that skips it except `bulk_create`, which is already forbidden for
+    memberships (see the orphan rule). A membership that already exists can
+    still be saved; the door is only for coming in.
+  - **Each way in handles a short before it reaches the door:** the build
+    leaves it out and lists it on the summary (`result["shorts"]`, so one short
+    cannot fail a 250-film build); the `/admin` membership editor answers 400
+    with the reason, and first re-syncs a film whose running time was never
+    asked; a campaign is refused when it is made (`tmdb.movie_runtime`) and
+    again at enactment.
+  - **`check_canon_films` is the audit** (read-only, safe with no arguments):
+    `CANON_FILMS` / `CANON_SHORTS` / `CANON_NO_GUIDE` / `CANON_RUNTIME_UNKNOWN`
+    lines, the films named, and `--check` failing on a short or a missing
+    guide AFTER printing. `/deploy` runs it as an advisory post-deploy step.
+    It is also the one place that says whether **every canon film has a Watch
+    Guide**, which is a standing promise of the site. An unknown running time
+    is reported, never a failure; **`refresh_tmdb --missing-runtime`** fills
+    those in for canon films.
+  - **Removing a film from the canon is done the way a campaign replacement
+    does it, never by hand in the database:** flag `orphaned_via_campaign`
+    when the removal leaves it in no collection, THEN call
+    `scoring.mutations.remove_membership` — one ledger event per membership,
+    a line on every affected member's Scoring Timeline, the badge re-minted,
+    and no unflagged orphan left behind. The `/admin` membership editor calls
+    the same function but does not set the flag, so a film removed there from
+    its last collection shows up in `prune_orphan_films --check`.
 - First two Movements to build: **Mumblecore** (loose/contested recent canon — bold brand signal) and **French New Wave** (canonical anchor). Chosen as a deliberate high/low-centrality, settled/contested contrast to stress-test curation + scoring.
 
 ## Background jobs & scheduled tasks
