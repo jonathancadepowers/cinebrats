@@ -59,6 +59,16 @@ class TestTheGuidesBox:
         trio = re.search(r"\.obd-duo\{[^}]*\}", body).group(0)
         assert "grid-template-columns:repeat(3,minmax(0,1fr))" in trio
 
+    def test_on_a_wide_screen_the_panels_are_as_wide_as_the_shelf(self, client):
+        body = _home(client)
+        shelf = re.search(r"\.obd-shelf\{[^}]*\}", body).group(0)
+        assert "margin-left:calc(-1 * clamp(1.2rem,4vw,3rem))" in shelf
+        duo = re.search(r"\.obd-duo\{--obd-bleed[^}]*\}", body).group(0)
+        assert "margin-left:calc(-1 * var(--obd-bleed))" in duo
+        assert "margin-right:calc(-1 * var(--obd-bleed))" in duo
+        # the shelf's bleed is 3rem once the screen is wide; so is the panels'
+        assert "@media (min-width:1300px){.obd-duo{--obd-bleed:3rem}}" in body
+
     def test_it_says_what_a_guide_holds(self, client):
         _guide()
         panel = _panel(_home(client))

@@ -375,9 +375,17 @@ leave if they want to.{% endcomment %}
 
   /* -- The closing three: score, badges, guides ---
      One grid row, so the panels are the same height whatever is in them. */
-  .obd-duo{scroll-margin-top:5.5rem;margin-top:4rem;padding:4rem 0 5rem;
-    border-top:1px solid var(--obd-hair);display:grid;
-    grid-template-columns:repeat(3,minmax(0,1fr));gap:2rem;align-items:stretch}
+  /* On a screen wide enough to have room either side of the page, the panels
+     reach out as far as the shelf above them (the same 3rem bleed past the
+     page's side padding), so the two rows share one width. Narrower, that
+     bleed would put the panels' borders on the screen's edge, so they keep to
+     the page. The hairline over them stays at the page's width, drawn as a
+     background so it lines up with the one over the shelf. */
+  .obd-duo{--obd-bleed:0px;scroll-margin-top:5.5rem;margin-top:4rem;padding:4rem 0 5rem;
+    margin-left:calc(-1 * var(--obd-bleed));margin-right:calc(-1 * var(--obd-bleed));
+    background:linear-gradient(var(--obd-hair),var(--obd-hair)) no-repeat top center/calc(100% - 2 * var(--obd-bleed)) 1px;
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2rem;align-items:stretch}
+  @media (min-width:1300px){.obd-duo{--obd-bleed:3rem}}
   .obd-panel{display:flex;flex-direction:column;min-width:0;padding:2rem;
     border:1px solid var(--obd-hair);background:rgba(255,255,255,.015)}
   .obd-panel__eyebrow{margin:0 0 1.6rem;font-family:var(--mono);font-size:.62rem;
