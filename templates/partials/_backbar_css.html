@@ -1,0 +1,24 @@
+{% comment %}The way back to the canon: a red toast in the page's bottom-left corner. ONE definition, included wherever the toast appears — the member page (a button that closes the open drill-in) and the public film and collection pages (a link to /canon/) — so the three cannot drift apart. The base template's toast stacker already knows the class.{% endcomment %}
+<style>
+  .cdx-backbar{position:fixed;left:1.4rem;bottom:1.4rem;z-index:90;display:flex;align-items:center;
+    gap:.65rem;width:300px;max-width:calc(100vw - 2.8rem);margin:0;padding:.8rem 1rem;border:0;
+    border-radius:7px;background:var(--accent);color:var(--canvas);cursor:pointer;text-align:left;
+    text-decoration:none;
+    box-shadow:0 8px 26px rgba(0,0,0,.28);opacity:0;transform:translateY(8px);pointer-events:none;
+    transition:opacity .22s ease,transform .22s ease,background .12s}
+  .cdx-backbar.is-on{opacity:1;transform:none;pointer-events:auto}
+  .cdx-backbar:hover,.cdx-backbar:focus-visible{background:var(--ink);outline:none}
+  @media (prefers-reduced-motion:reduce){ .cdx-backbar{transition:none} }
+  .cdx-backbar svg{width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;
+    stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .cdx-backbar span{font-family:var(--mono);font-size:.66rem;font-weight:600;
+    letter-spacing:.09em;text-transform:uppercase;line-height:1.5}
+  /* The bar is set at 600 already, so its bold needs the 700 face to show. */
+  .cdx-backbar b{font-weight:700}
+  /* 700 against 600 barely reads in this face, so the guide's sentence steps
+     down a weight and lets the two words carry the bold. */
+  .cdx-backbar.is-guide span{font-weight:400}
+  /* On a public page the toast is always up, so the page ends with room for
+     it: scrolled to the foot, it sits in this gap and not on the join box. */
+  .cdx-backbar-room{height:5.5rem}
+</style>

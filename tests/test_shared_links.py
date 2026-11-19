@@ -94,3 +94,74 @@ class TestTheFilmPopUpsWatchGuideButton:
         member = UserFactory()
         assert _page(viewer=member, owner=member).count('id="fm-guide"') == 1
         assert _page().count('id="fm-guide"') == 1
+
+
+class TestTheWayBackToastOnPublicPages:
+    """The red toast in the bottom-left corner that a member sees while a
+    drill-in is open ("You're viewing a single collection… Want to see
+    more?") is on the public film and collection pages too, as a link to the
+    canon."""
+
+    RULE = ".cdx-backbar{position:fixed;left:1.4rem;bottom:1.4rem"
+
+    def _collection_page(self):
+        link = CollectionFilmFactory()
+        return (
+            Client()
+            .get(reverse("collection_page", args=[link.collection.slug]))
+            .content.decode(),
+            link,
+        )
+
+    def test_a_collection_page_has_it_with_the_collection_wording(self):
+        html, _link = self._collection_page()
+        toast = re.search(r'<a class="cdx-backbar is-on"[^>]*>(.*?)</a>', html, re.S)
+        assert toast
+        assert f'href="{reverse("canon")}"' in toast.group(0)
+        assert (
+            "You&rsquo;re viewing a single collection in the CineBrats canon. Want to see more?"
+            in toast.group(1)
+        )
+
+    def test_a_film_page_has_it_with_the_watch_guide_wording(self):
+        _html, link = self._collection_page()
+        html = (
+            Client()
+            .get(reverse("watch_guide_page", args=[link.film.tmdb_id]))
+            .content.decode()
+        )
+        toast = re.search(
+            r'<a class="cdx-backbar is-on is-guide"[^>]*>(.*?)</a>', html, re.S
+        )
+        assert toast
+        assert f'href="{reverse("canon")}"' in toast.group(0)
+        assert (
+            "You&rsquo;re viewing a single film&rsquo;s <b>Watch Guide</b> from the "
+            "CineBrats canon. Want to see more?" in toast.group(1)
+        )
+
+    def test_all_three_pages_draw_it_from_one_set_of_styles(self):
+        # One definition, included wherever the toast appears: the member
+        # page's drill-in and the two public pages cannot drift apart.
+        collection, link = self._collection_page()
+        film = (
+            Client()
+            .get(reverse("watch_guide_page", args=[link.film.tmdb_id]))
+            .content.decode()
+        )
+        member = UserFactory()
+        mine = _page(viewer=member, owner=member)
+        for html in (collection, film, mine):
+            assert html.count(self.RULE) == 1
+
+    def test_the_member_pages_own_toast_is_still_a_button_that_closes_the_drill_in(
+        self,
+    ):
+        member = UserFactory()
+        html = _page(viewer=member, owner=member)
+        assert '<button type="button" class="cdx-backbar" data-cdx-back' in html
+        assert '<a class="cdx-backbar' not in html
+
+    def test_the_page_leaves_room_so_the_toast_never_sits_on_the_join_box(self):
+        html, _link = self._collection_page()
+        assert html.index('class="cb-join"') < html.index('class="cdx-backbar-room"')

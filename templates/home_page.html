@@ -925,31 +925,16 @@
   /* Equal margins: it sat flush under the title and 1.3rem above the box
      below, so it read as belonging to the heading rather than sitting
      between the two. */
-  .cdx-backbar{position:fixed;left:1.4rem;bottom:1.4rem;z-index:90;display:flex;align-items:center;
-    gap:.65rem;width:300px;max-width:calc(100vw - 2.8rem);margin:0;padding:.8rem 1rem;border:0;
-    border-radius:7px;background:var(--accent);color:var(--canvas);cursor:pointer;text-align:left;
-    box-shadow:0 8px 26px rgba(0,0,0,.28);opacity:0;transform:translateY(8px);pointer-events:none;
-    transition:opacity .22s ease,transform .22s ease,background .12s}
-  .cdx-backbar.is-on{opacity:1;transform:none;pointer-events:auto}
-  .cdx-backbar:hover,.cdx-backbar:focus-visible{background:var(--ink);outline:none}
-  @media (prefers-reduced-motion:reduce){ .cdx-backbar{transition:none} }
-  .cdx-backbar svg{width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;
-    stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-  .cdx-backbar span{font-family:var(--mono);font-size:.66rem;font-weight:600;
-    letter-spacing:.09em;text-transform:uppercase;line-height:1.5}
+  /* The way-back toast's own styles are in partials/_backbar_css.html,
+     shared with the public film and collection pages. */
   .cdx-body .pagetag{margin-top:0}
   /* A Watch Guide is a film, not a collection: nothing to add to Goals. */
   .favbox.is-guide .cdxtool--goal{display:none}
   /* A guide opens on its row of stills, so there the Copy link chip sits over
      an image: it gets the panel's own ground to stay readable. */
   .favbox.is-guide .cdxtool--copy{background:var(--panel)}
-  /* The bar is set at 600 already, so its bold needs the 700 face to show. */
-  .cdx-backbar b{font-weight:700}
   /* A note is set regular; only what the copy marks with <b> is bold. */
   .tabnote__t b{font-weight:700}
-  /* 700 against 600 barely reads in this face, so the guide's sentence steps
-     down a weight and lets the two words carry the bold. */
-  .cdx-backbar.is-guide span{font-weight:400}
   /* The guide's panel is a frame for now — hold the shape its content will fill. */
 
   /* Untouched rows read at full strength like every other row; only the empty
@@ -1310,6 +1295,7 @@
 </style>
 {% include 'partials/_collection_detail_css.html' %}
 {% include 'partials/_goals_css.html' %}
+{% include 'partials/_backbar_css.html' %}
 {% endblock %}
 
 {% block content %}

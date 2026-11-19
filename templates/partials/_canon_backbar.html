@@ -1,0 +1,7 @@
+{% comment %}The way-back toast for a PUBLIC page: the same red toast a member sees while a drill-in is open, here a plain link to the canon. Pass kind='f' on a film's Watch Guide (its wording carries the bold "Watch Guide"); anything else is a collection. Include it LAST in the page's content: it ends with the gap the toast rests in.{% endcomment %}
+{% include 'partials/_backbar_css.html' %}
+<div class="cdx-backbar-room" aria-hidden="true"></div>
+<a class="cdx-backbar is-on{% if kind == 'f' %} is-guide{% endif %}" href="{% url 'canon' %}" data-umami-event="{% if kind == 'f' %}film{% else %}collection{% endif %}-page-backbar">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  <span>{% if kind == 'f' %}You&rsquo;re viewing a single film&rsquo;s <b>Watch Guide</b> from the CineBrats canon. Want to see more?{% else %}You&rsquo;re viewing a single collection in the CineBrats canon. Want to see more?{% endif %}</span>
+</a>
