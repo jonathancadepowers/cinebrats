@@ -232,6 +232,9 @@ class User(AbstractUser):
     # The address of an assistant that is not on the list, for a member whose
     # tool is "custom". Validated by companion.clean_custom_url.
     ai_companion_custom_url = models.CharField(max_length=500, blank=True, default="")
+    # "app" when the member wants their assistant's desktop app rather than its
+    # website; blank means the website (see accounts.companion.clean_open_in).
+    ai_companion_open_in = models.CharField(max_length=8, blank=True, default="")
     # Which of the member-page tabs have had their explainer note dismissed.
     # A list of tab keys rather than a column per tab, so adding a tab needs no
     # migration. Empty = every note shows, which is what a new account gets.

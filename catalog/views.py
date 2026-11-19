@@ -709,6 +709,7 @@ def _watch_guide_companion(film, user):
         "tool": getattr(user, "ai_companion_tool", "") or "",
         "custom_url": getattr(user, "ai_companion_custom_url", "") or "",
         "note": getattr(user, "ai_companion_note", "") or "",
+        "open_in": getattr(user, "ai_companion_open_in", "") or "",
         "note_max": companion.NOTE_MAX,
     }
 

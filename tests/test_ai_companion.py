@@ -177,6 +177,7 @@ class TestSavingFromTheModal:
             "tool": "grok",
             "custom_url": "",
             "note": "In Texas. Aged 44.",
+            "open_in": "",
         }
         member.refresh_from_db()
         assert (member.ai_companion_tool, member.ai_companion_note) == (
@@ -350,6 +351,7 @@ class TestAMembersOwnTool:
             "tool": "custom",
             "custom_url": address,
             "note": "",
+            "open_in": "",
         }
         member.refresh_from_db()
         assert member.ai_companion_custom_url == address
@@ -410,3 +412,135 @@ class TestAMembersOwnTool:
         assert "data-wc-custom-row" in page
         # The page itself refuses anything that is not http(s) before opening it.
         assert "parsed.protocol !== 'https:' && parsed.protocol !== 'http:'" in page
+
+
+class TestWebsiteOrDesktopApp:
+    """A member can ask for their tool's desktop app instead of its website —
+    where the tool has a link that opens the app with the prompt in it."""
+
+    def test_only_claude_has_an_app_link_and_it_carries_the_prompt(self):
+        assert companion.APP_TOOL_KEYS == ("claude",)
+        prompt = 'Line one & two?\n"Quoted" — 100% #1'
+        url = urlparse(companion.app_url("claude", prompt))
+        assert (url.scheme, url.netloc, url.path) == ("claude", "claude.ai", "/new")
+        assert parse_qs(url.query)["q"] == [prompt]
+
+    @pytest.mark.parametrize("key", ["chatgpt", "gemini", "mistral", "grok", "nope"])
+    def test_a_tool_with_no_app_link_has_none(self, key):
+        assert companion.app_url(key, "x") == ""
+
+    def test_a_members_own_tool_has_no_app_link(self):
+        assert (
+            companion.custom_tool("https://chat.example.com/?q={prompt}")["app"] is None
+        )
+
+    @pytest.mark.parametrize(
+        ("raw", "tool", "stored"),
+        [
+            ("app", "claude", "app"),
+            ("web", "claude", ""),
+            ("", "claude", ""),
+            ("desktop", "claude", ""),
+            ("app", "chatgpt", ""),
+            ("app", "custom", ""),
+            ("app", "", ""),
+        ],
+    )
+    def test_the_app_is_stored_only_for_a_tool_that_has_one(self, raw, tool, stored):
+        assert companion.clean_open_in(raw, tool) == stored
+
+    def test_saving_from_the_modal_stores_it_and_the_button_carries_it(self, client):
+        member = UserFactory()
+        client.force_login(member)
+        resp = client.post(
+            reverse("ai_companion_save"), {"tool": "claude", "open_in": "app"}
+        )
+        assert resp.json()["open_in"] == "app"
+        member.refresh_from_db()
+        assert member.ai_companion_open_in == "app"
+        button = _button(client, _film())
+        assert button["data-open-in"] == "app"
+        # The page needs each tool's app link to try it.
+        apps = {t["key"]: t["app"] for t in json.loads(button["data-tools"])}
+        assert apps["claude"] == "claude://claude.ai/new?q={q}"
+        assert apps["chatgpt"] is None
+
+    def test_changing_to_a_tool_with_no_app_drops_the_choice(self, client):
+        member = UserFactory(ai_companion_tool="claude", ai_companion_open_in="app")
+        client.force_login(member)
+        client.post(reverse("ai_companion_save"), {"tool": "grok", "open_in": "app"})
+        member.refresh_from_db()
+        assert (member.ai_companion_tool, member.ai_companion_open_in) == ("grok", "")
+
+    def test_a_save_that_does_not_mention_it_leaves_it_alone(self, client):
+        """A page opened before the choice existed posts no ``open_in``."""
+        member = UserFactory(ai_companion_tool="claude", ai_companion_open_in="app")
+        client.force_login(member)
+        client.post(reverse("ai_companion_save"), {"tool": "claude", "note": "hi"})
+        member.refresh_from_db()
+        assert member.ai_companion_open_in == "app"
+        # ...but it still cannot outlive a tool that could honour it.
+        client.post(reverse("ai_companion_save"), {"tool": "chatgpt"})
+        member.refresh_from_db()
+        assert member.ai_companion_open_in == ""
+
+    def test_the_settings_card_asks_only_of_a_tool_with_an_app(self, client):
+        member = UserFactory(ai_companion_tool="claude", ai_companion_open_in="app")
+        client.force_login(member)
+        card = client.get("/settings/").content.decode()
+        card = card.split('id="ai-companion"')[1].split("</section>")[0]
+        assert '<div class="set-field" data-aic-openin>' in card
+        assert '<option value="app" selected>Its desktop app</option>' in card
+        assert '<option value="claude" data-app selected>Claude</option>' in card
+        assert '<option value="chatgpt">ChatGPT</option>' in card
+
+        member.ai_companion_tool, member.ai_companion_open_in = "chatgpt", ""
+        member.save()
+        card = client.get("/settings/").content.decode()
+        card = card.split('id="ai-companion"')[1].split("</section>")[0]
+        assert '<div class="set-field" data-aic-openin hidden>' in card
+
+    def test_a_hidden_row_is_really_hidden(self, client):
+        """`.set-field` sets display, which beats a bare `hidden`."""
+        client.force_login(UserFactory())
+        page = client.get("/settings/").content.decode()
+        assert ".aic [data-aic-openin][hidden]{display:none}" in page
+        member_page = client.get(
+            f"/{UserFactory().profile_slug}/", follow=True
+        ).content.decode()
+        assert ".wc [data-wc-openin-row][hidden]{display:none}" in member_page
+
+    def test_the_settings_card_saves_it(self, client):
+        member = UserFactory()
+        client.force_login(member)
+        client.post(
+            "/settings/", {"form": "ai_companion", "tool": "claude", "open_in": "app"}
+        )
+        member.refresh_from_db()
+        assert member.ai_companion_open_in == "app"
+
+    def test_the_modal_asks_too_and_its_button_is_a_real_link(self, client):
+        """A link the member taps is what a phone hands to an installed app, so
+        the launch control must be an anchor, not a script-opened window."""
+        member = UserFactory()
+        client.force_login(member)
+        page = client.get(f"/{member.profile_slug}/").content.decode()
+        assert "data-wc-openin-row hidden" in page
+        assert '<option value="app">Its desktop app</option>' in page
+        tag = re.search(r"<a[^>]*data-wc-launch[^>]*>", page).group(0)
+        assert 'target="_blank"' in tag and 'rel="noopener"' in tag
+        # The app is only ever tried on a computer, and has a way back.
+        assert "HANDHELD" in page and "Open its website instead" in page
+
+
+class TestArrivingAtASettingsSection:
+    def test_the_page_jumps_to_the_section_and_never_glides(self, client):
+        """Following a link to /settings/#section started an animated scroll
+        while the page was still arriving, and the controls under it did not
+        answer until a reload."""
+        client.force_login(UserFactory())
+        page = client.get("/settings/").content.decode()
+        handler = page.split("function openFromHash()")[1].split("openFromHash();")[0]
+        assert "scrollIntoView" in handler
+        assert "smooth" not in handler
+        assert "behavior: 'instant'" in handler

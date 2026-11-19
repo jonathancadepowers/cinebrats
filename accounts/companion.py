@@ -11,6 +11,9 @@ Three things are defined ONCE here, and read by the Watch Guide, the modal and
 
 * ``TOOLS`` — the assistants on offer and how each takes a prompt in its link,
   plus ``CUSTOM``: the member's own, at an address they give.
+* ``OPEN_WEB`` / ``OPEN_APP`` — whether a member wants the assistant's website
+  or its desktop app (``User.ai_companion_open_in``), and which assistants have
+  an app link to offer at all.
 * ``prompt_parts`` / ``compose`` — the wording of the prompt.
 * ``clean_note`` — the bounds on the standing note.
 """
@@ -32,36 +35,51 @@ NOTE_MAX = 600
 # theirs once signed in (Claude and Le Chat go to a sign-in page first). So the
 # page ALWAYS copies the prompt as well as opening the link — whatever a given
 # assistant does with the link today, the prompt is one paste away.
+#
+# ``app`` is the link that opens the assistant's DESKTOP APP with the prompt in
+# its box, or None when its maker documents no such link. On 18 November 2026
+# only Claude does (claude://claude.ai/new?q=, for macOS, Windows and Linux; the
+# prompt is filled in, not sent). ChatGPT's desktop app registers no link scheme
+# of its own, and Gemini, Le Chat and Grok publish none. Do not add an ``app``
+# link on a guess: a link nothing answers is what the page's fall-back to the
+# website exists for, but one that opens an app WITHOUT the prompt is worse
+# than the website. Phones are not this setting's business: there the ordinary
+# web link is handed to an installed app by the phone itself.
 TOOLS = (
     {
         "key": "claude",
         "name": "Claude",
         "home": "https://claude.ai/new",
         "prefill": "https://claude.ai/new?q={q}",
+        "app": "claude://claude.ai/new?q={q}",
     },
     {
         "key": "chatgpt",
         "name": "ChatGPT",
         "home": "https://chatgpt.com/",
         "prefill": "https://chatgpt.com/?q={q}",
+        "app": None,
     },
     {
         "key": "gemini",
         "name": "Gemini",
         "home": "https://gemini.google.com/app",
         "prefill": None,
+        "app": None,
     },
     {
         "key": "mistral",
         "name": "Le Chat (Mistral)",
         "home": "https://chat.mistral.ai/chat",
         "prefill": "https://chat.mistral.ai/chat?q={q}",
+        "app": None,
     },
     {
         "key": "grok",
         "name": "Grok",
         "home": "https://grok.com/",
         "prefill": "https://grok.com/?q={q}",
+        "app": None,
     },
 )
 TOOL_KEYS = tuple(t["key"] for t in TOOLS)
@@ -75,6 +93,12 @@ TOOL_CHOICES = tuple((t["key"], t["name"]) for t in TOOLS)
 CUSTOM = "custom"
 CUSTOM_PLACEHOLDER = "{prompt}"
 CUSTOM_URL_MAX = 500
+
+# Where a member wants their assistant opened. Blank is stored for the website
+# (the default, and the only answer for an assistant with no app link).
+OPEN_WEB = "web"
+OPEN_APP = "app"
+APP_TOOL_KEYS = tuple(t["key"] for t in TOOLS if t["app"])
 
 _HEAD = """I'm watching the film {film} right now, and I'd like you to be my \
 viewing companion.
@@ -141,7 +165,17 @@ def custom_tool(url):
         "name": host,
         "home": url.replace(CUSTOM_PLACEHOLDER, ""),
         "prefill": url.replace(CUSTOM_PLACEHOLDER, "{q}") if takes_prompt else None,
+        "app": None,
     }
+
+
+def clean_open_in(raw, tool_key):
+    """What is stored for "open it in": ``OPEN_APP`` only when the member asked
+    for the app AND their assistant has an app link; otherwise blank, which
+    means the website. So changing to an assistant with no app link quietly
+    drops a preference that could no longer be honoured."""
+    wants_app = str(raw or "").strip() == OPEN_APP
+    return OPEN_APP if wants_app and tool_key in APP_TOOL_KEYS else ""
 
 
 def clean_note(raw):
@@ -167,6 +201,16 @@ def compose(film, note=""):
     note = clean_note(note)
     middle = parts["about"] + note if note else ""
     return parts["head"] + middle + parts["tail"]
+
+
+def app_url(key, prompt):
+    """The link that opens this assistant's desktop app with the prompt in its
+    box, or "" when it has none. The page tries this first for a member who
+    chose the app, and falls back to ``launch_url`` when nothing answers."""
+    t = tool(key)
+    if t is None or not t["app"]:
+        return ""
+    return t["app"].replace("{q}", quote(prompt, safe=""))
 
 
 def launch_url(key, prompt, custom_url=""):

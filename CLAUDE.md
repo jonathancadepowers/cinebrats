@@ -516,6 +516,42 @@ piece of work.
     `companion.clean_custom_url` allows only a plain http(s) address** (http is
     for a tool someone runs on their own machine) — never `javascript:` or
     `data:` — and the page checks the scheme again before `window.open`.
+  - **Website or desktop app — `User.ai_companion_open_in`** (`accounts/0058`;
+    blank = website, `"app"` = the desktop app). A tool's `app` entry in
+    `companion.TOOLS` is the link that opens its DESKTOP APP with the prompt in
+    its box, or `None`. **Only Claude has one** (`claude://claude.ai/new?q=`,
+    documented by its maker for macOS/Windows/Linux; the prompt is filled in,
+    not sent). On 18 Nov 2026 ChatGPT's desktop app registered no scheme of its
+    own and Gemini, Le Chat and Grok published none — **do not add an `app`
+    link on a guess**: one that opens an app WITHOUT the prompt is worse than
+    the website. The "Open it in" control (the /settings card and the modal's
+    setup step) is shown only for a tool in `companion.APP_TOOL_KEYS`, and
+    `clean_open_in` stores `"app"` only for such a tool, so the choice cannot
+    outlive a tool that could honour it. A save that sends no `open_in` (a page
+    opened before the choice existed) leaves the stored answer alone.
+  - **A page cannot ask whether an app is installed, so the modal tries and
+    watches** (`tryApp` in `home_page.html`): the app link goes into a hidden
+    iframe (a top-level navigation to an unknown scheme replaces the page with
+    an error in some browsers), and if the window never loses focus within
+    `APP_WAIT` (2s) nothing answered, so the website is opened instead. A
+    blocked pop-up becomes a visible "Open its website instead" link, and the
+    success message carries "Use its website instead" too — the guess can be
+    wrong in either direction (a cold-starting app can be slower than the
+    wait), so both outcomes keep a way to the other. **Never test this by
+    opening a real `claude://` link from a browser on a machine running the
+    desktop app** — point the tool's `app` at a dummy scheme instead.
+  - **Phones are not that setting's business.** The app link is never tried on
+    a handheld (`HANDHELD`); there the phone itself hands an ordinary web link
+    to an installed app, and to the browser when there is none. That only
+    happens for a link the member taps, so **the launch control is a real
+    `<a target="_blank" rel="noopener">` whose `href` follows the prompt**
+    (`syncHref`), not a script-opened window — which also means no pop-up
+    blocker can stop the website path.
+  - **`/settings#section` JUMPS, never glides** (`openFromHash` uses
+    `behavior: 'instant'`). An animated `scrollIntoView` started while the page
+    was still arriving left the section's controls dead until a reload — it
+    was reported on this card's tool dropdown, arrived at from the modal's
+    link, and was never reproduced under automation.
   - **The prompt's wording lives in `prompt_parts`** (head / the words that
     introduce the note / tail). The page joins the parts itself, so the prompt
     follows the note with no round trip; `compose()` is the same join for

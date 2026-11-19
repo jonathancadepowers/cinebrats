@@ -211,7 +211,7 @@
   .aic__foot{display:flex;justify-content:flex-end}
   .aic__hint{margin:0;font-size:.82rem;line-height:1.45;color:var(--ink-2)}
   .aic__hint code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
-  .aic [data-aic-custom][hidden]{display:none}
+  .aic [data-aic-custom][hidden],.aic [data-aic-openin][hidden]{display:none}
   .wh-btn{background:none;border:1px solid var(--faint);border-radius:6px;font-family:var(--sans);
     font-size:.78rem;color:var(--ink-2);padding:.35rem .7rem;cursor:pointer}
   .wh-btn:hover{border-color:var(--ink-2);color:var(--ink)}
@@ -1055,10 +1055,18 @@
           <div class="set-field">
             <label class="set-flabel" for="id_ai_companion_tool">My AI tool</label>
             <select class="set-input" id="id_ai_companion_tool" name="tool"
-                    onchange="this.form.querySelector('[data-aic-custom]').hidden = this.value !== '{{ companion_custom }}'">
+                    onchange="this.form.querySelector('[data-aic-custom]').hidden = this.value !== '{{ companion_custom }}'; this.form.querySelector('[data-aic-openin]').hidden = !this.selectedOptions[0].hasAttribute('data-app')">
               <option value="">Ask me the first time</option>
-              {% for t in companion_tools %}<option value="{{ t.key }}"{% if user.ai_companion_tool == t.key %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+              {% for t in companion_tools %}<option value="{{ t.key }}"{% if t.app %} data-app{% endif %}{% if user.ai_companion_tool == t.key %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
               <option value="{{ companion_custom }}"{% if user.ai_companion_tool == companion_custom %} selected{% endif %}>My own tool (custom address)</option>
+            </select>
+          </div>
+          {# Asked only of a tool whose desktop app can be opened with the prompt in it. #}
+          <div class="set-field" data-aic-openin{% if user.ai_companion_tool not in companion_app_tools %} hidden{% endif %}>
+            <label class="set-flabel" for="id_ai_companion_open_in">Open it in</label>
+            <select class="set-input" id="id_ai_companion_open_in" name="open_in">
+              <option value="{{ companion_open_web }}">Its website</option>
+              <option value="{{ companion_open_app }}"{% if user.ai_companion_open_in == companion_open_app %} selected{% endif %}>Its desktop app</option>
             </select>
           </div>
           <div class="set-field" data-aic-custom{% if user.ai_companion_tool != companion_custom %} hidden{% endif %}>
@@ -1653,7 +1661,11 @@
         }
         el = el.parentElement;
       }
-      requestAnimationFrame(function(){ target.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      // Jump, never glide. The browser has already put the anchor in place by
+      // itself; this only matters when the target sat inside a box that was
+      // shut. An animated scroll started while the page is still arriving left
+      // the controls under it dead until a reload.
+      target.scrollIntoView({ behavior: 'instant', block: 'start' });
     }
     openFromHash();
     window.addEventListener('hashchange', openFromHash);
