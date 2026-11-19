@@ -258,46 +258,82 @@ class TestTheCollectionSections:
 
 
 class TestTheSearchAndFilterBar:
-    """An open bar, no box: a large search field over a heavy rule, then a row
-    with the jump links on the left and the release-decade range on the
-    right."""
+    """One box: a segmented control of the sections and a search field on the
+    top row; under them a strip of every decade, pressed to choose a range,
+    with the range said in words and a Clear."""
 
     def _bar(self, html):
         start = html.index('<div class="hub-bar" id="collections">')
         return html[start : html.index('<section class="hub-sec"', start)]
 
-    def test_the_search_field_comes_first_with_its_icon_and_key(self, canon):
+    def test_the_sections_and_the_search_share_the_top_row(self, canon):
         bar = self._bar(_html())
-        find = bar[bar.index('class="hub-find"') : bar.index('class="hub-bar__row"')]
+        top = bar[bar.index('class="hub-bar__top"') : bar.index('class="hub-era"')]
+        jump = top[top.index('class="hub-jump"') : top.index('class="hub-find"')]
+        assert re.findall(r'<a class="hub-jump__s" href="#([a-z-]+)">', jump) == [
+            "lists",
+            "movements",
+            "auteurs",
+            "watch-guides",
+        ]
+        find = top[top.index('class="hub-find"') :]
         assert find.index("<svg") < find.index("<input")
         assert '<kbd class="hub-find__key" aria-hidden="true">/</kbd>' in find
         assert 'placeholder="Find a collection or a film"' in find
 
-    def test_the_jump_links_and_the_decades_share_one_labelled_row(self, canon):
+    def test_every_decade_the_canon_touches_is_a_button_in_one_strip(self, canon):
         bar = self._bar(_html())
-        row = bar[bar.index('class="hub-bar__row"') :]
+        era = bar[bar.index('class="hub-era"') :]
+        assert era.index(">Released<") < era.index('class="hub-era__strip"')
+        decades = re.findall(
+            r'<button type="button" class="hub-era__d" data-hub-decade="(\d+)" aria-pressed="false">(\d+s)</button>',
+            era,
+        )
+        # The test canon runs 1953-1996.
+        assert decades == [(str(d), f"{d}s") for d in range(1950, 2000, 10)]
+        assert "<select" not in bar
+
+    def test_the_range_is_said_in_words_with_a_way_to_clear_it(self, canon):
+        bar = self._bar(_html())
         assert (
-            row.index(">Jump to<")
-            < row.index('href="#lists"')
-            < row.index(">Released<")
+            '<span class="hub-era__sum" data-hub-era-sum aria-live="polite" hidden></span>'
+            in bar
         )
         assert (
-            row.index(">Released<")
-            < row.index("data-hub-from")
-            < row.index("data-hub-to")
+            '<button type="button" class="hub-clear" data-hub-clear hidden>Clear</button>'
+            in bar
         )
-        assert 'aria-label="Released from"' in row and 'aria-label="Released to"' in row
-        assert ">From<" not in row
+
+    def test_pressing_two_decades_chooses_the_range_between_them(self, canon):
+        html = _html()
+        # The first press starts a range of one decade; the second sets its
+        # other end, in either direction; a third starts again.
+        assert "if (anchor === null) { lo = hi = d; anchor = d; }" in html
+        assert (
+            "else { lo = Math.min(anchor, d); hi = Math.max(anchor, d); anchor = null; }"
+            in html
+        )
 
     def test_slash_puts_the_cursor_in_the_search_field(self, canon):
         html = _html()
         assert "e.key === '/'" in html
         assert "input.focus()" in html
 
-    def test_the_bar_is_not_a_box(self, canon):
+    def test_the_bar_is_one_box(self, canon):
         html = _html()
         rule = re.search(r"\.hub-bar\{[^}]*\}", html).group(0)
-        assert "background" not in rule and "border:" not in rule
+        assert (
+            "background:var(--panel)" in rule
+            and "border:1px solid var(--faint)" in rule
+        )
+
+    def test_things_toggled_by_the_hidden_attribute_have_their_own_rule(self, canon):
+        html = _html()
+        for rule in (
+            ".hub-era__sum[hidden]{display:none}",
+            ".hub-clear[hidden]{display:none}",
+        ):
+            assert rule in html
 
 
 class TestTheNumbersAreTheCanons:

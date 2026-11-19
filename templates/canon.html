@@ -63,46 +63,58 @@
   .hub-num dd{margin:0;font-weight:700;font-size:clamp(1.55rem,4.1vw,2.9rem);line-height:1;letter-spacing:-.05em;
     font-variant-numeric:tabular-nums;white-space:nowrap}
 
-  /* ---- the bar over the collections: an open bar, no box. A large search
-     field over a heavy rule; under it, the jump links on the left and the
-     release-decade range on the right, each behind a small label. ---- */
-  .hub-bar{margin:clamp(2.4rem,5vw,3.6rem) 0 0;scroll-margin-top:5rem}
-  .hub-find{position:relative;display:flex;align-items:center;gap:clamp(.7rem,1.6vw,1.1rem);
-    padding:0 0 .7rem;border-bottom:2px solid var(--ink)}
-  .hub-find__ico{width:clamp(20px,2.4vw,26px);height:clamp(20px,2.4vw,26px);flex:0 0 auto;fill:none;
-    stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  .hub-find__in{flex:1 1 auto;min-width:0;font:inherit;font-size:clamp(1.35rem,3.4vw,2.35rem);font-weight:600;
-    letter-spacing:-.035em;color:var(--ink);background:none;border:0;border-radius:0;padding:.1rem 0;
-    -webkit-appearance:none;appearance:none}
-  .hub-find__in::placeholder{color:color-mix(in srgb,var(--ink-2) 72%,var(--canvas))}
+  /* ---- the bar over the collections: one box. Top row: the sections as a
+     segmented control, and the search field. Under them, every decade the
+     canon touches as one strip of buttons; press two to choose the range
+     between them. ---- */
+  .hub-bar{margin:clamp(2.2rem,4.5vw,3.2rem) 0 0;padding:clamp(1rem,2vw,1.4rem);background:var(--panel);
+    border:1px solid var(--faint);border-radius:12px;scroll-margin-top:5rem;display:flex;flex-direction:column;gap:1.1rem}
+  .hub-bar__top{display:flex;flex-wrap:wrap;align-items:stretch;gap:.9rem}
+  .hub-bar__lbl{font-family:var(--mono);font-size:.64rem;font-weight:500;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--ink-2);white-space:nowrap}
+
+  /* The sections: one bordered group, parted by rules. */
+  .hub-jump{display:flex;flex:0 0 auto;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
+  .hub-jump__s{display:flex;align-items:center;justify-content:center;padding:.85rem 1.15rem;
+    font-family:var(--mono);font-size:.7rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--ink);text-decoration:none;white-space:nowrap;border-left:1px solid var(--ink)}
+  .hub-jump__s:first-child{border-left:0}
+  .hub-jump__s:hover{background:var(--ink);color:var(--canvas)}
+  .hub-jump__s:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
+
+  /* The search: a filled field beside the sections, as tall as they are. */
+  .hub-find{position:relative;flex:1 1 18rem;min-width:0;display:flex;align-items:center;gap:.7rem;
+    padding:0 .9rem;background:var(--canvas);border:1px solid var(--faint);border-radius:8px}
+  .hub-find:focus-within{border-color:var(--ink)}
+  .hub-find__ico{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:var(--ink-2);stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round}
+  .hub-find__in{flex:1 1 auto;min-width:0;font:inherit;font-size:1.1rem;letter-spacing:-.01em;color:var(--ink);
+    background:none;border:0;border-radius:0;padding:.75rem 0;-webkit-appearance:none;appearance:none}
+  .hub-find__in::placeholder{color:color-mix(in srgb,var(--ink-2) 80%,var(--canvas))}
   .hub-find__in:focus{outline:none}
   .hub-find__in::-webkit-search-cancel-button{display:none}
-  .hub-find:focus-within{border-bottom-color:var(--accent)}
   .hub-find__key{flex:0 0 auto;font-family:var(--mono);font-size:.7rem;color:var(--ink-2);
     border:1px solid var(--faint);border-radius:4px;padding:.2rem .5rem;line-height:1.2}
   .hub-res{position:absolute;left:0;right:0;top:calc(100% + .35rem);z-index:40;max-height:min(24rem,60vh);
-    overflow-y:auto;padding:.35rem;background:var(--panel);border:1px solid var(--ink);border-radius:0;
+    overflow-y:auto;padding:.35rem;background:var(--panel);border:1px solid var(--ink);border-radius:8px;
     box-shadow:0 14px 34px rgba(0,0,0,.16)}
   .hub-res[hidden]{display:none}
   .hub-res__none{margin:0;padding:.6rem .55rem;color:var(--ink-2);font-size:.9rem}
-  .hub-bar__row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.8rem 2rem;
-    margin:.95rem 0 0}
-  .hub-bar__lbl{font-family:var(--mono);font-size:.64rem;font-weight:500;letter-spacing:.2em;
-    text-transform:uppercase;color:var(--ink-2)}
-  .hub-jump{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem 1.5rem}
-  .hub-jump .hub-bar__lbl{margin-right:.3rem}
-  /* The links and the decade pickers are one kind of thing: plain words with
-     a hairline under them. */
-  .hub-jump a,.hub-era select{font:inherit;font-size:1.02rem;font-weight:600;letter-spacing:-.01em;color:var(--ink);
-    text-decoration:none;border-bottom:1px solid var(--faint);padding:0 0 .12rem}
-  .hub-jump a:hover,.hub-jump a:focus-visible{border-bottom-color:var(--ink);outline:none}
-  .hub-era{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem .7rem}
-  .hub-era .hub-bar__lbl{margin-right:.3rem}
-  .hub-era select{background:none;border-top:0;border-left:0;border-right:0;border-radius:0;cursor:pointer;
-    -webkit-appearance:none;appearance:none}
-  .hub-era select:hover,.hub-era select:focus-visible{border-bottom-color:var(--ink);outline:none}
-  .hub-era__dash{color:var(--ink-2)}
-  .hub-clear{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+
+  /* The decades: one strip, the cells parted by hairlines (the strip's own
+     colour showing through a one-pixel gap); a pressed range fills black. */
+  .hub-era{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1.3rem}
+  .hub-era__strip{flex:1 1 30rem;min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+    gap:1px;background:var(--faint);border:1px solid var(--faint);border-radius:8px;overflow:hidden}
+  .hub-era__d{font-family:var(--mono);font-size:.78rem;font-weight:500;letter-spacing:.04em;color:var(--ink);
+    background:var(--panel);border:0;border-radius:0;padding:.85rem .3rem;cursor:pointer;white-space:nowrap}
+  .hub-era__d:hover{background:var(--canvas)}
+  .hub-era__d:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
+  .hub-era__d[aria-pressed="true"]{background:var(--ink);color:var(--canvas)}
+  .hub-era__out{display:flex;align-items:baseline;gap:1.3rem}
+  .hub-era__sum{font-size:1.1rem;font-weight:700;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .hub-era__sum[hidden]{display:none}
+  .hub-clear{font-family:var(--mono);font-size:.64rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
     color:var(--accent);background:none;border:0;padding:.3rem .2rem;cursor:pointer;text-decoration:underline;
     text-underline-offset:3px}
   .hub-clear[hidden]{display:none}
@@ -185,9 +197,18 @@
     .hub-num dd{font-size:clamp(1.55rem,8.4vw,2.2rem)}
     .hub-bar{margin-top:2rem}
     .hub-find__key{display:none}
-    .hub-bar__row{flex-direction:column;gap:.9rem}
-    .hub-jump{gap:.4rem 1.1rem}
-    .hub-jump a,.hub-era select{font-size:16px}
+    /* The sections become a two-by-two block, full width, above the search. */
+    .hub-jump{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hub-jump__s{padding:.8rem .5rem;font-size:.66rem;letter-spacing:.12em}
+    .hub-jump__s:nth-child(odd){border-left:0}
+    .hub-jump__s:nth-child(n+3){border-top:1px solid var(--ink)}
+    .hub-find{flex-basis:100%}
+    .hub-find__in{font-size:16px}
+    /* The decades in rows of four, the label above them. */
+    .hub-era{flex-direction:column;align-items:stretch;gap:.6rem}
+    .hub-era__strip{flex:none;grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}
+    .hub-era__d{padding:.75rem .2rem}
+    .hub-era__out{justify-content:space-between}
     /* One to a row: the six a section shows stack, full width. */
     .hub-grid{grid-template-columns:minmax(0,1fr);gap:.6rem}
     .hub-card__n{font-size:1.05rem}
@@ -236,30 +257,30 @@
 </dl>
 
 <div class="hub-bar" id="collections">
-  <div class="hub-find" data-hub-find>
-    <svg class="hub-find__ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M20 20l-4.900-4.900"/></svg>
-    <input class="hub-find__in" type="search" id="hub-find" data-hub-q autocomplete="off" spellcheck="false"
-           placeholder="Find a collection or a film" aria-label="Find a collection or a film"
-           aria-controls="hub-res" aria-expanded="false" data-umami-event="canon-search">
-    <kbd class="hub-find__key" aria-hidden="true">/</kbd>
-    <div class="hub-res" id="hub-res" role="listbox" data-hub-res hidden></div>
-  </div>
-  <div class="hub-bar__row">
+  <div class="hub-bar__top">
     <nav class="hub-jump" aria-label="Jump to a section">
-      <span class="hub-bar__lbl">Jump to</span>
-      {% for sec in hub_sections %}<a href="#{{ sec.slug }}">{{ sec.label }}</a>{% endfor %}
-      {% if hub_guides %}<a href="#watch-guides">Watch Guides</a>{% endif %}
+      {% for sec in hub_sections %}<a class="hub-jump__s" href="#{{ sec.slug }}">{{ sec.label }}</a>{% endfor %}
+      {% if hub_guides %}<a class="hub-jump__s" href="#watch-guides">Watch Guides</a>{% endif %}
     </nav>
-    {% if hub_decades %}
-    <div class="hub-era">
-      <span class="hub-bar__lbl">Released</span>
-      <select id="hub-from" data-hub-from aria-label="Released from">{% for d in hub_decades %}<option value="{{ d }}">{{ d }}s</option>{% endfor %}</select>
-      <span class="hub-era__dash" aria-hidden="true">&ndash;</span>
-      <select id="hub-to" data-hub-to aria-label="Released to">{% for d in hub_decades %}<option value="{{ d }}"{% if forloop.last %} selected{% endif %}>{{ d }}s</option>{% endfor %}</select>
-      <button type="button" class="hub-clear" data-hub-clear hidden>Clear</button>
+    <div class="hub-find" data-hub-find>
+      <svg class="hub-find__ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M20 20l-4.900-4.900"/></svg>
+      <input class="hub-find__in" type="search" id="hub-find" data-hub-q autocomplete="off" spellcheck="false"
+             placeholder="Find a collection or a film" aria-label="Find a collection or a film"
+             aria-controls="hub-res" aria-expanded="false" data-umami-event="canon-search">
+      <kbd class="hub-find__key" aria-hidden="true">/</kbd>
+      <div class="hub-res" id="hub-res" role="listbox" data-hub-res hidden></div>
     </div>
-    {% endif %}
   </div>
+  {% if hub_decades %}
+  <div class="hub-era" role="group" aria-labelledby="hub-era-l">
+    <span class="hub-bar__lbl" id="hub-era-l">Released</span>
+    <div class="hub-era__strip">{% for d in hub_decades %}<button type="button" class="hub-era__d" data-hub-decade="{{ d }}" aria-pressed="false">{{ d }}s</button>{% endfor %}</div>
+    <span class="hub-era__out">
+      <span class="hub-era__sum" data-hub-era-sum aria-live="polite" hidden></span>
+      <button type="button" class="hub-clear" data-hub-clear hidden>Clear</button>
+    </span>
+  </div>
+  {% endif %}
 </div>
 
 {% for sec in hub_sections %}
@@ -413,18 +434,28 @@
     });
 
     // ---- decades: keep the collections whose films fall inside the range ----
-    var from = document.querySelector('[data-hub-from]'), to = document.querySelector('[data-hub-to]');
+    // No range at first: every collection shows. The first press starts a
+    // range of one decade; the second sets its other end, in either
+    // direction; a third starts again. Clear empties it.
+    var cells = [].slice.call(document.querySelectorAll('[data-hub-decade]'));
+    var sum = document.querySelector('[data-hub-era-sum]');
     var clear = document.querySelector('[data-hub-clear]');
+    var lo = null, hi = null, anchor = null;
     function era() {
-      if (!from || !to) return;
-      var lo = +from.value, hi = +to.value + 9;
-      if (lo > hi) { to.value = from.value; hi = lo + 9; }
-      var open = from.selectedIndex === 0 && to.selectedIndex === to.options.length - 1;
+      var open = lo === null;
+      cells.forEach(function (c) {
+        var d = +c.getAttribute('data-hub-decade');
+        c.setAttribute('aria-pressed', !open && d >= lo && d <= hi ? 'true' : 'false');
+      });
+      sum.hidden = open;
+      sum.textContent = open ? '' : (lo === hi ? lo + 's' : lo + 's \u2013 ' + hi + 's');
+      clear.hidden = open;
+      var top = hi === null ? 0 : hi + 9;
       document.querySelectorAll('[data-hub-sec]').forEach(function (sec) {
         var shown = 0;
         sec.querySelectorAll('[data-hub-card]').forEach(function (card) {
           var a = +card.getAttribute('data-lo'), b = +card.getAttribute('data-hi');
-          var keep = open || (a && b && a <= hi && b >= lo);
+          var keep = open || (a && b && a <= top && b >= lo);
           card.hidden = !keep;
           if (keep) shown++;
         });
@@ -441,15 +472,16 @@
         count.textContent = (open ? window.CBNum(total) : window.CBNum(shown) + ' of ' + window.CBNum(total)) +
           ' collection' + (total === 1 ? '' : 's');
       });
-      clear.hidden = open;
     }
-    if (from && to) {
-      from.addEventListener('change', era);
-      to.addEventListener('change', era);
-      clear.addEventListener('click', function () {
-        from.selectedIndex = 0; to.selectedIndex = to.options.length - 1; era();
+    cells.forEach(function (c) {
+      c.addEventListener('click', function () {
+        var d = +c.getAttribute('data-hub-decade');
+        if (anchor === null) { lo = hi = d; anchor = d; }
+        else { lo = Math.min(anchor, d); hi = Math.max(anchor, d); anchor = null; }
+        era();
       });
-    }
+    });
+    if (clear) clear.addEventListener('click', function () { lo = hi = anchor = null; era(); });
   })();
 </script>
 {% endblock %}
