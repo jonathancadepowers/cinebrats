@@ -106,6 +106,7 @@ class LoginRequiredMiddleware:
         # A film's Watch Guide as a public page (/f/<tmdb_id>/). The fragment
         # the member drill-in fetches stays members-only.
         "watch_guide_page",
+        "watch_guide_random",  # "Recommend a Movie" on /canon/: a random film page
         "collection_page",  # a collection as a public page (/c/<slug>/)
         # The registered-member count: one number, readable from outside.
         "member_count",
@@ -201,6 +202,7 @@ class ReturningMemberMiddleware:
             # A film page reached from a search has to open for a logged-out
             # member too, not bounce them to the welcome screen.
             "watch_guide_page",
+            "watch_guide_random",
         }
     )
 

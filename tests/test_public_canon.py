@@ -119,7 +119,7 @@ class TestLearnMoreToast:
         body = client.get("/canon/").content.decode()
         assert 'class="learn-toast' not in body
         assert 'id="pitch"' not in body
-        assert "A canon, organized" in body
+        assert 'class="hub-title"' in body
         assert 'class="cb-join"' in body
 
     def test_the_toast_is_not_dismissable_and_opens_the_pitch_modal(self, client):

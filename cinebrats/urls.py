@@ -93,6 +93,7 @@ from catalog.views import (
     unlog_film,
     watch_guide_fragment,
     watch_guide_page,
+    watch_guide_random,
 )
 from editorial.views import cast_vote as editorial_cast_vote
 from editorial.views import revoke_vote as editorial_revoke_vote
@@ -185,6 +186,8 @@ urlpatterns = [
     # #/f/<tmdb_id>.
     # A film's Watch Guide as a page of its own, open to anyone (the fragment
     # below is the member drill-in's copy of the same body).
+    # "Recommend a Movie": a random canon film's Watch Guide.
+    path("f/random/", watch_guide_random, name="watch_guide_random"),
     path("f/<int:tmdb_id>/", watch_guide_page, name="watch_guide_page"),
     path(
         "f/<int:tmdb_id>/fragment/",

@@ -102,6 +102,95 @@ def _film_rows(html):
     return re.findall(r'<a class="hub-guide" href="(/f/\d+/)"', html)
 
 
+def _chips(html):
+    """The opening's chips, in order, as ``(href, label)``."""
+    row = html[html.index('class="hub-hero__do"') : html.index('<dl class="hub-nums"')]
+    return [
+        (
+            href,
+            re.sub(r"\s+", " ", re.sub(r"<svg.*?</svg>", "", body, flags=re.S)).strip(),
+        )
+        for href, body in re.findall(
+            r'<a class="hub-btn" href="([^"]*)"[^>]*>(.*?)</a>', row, re.S
+        )
+    ]
+
+
+class TestTheOpeningChips:
+    def test_a_stranger_gets_three_and_where_each_leads(self, canon):
+        assert _chips(_html()) == [
+            (reverse("home"), "What is CineBrats?"),
+            (reverse("watch_guide_random"), "Recommend a Movie"),
+            (reverse("home"), "Sign Up (100% Free)"),
+        ]
+
+    def test_they_are_one_style_square_cornered_each_with_an_icon(self, canon):
+        html = _html()
+        row = html[
+            html.index('class="hub-hero__do"') : html.index('<dl class="hub-nums"')
+        ]
+        chips = re.findall(r'<a class="([^"]*)"[^>]*>(.*?)</a>', row, re.S)
+        assert len(chips) == 3
+        assert {cls for cls, _body in chips} == {"hub-btn"}  # no variant among them
+        assert all(body.count("<svg") == 1 for _cls, body in chips)
+        rule = re.search(r"\.hub-btn\{[^}]*\}", html).group(0)
+        assert "border-radius:0" in rule
+
+    def test_a_member_is_not_asked_to_sign_up_or_what_the_site_is(self, canon):
+        member = Client()
+        member.force_login(UserFactory())
+        html = _html(member)
+        assert [label for _href, label in _chips(html)] == [
+            "Recommend a Movie",
+            "See your progress",
+        ]
+        assert 'class="cb-join"' not in html
+        assert 'class="cb-join"' in _html()
+
+    def test_a_search_engine_is_told_not_to_follow_the_random_one(self, canon):
+        html = _html()
+        link = re.search(
+            rf'<a class="hub-btn" href="{reverse("watch_guide_random")}"[^>]*>', html
+        )
+        assert 'rel="nofollow"' in link.group(0)
+
+
+class TestRecommendAMovie:
+    """/f/random/ sends you to some canon film's Watch Guide."""
+
+    def test_it_lands_on_a_canon_films_page(self, canon):
+        pages = {f"/f/{f.tmdb_id}/" for f in canon["films"].values()}
+        seen = set()
+        for _ in range(12):
+            r = Client().get(reverse("watch_guide_random"))
+            assert r.status_code == 302
+            assert (
+                r["Location"] in pages
+            )  # never the home movie, which is in no collection
+            seen.add(r["Location"])
+        assert len(seen) > 1  # not the same film every time
+
+    def test_the_answer_is_never_stored(self, canon):
+        r = Client().get(reverse("watch_guide_random"))
+        assert "no-store" in r["Cache-Control"]
+
+    def test_it_works_for_a_returning_member_who_is_logged_out(self, canon):
+        client = Client()
+        client.cookies["cb_member"] = "true"
+        r = client.get(reverse("watch_guide_random"), HTTP_ACCEPT="text/html")
+        assert r.status_code == 302
+        assert r["Location"].startswith("/f/")
+
+    def test_an_empty_canon_sends_you_to_the_canon_page(self, db):
+        bump_canon_version()
+        r = Client().get(reverse("watch_guide_random"))
+        assert r.status_code == 302
+        assert r["Location"] == reverse("canon")
+
+    def test_its_address_is_not_mistaken_for_a_film(self, canon):
+        assert reverse("watch_guide_random") == "/f/random/"
+
+
 class TestTheNumbersAreTheCanons:
     def test_they_count_canon_films_not_every_film_we_hold(self, canon):
         nums = _nums(_html())
@@ -112,9 +201,6 @@ class TestTheNumbersAreTheCanons:
     def test_directors_are_people_so_a_pair_counts_as_two(self, canon):
         # Truffaut, Varda, Ozu, and the two Coens.
         assert _nums(_html())["Directors"] == "5"
-
-    def test_the_opening_statement_carries_the_same_film_count(self, canon):
-        assert re.search(r'class="hub-what">[^<]*\b4 essential films', _html())
 
 
 class TestTheCollections:
@@ -200,14 +286,34 @@ class TestWaysIn:
             html.index('<section class="hub-hero') : html.index('<dl class="hub-nums"')
         ]
         assert "<img" not in opening
-        assert '<span class="pagetag">Canon</span>' in opening
+        assert '<span class="pagetag">Film lovers are sick people</span>' in opening
         assert re.search(
             r'<h1 class="hub-title">\s*The CineBrats\s*<br>\s*Film Canon\s*</h1>',
             opening,
         )
         assert "obsessively curated, quantified, and organized." in opening
-        assert "Explore the canon" in opening
-        assert "Find out how much you&rsquo;ve seen" in opening
+        assert [label for _href, label in _chips(html)] == [
+            "What is CineBrats?",
+            "Recommend a Movie",
+            "Sign Up (100% Free)",
+        ]
+
+    def test_the_page_goes_from_its_buttons_straight_to_the_numbers_and_the_canon(
+        self, canon
+    ):
+        """It once carried a sentence on what CineBrats is and three "how it
+        works" statements under the numbers. Both are gone: the title, the
+        tagline and the canon itself do that job."""
+        html = _html()
+        for gone in (
+            "hub-what",
+            "hub-how",
+            "A canon, organized",
+            "is a map of the films",
+        ):
+            assert gone not in html
+        assert html.index('class="hub-hero__do"') < html.index('<dl class="hub-nums"')
+        assert html.index('<dl class="hub-nums"') < html.index('class="hub-bar"')
 
     def test_the_featured_guides_link_to_film_pages(self, canon):
         html = _html()
@@ -221,26 +327,6 @@ class TestWaysIn:
 
     def test_the_featured_row_is_the_same_all_day(self, canon):
         assert _film_rows(_html()) == _film_rows(_html())
-
-    def test_a_stranger_is_offered_the_wizard_twice_and_a_member_never(self, canon):
-        html = _html()
-        assert f'<a class="hub-btn hub-btn--line" href="{reverse("home")}"' in html
-        assert 'class="cb-join"' in html
-        member = Client()
-        member.force_login(UserFactory())
-        seen = _html(member)
-        assert 'class="cb-join"' not in seen
-        assert "See your progress" in seen
-        assert "Find out how much" not in seen
-
-    def test_it_says_what_cinebrats_is(self, canon):
-        html = _html()
-        for heading in (
-            "A canon, organized",
-            "A guide for every film",
-            "A score for what you&rsquo;ve seen",
-        ):
-            assert heading in html
 
     def test_search_knows_every_collection_and_where_it_lives(self, canon):
         html = _html()

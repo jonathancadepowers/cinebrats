@@ -22,6 +22,7 @@ from django.utils.dateparse import parse_date
 from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import TemplateView
@@ -937,6 +938,28 @@ def _watch_guide_seo(film, request):
             "watch with the AI Watch Companion at your side."
         ),
     }
+
+
+@require_GET
+@never_cache
+def watch_guide_random(request):
+    """``/f/random/`` — "Recommend a Movie": sends the visitor to a canon
+    film's Watch Guide, a different one each time. Never cached, so no browser
+    or edge keeps handing out the same film; an empty canon leads to /canon/.
+    """
+    from scoring.scoring import get_canon_index
+
+    ids = list(get_canon_index()["canon_film_ids"])
+    if not ids:
+        return redirect("canon")
+    tmdb_id = (
+        Film.objects.filter(pk=random.choice(ids))
+        .values_list("tmdb_id", flat=True)
+        .first()
+    )
+    if tmdb_id is None:
+        return redirect("canon")
+    return redirect("watch_guide_page", tmdb_id=tmdb_id)
 
 
 @require_GET
