@@ -7,10 +7,10 @@ never from every film we hold: members log thousands of films that are in no
 collection, and counting those once put "5,975 films" on a canon of 1,109.
 
 The page is the same on every load within a day. Collections sit in a fixed
-order, each card's still is chosen by rule, and the two rotating rows (the
-hero's stills and the featured Watch Guides) are drawn with the DATE as their
-seed, so a visitor who comes back, and a search engine that reads the page
-twice, find the same page until tomorrow.
+order, each card's still is chosen by rule, and the one rotating row (the
+featured Watch Guides) is drawn with the DATE as its seed, so a visitor who
+comes back, and a search engine that reads the page twice, find the same page
+until tomorrow.
 """
 
 import random
@@ -24,12 +24,11 @@ from .sorting import collection_sort_key
 
 # Lists lead: they are the canon's backbone and hold the Greatest 250.
 LENS_ORDER = ("lists", "movements", "auteurs")
-HERO_STILLS = 5
 FEATURED_GUIDES = 8
 
 _IMAGES = "https://image.tmdb.org/t/p/"
 # A card in the dense Auteurs grid is about a quarter of the page wide; the
-# other grids' cards, the hero and the featured row are larger.
+# other grids' cards and the featured row are larger.
 _SMALL, _LARGE = "w300", "w780"
 
 # One line under each section's heading, in the site's editorial voice.
@@ -179,30 +178,22 @@ def _sections(by_lens, lens_names, films, values):
     return sections
 
 
-def _rotating_rows(films, spine_ids):
-    """The hero's stills and the featured Watch Guides. Both draw from the
-    Greatest 250 (any canon film, on a canon with no spine), from films that
-    have a still to show, and never show the same film twice between them."""
+def _featured_guides(films, spine_ids):
+    """The featured Watch Guides: drawn from the Greatest 250 (any canon film,
+    on a canon with no spine), from films that have a still to show and a
+    guide written."""
     pool = [films[f] for f in (spine_ids or list(films)) if films[f]["path"]]
     pool.sort(key=lambda f: f["pk"])
-    hero = _todays("hub-hero", pool, HERO_STILLS)
-    # The wall is laid out for exactly five. A canon too small to fill it
-    # shows one still, not a wall with holes in it.
-    if len(hero) < HERO_STILLS:
-        hero = hero[:1]
-    shown = {f["pk"] for f in hero}
-
     leads = {}
     for guide in WatchGuide.objects.filter(film_id__in=[f["pk"] for f in pool]):
         points = guide.points("case")
         if points:
             leads[guide.film_id] = points[0][0].replace("[[", "").replace("]]", "")
-    written = [f for f in pool if f["pk"] in leads and f["pk"] not in shown]
-    guides = [
+    written = [f for f in pool if f["pk"] in leads]
+    return [
         {**_film_card(f), "lead": leads[f["pk"]]}
         for f in _todays("hub-guides", written, FEATURED_GUIDES)
     ]
-    return [_film_card(f) for f in hero], guides
 
 
 def hub_context():
@@ -214,7 +205,7 @@ def hub_context():
     by_lens, lens_names, spine_ids = _collections(films)
     sections = _sections(by_lens, lens_names, films, idx["value"])
     cards = [card for sec in sections for card in sec["cards"]]
-    hero, guides = _rotating_rows(films, spine_ids)
+    guides = _featured_guides(films, spine_ids)
     span, lo, hi = _span(years)
     return {
         "cards": cards,
@@ -227,7 +218,6 @@ def hub_context():
             "span": span,
         },
         "hub_sections": sections,
-        "hub_hero": hero,
         "hub_guides": guides,
         # The decade filter's choices: every decade the canon touches.
         "hub_decades": list(range(lo // 10 * 10, hi + 1, 10)) if lo else [],

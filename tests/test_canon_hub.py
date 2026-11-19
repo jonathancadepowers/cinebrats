@@ -98,8 +98,8 @@ def _card_names(html):
 
 
 def _film_rows(html):
-    """The film pages the hero and the featured row link to, in order."""
-    return re.findall(r'<a class="hub-(?:wall__i|guide)" href="(/f/\d+/)"', html)
+    """The film pages the featured row links to, in order."""
+    return re.findall(r'<a class="hub-guide" href="(/f/\d+/)"', html)
 
 
 class TestTheNumbersAreTheCanons:
@@ -190,26 +190,36 @@ class TestTheCollections:
 
 
 class TestWaysIn:
-    def test_the_hero_stills_and_featured_guides_link_to_film_pages(
-        self, canon, monkeypatch
-    ):
-        from catalog import hub
-
-        # A canon this small has three films with stills; leave some for the
-        # featured row, which never repeats a film the hero is showing.
-        monkeypatch.setattr(hub, "HERO_STILLS", 1)
+    def test_the_opening_is_words_and_numbers_with_no_stills(self, canon):
+        """The top of the page is type alone: the tag, the title, the line
+        under it, what CineBrats is, and the two ways on. The wall of stills
+        that used to sit beside it is gone."""
         html = _html()
-        wall = re.findall(r'<a class="hub-wall__i" href="(/f/\d+/)"', html)
-        guides = re.findall(r'<a class="hub-guide" href="(/f/\d+/)"', html)
+        assert "hub-wall" not in html
+        opening = html[
+            html.index('<section class="hub-hero') : html.index('<dl class="hub-nums"')
+        ]
+        assert "<img" not in opening
+        assert '<span class="pagetag">Canon</span>' in opening
+        assert re.search(
+            r'<h1 class="hub-title">\s*The CineBrats\s*<br>\s*Film Canon\s*</h1>',
+            opening,
+        )
+        assert "obsessively curated, quantified, and organized." in opening
+        assert "Explore the canon" in opening
+        assert "Find out how much you&rsquo;ve seen" in opening
+
+    def test_the_featured_guides_link_to_film_pages(self, canon):
+        html = _html()
+        guides = _film_rows(html)
         with_stills = {
             f"/f/{canon['films'][k].tmdb_id}/" for k in ("blows", "cleo", "fargo")
         }
-        assert len(wall) == 1 and len(guides) == 2
-        assert set(wall) | set(guides) == with_stills
-        assert not set(wall) & set(guides)
+        assert set(guides) == with_stills
+        assert len(guides) == len(set(guides))
         assert "It rewrote the rules." in html
 
-    def test_the_two_rows_are_the_same_all_day(self, canon):
+    def test_the_featured_row_is_the_same_all_day(self, canon):
         assert _film_rows(_html()) == _film_rows(_html())
 
     def test_a_stranger_is_offered_the_wizard_twice_and_a_member_never(self, canon):
@@ -301,13 +311,10 @@ class TestThePage:
 
     def test_every_still_is_black_and_white_until_it_is_pointed_at(self, canon):
         html = _html()
-        # All three kinds of still: the hero's wall, a collection's card, a
-        # featured guide. Colour comes back on hover, and on keyboard focus.
-        assert (
-            ".hub-wall__i img,.hub-card__img img,.hub-guide__img img{filter:grayscale(1)"
-            in html
-        )
-        for trigger in (".hub-wall__i", ".hub-card", ".hub-guide"):
+        # Both kinds of still: a collection's card and a featured guide.
+        # Colour comes back on hover, and on keyboard focus.
+        assert ".hub-card__img img,.hub-guide__img img{filter:grayscale(1)" in html
+        for trigger in (".hub-card", ".hub-guide"):
             assert f"{trigger}:hover img" in html
             assert f"{trigger}:focus-visible img" in html
 
@@ -317,5 +324,5 @@ class TestThePage:
     def test_an_empty_canon_still_renders(self, db):
         bump_canon_version()
         html = _html()
-        assert "The CineBrats Film Canon" in html
-        assert 'class="hub-wall"' not in html
+        assert '<h1 class="hub-title">' in html
+        assert 'class="hub-guides"' not in html
