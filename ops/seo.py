@@ -13,7 +13,7 @@ fragment is never sent to the server, so a crawler has no per-collection URL
 to independently index. The sitemap's job is just the handful of real pages.
 """
 
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse, HttpResponseNotAllowed
 from django.urls import reverse
 from django.utils.html import escape
 
@@ -32,6 +32,24 @@ _DISALLOW = (
     # The member browse tool: same catalog as /canon/, but a heavy, personalised
     # instrument rather than a page worth indexing.
 )
+
+
+# Google Search Console proves we own the site by fetching a file it named for
+# us, from the site's root. One entry per verified owner; Google re-checks the
+# file from time to time, so an entry is never removed while that owner should
+# keep access. The names are not secrets — they are served to anyone.
+GOOGLE_VERIFICATION_FILES = frozenset({"googlebb3a3d160fcc543a.html"})
+
+
+def google_site_verification(request, name):
+    """Serve one of Search Console's ownership files, and only the ones Google
+    actually gave us: any other ``google….html`` is a 404, so nobody else can
+    claim the site by asking for a name of their own."""
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET", "HEAD"])
+    if name not in GOOGLE_VERIFICATION_FILES:
+        raise Http404("Not a verification file for this site.")
+    return HttpResponse(f"google-site-verification: {name}", content_type="text/html")
 
 
 def robots_txt(request):

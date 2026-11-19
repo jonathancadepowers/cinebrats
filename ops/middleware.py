@@ -104,6 +104,7 @@ class LoginRequiredMiddleware:
         # Crawler plumbing — must answer without a session.
         "robots",
         "sitemap",
+        "google_site_verification",  # Search Console's ownership file
         # The registered-member count: one number, readable from outside.
         "member_count",
         "profile_card",
@@ -193,6 +194,8 @@ class ReturningMemberMiddleware:
             # A count, not a page: opening it in a browser that carries the
             # cookie must show the number, not the welcome screen.
             "member_count",
+            # Search Console's ownership file is for Google, whoever asks.
+            "google_site_verification",
         }
     )
 

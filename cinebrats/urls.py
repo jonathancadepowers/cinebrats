@@ -18,7 +18,7 @@ Including another URLconf
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
 from django.views.generic import RedirectView, TemplateView
 
 from accounts.magiclink import magic_link_request, magic_link_verify
@@ -95,7 +95,7 @@ from catalog.views import (
 )
 from editorial.views import cast_vote as editorial_cast_vote
 from editorial.views import revoke_vote as editorial_revoke_vote
-from ops.seo import robots_txt, sitemap_xml
+from ops.seo import google_site_verification, robots_txt, sitemap_xml
 from ops.stats import member_count
 from ops.views import FaqListView, apple_domain_association
 from webhooks.views import (
@@ -145,6 +145,12 @@ urlpatterns = [
     ),
     # Discovery: crawlers find the collection pages through the sitemap (see ops/seo.py).
     path("robots.txt", robots_txt, name="robots"),
+    # Search Console's ownership file, at the site root where Google looks.
+    re_path(
+        r"^(?P<name>google[0-9a-f]+\.html)$",
+        google_site_verification,
+        name="google_site_verification",
+    ),
     path("sitemap.xml", sitemap_xml, name="sitemap"),
     # Public, no account needed: the number of registered members and nothing else.
     path("stats/members.json", member_count, name="member_count"),
