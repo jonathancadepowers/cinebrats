@@ -101,9 +101,9 @@
     color:var(--ink-2);white-space:nowrap}
   .hub-sec__intro{margin:.7rem 0 0;color:var(--ink-2);line-height:1.5;max-width:44rem}
   .hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem;margin:1rem 0 0}
-  /* One row of three until the section is opened; the rest stay in the page
-     for search engines and for the decade filter. */
-  .hub-grid.is-capped > .hub-card:nth-child(n+4){display:none}
+  /* Two rows of three until the section is opened; the rest stay in the
+     page for search engines and for the decade filter. */
+  .hub-grid.is-capped > .hub-card:nth-child(n+7){display:none}
   .hub-more{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;margin:.9rem 0 0;
     padding:.8rem 1rem;font-family:var(--mono);font-size:.66rem;font-weight:600;letter-spacing:.14em;
     text-transform:uppercase;color:var(--ink);background:none;border:1px solid var(--ink);border-radius:0;cursor:pointer}
@@ -165,7 +165,7 @@
     .hub-bar{margin-top:2rem}
     .hub-find{flex-basis:100%}
     .hub-find__in,.hub-era select{font-size:16px}
-    /* One to a row: the three a section shows stack, full width. */
+    /* One to a row: the six a section shows stack, full width. */
     .hub-grid{grid-template-columns:minmax(0,1fr);gap:.6rem}
     .hub-card__n{font-size:1.05rem}
     .hub-guides{gap:.5rem}
@@ -241,7 +241,7 @@
     <span class="hub-sec__n" data-hub-count data-total="{{ sec.count }}">{{ sec.count|commas }} collection{{ sec.count|pluralize }}</span>
   </div>
   {% if sec.intro %}<p class="hub-sec__intro">{{ sec.intro|safe }}</p>{% endif %}
-  <div class="hub-grid{% if sec.count > 3 %} is-capped{% endif %}">
+  <div class="hub-grid{% if sec.count > 6 %} is-capped{% endif %}">
     {% for c in sec.cards %}
       <a class="hub-card hub-card--{{ c.lens }}" href="{{ c.url }}"
          data-hub-card data-lo="{{ c.year_lo }}" data-hi="{{ c.year_hi }}">
@@ -253,8 +253,8 @@
       </a>
     {% endfor %}
   </div>
-  {% if sec.count > 3 %}
-  {% with rest=sec.count|add:"-3" %}
+  {% if sec.count > 6 %}
+  {% with rest=sec.count|add:"-6" %}
   <button type="button" class="hub-more" data-hub-more aria-expanded="false" data-label="{{ rest|commas }} more">
     <span data-hub-more-label>{{ rest|commas }} more</span>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>

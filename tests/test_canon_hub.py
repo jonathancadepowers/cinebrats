@@ -233,9 +233,9 @@ class TestTheCollectionSections:
         rule = re.search(r"\.hub-card\{[^}]*\}", style).group(0)
         assert "background:var(--panel)" in rule
 
-    def test_a_section_shows_three_and_says_how_many_more_it_holds(self, canon):
+    def test_a_section_shows_two_rows_and_says_how_many_more_it_holds(self, canon):
         lens = canon["varda"].lens
-        for i in range(5):
+        for i in range(8):
             CollectionFactory(lens=lens, name=f"Director {i}")
         bump_canon_version()
         html = _html()
@@ -244,13 +244,13 @@ class TestTheCollectionSections:
         button = re.search(
             r"<button[^>]*data-hub-more[^>]*>(.*?)</button>", auteurs, re.S
         )
-        assert re.search(r"\b4 more\b", button.group(1))  # 7 Auteurs, 3 shown
+        assert re.search(r"\b4 more\b", button.group(1))  # 10 Auteurs, 6 shown
         assert 'aria-expanded="false"' in button.group(0)
         # Every card is still in the page, for a search engine and the filter.
-        assert auteurs.count('class="hub-card ') == 7
-        assert ".hub-grid.is-capped > .hub-card:nth-child(n+4){display:none}" in html
+        assert auteurs.count('class="hub-card ') == 10
+        assert ".hub-grid.is-capped > .hub-card:nth-child(n+7){display:none}" in html
 
-    def test_a_section_of_three_or_fewer_has_no_button(self, canon):
+    def test_a_section_of_six_or_fewer_has_no_button(self, canon):
         html = _html()
         movements = html[html.index('id="movements"') : html.index('id="auteurs"')]
         assert "data-hub-more" not in movements
