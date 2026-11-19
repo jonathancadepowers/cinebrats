@@ -1206,24 +1206,43 @@ def canon_search(request):
     )
 
 
-def _canon_seo(ctx, request):
-    """Title/description/canonical plus an ItemList of every collection, so the
-    canon's index is legible to a crawler as a list of things with URLs.
+def _canon_summary(film_count, collection_count, sections):
+    """The canon's search-result description, in the words people search
+    with: the Greatest 250 by name, then how many film movements and
+    directors. A Lens the canon has no collections in is left out."""
 
-    There is no standalone page per collection to link to — the drill-in on
-    this same page IS the collection page, addressed by a URL hash
-    (#/c/<slug>) rather than a server route. A crawler won't index those
-    individually (a hash fragment is never sent to the server), but naming
-    each collection with its address here is still the honest, best-effort
-    description of what this page contains.
-    """
+    def n(count, one, many):
+        return f"{count:,} {one if count == 1 else many}"
+
+    parts = []
+    for sec in sections:
+        spine = next((c for c in sec["cards"] if c.get("is_spine")), None)
+        if spine:
+            parts.append(f"the {spine['name']}")
+        elif sec["slug"] == "movements" and sec["count"]:
+            parts.append(n(sec["count"], "film movement", "film movements"))
+        elif sec["slug"] == "auteurs" and sec["count"]:
+            parts.append(n(sec["count"], "great director", "great directors"))
+    lead = (
+        f"{n(film_count, 'essential film', 'essential films')} in "
+        f"{n(collection_count, 'collection', 'collections')}"
+    )
+    if parts:
+        *rest, last = parts
+        lead += f": {', '.join(rest)} and {last}" if rest else f": {last}"
+    return f"{lead}. Every film has a guide to why it matters."
+
+
+def _canon_seo(ctx, request):
+    """Title, description and canonical address, plus an ItemList of every
+    collection's own page (``/c/<slug>/``), so a crawler reads the hub as a
+    list of things with URLs. The title and description carry the canon's
+    real size and the words people search with; both are kept short enough
+    to show whole in a search result."""
     url = request.build_absolute_uri(reverse("canon"))
     collections = ctx.get("cards", [])
-    summary = (
-        f"The CineBrats canon: {ctx.get('film_count', 0)} essential films across "
-        f"{len(collections)} curated collections, organised by movement, auteur "
-        "and list."
-    )
+    film_count = ctx.get("film_count", 0)
+    summary = _canon_summary(film_count, len(collections), ctx.get("hub_sections", []))
     ld = {
         **_LD_CONTEXT,
         _LD_TYPE: "CollectionPage",
@@ -1250,7 +1269,7 @@ def _canon_seo(ctx, request):
     return {
         "canonical_url": url,
         "meta_description": summary,
-        "page_title": "The Film Canon — Movements, Auteurs and Lists · CineBrats",
+        "page_title": f"The Film Canon: {film_count:,} Essential Films to See · CineBrats",
         "share_title": _CANON_NAME,
         "jsonld": json.dumps(ld, ensure_ascii=False),
     }

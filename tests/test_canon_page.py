@@ -204,12 +204,54 @@ class TestCanonSearch:
 class TestSeo:
     def test_it_ships_the_findability_basics(self, anon_client, canon):
         body = anon_client.get("/canon/").content.decode()
-        assert (
-            "<title>The Film Canon — Movements, Auteurs and Lists · CineBrats</title>"
-            in body
+        assert re.search(
+            r"<title>The Film Canon: [\d,]+ Essential Films to See · CineBrats</title>",
+            body,
         )
         assert 'href="http://testserver/canon/"' in body
         assert 'name="description"' in body
+
+    def test_the_description_names_what_people_search_for(self):
+        from catalog.views import _canon_summary
+
+        sections = [
+            {
+                "slug": "lists",
+                "count": 9,
+                "cards": [{"name": "Greatest 250 Films of All Time", "is_spine": True}],
+            },
+            {"slug": "movements", "count": 19, "cards": []},
+            {"slug": "auteurs", "count": 71, "cards": []},
+        ]
+        assert _canon_summary(1109, 99, sections) == (
+            "1,109 essential films in 99 collections: the Greatest 250 Films of "
+            "All Time, 19 film movements and 71 great directors. Every film has a "
+            "guide to why it matters."
+        )
+
+    def test_the_description_drops_what_the_canon_does_not_have(self):
+        from catalog.views import _canon_summary
+
+        sections = [{"slug": "movements", "count": 1, "cards": []}]
+        assert _canon_summary(12, 1, sections) == (
+            "12 essential films in 1 collection: 1 film movement. Every film has "
+            "a guide to why it matters."
+        )
+
+    def test_an_empty_canon_still_has_a_description(self):
+        from catalog.views import _canon_summary
+
+        assert _canon_summary(0, 0, []) == (
+            "0 essential films in 0 collections. Every film has a guide to why it "
+            "matters."
+        )
+
+    def test_the_title_and_description_fit_a_search_result(self, anon_client, canon):
+        body = anon_client.get("/canon/").content.decode()
+        title = re.search(r"<title>(.*?)</title>", body).group(1)
+        desc = re.search(r'<meta name="description" content="([^"]*)"', body).group(1)
+        assert len(title) <= 60
+        assert len(desc) <= 160
 
     def test_the_browse_tool_carries_none_of_that_metadata(self, member_client, canon):
         """Only one of the two pages should be indexed, so only one claims to be."""
