@@ -23,18 +23,11 @@
 <script type="application/ld+json">{{ jsonld|safe }}</script>
 {% comment %}The guide's body is built from the collection page's own skeleton classes.{% endcomment %}
 {% include 'partials/_collection_detail_css.html' %}
-<style>
-  .wgcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0 0 1.1rem;
-    font-family:var(--mono);font-size:.66rem;font-weight:500;letter-spacing:.13em;
-    text-transform:uppercase;color:var(--ink-2)}
-  .wgcrumb a{color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--faint);
-    text-underline-offset:4px}
-  .wgcrumb a:hover,.wgcrumb a:focus-visible{color:var(--ink);text-decoration-color:var(--ink-2)}
-</style>
+{% include 'partials/_public_page_css.html' %}
 {% endblock %}
 
 {% block content %}
-<nav class="wgcrumb" aria-label="Breadcrumb">
+<nav class="pubcrumb" aria-label="Breadcrumb">
   <a href="{% url 'canon' %}" data-umami-event="film-page-canon">The CineBrats Canon</a>
   <span aria-hidden="true">/</span>
   <span>Watch Guide</span>

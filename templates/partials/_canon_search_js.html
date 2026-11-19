@@ -4,7 +4,6 @@
   // back one list (see catalog.views.top_search); this renders it, groups it
   // film-vs-collection, and gets you into the right place on a pick.
   (function () {
-    var CANON = '{% url 'canon' %}';
     var SEARCH = '{% url 'top_search' %}';
     var ADD = '{% url 'logger_add_film' %}';
     var overlay = document.querySelector('[data-cp-overlay]');
@@ -97,15 +96,14 @@
       n[active].scrollIntoView({ block: 'nearest' });
     }
 
-    // Three ways in, in order of how little they disturb the viewer:
+    // Two ways in, the gentler first:
     //   1. the member page mounts collections in place -> click its own link
-    //   2. /canon reads #/c/<slug> on hashchange       -> set the hash
-    //   3. anywhere else                               -> go to /canon
+    //   2. anywhere else -> the collection's own page, /c/<slug>/ (which takes
+    //      a signed-in member to that collection in their drill-in)
     function openCollection(slug){
       var link = document.querySelector('[data-cdx="' + slug + '"]');
       if (link) { link.click(); return; }
-      if (location.pathname === CANON) { location.hash = '/c/' + slug; return; }
-      location.href = CANON + '#/c/' + slug;
+      location.href = '/c/' + encodeURIComponent(slug) + '/';
     }
     // A film we hold opens the shared modal through the same id-only
     // hydration the tick marks use — no payload rides in the result list.

@@ -7,10 +7,10 @@ URLs pointing at a domain we don't own. Building the URLs from the request
 instead is correct in dev, on Heroku, and behind Cloudflare, with nothing to
 keep in sync.
 
-Every canon film has a page of its own (``/f/<tmdb_id>/``, its Watch Guide) and
-each is listed, dated by when its guide last changed. There is no standalone
-page per collection yet — /canon/ addresses one by URL hash (#/c/<slug>), which
-is never sent to the server, so a crawler has no per-collection URL to index.
+Every collection has a page of its own (``/c/<slug>/``) and so has every canon
+film (``/f/<tmdb_id>/``, its Watch Guide); all are listed, a film's dated by
+when its guide last changed. ``/logger/`` is not: it is a member's tool, and a
+logged-out request to it only redirects.
 """
 
 from django.http import Http404, HttpResponse, HttpResponseNotAllowed
@@ -18,7 +18,7 @@ from django.urls import reverse
 from django.utils.html import escape
 
 # Public pages worth crawling, most important first.
-_STATIC = ("home", "canon", "guide", "welcome", "logger")
+_STATIC = (("home", "1.0"), ("canon", "0.9"), ("guide", "0.5"), ("welcome", "0.5"))
 
 # Everything a crawler has no business in. Member profiles are deliberately
 # absent from the sitemap too: they're public by default, but a member's page is
@@ -85,11 +85,25 @@ def _film_entries(request):
     return out
 
 
+def _collection_entries(request):
+    """One entry per collection's page."""
+    from catalog.models import Collection
+
+    return [
+        {
+            "loc": request.build_absolute_uri(reverse("collection_page", args=[slug])),
+            "priority": "0.8",
+        }
+        for slug in Collection.objects.order_by("slug").values_list("slug", flat=True)
+    ]
+
+
 def sitemap_xml(request):
     entries = [
         {"loc": request.build_absolute_uri(reverse(name)), "priority": p}
-        for name, p in zip(_STATIC, ("1.0", "0.9", "0.5", "0.5", "0.9"))
+        for name, p in _STATIC
     ]
+    entries += _collection_entries(request)
     entries += _film_entries(request)
 
     out = ['<?xml version="1.0" encoding="UTF-8"?>']

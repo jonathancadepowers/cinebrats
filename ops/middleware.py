@@ -108,6 +108,7 @@ class LoginRequiredMiddleware:
         # A film's Watch Guide as a public page (/f/<tmdb_id>/). The fragment
         # the member drill-in fetches stays members-only.
         "watch_guide_page",
+        "collection_page",  # a collection as a public page (/c/<slug>/)
         # The registered-member count: one number, readable from outside.
         "member_count",
         "profile_card",

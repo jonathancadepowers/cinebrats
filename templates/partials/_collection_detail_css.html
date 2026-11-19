@@ -97,6 +97,9 @@
   .cfilm__poster--empty{display:flex;align-items:center;justify-content:center;
     font-family:var(--mono);font-size:.55rem;color:var(--ink-2)}
   /* title + director · year */
+  /* The public page's line under the collection's name. */
+  .coll__deck{margin:.55rem 0 0;font-family:var(--serif);font-style:italic;
+    font-size:clamp(1rem,1.6vw,1.15rem);line-height:1.4;color:var(--ink-2);max-width:46rem}
   .cfilm__main{min-width:0}
   /* Underlined by TEXT DECORATION, not border-bottom: the button's box fills
      the line once a title wraps, so a bottom border ran the full column width
@@ -152,6 +155,16 @@
     .coll__films--noyou .cfilm{grid-template-columns:40px minmax(0,1fr) 3rem 3rem 6.6rem}
     .cfilm__pts,.cfilm__colls{font-size:.9rem}
     }
+  /* A phone, logged out (the public collection page and a visitor's view of a
+     drill-in): four fixed columns left the title a track about thirty pixels
+     wide, so titles ran out of it and under the numbers beside them. The
+     collections count gives way there — it is the one figure the row can do
+     without — and the title gets the room. */
+  @media (max-width:640px){
+    .coll__films--noyou .cfilm{grid-template-columns:40px minmax(0,1fr) 2.9rem 5rem}
+    .coll__films--noyou .cfilm__colls{display:none}
+    .coll__films--noyou .cfilm__title{overflow-wrap:anywhere}
+  }
 
   /* ---- Community campaigns ---- */
   /* a self-contained box (matches the films box); its innerHTML is swapped on

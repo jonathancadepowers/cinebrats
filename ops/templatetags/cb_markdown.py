@@ -33,14 +33,13 @@ _COLL_TOKEN = re.compile(r"\[\[coll:([a-z0-9][a-z0-9-]*)\]\]")
 
 @register.filter(name="coll_links")
 def coll_links(value):
-    """Expand [[coll:<slug>]] tokens to live-named links into that collection's
-    drill-in on the public canon. An unknown slug falls back to its de-slugged
-    words (no link) rather than a raw token.
+    """Expand [[coll:<slug>]] tokens to live-named links to that collection's
+    own page (/c/<slug>/). An unknown slug falls back to its de-slugged words
+    (no link) rather than a raw token.
 
-    There is no standalone /c/<slug>/ page to link to anymore, so the link
-    always points at the PUBLIC canon's drill-in (/canon/#/c/<slug>) — a fixed,
-    always-valid address regardless of which surface (member or public) the
-    description is being rendered on."""
+    The address is the same on every surface the description is rendered on;
+    a signed-in member who follows it is taken to the collection in their own
+    drill-in."""
     from django.utils.html import escape
 
     value = value or ""
@@ -56,7 +55,7 @@ def coll_links(value):
         name = names.get(slug)
         if not name:
             return escape(slug.replace("-", " ").title())
-        return f'<a href="/canon/#/c/{slug}">{escape(name)}</a>'
+        return f'<a href="/c/{slug}/">{escape(name)}</a>'
 
     return _COLL_TOKEN.sub(repl, value)
 

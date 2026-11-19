@@ -84,7 +84,12 @@
       <div class="cfilm__main">
         <div class="cfilm__line">
           {% comment %}A span, not a <button>: Blink normalises display:inline back to inline-block on form controls, so a button box could not fragment across lines — it filled the line and stranded the seen tick at the far right. role/tabindex give it the same semantics, and the shared modal's delegated click AND Enter/Space handlers both key off [data-film], so nothing else changes.{% endcomment %}
+          {% if public_page %}
+          {% comment %}On the public page a title is a plain link to the film's own page (/f/<id>/): it is how a visitor, and a search engine, gets from a collection to its Watch Guides. The drill-ins keep the pop-up.{% endcomment %}
+          <a class="cfilm__title" href="{{ f.page_url }}">{{ f.title }}</a>
+          {% else %}
           <span class="cfilm__title" role="button" tabindex="0" data-film {% include 'partials/_film_data_attrs.html' %}>{{ f.title }}</span>
+          {% endif %}
           {% if show_viewer_data and f.seen %}
             <svg class="cfilm__seen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Seen"><path d="M20 6 9 17l-5-5"/></svg>
           {% endif %}

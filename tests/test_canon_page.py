@@ -131,7 +131,7 @@ class TestItIsPublic:
         bump_canon_version()
         body = anon_client.get("/canon/").content.decode()
         card = re.search(
-            r'<a class="cn__card" href="#/c/hitch".*?</a>', body, re.S
+            r'<a class="cn__card" href="/c/hitch/".*?</a>', body, re.S
         ).group(0)
         assert '<span class="cn__card__n1">Alfred</span>' in card
         assert '<span class="cn__card__n2">Hitchcock</span>' in card
@@ -153,7 +153,7 @@ class TestItIsPublic:
         bump_canon_version()
         body = anon_client.get("/canon/").content.decode()
         card = re.search(
-            r'<a class="cn__card" href="#/c/mumble".*?</a>', body, re.S
+            r'<a class="cn__card" href="/c/mumble/".*?</a>', body, re.S
         ).group(0)
         assert '<span class="cn__card__n1">Mumblecore</span>' in card
         assert "cn__card__n2" not in card
@@ -189,7 +189,7 @@ class TestItIsPublic:
         bump_canon_version()
 
         def order(body):
-            return re.findall(r'href="#/c/([a-z0-9-]+)"', body)
+            return re.findall(r'<a class="cn__card" href="/c/([a-z0-9-]+)/"', body)
 
         def lens_seq(body):
             return re.findall(r'class="cn__card__lens" data-lens="([a-z]+)"', body)
@@ -260,30 +260,31 @@ class TestItIsAboutNobody:
 
 
 class TestTheDrillIn:
-    """Clicking a card swaps in the collection's body without leaving /canon/."""
+    """A card used to swap the collection's body in on /canon/ itself. Each
+    collection has a page of its own now (/c/<slug>/), so a card is a plain
+    link there; the fragment the drill-ins fetch is unchanged."""
 
-    def test_the_cards_have_a_real_href_not_a_bare_click_handler(
+    def test_a_card_is_a_plain_link_to_the_collections_own_page(
         self, anon_client, canon
     ):
-        """There is no standalone page per collection, so the card's href IS
-        the collection's address — a same-page hash the JS intercepts to drive
-        the swap, but a real, bookmarkable value either way."""
         body = anon_client.get("/canon/").content.decode()
-        for card in re.findall(r'<a class="cn__card"[^>]*>', body):
-            assert re.search(r'href="#/c/[a-z0-9-]+"', card)
-            assert "data-cn-slug=" in card
+        cards = re.findall(r'<a class="cn__card"[^>]*>', body)
+        assert cards
+        for card in cards:
+            assert re.search(r'href="/c/[a-z0-9-]+/"', card)
+            assert "data-cn-slug=" in card  # the filter and search still key on it
 
-    def test_the_masthead_and_tools_sit_outside_the_stage(self, anon_client, canon):
-        """They have to stay put while a collection is open."""
+    def test_nothing_is_swapped_in_on_the_page_any_more(self, anon_client, canon):
         body = anon_client.get("/canon/").content.decode()
-        stage = body.index("data-cn-stage")
-        for marker in ("cn__title", "cn__deck", "cn__figs", '"cntools"'):
-            assert body.index(marker) < stage
+        for gone in ("data-cn-detail", "data-cn-back", "data-cn-body"):
+            assert gone not in body
 
-    def test_the_drilled_in_view_has_a_way_back(self, anon_client, canon):
+    def test_a_link_to_a_collections_old_address_is_sent_on(self, anon_client, canon):
+        """The old address was a hash on this page (/canon/#/c/<slug>), which
+        only the page's own script can read: it forwards to /c/<slug>/."""
         body = anon_client.get("/canon/").content.decode()
-        assert "data-cn-back" in body
-        assert "cn-backbar" in body
+        assert r"match(/^#\/c\/([a-z0-9-]+)\/?$/i)" in body
+        assert "location.replace('/c/' + " in body
 
     def test_the_public_fragment_drops_the_viewer_and_the_second_hero(
         self, member_client, member, canon
@@ -311,23 +312,10 @@ class TestTheDrillIn:
 
 class TestItIsTheHub:
     def test_it_links_every_collection(self, anon_client, canon):
-        """There is no standalone page per collection — the card's own href IS
-        the collection's address (a URL hash into this same page's drill-in)."""
+        """Every collection's own page is one plain link away."""
         body = anon_client.get("/canon/").content.decode()
         for c in Collection.objects.all():
-            assert f'href="#/c/{c.slug}"' in body
-
-    def test_the_drill_in_has_a_prominent_way_back(self, anon_client, canon):
-        """Not a small breadcrumb — a full-width bar that's hard to miss,
-        standing in for the "you are here" state the deleted standalone page
-        used to carry on its own address bar."""
-        body = anon_client.get("/canon/").content.decode()
-        bar = re.search(
-            r'<button[^>]*class="cn-backbar"[^>]*>(.*?)</button>', body, re.S
-        )
-        assert bar
-        assert "data-cn-back" in bar.group(0)
-        assert "CineBrats canon" in bar.group(1)
+            assert f'href="/c/{c.slug}/"' in body
 
 
 class TestCanonSearch:
@@ -431,9 +419,7 @@ class TestSeo:
         )
         items = ld["mainEntity"]
         assert items["numberOfItems"] == Collection.objects.count()
-        assert items["itemListElement"][0]["url"].startswith(
-            "http://testserver/canon/#/c/"
-        )
+        assert items["itemListElement"][0]["url"].startswith("http://testserver/c/")
 
     def test_the_sitemap_offers_the_canon(self, anon_client, canon):
         """The public canon is the page to index. /canon/browse/ used to be

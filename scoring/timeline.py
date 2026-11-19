@@ -167,11 +167,10 @@ def _subject_link(ev):
         title = d.get("collection") or (
             ev.collection.name if ev.collection_id and ev.collection else ""
         )
-        # A collection's address is /canon/#/c/<slug>. This used to build
-        # "#<slug>", the pre-drill-in anchor form, so the link both left the
-        # page AND landed on a /canon that no longer reads that hash.
+        # A collection's address is its own page, /c/<slug>/ (a signed-in
+        # member who follows it is taken to the collection in their drill-in).
         slug = ev.collection.slug if (ev.collection_id and ev.collection) else ""
-        url = f"{reverse('canon')}#/c/{slug}" if slug else ""
+        url = reverse("collection_page", args=[slug]) if slug else ""
         return title, url, None, slug
     return "", "", None, ""  # weights_changed, reconcile
 

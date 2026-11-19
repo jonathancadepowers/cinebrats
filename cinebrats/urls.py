@@ -75,6 +75,7 @@ from catalog.views import (
     canon_search,
     collection_films,
     collection_fragment,
+    collection_page,
     collection_poster_sample,
     guest_import,
     log_film,
@@ -165,8 +166,7 @@ urlpatterns = [
     # it is the page meant to be found, linked and indexed.
     path("canon/", CanonView.as_view(), name="canon"),
     # The member browse/goals tool that used to own /canon/.
-    # No standalone page at "c/<slug>/" — the /canon/ drill-in (addressed by
-    # #/c/<slug>) is the collection page now. These remain: the drill-in's
+    # A collection's public page is "c/<slug>/" (below). Alongside it: the drill-in's
     # own fragment fetch, the campaign-refresh JSON endpoint, and the card
     # grid's poster-filler sample.
     path(
@@ -174,6 +174,9 @@ urlpatterns = [
         collection_films,
         name="collection_films",
     ),
+    # A collection as a page of its own, open to anyone (the fragment below is
+    # the drill-ins' copy of the same body).
+    path("c/<slug:collection_slug>/", collection_page, name="collection_page"),
     path(
         "c/<slug:collection_slug>/fragment/",
         collection_fragment,

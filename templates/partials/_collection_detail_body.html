@@ -8,6 +8,8 @@
   {% if not omit_hero %}
   <span class="pagetag">{{ collection.lens.singular }}</span>
   <h1 class="coll__title">{{ collection.name }}</h1>
+  {% comment %}Only on the public page (/c/<slug>/): the collection's one-line summary under its name, for a visitor who arrived from a search with nothing around the page to say what it is.{% endcomment %}
+  {% if public_page and collection.short_description %}<p class="coll__deck">{{ collection.short_description }}</p>{% endif %}
   {% endif %}
 
   <div id="collection-films-region">

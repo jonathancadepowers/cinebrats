@@ -483,6 +483,8 @@ def collection_films_context(collection, user, *, show_viewer_data=None):
         else:
             row["my_label"], row["my_key"] = "", ""
         row["collection_names"] = coll_names[f.id]
+        # The film's own public page, which the public collection page links to.
+        row["page_url"] = reverse("watch_guide_page", args=[f.tmdb_id])
         row["collection_count"] = len(coll_names[f.id])
         rows.append(row)
 
@@ -731,6 +733,83 @@ def _watch_guide_companion(film, user):
     }
 
 
+def _collection_seo(collection, ctx, request):
+    """What a search engine reads about a collection's page: a title saying
+    what it holds, the collection's own summary as the description, the page's
+    address as the one to index, and its films as schema.org data (an
+    ``ItemList`` of the film pages, and where the page sits under the canon).
+
+    A List is titled by its own name, which already says it is a list of
+    films. A Movement or an Auteur is a name alone, so its title adds how many
+    essential films the page holds."""
+    count = ctx["meta"]["films_count"]
+    url = request.build_absolute_uri(reverse("collection_page", args=[collection.slug]))
+    headline = collection.name
+    if not ctx["is_list"]:
+        headline += f": {commas(count)} Essential Film{'' if count == 1 else 's'}"
+    summary = (collection.short_description or "").strip() or (
+        f"The {commas(count)} essential film{'' if count == 1 else 's'} of "
+        f"{collection.name}, each with a CineBrats Watch Guide."
+    )
+    listing = {
+        _LD_TYPE: "ItemList",
+        "name": collection.name,
+        "description": summary,
+        "url": url,
+        "numberOfItems": count,
+        "itemListElement": [
+            {
+                _LD_TYPE: "ListItem",
+                "position": i,
+                "name": row["title"],
+                "url": request.build_absolute_uri(row["page_url"]),
+            }
+            for i, row in enumerate(ctx["film_rows"], start=1)
+        ],
+    }
+    crumbs = {
+        _LD_TYPE: "BreadcrumbList",
+        "itemListElement": [
+            {
+                _LD_TYPE: "ListItem",
+                "position": 1,
+                "name": _CANON_NAME,
+                "item": request.build_absolute_uri(reverse("canon")),
+            },
+            {_LD_TYPE: "ListItem", "position": 2, "name": collection.name, "item": url},
+        ],
+    }
+    return {
+        "page_title": f"{headline} · CineBrats",
+        "share_title": headline,
+        "meta_description": summary,
+        "canonical_url": url,
+        "jsonld": _ld_json({**_LD_CONTEXT, "@graph": [listing, crumbs]}),
+    }
+
+
+@require_GET
+def collection_page(request, collection_slug):
+    """``/c/<slug>/`` — a collection as a page of its own, open to anyone and
+    written to be found by a search. The same body as the drill-ins, with no
+    trace of the viewer; each film's title links on to that film's page.
+
+    A signed-in member is taken to this collection in their OWN drill-in, so
+    the signed-in experience stays the one they know. ``?public=1`` shows a
+    member the page as a stranger gets it.
+    """
+    collection = get_object_or_404(
+        Collection.objects.select_related("lens"), slug=collection_slug
+    )
+    user = request.user
+    if user.is_authenticated and request.GET.get("public") != "1":
+        return redirect(f"/{user.profile_slug}/#/c/{collection.slug}")
+    ctx = {"collection": collection}
+    ctx.update(collection_films_context(collection, user, show_viewer_data=False))
+    ctx.update(_collection_seo(collection, ctx, request))
+    return render(request, "collection_page.html", ctx)
+
+
 def _canon_film_or_404(tmdb_id):
     """``(film, canon index)`` for a film that has a Watch Guide page at all —
     one in the canon. Any other film, held or not, is a 404."""
@@ -776,6 +855,7 @@ def watch_guide_fragment(request, tmdb_id):
 # schema.org's key for what a thing is, and the canon's name as search engines
 # are told it: both are written many times below, by the film page and /canon/.
 _LD_TYPE = "@type"
+_LD_CONTEXT = {"@context": "https://schema.org"}
 _CANON_NAME = "The CineBrats Canon"
 
 
@@ -845,9 +925,7 @@ def _watch_guide_seo(film, request):
         ),
         "canonical_url": url,
         "og_image": image,
-        "jsonld": _ld_json(
-            {"@context": "https://schema.org", "@graph": [movie, crumbs]}
-        ),
+        "jsonld": _ld_json({**_LD_CONTEXT, "@graph": [movie, crumbs]}),
         # The line under the title: who made it and when, then the page's job.
         "deck": (
             ", ".join(str(p) for p in (who, year) if p)
@@ -1266,7 +1344,7 @@ def _canon_seo(ctx, request):
         "and list."
     )
     ld = {
-        "@context": "https://schema.org",
+        **_LD_CONTEXT,
         _LD_TYPE: "CollectionPage",
         "name": _CANON_NAME,
         "description": summary,
@@ -1280,7 +1358,9 @@ def _canon_seo(ctx, request):
                     _LD_TYPE: "ListItem",
                     "position": i,
                     "name": c["name"],
-                    "url": f"{url}#/c/{c['slug']}",
+                    "url": request.build_absolute_uri(
+                        reverse("collection_page", args=[c["slug"]])
+                    ),
                 }
                 for i, c in enumerate(collections, start=1)
             ],

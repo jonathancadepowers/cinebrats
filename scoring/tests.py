@@ -520,10 +520,9 @@ class TimelineTests(CanonMixin, TestCase):
         # A collection subject carries its SLUG — the member page turns that
         # into an in-page drill-in (data-cdx) rather than navigating away — and
         # a url as the fallback for anywhere that doesn't intercept. The url is
-        # the canonical /canon/#/c/<slug>; it used to be the pre-drill-in
-        # "#<slug>" anchor, which /canon no longer reads.
+        # the collection's own page, /c/<slug>/.
         self.assertEqual(col["items"][0]["slug"], self.m.slug)
-        self.assertIn(f"/canon/#/c/{self.m.slug}", col["items"][0]["url"])
+        self.assertEqual(col["items"][0]["url"], f"/c/{self.m.slug}/")
         self.assertIsNone(col["items"][0]["film_id"])  # a collection, not a film
         self.assertEqual(rows[0]["icon"], "collection")  # completion is newest
 

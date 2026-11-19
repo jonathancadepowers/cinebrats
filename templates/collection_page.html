@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% comment %}
+  /c/<slug>/ — one collection as a page of its own, for a visitor with no
+  account and for search engines. The body is the drill-in's own partial
+  (public_page switches the two public differences: a line under the title, and
+  film titles that link to each film's page); this file is only the frame
+  around it.
+{% endcomment %}
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block head %}
+<meta name="description" content="{{ meta_description }}">
+<link rel="canonical" href="{{ canonical_url }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CineBrats">
+<meta property="og:title" content="{{ share_title }}">
+<meta property="og:description" content="{{ meta_description }}">
+<meta property="og:url" content="{{ canonical_url }}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{{ share_title }}">
+<meta name="twitter:description" content="{{ meta_description }}">
+<script type="application/ld+json">{{ jsonld|safe }}</script>
+{% include 'partials/_collection_detail_css.html' %}
+{% include 'partials/_public_page_css.html' %}
+{% endblock %}
+
+{% block content %}
+<nav class="pubcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'canon' %}" data-umami-event="collection-page-canon">The CineBrats Canon</a>
+  <span aria-hidden="true">/</span>
+  <span>{{ collection.lens.name }}</span>
+</nav>
+
+{% include 'partials/_collection_detail_body.html' with public_page=True %}
+
+{% include 'partials/_join_box.html' with heading="How much of it have you seen?" text="Run through a quick onboarding and CineBrats will tell you where you stand." event="collection-page-cta" %}
+{% endblock %}
+
+{% block scripts %}
+{% include 'partials/_collection_detail_js.html' %}
+<script>(function(){ if (window.cbTrack) window.cbTrack('public_collection_view'); })();</script>
+{% endblock %}

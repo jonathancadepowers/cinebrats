@@ -35,7 +35,7 @@ def test_guide_expands_coll_link_token_to_live_name(client):
         order=1,
     )
     body = client.get("/guide/").content.decode()
-    assert '<a href="/canon/#/c/gfoat">Greatest 250 Films of All Time</a>' in body
+    assert '<a href="/c/gfoat/">Greatest 250 Films of All Time</a>' in body
     assert "[[coll:" not in body  # raw token never leaks
 
 

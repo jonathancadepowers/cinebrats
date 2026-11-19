@@ -381,8 +381,8 @@
 <div class="cn-list" data-cn-list>
 <div class="cn__grid">
   {% for c in cards %}
-    {% comment %}href is same-page (#/c/<slug>) — there's no standalone page anymore, the drill-in below IS the collection page.{% endcomment %}
-    <a class="cn__card" href="#/c/{{ c.slug }}"
+    {% comment %}Each card is a plain link to the collection's own page (/c/<slug>/).{% endcomment %}
+    <a class="cn__card" href="{% url 'collection_page' c.slug %}"
        data-cn-slug="{{ c.slug }}" data-cn-year-lo="{{ c.year_lo }}" data-cn-year-hi="{{ c.year_hi }}"
        style="background:{{ c.bg }};color:{{ c.ink }}">
       <span class="cn__card__lens" data-lens="{{ c.lens }}">{{ c.lens_name }}</span>
@@ -394,19 +394,6 @@
 </div>
 </div>
 
-<div class="cn-detail" data-cn-detail hidden>
-  <button type="button" class="cn-backbar" data-cn-back aria-label="Back to the full canon">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-    <span>You&rsquo;re viewing a single collection in the CineBrats canon. Want to see more?</span>
-  </button>
-  <div class="cn-panel">
-    <header class="cn-dhead" data-cn-dhead>
-      <span class="cn-dhead__lens" data-cn-dlens></span>
-      <h2 class="cn-dhead__name" data-cn-dname></h2>
-    </header>
-    <div data-cn-body></div>
-  </div>
-</div>
 </div>
 
 {% if not user.is_authenticated %}
@@ -481,8 +468,6 @@ modal it opens. A returning member (cb_member cookie) is spared both.{% endcomme
 {% endblock %}
 
 {% block scripts %}
-{% comment %}The modal's "Appears in" links drill into this same page's hash-addressed collection view (#/c/<slug>) — there's no standalone page for them to point to.{% endcomment %}
-<script>window.CB_COLLECTION_LINKS = 'canon';</script>
 {% if not user.is_authenticated %}
 <script>
   {% comment %}Public-canon funnel event. It used to fire from /canon/browse/; that
@@ -492,114 +477,20 @@ modal it opens. A returning member (cb_member cookie) is spared both.{% endcomme
 {% endif %}
 {% include 'partials/_collection_detail_js.html' %}
 <script>
-  // Drill-in: clicking a card swaps the grid for the collection's own body,
-  // leaving the masthead and tool bar in place. State lives in the URL hash
-  // (#/c/<slug>) so a drilled-in view can be linked to and the back button
-  // works. The cards keep real hrefs, so this is an enhancement — with JS off
-  // the link just goes to /c/<slug>/.
+  // A collection has a page of its own (/c/<slug>/), so a card is a plain
+  // link and nothing is swapped in here. A collection's OLD address was a hash
+  // on this page (#/c/<slug>): a link saved or shared before the move still
+  // arrives here, and is sent on to the page it meant.
   (function () {
-    var stage = document.querySelector('[data-cn-stage]');
-    if (!stage) return;
-    var list = stage.querySelector('[data-cn-list]');
-    var detail = stage.querySelector('[data-cn-detail]');
-    var body = detail.querySelector('[data-cn-body]');
-    var head = detail.querySelector('[data-cn-dhead]');
-    var nameEl = detail.querySelector('[data-cn-dname]');
-    var lensEl = detail.querySelector('[data-cn-dlens]');
-    var busy = false, openSlug = null;
-
-    function slugFromHash() {
-      var m = (location.hash || '').match(/^#\/c\/([a-z0-9-]+)\/?$/i);
-      return m ? m[1] : null;
-    }
-    function rewire() {
-      if (window.CBTip) CBTip.refresh();
-      if (window.CBLocalize) CBLocalize();
-    }
-
-    function show(slug, push) {
-      if (busy || slug === openSlug) return;
-      busy = true;
-      fetch('/c/' + encodeURIComponent(slug) + '/fragment/?public=1', {
-        headers: { 'X-Requested-With': 'XMLHttpRequest' }
-      })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) {
-          if (!j || !j.ok) {
-            busy = false;
-            if (window.CBToast) CBToast('Could not open that collection.', 'error');
-            return;
-          }
-          body.innerHTML = j.html;
-          nameEl.textContent = j.name;
-          lensEl.textContent = j.lens || '';
-          openSlug = slug;
-          if (push) history.pushState(null, '', '#/c/' + slug);
-          list.classList.add('is-leaving');
-          setTimeout(function () {
-            list.hidden = true;
-            list.classList.remove('is-leaving');
-            detail.hidden = false;
-            detail.classList.add('is-entering');
-            rewire();
-            setTimeout(function () { detail.classList.remove('is-entering'); busy = false; }, 340);
-          }, 300);
-        })
-        .catch(function () {
-          busy = false;
-          if (window.CBToast) CBToast('Could not open that collection.', 'error');
-        });
-    }
-
-    function back(push) {
-      if (busy || !openSlug) return;
-      busy = true;
-      openSlug = null;
-      if (push) history.pushState(null, '', location.pathname);
-      detail.classList.add('is-leaving');
-      setTimeout(function () {
-        detail.hidden = true;
-        detail.classList.remove('is-leaving');
-        list.hidden = false;
-        list.classList.add('is-entering');
-        setTimeout(function () { list.classList.remove('is-entering'); busy = false; }, 340);
-      }, 300);
-    }
-
-    document.addEventListener('click', function (e) {
-      var card = e.target.closest('[data-cn-slug]');
-      if (card) {
-        // let modified clicks open in a new tab, as a link should — it lands
-        // on /canon/#/c/<slug>, which the on-load sync() below drills into
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-        e.preventDefault();
-        show(card.getAttribute('data-cn-slug'), true);
-        return;
-      }
-      if (e.target.closest('[data-cn-back]')) back(true);
-    });
-
-    window.addEventListener('popstate', sync);
-    // A plain <a href="#/c/slug"> (e.g. the film modal's "Appears in" links)
-    // changes the hash without going through history.pushState, so it fires
-    // hashchange rather than popstate — listen for both.
-    window.addEventListener('hashchange', sync);
-    function sync() {
-      var slug = slugFromHash();
-      if (slug && slug !== openSlug) {
-        show(slug, false);
-      } else if (!slug && openSlug) {
-        back(false);
-      }
-    }
-    // a shared #/c/<slug> link opens straight into that collection
-    if (slugFromHash()) sync();
-    // Exposed so the search modal can drill into a collection result the same
-    // way clicking its card does.
-    window.CBCanonShow = function (slug) { show(slug, true); };
-    // Shared by the Search and Random tools: opens the film modal from a
-    // fetched payload. The payload -> data-* mapping lives in the shared modal
-    // partial (CBFilmModal.openPayload), so this only has to fetch.
+    var old = (location.hash || '').match(/^#\/c\/([a-z0-9-]+)\/?$/i);
+    if (old) { location.replace('/c/' + old[1] + '/'); return; }
+    // The search modal opens a collection result the same way a card does.
+    window.CBCanonShow = function (slug) {
+      location.href = '/c/' + encodeURIComponent(slug) + '/';
+    };
+    // Shared by the Search tool: opens the film modal from a fetched payload.
+    // The payload -> data-* mapping lives in the shared modal partial
+    // (CBFilmModal.openPayload), so this only has to fetch.
     window.CBOpenCanonFilm = function (id) {
       fetch('/film/' + encodeURIComponent(id) + '/data/')
         .then(function (r) { return r.ok ? r.json() : null; })
