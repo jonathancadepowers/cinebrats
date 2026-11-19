@@ -13,7 +13,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.db.models import Avg, Count, F
 from django.http import Http404, JsonResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.templatetags.static import static
 from django.urls import reverse
@@ -731,30 +731,155 @@ def _watch_guide_companion(film, user):
     }
 
 
+def _canon_film_or_404(tmdb_id):
+    """``(film, canon index)`` for a film that has a Watch Guide page at all —
+    one in the canon. Any other film, held or not, is a 404."""
+    film = get_object_or_404(Film, tmdb_id=tmdb_id)
+    idx = get_canon_index()
+    if film.pk not in idx["canon_film_ids"]:
+        raise Http404("No watch guide for a film outside the canon.")
+    return film, idx
+
+
+def _watch_guide_body_context(film, idx):
+    """What the Watch Guide's body needs whoever is reading it: the member's
+    drill-in and the public page both start from this."""
+    collection_names = _watch_guide_collections(film)
+    return {
+        "film": film,
+        "metrics": _watch_guide_metrics(film, idx, collection_names),
+        "collection_names": collection_names,
+        "sections": _watch_guide_sections(film),
+    }
+
+
 @require_GET
 def watch_guide_fragment(request, tmdb_id):
     """The body of one film's Watch Guide, as a fragment for the member page's
     Canon drill-in (``#/f/<tmdb_id>``). Canon films only — a film in no
     collection has no guide.
     """
-    film = get_object_or_404(Film, tmdb_id=tmdb_id)
-    idx = get_canon_index()
-    if film.pk not in idx["canon_film_ids"]:
-        raise Http404("No watch guide for a film outside the canon.")
-    collection_names = _watch_guide_collections(film)
+    film, idx = _canon_film_or_404(tmdb_id)
     html = render_to_string(
         "partials/_watch_guide_body.html",
         {
-            "film": film,
-            "metrics": _watch_guide_metrics(film, idx, collection_names),
-            "collection_names": collection_names,
-            "sections": _watch_guide_sections(film),
+            **_watch_guide_body_context(film, idx),
             "companion": _watch_guide_companion(film, request.user),
         },
         request=request,
     )
     return JsonResponse(
         {"ok": True, "html": html, "title": film.title, "tmdb_id": film.tmdb_id}
+    )
+
+
+# schema.org's key for what a thing is, and the canon's name as search engines
+# are told it: both are written many times below, by the film page and /canon/.
+_LD_TYPE = "@type"
+_CANON_NAME = "The CineBrats Canon"
+
+
+def _and_list(names):
+    """``names`` as a phrase: "A", "A and B", "A, B and C"."""
+    names = list(names)
+    if len(names) < 3:
+        return " and ".join(names)
+    return ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _ld_json(data):
+    """``data`` as JSON that is safe inside a ``<script>`` block: the three
+    characters that could close the block or open a tag are written as
+    escapes, which a JSON parser reads back unchanged."""
+    return (
+        json.dumps(data, ensure_ascii=False)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
+
+
+def _watch_guide_seo(film, request):
+    """What a search engine reads about a film's page: the title and
+    description written for someone deciding whether to watch it, the page's
+    own address as the one to index, and the film described as schema.org
+    data (a ``Movie``, and where the page sits under the canon)."""
+    year = film.release_date.year if film.release_date else None
+    label = f"{film.title} ({year})" if year else film.title
+    url = request.build_absolute_uri(reverse("watch_guide_page", args=[film.tmdb_id]))
+    canon_url = request.build_absolute_uri(reverse("canon"))
+    directors = [d.strip() for d in (film.director or "").split(",") if d.strip()]
+    by = f", directed by {_and_list(directors)}" if directors else ""
+    headline = f"{label}: Why Watch It and What to Know First"
+    stills = film.backdrop_row
+    image = stills[0] if stills else film.poster_url
+
+    movie = {_LD_TYPE: "Movie", "name": film.title, "url": url}
+    if film.release_date:
+        movie["datePublished"] = film.release_date.isoformat()
+    if directors:
+        movie["director"] = [{_LD_TYPE: "Person", "name": d} for d in directors]
+    if film.runtime:
+        movie["duration"] = f"PT{film.runtime}M"
+    if image:
+        movie["image"] = image
+    crumbs = {
+        _LD_TYPE: "BreadcrumbList",
+        "itemListElement": [
+            {
+                _LD_TYPE: "ListItem",
+                "position": 1,
+                "name": _CANON_NAME,
+                "item": canon_url,
+            },
+            {_LD_TYPE: "ListItem", "position": 2, "name": film.title, "item": url},
+        ],
+    }
+    who = _and_list(directors)
+    return {
+        "page_title": f"{headline} · CineBrats",
+        "share_title": headline,
+        "meta_description": (
+            f"{label}{by}: why it earns your time, and what to know before "
+            "you watch. A spoiler-free CineBrats Watch Guide."
+        ),
+        "canonical_url": url,
+        "og_image": image,
+        "jsonld": _ld_json(
+            {"@context": "https://schema.org", "@graph": [movie, crumbs]}
+        ),
+        # The line under the title: who made it and when, then the page's job.
+        "deck": (
+            ", ".join(str(p) for p in (who, year) if p)
+            + (". " if who or year else "")
+            + "Why it earns your time, and what to know before you watch."
+        ),
+        "join_text": (
+            f"Join CineBrats to log {film.title}, see where you stand, and "
+            "watch with the AI Watch Companion at your side."
+        ),
+    }
+
+
+@require_GET
+def watch_guide_page(request, tmdb_id):
+    """``/f/<tmdb_id>/`` — a film's Watch Guide as a page of its own, open to
+    anyone and written to be found by a search. The same body as the member
+    drill-in; only the few member-only parts differ (``public_page``).
+
+    A signed-in member is taken to this film in their OWN drill-in, so the
+    signed-in experience stays the one they know and a public link shared
+    with a member still opens the right guide. ``?public=1`` shows a member
+    the page as a stranger gets it.
+    """
+    film, idx = _canon_film_or_404(tmdb_id)
+    user = request.user
+    if user.is_authenticated and request.GET.get("public") != "1":
+        return redirect(f"/{user.profile_slug}/#/f/{film.tmdb_id}")
+    return render(
+        request,
+        "watch_guide_page.html",
+        {**_watch_guide_body_context(film, idx), **_watch_guide_seo(film, request)},
     )
 
 
@@ -1142,17 +1267,17 @@ def _canon_seo(ctx, request):
     )
     ld = {
         "@context": "https://schema.org",
-        "@type": "CollectionPage",
-        "name": "The CineBrats Canon",
+        _LD_TYPE: "CollectionPage",
+        "name": _CANON_NAME,
         "description": summary,
         "url": url,
         "mainEntity": {
-            "@type": "ItemList",
+            _LD_TYPE: "ItemList",
             "name": "Collections in the CineBrats canon",
             "numberOfItems": len(collections),
             "itemListElement": [
                 {
-                    "@type": "ListItem",
+                    _LD_TYPE: "ListItem",
                     "position": i,
                     "name": c["name"],
                     "url": f"{url}#/c/{c['slug']}",
@@ -1165,7 +1290,7 @@ def _canon_seo(ctx, request):
         "canonical_url": url,
         "meta_description": summary,
         "page_title": "The Film Canon — Movements, Auteurs and Lists · CineBrats",
-        "share_title": "The CineBrats Canon",
+        "share_title": _CANON_NAME,
         "jsonld": json.dumps(ld, ensure_ascii=False),
     }
 

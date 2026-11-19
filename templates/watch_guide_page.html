@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% comment %}
+  /f/<tmdb_id>/ — one film's Watch Guide as a page of its own, for a visitor
+  with no account and for search engines. The body is the member drill-in's own
+  partial (public_page switches the few member-only parts); this file is only
+  the frame around it: what a search engine reads, the way back to the canon,
+  and the invitation to join.
+{% endcomment %}
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block head %}
+<meta name="description" content="{{ meta_description }}">
+<link rel="canonical" href="{{ canonical_url }}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CineBrats">
+<meta property="og:title" content="{{ share_title }}">
+<meta property="og:description" content="{{ meta_description }}">
+<meta property="og:url" content="{{ canonical_url }}">
+{% if og_image %}<meta property="og:image" content="{{ og_image }}">{% endif %}
+<meta name="twitter:card" content="{% if og_image %}summary_large_image{% else %}summary{% endif %}">
+<meta name="twitter:title" content="{{ share_title }}">
+<meta name="twitter:description" content="{{ meta_description }}">
+<script type="application/ld+json">{{ jsonld|safe }}</script>
+{% comment %}The guide's body is built from the collection page's own skeleton classes.{% endcomment %}
+{% include 'partials/_collection_detail_css.html' %}
+<style>
+  .wgcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0 0 1.1rem;
+    font-family:var(--mono);font-size:.66rem;font-weight:500;letter-spacing:.13em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .wgcrumb a{color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--faint);
+    text-underline-offset:4px}
+  .wgcrumb a:hover,.wgcrumb a:focus-visible{color:var(--ink);text-decoration-color:var(--ink-2)}
+</style>
+{% endblock %}
+
+{% block content %}
+<nav class="wgcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'canon' %}" data-umami-event="film-page-canon">The CineBrats Canon</a>
+  <span aria-hidden="true">/</span>
+  <span>Watch Guide</span>
+</nav>
+
+{% include 'partials/_watch_guide_body.html' with public_page=True %}
+
+{% include 'partials/_join_box.html' with heading="How much of the canon have you seen?" text=join_text event="film-page-cta" %}
+{% endblock %}
+
+{% block scripts %}
+{% include 'partials/_watch_guide_fit_js.html' %}
+<script>
+  (function () {
+    function fit() { window.CBFitGuideFacts(document); }
+    fit();
+    var queued = false;
+    window.addEventListener('resize', function () {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fit(); });
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    if (window.cbTrack) window.cbTrack('public_film_view');
+  })();
+</script>
+{% endblock %}

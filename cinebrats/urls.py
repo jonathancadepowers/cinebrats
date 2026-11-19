@@ -92,6 +92,7 @@ from catalog.views import (
     top_search,
     unlog_film,
     watch_guide_fragment,
+    watch_guide_page,
 )
 from editorial.views import cast_vote as editorial_cast_vote
 from editorial.views import revoke_vote as editorial_revoke_vote
@@ -180,6 +181,9 @@ urlpatterns = [
     ),
     # A film's Watch Guide, mounted by the member page's drill-in at
     # #/f/<tmdb_id>.
+    # A film's Watch Guide as a page of its own, open to anyone (the fragment
+    # below is the member drill-in's copy of the same body).
+    path("f/<int:tmdb_id>/", watch_guide_page, name="watch_guide_page"),
     path(
         "f/<int:tmdb_id>/fragment/",
         watch_guide_fragment,

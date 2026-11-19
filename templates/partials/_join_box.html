@@ -1,0 +1,32 @@
+{% comment %}The one way a logged-out visitor is asked to join, on every public page: a statement, a line under it, and a button to the homepage wizard. Pass heading= and text=, and event= for the button's analytics name. Self-contained (styles included), and shown to logged-out visitors only.{% endcomment %}
+{% if not user.is_authenticated %}
+<style>
+  .cb-join{margin:2.8rem 0 0;padding:1.5rem 1.6rem;border:1px solid var(--faint);border-radius:10px;
+    background:var(--panel);display:flex;align-items:center;justify-content:space-between;
+    gap:1.2rem 2rem;flex-wrap:wrap;scroll-margin-top:5rem}
+  .cb-join__say{flex:1 1 18rem;min-width:0}
+  .cb-join__h{font-weight:700;font-size:1.12rem;letter-spacing:-.01em;margin:0}
+  .cb-join__p{margin:.3rem 0 0;color:var(--ink-2);line-height:1.5}
+  .cb-join__do{flex:0 0 auto;display:flex;align-items:center;gap:.9rem 1.2rem;flex-wrap:wrap}
+  .cb-join__b{display:inline-flex;align-items:center;font-family:var(--mono);font-size:.68rem;
+    font-weight:600;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;
+    background:var(--ink);color:var(--canvas);border-radius:999px;padding:.7rem 1.25rem;white-space:nowrap}
+  .cb-join__b:hover,.cb-join__b:focus-visible{background:var(--accent)}
+  .cb-join__in{font-size:.86rem;color:var(--ink-2)}
+  .cb-join__in a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+  @media (max-width:640px){
+    .cb-join{padding:1.2rem 1.1rem;margin-top:2rem}
+    .cb-join__do{width:100%}
+  }
+</style>
+<aside class="cb-join" id="join">
+  <div class="cb-join__say">
+    <p class="cb-join__h">{{ heading }}</p>
+    <p class="cb-join__p">{{ text }}</p>
+  </div>
+  <div class="cb-join__do">
+    <a class="cb-join__b" href="{% url 'home' %}" data-umami-event="{{ event|default:'join-cta' }}">Find out</a>
+    <span class="cb-join__in">Already a member? <a href="#" data-open-signin>Sign in</a></span>
+  </div>
+</aside>
+{% endif %}

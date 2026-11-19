@@ -406,6 +406,40 @@ member-only for now; 404 for a film outside the canon). The film modal's
 NOT built yet** — that is the point of the feature (search traffic) and the next
 piece of work.
 
+- **Every canon film also has a PUBLIC page: `/f/<tmdb_id>/`**
+  (`catalog.views.watch_guide_page` → `watch_guide_page.html`), open to anyone
+  and written to be found by a search. It is Part 1 of the search-pages work
+  (design: the "CineBrats Search Pages" artifact); collection pages at
+  `/c/<slug>/` and the rebuilt `/canon/` hub are the parts still to come.
+  - **One body, two frames.** The page includes the SAME
+    `partials/_watch_guide_body.html` the drill-in fetches, with
+    `public_page=True`. That flag changes exactly three things: a deck line
+    under the title, **The Case open by default** (a visitor from a search
+    gets the answer on screen), and the **AI Watch Companion shown locked** —
+    the robot links to `#join` and carries none of the companion's data. The
+    fragment never sets the flag, so the member's copy cannot pick these up
+    (`tests/test_film_page.py::TestWhatStaysForMembers`).
+  - **A signed-in member is redirected to the film in their OWN drill-in**
+    (`/<slug>/#/f/<id>`), so the signed-in experience never changes and a
+    public link shared with a member still opens the right guide.
+    `?public=1` shows a member the page as a stranger gets it.
+  - **What a search engine reads** comes from `_watch_guide_seo`: the title
+    "`<Title> (<Year>): Why Watch It and What to Know First`", a description
+    naming the director(s), the page's own address as canonical, and JSON-LD
+    (a `Movie` and a `BreadcrumbList`) made script-safe by `_ld_json`. Change
+    the wording there, not in the template.
+  - **`partials/_join_box.html` is the one invitation to join on a public
+    page** — heading, a line, **Find out** → the homepage wizard, and a quiet
+    "Already a member? Sign in". Logged-out only, `id="join"`.
+  - **`partials/_watch_guide_fit_js.html` holds what the guide's body needs
+    from its host page** (`CBStillFailed`, `CBFitGuideFacts`) and is included
+    by BOTH the member page and the public page; the member page's `fitFacts`
+    is a one-line call into it. Add host-page behaviour for the guide there.
+  - The route is in `PUBLIC_URL_NAMES` and exempt from the returning-member
+    redirect; the fragment stays members-only. **The sitemap lists every canon
+    film page**, dated by when its guide last changed (`ops.seo._film_entries`).
+  - The shared top bar is NOT changed for these pages: it is the homepage's
+    top bar too, and the homepage stays as it is.
 - **Three sections, each a collapsed `<details>` card under a black band**
   (`partials/_watch_guide_body.html`): **The Case** (why it earns your time, no
   spoilers), **The Briefing** (the context it assumes you have, no spoilers) and

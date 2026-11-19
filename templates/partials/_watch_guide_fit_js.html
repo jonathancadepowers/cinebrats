@@ -1,0 +1,33 @@
+{% comment %}What a Watch Guide's body needs from whichever page holds it: the member page's drill-in and the public film page both include this, once. It defines two functions and runs nothing by itself.{% endcomment %}
+<script>
+  (function () {
+    // A still that failed to load (TMDB dropped the image): take the next
+    // spare the row carries; with none left, drop the row. A row with a hole
+    // reads as broken.
+    window.CBStillFailed = function (img) {
+      var row = img.closest && img.closest('.wgstills');
+      if (!row) return;
+      var spares = (row.getAttribute('data-spares') || '').split(' ').filter(Boolean);
+      var next = spares.shift();
+      row.setAttribute('data-spares', spares.join(' '));
+      if (next) img.src = next; else row.remove();
+    };
+
+    // A Watch Guide's facts row is ONE row. If its cells would wrap onto a
+    // second line at this width, the director's cell is hidden; if that is not
+    // enough the cells close up. Measured from scratch each time it is called.
+    // A phone is too narrow for one row whatever is dropped, and wraps as
+    // every facts row on the site does there.
+    window.CBFitGuideFacts = function (root) {
+      var row = (root || document).querySelector('.wguide__facts .coll__meta');
+      if (!row) return;
+      row.classList.remove('is-tight', 'is-snug');
+      var cells = row.children;
+      if (cells.length < 2) return;
+      function wraps() { return cells[cells.length - 1].offsetTop > cells[0].offsetTop; }
+      if (!wraps()) return;
+      row.classList.add('is-tight');           // first, the director gives way
+      if (wraps()) row.classList.add('is-snug');   // then the cells close up
+    };
+  })();
+</script>

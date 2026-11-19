@@ -105,6 +105,9 @@ class LoginRequiredMiddleware:
         "robots",
         "sitemap",
         "google_site_verification",  # Search Console's ownership file
+        # A film's Watch Guide as a public page (/f/<tmdb_id>/). The fragment
+        # the member drill-in fetches stays members-only.
+        "watch_guide_page",
         # The registered-member count: one number, readable from outside.
         "member_count",
         "profile_card",
@@ -196,6 +199,9 @@ class ReturningMemberMiddleware:
             "member_count",
             # Search Console's ownership file is for Google, whoever asks.
             "google_site_verification",
+            # A film page reached from a search has to open for a logged-out
+            # member too, not bounce them to the welcome screen.
+            "watch_guide_page",
         }
     )
 

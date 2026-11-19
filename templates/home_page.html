@@ -2061,6 +2061,7 @@
 {% endblock %}
 
 {% block scripts %}
+{% include 'partials/_watch_guide_fit_js.html' %}
 {{ block.super }}
 {% include 'partials/_collection_detail_js.html' %}
 {% include 'partials/_goals_js.html' %}
@@ -2349,17 +2350,7 @@
     // enough the cells close up. Measured again from scratch whenever the width
     // (or the fonts) change. A phone is too narrow for one row whatever is
     // dropped, and wraps as every facts row on the site does there.
-    function fitFacts() {
-      var row = body.querySelector('.wguide__facts .coll__meta');
-      if (!row) return;
-      row.classList.remove('is-tight', 'is-snug');
-      var cells = row.children;
-      if (cells.length < 2) return;
-      function wraps() { return cells[cells.length - 1].offsetTop > cells[0].offsetTop; }
-      if (!wraps()) return;
-      row.classList.add('is-tight');           // first, the director gives way
-      if (wraps()) row.classList.add('is-snug');   // then the cells close up
-    }
+    function fitFacts() { window.CBFitGuideFacts(body); }   // partials/_watch_guide_fit_js.html
     var fitQueued = false;
     window.addEventListener('resize', function () {
       if (fitQueued) return;
@@ -2726,17 +2717,6 @@
         if (e.key === 'Escape' && !modal.hidden) { e.stopPropagation(); close(); }
       }, true);
     })();
-
-    // A still on a Watch Guide that failed to load (TMDB dropped the image):
-    // take the next spare the row carries; with none left, drop the row.
-    window.CBStillFailed = function (img) {
-      var row = img.closest && img.closest('.wgstills');
-      if (!row) return;
-      var spares = (row.getAttribute('data-spares') || '').split(' ').filter(Boolean);
-      var next = spares.shift();
-      row.setAttribute('data-spares', spares.join(' '));
-      if (next) img.src = next; else row.remove();
-    };
 
     // The film modal's Watch Guide link, when it is opened on this very page.
     window.CBWatchGuide = function (id) {

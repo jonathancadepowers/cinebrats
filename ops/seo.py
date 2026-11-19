@@ -7,10 +7,10 @@ URLs pointing at a domain we don't own. Building the URLs from the request
 instead is correct in dev, on Heroku, and behind Cloudflare, with nothing to
 keep in sync.
 
-There is no standalone page per collection to list here — /canon/ addresses a
-collection by URL hash (#/c/<slug>) in its client-side drill-in, and a hash
-fragment is never sent to the server, so a crawler has no per-collection URL
-to independently index. The sitemap's job is just the handful of real pages.
+Every canon film has a page of its own (``/f/<tmdb_id>/``, its Watch Guide) and
+each is listed, dated by when its guide last changed. There is no standalone
+page per collection yet — /canon/ addresses one by URL hash (#/c/<slug>), which
+is never sent to the server, so a crawler has no per-collection URL to index.
 """
 
 from django.http import Http404, HttpResponse, HttpResponseNotAllowed
@@ -60,11 +60,37 @@ def robots_txt(request):
     return HttpResponse("\n".join(lines) + "\n", content_type="text/plain")
 
 
+def _film_entries(request):
+    """One entry per canon film's page. A film in no collection, or one a
+    campaign took out of the canon, has no page and is not listed."""
+    from catalog.models import Film
+
+    rows = (
+        Film.objects.filter(orphaned_via_campaign=False, memberships__isnull=False)
+        .distinct()
+        .order_by("tmdb_id")
+        .values_list("tmdb_id", "watch_guide__updated_at")
+    )
+    out = []
+    for tmdb_id, changed in rows:
+        entry = {
+            "loc": request.build_absolute_uri(
+                reverse("watch_guide_page", args=[tmdb_id])
+            ),
+            "priority": "0.7",
+        }
+        if changed:
+            entry["lastmod"] = changed.date().isoformat()
+        out.append(entry)
+    return out
+
+
 def sitemap_xml(request):
     entries = [
         {"loc": request.build_absolute_uri(reverse(name)), "priority": p}
         for name, p in zip(_STATIC, ("1.0", "0.9", "0.5", "0.5", "0.9"))
     ]
+    entries += _film_entries(request)
 
     out = ['<?xml version="1.0" encoding="UTF-8"?>']
     out.append('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')

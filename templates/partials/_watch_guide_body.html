@@ -13,6 +13,8 @@
   {% endif %}{% endwith %}
   <span class="pagetag">CineBrats Watch Guide</span>
   <h1 class="coll__title">{{ film.title }}</h1>
+  {% comment %}Only on the public page (/f/<id>/): one line saying who made it, when, and what the page is for, since a visitor from a search has no drill-in around it to say so.{% endcomment %}
+  {% if public_page and deck %}<p class="wguide__deck">{{ deck }}</p>{% endif %}
 
   <div class="wguide" data-watch-guide="{{ film.tmdb_id }}">
     <div class="coll-panel wguide__facts">
@@ -40,6 +42,19 @@
       <div class="cmeta cmeta--analysis">
         <span class="cmeta__label">AI Watch Companion</span>
         <span class="cmeta__value">
+          {% if public_page %}
+          {% comment %}A member's tool, shown so a visitor knows it exists: the robot leads to the join box at the foot of the page and carries none of the companion's own data.{% endcomment %}
+          <a class="cmeta__link cmeta__link--icon wgbot" href="#join" data-umami-event="film-page-companion" aria-label="AI Watch Companion, for members: how to join">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3.200v3.300"/><circle cx="12" cy="2.600" r="1" fill="currentColor" stroke="none"/>
+              <rect x="4.500" y="6.500" width="15" height="12" rx="3"/>
+              <path d="M2.500 11v4M21.500 11v4"/>
+              <circle cx="9.200" cy="11.600" r="1.150" fill="currentColor" stroke="none"/><circle cx="14.800" cy="11.600" r="1.150" fill="currentColor" stroke="none"/>
+              <path d="M9.500 15h5"/>
+            </svg>
+          </a>
+          {% else %}
           <button type="button" class="cmeta__link cmeta__link--icon wgbot" data-wc-open
                   data-film-title="{{ film.title }}" data-head="{{ companion.head }}" data-about="{{ companion.about }}" data-tail="{{ companion.tail }}"
                   data-tools="{{ companion.tools }}" data-tool="{{ companion.tool }}" data-custom-url="{{ companion.custom_url }}" data-open-in="{{ companion.open_in }}" data-note="{{ companion.note }}"
@@ -54,6 +69,7 @@
               <path d="M9.500 15h5"/>
             </svg>
           </button>
+          {% endif %}
         </span>
       </div>
     </div>
@@ -65,7 +81,7 @@
     {% comment %}Each section is a card of its own, under a dark title band, so the three read as three chapters and not one long panel. A native details element, closed until opened: the band is its summary, so it works with no script and the text stays in the page for search engines.{% endcomment %}
       {% comment %}The guide's sections, in reading order. Each opens with its title and mark, a chip saying whether it is safe to read before watching, and a line on what it is and when to read it; then its points.{% endcomment %}
       {% for sec in sections %}
-      <details class="wgsec" data-wg-section="{{ sec.key }}">
+      <details class="wgsec" data-wg-section="{{ sec.key }}"{% if public_page and sec.key == 'case' %} open{% endif %}>
         <summary class="wgsec__head">
           <h2 class="wgsec__title">
             {% if sec.key == 'case' %}<svg class="wgsec__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v17M7.5 20.5h9M5 7.5l7-2 7 2"/><path d="M5 7.5l-2.800 6.300a2.900 2.900 0 0 0 5.600 0zM19 7.500l-2.800 6.300a2.900 2.900 0 0 0 5.600 0z"/></svg>
