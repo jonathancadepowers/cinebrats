@@ -44,19 +44,20 @@
   .hub-btn--line{background:none;color:var(--ink)}
   .hub-btn--line:hover,.hub-btn--line:focus-visible{background:var(--ink);border-color:var(--ink);color:var(--canvas)}
 
-  /* One large still and four small: a 2x2 block beside a double-height one. */
-  .hub-wall{display:grid;grid-template-columns:2fr 1fr 1fr;grid-auto-rows:1fr;gap:.4rem;min-width:0}
+  /* One large still over a row of four small ones. */
+  .hub-wall{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem;min-width:0}
   .hub-wall__i{position:relative;display:block;overflow:hidden;border-radius:7px;background:var(--faint);
     aspect-ratio:16/9;min-width:0}
-  .hub-wall__i:first-child{grid-row:span 2;aspect-ratio:auto}
-  .hub-wall--one{grid-template-columns:minmax(0,1fr)}
-  .hub-wall--one .hub-wall__i:first-child{grid-row:auto;aspect-ratio:16/9}
+  .hub-wall__i:first-child{grid-column:1/-1}
   .hub-wall__i img{display:block;width:100%;height:100%;object-fit:cover}
   /* The caption is white type on the picture itself, over a dark foot. */
   .hub-wall__cap{position:absolute;left:0;right:0;bottom:0;padding:1.4rem .6rem .45rem;
     font-family:var(--mono);font-size:.56rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
     color:#fff;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0));
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* A small still is too narrow to carry a title without cutting it short;
+     its name is still the image's own text for a screen reader. */
+  .hub-wall__i:not(:first-child) .hub-wall__cap{display:none}
   .hub-wall__i:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
   /* ---- the canon's size, counted from the canon ---- */
@@ -189,7 +190,7 @@
     </div>
   </div>
   {% if hub_hero %}
-  <div class="hub-wall{% if hub_hero|length == 1 %} hub-wall--one{% endif %}">
+  <div class="hub-wall">
     {% for s in hub_hero %}
       <a class="hub-wall__i" href="{{ s.url }}" data-umami-event="canon-hero-still">
         <img src="{{ s.still }}" alt="{{ s.title }}{% if s.year %} ({{ s.year }}){% endif %}" width="780" height="439" decoding="async" onerror="this.closest('a').remove()">
