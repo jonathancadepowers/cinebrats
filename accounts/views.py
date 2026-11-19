@@ -985,7 +985,15 @@ def account_settings(request):
             _save_taste_prefs(request, user, silent=True)
             top_ok = _save_top_ten(request, user, silent=True)
             moments_ok = _save_moments(request, user, silent=True)
-            if about_ok and taste_ok and top_ok and moments_ok and slug_ok:
+            companion_ok = _save_ai_companion_section(request, user)
+            if (
+                about_ok
+                and taste_ok
+                and top_ok
+                and moments_ok
+                and slug_ok
+                and companion_ok
+            ):
                 messages.success(request, "Settings saved.")
         elif which == "goals":
             user.goals_enabled = request.POST.get("goals_enabled") == "on"
@@ -1018,12 +1026,6 @@ def account_settings(request):
                 if user.member_cookie_disabled
                 else "We'll remember this device.",
             )
-        elif which == "ai_companion":
-            error = _save_ai_companion(user, request.POST)
-            if error:
-                messages.error(request, error)
-            else:
-                messages.success(request, "AI Watch Companion saved.")
         elif which == "webhooks_enabled":
             # Master switch for outbound film-log webhooks (instant toggle). OFF by
             # default; nothing fires until it's on AND a URL is configured.
@@ -1525,8 +1527,9 @@ def _taste_edit_context(request):
 def _save_ai_companion(user, data):
     """Store a member's AI Watch Companion choices from ``data`` (``tool``,
     ``custom_url``, ``note`` and ``open_in``). Returns an error sentence, or "" when saved.
-    One rule for both callers — the /settings card and the Watch Guide's modal
-    — so they cannot disagree about what is valid. A blank tool is allowed: it
+    One rule for both callers — the /settings card (through
+    ``_save_ai_companion_section``) and the Watch Guide's modal — so they
+    cannot disagree about what is valid. A blank tool is allowed: it
     means "ask me again", and is how a member clears their choice. Choosing
     their own tool needs a usable address for it."""
     tool = (data.get("tool") or "").strip()
@@ -1554,6 +1557,30 @@ def _save_ai_companion(user, data):
         ]
     )
     return ""
+
+
+def _save_ai_companion_section(request, user):
+    """The AI Watch Companion card, as the /settings Save button submits it
+    with the profile form. Its fields carry the section's own names there (the
+    form is shared with the rest of the page); the rule is still
+    ``_save_ai_companion``. A POST without the section's sentinel never touches
+    it — a blank tool is a real answer here, so "absent" must not read as
+    "cleared". Returns False, with the reason flashed, when it was refused."""
+    if not _section_submitted(request, "ai_companion_submitted"):
+        return True
+    error = _save_ai_companion(
+        user,
+        {
+            "tool": request.POST.get("ai_companion_tool", ""),
+            "custom_url": request.POST.get("ai_companion_custom_url", ""),
+            "note": request.POST.get("ai_companion_note", ""),
+            "open_in": request.POST.get("ai_companion_open_in", ""),
+        },
+    )
+    if error:
+        messages.error(request, error)
+        return False
+    return True
 
 
 @login_required

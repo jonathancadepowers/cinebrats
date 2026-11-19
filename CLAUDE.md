@@ -496,11 +496,15 @@ piece of work.
     (blank until chosen) and `ai_companion_note`, a standing note about the
     member that every prompt carries (`clean_note`, capped at `NOTE_MAX`).
     Set in the modal the first time, or any time in **/settings → AI Watch
-    Companion** (`form=ai_companion`); both go through
-    `accounts.views._save_ai_companion`, so they cannot disagree about what is
-    valid. The modal saves via `POST /settings/ai-companion/`
-    (`ai_companion_save`). The settings card is its own form, so saving any
-    other part of the page cannot wipe it.
+    Companion**; both go through `accounts.views._save_ai_companion`, so they
+    cannot disagree about what is valid. The modal saves via
+    `POST /settings/ai-companion/` (`ai_companion_save`). **The settings card
+    has no form or Save button of its own** — like every card on that page its
+    fields ride on the profile form (`form="profile-form"`, named
+    `ai_companion_*`) and are written by the page's one Save button through
+    `_save_ai_companion_section`. A blank tool is a real answer ("ask me
+    again"), so the card submits an `ai_companion_submitted` sentinel and a
+    POST without it leaves the section alone.
   - **`companion.TOOLS` is the one list of assistants** (Claude, ChatGPT,
     Gemini, Le Chat, Grok) and how each takes a prompt in its link. **Gemini
     takes none** (`prefill=None`): there the page copies the prompt and opens
@@ -805,6 +809,7 @@ Per-user outbound webhooks: when a member logs a **new** film, CineBrats POSTs a
 
 - **RULE — mobile is mandatory for every change.** Any new feature, page, component, or UI change MUST account for mobile from the start (not as a follow-up): verify it looks and works well at ≤640px (and ideally the 400/380px small-screen sizes) before considering it done. This is the expected default, not an optional polish pass — a change that only works on desktop is incomplete. When you build or touch any user-facing UI, add/adjust the `@media (max-width:640px)` styling in the same change and sanity-check the phone layout (no horizontal overflow, tap targets usable, 16px inputs, readable text).
 - **Mobile breakpoint = `640px`.** Responsive/phone styling is done with additive `@media (max-width:640px){…}` blocks (a few `400/380px` blocks for the smallest screens) so desktop (≥641px) is never altered — new mobile CSS must be scoped this way, not by editing existing desktop rules. The shared chrome in `base.html` compacts the top bar on phones (drops the decorative barcode + the top-bar score readout — the score stays reachable via avatar → Profile) and the footer (`_site_footer.html` / `_tmdb_attribution.html`) wraps into a stacked block; the film modal (`_film_modal_css.html` + the inline copy in `discover.html`, kept in sync) goes near-full-width with `max-height:92vh` internal scroll, its action buttons collapse to **"Log it" + a "More" dropdown** on phones (the extra actions live in `.actions__extra`, which is `display:contents` on desktop — inline, unchanged — and a positioned menu at ≤640px, toggled by `[data-actions-more]`), and the rating slider's `.rateslider__track/__thumb/__stop` carry `touch-action:none` so a touch-drag sets the rating instead of scrolling the page. Every top-level page (home, canon, guide, logger, profile) has its own `@media (max-width:640px)` pass. Inputs on mobile use `font-size:16px` to avoid iOS focus-zoom. Prefer safe-additive overflow guards (`min-width:0` on flex children, `max-width:100%` on media, `overflow-wrap:anywhere`, wrapping wide content in `overflow-x:auto`) over changing desktop layout.
+- **No card on `/settings` has a Save button of its own — the page has ONE** (`.set-fab`, top right, submitting `#profile-form`). A new card's fields join that form with `form="profile-form"` and are written from the `form == "profile"` branch of `account_settings`; a card whose blank state is a real answer also submits a sentinel (see the wholesale-replace rule). Instant toggles and one-off actions (Add webhook, Copy secret, the Letterboxd import) are not saves and keep their own controls. Tested in `tests/test_ai_companion.py::TestTheSettingsCard`.
 - **`/settings` is collapsible cards, collapsed by default.** Every `.setcard` on `/settings` (and every `.trk-sub` sub-box inside "Things You're Tracking") is an expand/collapse box that starts **collapsed** — the header toggles it (chevron via CSS `::after`, `.is-open` class added by JS; hidden bodies use `.setcard:not(.is-open) > .setcard__body`). The **Save button** (`.set-fab`, which submits the Profile form via `form=`) is **fixed to the viewport's top-right corner** just under the navbar — sticky while scrolling, always visible, with `z-index` below the avatar dropdown so opening that menu covers it rather than clashing (moved off a bottom-right FAB that collided with the guide `?` fab). Add a new settings card as a `.setcard` and it inherits the collapse behavior for free.
 - **The top bar's QUICK-LOG — the `+` beside the search ring (`partials/_log_film*.html`, member-only).** Logging a film you have just seen is the thing a member does most, and it used to mean going to `/logger` first; the control now rides in the site chrome and works from any page. It searches **all of TMDB**, and picking a result **ingests the film** and opens the standard film modal to rate and date it.
   - **It reuses the Logger's two endpoints verbatim** — `logger_search` and `logger_add_film` — so there is ONE ingestion path and one scoring path, and a film logged from the bar scores exactly as one logged on `/logger`. Do not add a parallel endpoint for it.

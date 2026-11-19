@@ -208,7 +208,6 @@
   .wh-meta dd{margin:0;font-size:.84rem;color:var(--ink)}
   .aic{display:flex;flex-direction:column;gap:var(--set-gap)}
   .aic__opt{font-weight:400;opacity:.75}
-  .aic__foot{display:flex;justify-content:flex-end}
   .aic__hint{margin:0;font-size:.82rem;line-height:1.45;color:var(--ink-2)}
   .aic__hint code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
   .aic [data-aic-custom][hidden],.aic [data-aic-openin][hidden]{display:none}
@@ -1049,13 +1048,13 @@
       </h2>
       <p class="setcard__desc">Every film&rsquo;s Watch Guide can open your own AI tool with a prompt already written, so you can ask about the film while you watch without spoilers. Choose which tool it opens here.</p>
       <div class="setcard__body">
-        <form method="post" action="{% url 'account_settings' %}" class="set-form aic">
-          {% csrf_token %}
-          <input type="hidden" name="form" value="ai_companion">
+        <div class="set-form aic">
+{% comment %}Saved by the page's one Save button, with the profile form. The sentinel marks this section as present in the POST: a blank tool means "ask me again", so without it a POST that never carried the section would clear the member's choice. See accounts.views._section_submitted.{% endcomment %}
+          <input type="hidden" name="ai_companion_submitted" value="1" form="profile-form">
           <div class="set-field">
             <label class="set-flabel" for="id_ai_companion_tool">My AI tool</label>
-            <select class="set-input" id="id_ai_companion_tool" name="tool"
-                    onchange="this.form.querySelector('[data-aic-custom]').hidden = this.value !== '{{ companion_custom }}'; this.form.querySelector('[data-aic-openin]').hidden = !this.selectedOptions[0].hasAttribute('data-app')">
+            <select class="set-input" id="id_ai_companion_tool" name="ai_companion_tool" form="profile-form"
+                    onchange="var c = this.closest('.aic'); c.querySelector('[data-aic-custom]').hidden = this.value !== '{{ companion_custom }}'; c.querySelector('[data-aic-openin]').hidden = !this.selectedOptions[0].hasAttribute('data-app')">
               <option value="">Ask me the first time</option>
               {% for t in companion_tools %}<option value="{{ t.key }}"{% if t.app %} data-app{% endif %}{% if user.ai_companion_tool == t.key %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
               <option value="{{ companion_custom }}"{% if user.ai_companion_tool == companion_custom %} selected{% endif %}>My own tool (custom address)</option>
@@ -1064,24 +1063,23 @@
           {# Asked only of a tool whose desktop app can be opened with the prompt in it. #}
           <div class="set-field" data-aic-openin{% if user.ai_companion_tool not in companion_app_tools %} hidden{% endif %}>
             <label class="set-flabel" for="id_ai_companion_open_in">Open it in</label>
-            <select class="set-input" id="id_ai_companion_open_in" name="open_in">
+            <select class="set-input" id="id_ai_companion_open_in" name="ai_companion_open_in" form="profile-form">
               <option value="{{ companion_open_web }}">Its website</option>
               <option value="{{ companion_open_app }}"{% if user.ai_companion_open_in == companion_open_app %} selected{% endif %}>Its desktop app</option>
             </select>
           </div>
           <div class="set-field" data-aic-custom{% if user.ai_companion_tool != companion_custom %} hidden{% endif %}>
             <label class="set-flabel" for="id_ai_companion_custom_url">My tool&rsquo;s web address</label>
-            <input class="set-input" id="id_ai_companion_custom_url" name="custom_url" type="url" inputmode="url" autocapitalize="off" spellcheck="false"
+            <input class="set-input" id="id_ai_companion_custom_url" name="ai_companion_custom_url" form="profile-form" type="url" inputmode="url" autocapitalize="off" spellcheck="false"
                    maxlength="{{ companion_url_max }}" value="{{ user.ai_companion_custom_url }}" placeholder="https://chat.example.com/?q={{ companion_placeholder }}">
             <p class="aic__hint">Put <code>{{ companion_placeholder }}</code> where the prompt belongs in the address. Leave it out and the prompt is copied for you to paste.</p>
           </div>
           <div class="set-field">
             <label class="set-flabel" for="id_ai_companion_note">Always tell it this about me <span class="aic__opt">(optional)</span></label>
-            <textarea class="set-input set-textarea" id="id_ai_companion_note" name="note" rows="3" maxlength="{{ companion_note_max }}"
+            <textarea class="set-input set-textarea" id="id_ai_companion_note" name="ai_companion_note" form="profile-form" rows="3" maxlength="{{ companion_note_max }}"
                       placeholder="For example: where you live, your age, the languages you speak, how much film history you know.">{{ user.ai_companion_note }}</textarea>
           </div>
-          <div class="aic__foot"><button type="submit" class="wh-btn wh-btn--primary">Save</button></div>
-        </form>
+        </div>
       </div>
     </section>
 

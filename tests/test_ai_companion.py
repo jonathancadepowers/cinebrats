@@ -217,7 +217,38 @@ class TestSavingFromTheModal:
         assert other.ai_companion_tool == "gemini"
 
 
+def _card(**fields):
+    """What the page's one Save button posts for the companion card: the
+    profile form, the section's sentinel, and its fields."""
+    return {"form": "profile", "ai_companion_submitted": "1", **fields}
+
+
 class TestTheSettingsCard:
+    def test_it_is_saved_by_the_pages_one_save_button(self, client):
+        """No card on /settings has a Save button of its own."""
+        client.force_login(UserFactory())
+        page = client.get("/settings/").content.decode()
+        card = page.split('id="ai-companion"')[1].split("</section>")[0]
+        assert "<form" not in card and 'type="submit"' not in card
+        assert (
+            '<input type="hidden" name="ai_companion_submitted" value="1" '
+            'form="profile-form">' in card
+        )
+        for name in ("tool", "open_in", "custom_url", "note"):
+            assert f'name="ai_companion_{name}" form="profile-form"' in card
+        # The one Save button on the page, and the form it submits.
+        assert page.count('type="submit" form="profile-form"') == 1
+        assert '<form class="set-multi" id="profile-form"' in page
+
+    def test_a_refused_card_says_why_and_is_not_called_saved(self, client):
+        member = UserFactory()
+        client.force_login(member)
+        resp = client.post("/settings/", _card(ai_companion_tool="custom"), follow=True)
+        said = [str(m) for m in resp.context["messages"]]
+        assert said == ["Enter the web address of your own AI tool."]
+        member.refresh_from_db()
+        assert member.ai_companion_tool == ""
+
     def test_it_shows_the_members_choice_and_note(self, client):
         client.force_login(
             UserFactory(ai_companion_tool="mistral", ai_companion_note="I am 44.")
@@ -235,7 +266,7 @@ class TestTheSettingsCard:
         client.force_login(member)
         resp = client.post(
             "/settings/",
-            {"form": "ai_companion", "tool": "chatgpt", "note": "In Texas."},
+            _card(ai_companion_tool="chatgpt", ai_companion_note="In Texas."),
         )
         assert resp.status_code == 302
         member.refresh_from_db()
@@ -385,21 +416,19 @@ class TestAMembersOwnTool:
         client.force_login(member)
         client.post(
             "/settings/",
-            {
-                "form": "ai_companion",
-                "tool": "custom",
-                "custom_url": "https://x.example/?q={prompt}",
-            },
+            _card(
+                ai_companion_tool="custom",
+                ai_companion_custom_url="https://x.example/?q={prompt}",
+            ),
         )
         member.refresh_from_db()
         assert member.ai_companion_tool == "custom"
         client.post(
             "/settings/",
-            {
-                "form": "ai_companion",
-                "tool": "custom",
-                "custom_url": "javascript:alert(1)",
-            },
+            _card(
+                ai_companion_tool="custom",
+                ai_companion_custom_url="javascript:alert(1)",
+            ),
         )
         member.refresh_from_db()
         assert member.ai_companion_custom_url == "https://x.example/?q={prompt}"
@@ -514,7 +543,8 @@ class TestWebsiteOrDesktopApp:
         member = UserFactory()
         client.force_login(member)
         client.post(
-            "/settings/", {"form": "ai_companion", "tool": "claude", "open_in": "app"}
+            "/settings/",
+            _card(ai_companion_tool="claude", ai_companion_open_in="app"),
         )
         member.refresh_from_db()
         assert member.ai_companion_open_in == "app"
