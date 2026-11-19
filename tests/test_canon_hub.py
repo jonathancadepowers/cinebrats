@@ -191,6 +191,72 @@ class TestRecommendAMovie:
         assert reverse("watch_guide_random") == "/f/random/"
 
 
+class TestTheCollectionSections:
+    def test_each_says_plainly_what_the_collection_type_is(self, canon):
+        html = _html()
+        intros = dict(
+            re.findall(
+                r'<section class="hub-sec" id="([a-z-]+)" data-hub-sec>.*?'
+                r'<p class="hub-sec__intro">([^<]*)</p>',
+                html,
+                re.S,
+            )
+        )
+        assert intros == {
+            "lists": "A List gathers films that share a distinction: a place on the great critics&rsquo; polls, a major award, or the best of one kind of film.",
+            "movements": "A Movement is a group of films made in the same place and period that share a style or a set of ideas.",
+            "auteurs": "An Auteur is a director with a style of their own. Each collection holds that director&rsquo;s essential films.",
+        }
+
+    def test_each_heading_starts_with_an_icon(self, canon):
+        html = _html()
+        heads = re.findall(r'<h2 class="hub-sec__h">(.*?)</h2>', html, re.S)
+        assert len(heads) == 4  # three Lenses and the featured guides
+        for head in heads:
+            assert head.lstrip().startswith("<svg")
+
+    def test_every_card_has_the_same_style_whatever_its_type(self, canon):
+        html = _html()
+        # The page's own style block: the one that styles its cards.
+        start = html.rindex("<style>", 0, html.index(".hub-card{"))
+        style = html[start : html.index("</style>", start)]
+        for gone in (
+            "hub-card--lists{",
+            "hub-card--auteurs{",
+            "hub-card--lead",
+            "hub-grid--dense",
+            "#7f8089",
+            "#5f5a51",
+        ):
+            assert gone not in style
+        assert "hub-card--lead" not in html
+        rule = re.search(r"\.hub-card\{[^}]*\}", style).group(0)
+        assert "background:var(--panel)" in rule
+
+    def test_a_section_shows_three_and_says_how_many_more_it_holds(self, canon):
+        lens = canon["varda"].lens
+        for i in range(5):
+            CollectionFactory(lens=lens, name=f"Director {i}")
+        bump_canon_version()
+        html = _html()
+        auteurs = html[html.index('id="auteurs"') : html.index('id="watch-guides"')]
+        assert '<div class="hub-grid is-capped">' in auteurs
+        button = re.search(
+            r"<button[^>]*data-hub-more[^>]*>(.*?)</button>", auteurs, re.S
+        )
+        assert re.search(r"\b4 more\b", button.group(1))  # 7 Auteurs, 3 shown
+        assert 'aria-expanded="false"' in button.group(0)
+        # Every card is still in the page, for a search engine and the filter.
+        assert auteurs.count('class="hub-card ') == 7
+        assert ".hub-grid.is-capped > .hub-card:nth-child(n+4){display:none}" in html
+
+    def test_a_section_of_three_or_fewer_has_no_button(self, canon):
+        html = _html()
+        movements = html[html.index('id="movements"') : html.index('id="auteurs"')]
+        assert "data-hub-more" not in movements
+        assert "is-capped" not in movements
+
+
 class TestTheNumbersAreTheCanons:
     def test_they_count_canon_films_not_every_film_we_hold(self, canon):
         nums = _nums(_html())
@@ -224,10 +290,8 @@ class TestTheCollections:
             "Yasujirō Ozu",  # a person sorts by surname: Ozu before Varda
             "Agnès Varda",
         ]
-        lead = re.search(
-            r'<a class="hub-card [^"]*hub-card--lead[^"]*" href="([^"]*)"', html
-        )
-        assert lead.group(1) == f"/c/{canon['spine'].slug}/"
+        first = re.search(r'<a class="hub-card [^"]*" href="([^"]*)"', html)
+        assert first.group(1) == f"/c/{canon['spine'].slug}/"
 
     def test_every_card_is_a_plain_link_to_the_collections_page(self, canon):
         html = _html()
@@ -325,8 +389,11 @@ class TestWaysIn:
         assert len(guides) == len(set(guides))
         assert "It rewrote the rules." in html
 
-    def test_the_featured_row_is_the_same_all_day(self, canon):
-        assert _film_rows(_html()) == _film_rows(_html())
+    def test_the_featured_row_is_drawn_fresh_on_every_load(self, canon):
+        # Three films with stills and a guide, so every load shows all three;
+        # a fresh draw shows up as a different order.
+        orders = {tuple(_film_rows(_html())) for _ in range(30)}
+        assert len(orders) > 1
 
     def test_search_knows_every_collection_and_where_it_lives(self, canon):
         html = _html()

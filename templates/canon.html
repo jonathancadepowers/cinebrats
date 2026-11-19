@@ -93,40 +93,44 @@
   .hub-sec[hidden]{display:none}
   .hub-sec__head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;
     border-bottom:1px solid var(--ink);padding:0 0 .5rem}
-  .hub-sec__h{margin:0;font-size:clamp(1.3rem,2.4vw,1.7rem);font-weight:700;text-transform:uppercase;letter-spacing:-.01em}
+  .hub-sec__h{display:flex;align-items:center;gap:.55rem;margin:0;font-size:clamp(1.3rem,2.4vw,1.7rem);
+    font-weight:700;text-transform:uppercase;letter-spacing:-.01em}
+  .hub-sec__h svg{width:.95em;height:.95em;flex:0 0 auto;fill:none;stroke:var(--accent);stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round}
   .hub-sec__n{font-family:var(--mono);font-size:.64rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;
     color:var(--ink-2);white-space:nowrap}
   .hub-sec__intro{margin:.7rem 0 0;color:var(--ink-2);line-height:1.5;max-width:44rem}
-  .hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;margin:1rem 0 0}
-  .hub-grid--dense{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem;margin:1rem 0 0}
+  /* One row of three until the section is opened; the rest stay in the page
+     for search engines and for the decade filter. */
+  .hub-grid.is-capped > .hub-card:nth-child(n+4){display:none}
+  .hub-more{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;margin:.9rem 0 0;
+    padding:.8rem 1rem;font-family:var(--mono);font-size:.66rem;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink);background:none;border:1px solid var(--ink);border-radius:0;cursor:pointer}
+  .hub-more[hidden]{display:none}
+  .hub-more:hover,.hub-more:focus-visible{background:var(--ink);color:var(--canvas);outline:none}
+  .hub-more svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;
+    stroke-linejoin:round;transition:transform .15s ease}
+  .hub-more[aria-expanded="true"] svg{transform:rotate(180deg)}
 
-  /* A card is its Lens's colour with the collection's still over it; the still
-     is one of its own films. With no still the colour stands alone. */
-  .hub-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;border-radius:9px;
-    text-decoration:none;color:#fff;background:#837d72;transition:transform .14s ease,box-shadow .14s ease}
+  /* A card is a printed plate: one style for every type of collection — the
+     paper of the page's panels, a hairline frame, square corners, the still
+     above and the name set below it. */
+  .hub-card{display:flex;flex-direction:column;min-width:0;text-decoration:none;color:var(--ink);background:var(--panel);border:1px solid var(--faint);border-radius:0;transition:border-color .14s ease}
   .hub-card[hidden]{display:none}
-  .hub-card--lists{background:#7f8089}
-  .hub-card--auteurs{background:#5f5a51}
-  .hub-card:hover,.hub-card:focus-visible{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.18);outline:none}
-  .hub-card:focus-visible{box-shadow:0 0 0 2px var(--canvas),0 0 0 4px var(--ink)}
-  .hub-card__img{display:block;aspect-ratio:16/9;background:rgba(0,0,0,.14);overflow:hidden}
+  .hub-card:hover,.hub-card:focus-visible{border-color:var(--ink);outline:none}
+  .hub-card__img{display:block;aspect-ratio:16/9;background:var(--faint);overflow:hidden;
+    border-bottom:1px solid var(--faint)}
   .hub-card__img img{display:block;width:100%;height:100%;object-fit:cover}
-  .hub-card__txt{display:flex;flex-direction:column;gap:.3rem;padding:.7rem .8rem .8rem}
-  .hub-card__n{font-size:1.02rem;font-weight:600;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}
-  .hub-card__m{font-family:var(--mono);font-size:.58rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;
-    color:rgba(255,255,255,.86)}
-  .hub-grid--dense .hub-card__n{font-size:.94rem}
-  /* The Greatest 250 leads its section across the full row. */
-  .hub-card--lead{grid-column:1/-1;flex-direction:row;align-items:stretch}
-  .hub-card--lead .hub-card__img{flex:0 0 46%;aspect-ratio:16/8}
-  .hub-card--lead .hub-card__txt{justify-content:center;padding:1.2rem 1.4rem;gap:.5rem}
-  .hub-card--lead .hub-card__n{font-size:clamp(1.3rem,2.6vw,1.9rem);font-weight:700}
-  .hub-card--lead .hub-card__m{font-size:.66rem}
+  .hub-card__txt{display:flex;flex-direction:column;gap:.4rem;padding:.9rem 1rem 1.05rem}
+  .hub-card__n{font-size:1.12rem;font-weight:700;line-height:1.2;letter-spacing:-.02em;overflow-wrap:anywhere}
+  .hub-card__m{font-family:var(--mono);font-size:.6rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--ink-2)}
 
   /* ---- start with a film ---- */
   .hub-guides{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem;margin:1rem 0 0}
   .hub-guide{display:flex;flex-direction:column;min-width:0;text-decoration:none;color:var(--ink);
-    border:1px solid var(--faint);border-radius:9px;overflow:hidden;background:var(--panel);
+    border:1px solid var(--faint);border-radius:0;overflow:hidden;background:var(--panel);
     transition:border-color .14s ease}
   .hub-guide:hover,.hub-guide:focus-visible{border-color:var(--ink);outline:none}
   .hub-guide__img{display:block;aspect-ratio:16/9;background:var(--faint);overflow:hidden}
@@ -143,11 +147,10 @@
   .hub-card:hover img,.hub-card:focus-visible img,
   .hub-guide:hover img,.hub-guide:focus-visible img{filter:none}
   @media (prefers-reduced-motion:reduce){
-    .hub-card{transition:none} .hub-card:hover{transform:none}
-    .hub-card__img img,.hub-guide__img img{transition:none}
+    .hub-card{transition:none}
+    .hub-card__img img,.hub-guide__img img,.hub-more svg{transition:none}
   }
   @media (max-width:900px){
-    .hub-grid--dense{grid-template-columns:repeat(3,minmax(0,1fr))}
     .hub-guides{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
   @media (max-width:640px){
@@ -162,11 +165,9 @@
     .hub-bar{margin-top:2rem}
     .hub-find{flex-basis:100%}
     .hub-find__in,.hub-era select{font-size:16px}
-    .hub-grid,.hub-grid--dense{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
-    .hub-card--lead{flex-direction:column}
-    .hub-card--lead .hub-card__img{flex:0 0 auto;aspect-ratio:16/9}
-    .hub-card--lead .hub-card__txt{padding:.8rem .9rem .95rem}
-    .hub-card__n,.hub-grid--dense .hub-card__n{font-size:.9rem}
+    /* One to a row: the three a section shows stack, full width. */
+    .hub-grid{grid-template-columns:minmax(0,1fr);gap:.6rem}
+    .hub-card__n{font-size:1.05rem}
     .hub-guides{gap:.5rem}
     .hub-sec{margin-top:2rem}
   }
@@ -236,15 +237,15 @@
 {% for sec in hub_sections %}
 <section class="hub-sec" id="{{ sec.slug }}" data-hub-sec>
   <div class="hub-sec__head">
-    <h2 class="hub-sec__h">{{ sec.label }}</h2>
+    <h2 class="hub-sec__h">{% include 'partials/_lens_icon.html' with slug=sec.slug %}{{ sec.label }}</h2>
     <span class="hub-sec__n" data-hub-count data-total="{{ sec.count }}">{{ sec.count|commas }} collection{{ sec.count|pluralize }}</span>
   </div>
-  {% if sec.intro %}<p class="hub-sec__intro">{{ sec.intro }}</p>{% endif %}
-  <div class="hub-grid{% if sec.slug == 'auteurs' %} hub-grid--dense{% endif %}">
+  {% if sec.intro %}<p class="hub-sec__intro">{{ sec.intro|safe }}</p>{% endif %}
+  <div class="hub-grid{% if sec.count > 3 %} is-capped{% endif %}">
     {% for c in sec.cards %}
-      <a class="hub-card hub-card--{{ c.lens }}{% if c.is_spine %} hub-card--lead{% endif %}" href="{{ c.url }}"
+      <a class="hub-card hub-card--{{ c.lens }}" href="{{ c.url }}"
          data-hub-card data-lo="{{ c.year_lo }}" data-hi="{{ c.year_hi }}">
-        <span class="hub-card__img">{% if c.still %}<img src="{{ c.still }}" alt="" loading="lazy" decoding="async" width="300" height="169" onerror="this.remove()">{% endif %}</span>
+        <span class="hub-card__img">{% if c.still %}<img src="{{ c.still }}" alt="" loading="lazy" decoding="async" width="780" height="439" onerror="this.remove()">{% endif %}</span>
         <span class="hub-card__txt">
           <span class="hub-card__n">{{ c.name }}</span>
           <span class="hub-card__m">{{ c.films|commas }} film{{ c.films|pluralize }}{% if c.span %} &middot; {{ c.span }}{% endif %}</span>
@@ -252,16 +253,24 @@
       </a>
     {% endfor %}
   </div>
+  {% if sec.count > 3 %}
+  {% with rest=sec.count|add:"-3" %}
+  <button type="button" class="hub-more" data-hub-more aria-expanded="false" data-label="{{ rest|commas }} more">
+    <span data-hub-more-label>{{ rest|commas }} more</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+  </button>
+  {% endwith %}
+  {% endif %}
 </section>
 {% endfor %}
 
 {% if hub_guides %}
 <section class="hub-sec" id="watch-guides">
   <div class="hub-sec__head">
-    <h2 class="hub-sec__h">Start with a film</h2>
+    <h2 class="hub-sec__h">{% include 'partials/_lens_icon.html' with slug='guides' %}Start with a film</h2>
     <span class="hub-sec__n">{{ hub_guides|length }} Watch Guides</span>
   </div>
-  <p class="hub-sec__intro">Every film in the canon has a Watch Guide. Here are {{ hub_guides|length }} to begin with, drawn fresh each day.</p>
+  <p class="hub-sec__intro">Every film in the canon has a Watch Guide. Here are {{ hub_guides|length }} to begin with, drawn fresh each time you visit.</p>
   <div class="hub-guides">
     {% for g in hub_guides %}
       <a class="hub-guide" href="{{ g.url }}" data-umami-event="canon-guide">
@@ -352,6 +361,19 @@
       document.addEventListener('click', function (e) { if (!box.contains(e.target)) shut(); });
     }
 
+    // ---- "N more": open a section to all its collections, or close it again ----
+    document.querySelectorAll('[data-hub-more]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var sec = btn.closest('[data-hub-sec]');
+        var grid = sec.querySelector('.hub-grid');
+        var open = btn.getAttribute('aria-expanded') !== 'true';
+        grid.classList.toggle('is-capped', !open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.querySelector('[data-hub-more-label]').textContent = open ? 'Show fewer' : btn.getAttribute('data-label');
+        if (!open && sec.getBoundingClientRect().top < 0) sec.scrollIntoView({ block: 'start' });
+      });
+    });
+
     // ---- decades: keep the collections whose films fall inside the range ----
     var from = document.querySelector('[data-hub-from]'), to = document.querySelector('[data-hub-to]');
     var clear = document.querySelector('[data-hub-clear]');
@@ -369,6 +391,13 @@
           if (keep) shown++;
         });
         sec.hidden = !shown;
+        // While the filter narrows, a section shows everything that matched;
+        // cleared, each goes back to however its reader left it.
+        var more = sec.querySelector('[data-hub-more]');
+        if (more) {
+          more.hidden = !open;
+          sec.querySelector('.hub-grid').classList.toggle('is-capped', open && more.getAttribute('aria-expanded') !== 'true');
+        }
         var count = sec.querySelector('[data-hub-count]');
         var total = +count.getAttribute('data-total');
         count.textContent = (open ? window.CBNum(total) : window.CBNum(shown) + ' of ' + window.CBNum(total)) +

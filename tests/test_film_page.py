@@ -63,12 +63,12 @@ class TestAStrangerCanReadIt:
         assert "The Debrief" in html
         assert "A prince watches his world end." in html
 
-    def test_the_case_is_open_and_the_rest_stay_closed(self):
+    def test_every_section_starts_closed(self):
         _r, html = _get(_film())
         opened = dict(
             re.findall(r'<details class="wgsec" data-wg-section="(\w+)"( open)?>', html)
         )
-        assert opened == {"case": " open", "briefing": "", "debrief": ""}
+        assert opened == {"case": "", "briefing": "", "debrief": ""}
 
     def test_the_film_is_the_pages_one_main_heading(self):
         _r, html = _get(_film())

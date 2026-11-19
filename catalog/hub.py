@@ -6,18 +6,15 @@ films that sit in at least one collection and have not been taken out of it),
 never from every film we hold: members log thousands of films that are in no
 collection, and counting those once put "5,975 films" on a canon of 1,109.
 
-The page is the same on every load within a day. Collections sit in a fixed
-order, each card's still is chosen by rule, and the one rotating row (the
-featured Watch Guides) is drawn with the DATE as its seed, so a visitor who
-comes back, and a search engine that reads the page twice, find the same page
-until tomorrow.
+Collections sit in a fixed order and each card's still is chosen by rule, so
+the canon reads the same on every visit. The one thing that changes is the
+featured Watch Guides, drawn fresh on every load.
 """
 
 import random
 from collections import defaultdict
 
 from django.urls import reverse
-from django.utils import timezone
 
 from .models import _TMDB_IMAGE_PATH, Collection, CollectionFilm, Film, WatchGuide
 from .sorting import collection_sort_key
@@ -27,21 +24,24 @@ LENS_ORDER = ("lists", "movements", "auteurs")
 FEATURED_GUIDES = 8
 
 _IMAGES = "https://image.tmdb.org/t/p/"
-# A card in the dense Auteurs grid is about a quarter of the page wide; the
-# other grids' cards and the featured row are larger.
-_SMALL, _LARGE = "w300", "w780"
+# Every card is a third of the page wide, the featured row a quarter.
+_LARGE = "w780"
 
-# One line under each section's heading, in the site's editorial voice.
+# One line under each section's heading saying what that type of collection
+# is. Plain on purpose: it defines, it does not sell. (HTML entities, rendered
+# as they are.)
 LENS_INTRO = {
     "lists": (
-        "The canon’s backbone: the films that critics, filmmakers and juries "
-        "keep coming back to."
+        "A List gathers films that share a distinction: a place on the great "
+        "critics&rsquo; polls, a major award, or the best of one kind of film."
     ),
     "movements": (
-        "Films that broke the rules together. Pick a movement and watch it whole."
+        "A Movement is a group of films made in the same place and period that "
+        "share a style or a set of ideas."
     ),
     "auteurs": (
-        "Directors whose films could be no one else’s, each in their essential works."
+        "An Auteur is a director with a style of their own. Each collection "
+        "holds that director&rsquo;s essential films."
     ),
 }
 
@@ -63,10 +63,9 @@ def _span(years):
     return (str(lo) if lo == hi else f"{lo}–{hi}"), lo, hi
 
 
-def _todays(name, pool, count):
-    """``count`` of ``pool``, the same ones all day and different tomorrow."""
-    rng = random.Random(f"{name}:{timezone.now().date().isoformat()}")
-    return rng.sample(pool, min(count, len(pool)))
+def _draw(pool, count):
+    """``count`` of ``pool`` at random, a fresh draw on every call."""
+    return random.sample(pool, min(count, len(pool)))
 
 
 def _film_card(film, size=_LARGE):
@@ -143,7 +142,7 @@ def _give_stills(group, films, values, used):
     """Give each card in ``group`` a still: its most valuable film's, passing
     over a film whose still an earlier card already shows — a film in four
     lists would otherwise put the same picture on four cards."""
-    size = _SMALL if group and group[0]["lens"] == "auteurs" else _LARGE
+    size = _LARGE
 
     def rank(pk):
         return (-values.get(pk, 0), films[pk]["year"] or 0, pk)
@@ -192,7 +191,7 @@ def _featured_guides(films, spine_ids):
     written = [f for f in pool if f["pk"] in leads]
     return [
         {**_film_card(f), "lead": leads[f["pk"]]}
-        for f in _todays("hub-guides", written, FEATURED_GUIDES)
+        for f in _draw(written, FEATURED_GUIDES)
     ]
 
 

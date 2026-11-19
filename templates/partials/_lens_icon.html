@@ -1,0 +1,6 @@
+{% comment %}The mark before a section heading on /canon/: one per Lens, plus the Watch Guides' compass. Line drawings in the heading's accent; slug picks which.{% endcomment %}
+{% if slug == 'lists' %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>
+{% elif slug == 'movements' %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c2.200-3.500 4.800-3.500 7 0s4.800 3.500 7 0 3.300-2.400 4-1.800M3 16c2.200-3.500 4.800-3.500 7 0s4.800 3.500 7 0 3.300-2.400 4-1.800"/></svg>
+{% elif slug == 'auteurs' %}<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.800" y="7" width="12.700" height="10" rx="1.500"/><path d="M15.500 10.800 21 7.600v8.800l-5.500-3.200"/></svg>
+{% else %}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.600 8.400l-2.100 5.100-5.100 2.100 2.100-5.100z"/></svg>
+{% endif %}
