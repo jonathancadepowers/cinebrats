@@ -1906,13 +1906,14 @@
 
         {% comment %}The canon is browsed by Lens — three boxes, one table.
         Picking a Lens swaps the table beneath; the table itself is identical
-        for all three, so a Movement and a List read the same way. No Lens is
-        pre-selected: the section opens as the choice itself.{% endcomment %}
+        for all three, so a Movement and a List read the same way. Movements
+        is picked on load, so the tab opens on a table rather than an empty
+        row of doors.{% endcomment %}
         <div class="lenspick" role="tablist" aria-label="Browse the canon by lens">
           {% for L in c.lenses %}
-          <button type="button" class="lensbox" data-lensbox="{{ L.slug }}"
+          <button type="button" class="lensbox{% if L.slug == 'movements' %} is-on{% endif %}" data-lensbox="{{ L.slug }}"
                   role="tab" id="lenstab-{{ L.slug }}" aria-controls="lenspanel-{{ L.slug }}"
-                  aria-selected="false">
+                  aria-selected="{% if L.slug == 'movements' %}true{% else %}false{% endif %}">
             <span class="lensbox__ico" aria-hidden="true">
               {% if L.slug == 'movements' %}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 8.5c2.4-3.2 5.3-3.2 7.7 0s5.3 3.2 7.7 0"/><path d="M2.5 14.5c2.4-3.2 5.3-3.2 7.7 0s5.3 3.2 7.7 0"/></svg>
@@ -1954,7 +1955,7 @@
 
         {% for L in c.lenses %}
         <div class="lenspanel" id="lenspanel-{{ L.slug }}" data-lenspanel="{{ L.slug }}"
-             role="tabpanel" aria-labelledby="lenstab-{{ L.slug }}" hidden>
+             role="tabpanel" aria-labelledby="lenstab-{{ L.slug }}"{% if L.slug != 'movements' %} hidden{% endif %}>
           {% if not L.count %}
           <p class="hp-stub lenspanel__empty">{{ L.empty }}</p>
           {% else %}
@@ -2855,8 +2856,8 @@
   })();
 
   // Canon Progress — the Lens picker. Three boxes, one table: picking a Lens
-  // swaps which panel is shown. NOTHING is picked on load — the section opens
-  // as the three doors and the member chooses one. Every panel is already in
+  // swaps which panel is shown. Movements is picked on load (server-rendered),
+  // so the tab opens on a table. Every panel is already in
   // the DOM, so the canon search and the goal stars keep working regardless of
   // which (if any) is up.
   document.addEventListener('click', function (e) {

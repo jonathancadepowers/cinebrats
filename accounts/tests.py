@@ -157,10 +157,10 @@ class ProfileCompletedByLensTests(TestCase):
         for slug in ("movements", "auteurs", "lists"):
             self.assertIn(f'data-lensbox="{slug}"', html)
             self.assertIn(f'data-lenspanel="{slug}"', html)
-        # NOTHING is pre-selected: no box is lit and every panel ships hidden,
-        # so the section opens as the choice between the three Lenses.
-        self.assertNotIn("lensbox is-on", html)
-        for slug in ("movements", "auteurs", "lists"):
+        # Movements is picked on load and its panel shows; the others wait.
+        self.assertIn('class="lensbox is-on" data-lensbox="movements"', html)
+        self.assertIn('aria-labelledby="lenstab-movements">', html)
+        for slug in ("auteurs", "lists"):
             self.assertIn(f'class="lensbox" data-lensbox="{slug}"', html)
             self.assertIn(f'aria-labelledby="lenstab-{slug}" hidden', html)
         # the Badge column is gone from this table — badges live on their own tab
