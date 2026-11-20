@@ -129,6 +129,83 @@ class TestRequestView:
 
 
 # --------------------------------------------------------------------------- #
+# Abuse: the Nov 2026 bot posted the plain HTML form from addresses rotating   #
+# within one /24, mailing sign-in links to strangers.                          #
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def counting_cache(settings):
+    settings.CACHES = {
+        "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+    }
+    cache.clear()
+    yield
+    cache.clear()
+
+
+def _from(client, email, ip):
+    return client.post(
+        reverse("magic_link_request"),
+        data=json.dumps({"email": email, "paired": False}),
+        content_type="application/json",
+        HTTP_CF_CONNECTING_IP=ip,
+    )
+
+
+@pytest.mark.django_db
+class TestAbuse:
+    def test_the_plain_form_sends_nothing(self, anon_client, mailoutbox):
+        r = anon_client.post(
+            reverse("magic_link_request"),
+            {"email": "stranger@example.com", "next": "/canon/"},
+        )
+        assert r.status_code == 200  # looks sent, so a bot learns nothing
+        assert len(mailoutbox) == 0
+        assert MagicLinkToken.objects.count() == 0
+
+    def test_the_address_is_the_one_cloudflare_saw(self, rf):
+        from accounts.magiclink import _client_ip
+
+        req = rf.post(
+            "/", HTTP_CF_CONNECTING_IP="2.26.150.151", HTTP_X_FORWARDED_FOR="9.9.9.9"
+        )
+        assert _client_ip(req) == "2.26.150.151"
+
+    def test_addresses_are_grouped_by_network(self):
+        from accounts.magiclink import _network
+
+        assert _network("2.26.150.151") == _network("2.26.150.158")
+        assert _network("2.26.150.151") != _network("2.26.151.151")
+        assert _network("2001:db8:1:2::1") == _network("2001:db8:1:ffff::9")
+        assert _network("not-an-ip") == "not-an-ip"
+
+    def test_a_rotating_network_shares_one_budget(
+        self, anon_client, mailoutbox, counting_cache
+    ):
+        from accounts.magiclink import MAX_PER_NETWORK_PER_HOUR
+
+        for i in range(MAX_PER_NETWORK_PER_HOUR + 5):
+            r = _from(anon_client, f"victim{i}@example.com", f"2.26.150.{150 + i}")
+            assert r.status_code == 200
+        assert len(mailoutbox) == MAX_PER_NETWORK_PER_HOUR
+        _from(anon_client, "someone@example.com", "81.2.69.160")
+        assert len(mailoutbox) == MAX_PER_NETWORK_PER_HOUR + 1
+
+    def test_the_whole_site_has_a_ceiling_and_says_so_once(
+        self, anon_client, mailoutbox, counting_cache, monkeypatch
+    ):
+        from accounts import magiclink
+        from ops.models import InfraNotification
+
+        monkeypatch.setattr(magiclink, "MAX_SITEWIDE_PER_HOUR", 3)
+        for i in range(6):
+            _from(anon_client, f"v{i}@example.com", f"10.{i}.0.1")
+        assert len(mailoutbox) == 3
+        alerts = InfraNotification.objects.filter(source="magic_link")
+        assert alerts.count() == 1
+        assert "limit" in alerts.get().title.lower()
+
+
+# --------------------------------------------------------------------------- #
 # Verify view                                                                  #
 # --------------------------------------------------------------------------- #
 @pytest.mark.django_db

@@ -18,6 +18,7 @@ so anonymous visitors can reach them.
 """
 
 import contextlib
+import ipaddress
 import json
 import logging
 
@@ -40,11 +41,13 @@ from accounts.models import MagicLinkToken
 
 log = logging.getLogger(__name__)
 
-# Abuse backstops (magic mail is free to trigger, so cap it): per-email and
-# per-IP request budgets over a rolling hour. Generous enough for real typo
-# retries, tight enough that a link can't be weaponized to flood an inbox.
+# Abuse backstops (magic mail is free to trigger, so cap it). Per email, per
+# NETWORK (an IPv4 /24 or IPv6 /48 — a bot rotating the last octet shares one
+# budget), and site-wide, each per hour. Generous enough for real typo retries;
+# the site-wide ceiling bounds what any bot can make us send, whatever it rotates.
 MAX_PER_EMAIL_PER_HOUR = 5
-MAX_PER_IP_PER_HOUR = 20
+MAX_PER_NETWORK_PER_HOUR = 10
+MAX_SITEWIDE_PER_HOUR = 40
 # Bound the carried guest payload so a crafted request can't bloat the row; the
 # importer re-validates every id anyway, so anything junk is simply dropped there.
 MAX_GUEST_FILMS = 200
@@ -59,10 +62,37 @@ LOGIN_BACKEND = "allauth.account.auth_backends.AuthenticationBackend"
 
 
 def _client_ip(request):
+    """The visitor's address. Cloudflare's ``CF-Connecting-IP`` first: the origin
+    only answers Cloudflare, so it cannot be forged, whereas a client can put
+    anything at the front of ``X-Forwarded-For``."""
+    cf = request.META.get("HTTP_CF_CONNECTING_IP", "").strip()
+    if cf:
+        return cf
     xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
     if xff:
         return xff.split(",")[0].strip()
     return request.META.get("REMOTE_ADDR", "") or "?"
+
+
+def _network(ip):
+    """The block an address belongs to: /24 for IPv4, /48 for IPv6."""
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    prefix = 24 if addr.version == 4 else 48
+    return str(ipaddress.ip_network(f"{addr}/{prefix}", strict=False))
+
+
+def _spent(key, limit):
+    """Count one request against ``key`` for this clock hour; True if the
+    budget was already used up (in which case nothing is counted)."""
+    key = f"{key}:{timezone.now():%Y%m%d%H}"
+    n = cache.get(key, 0)
+    if n >= limit:
+        return True
+    cache.set(key, n + 1, 3600)
+    return False
 
 
 def _safe_next(request, candidate):
@@ -132,7 +162,8 @@ def _clean_guest(payload):
 
 
 def _throttled(request, email):
-    """True if this email or IP has requested too many links in the last hour."""
+    """True if this email, this network or the whole site has requested too
+    many links this hour."""
     from datetime import timedelta
 
     since = timezone.now() - timedelta(hours=1)
@@ -141,23 +172,32 @@ def _throttled(request, email):
         >= MAX_PER_EMAIL_PER_HOUR
     ):
         return True
-    key = f"mlink:ip:{_client_ip(request)}"
     # a cache hiccup must never block a legitimate sign-in
     with contextlib.suppress(Exception):
-        n = cache.get(key, 0)
-        if n >= MAX_PER_IP_PER_HOUR:
+        net = _network(_client_ip(request))
+        if _spent(f"mlink:net:{net}", MAX_PER_NETWORK_PER_HOUR):
             return True
-        cache.set(key, n + 1, 3600)
+        if _spent("mlink:all", MAX_SITEWIDE_PER_HOUR):
+            # Once per hour, so a sustained attack is one alert, not hundreds.
+            if cache.add(f"mlink:alerted:{timezone.now():%Y%m%d%H}", 1, 3600):
+                _notify_infra(
+                    "Sign-in email limit reached",
+                    f"More than {MAX_SITEWIDE_PER_HOUR} sign-in links were "
+                    f"requested this hour; further requests are not being "
+                    f"emailed. Latest from network {net}.",
+                    level="warning",
+                )
+            return True
     return False
 
 
-def _notify_infra(title, message):
+def _notify_infra(title, message, level="error"):
     """Best-effort admin alert for a systemic email outage (an admin-actionable
     infra failure). Wrapped so a notification hiccup can't mask the send error."""
     with contextlib.suppress(Exception):
         from ops.models import InfraNotification
 
-        InfraNotification.push(title, message, source="magic_link", level="error")
+        InfraNotification.push(title, message, source="magic_link", level=level)
 
 
 def _send_link(email, link):
@@ -182,21 +222,28 @@ def _send_link(email, link):
 
 @require_POST
 def magic_link_request(request):
-    """Issue + email a one-time sign-in link. Accepts JSON (the in-page button)
-    or a plain form POST (no-JS fallback)."""
-    as_json = request.content_type == "application/json"
-    if as_json:
-        try:
-            data = json.loads(request.body.decode() or "{}")
-        except (ValueError, UnicodeDecodeError):
-            data = {}
-        email = str(data.get("email", "")).strip()
-        next_url = _safe_next(request, str(data.get("next", "")))
-        guest = _clean_guest(data)
-    else:
-        email = request.POST.get("email", "").strip()
-        next_url = _safe_next(request, request.POST.get("next", ""))
-        guest = {}
+    """Issue + email a one-time sign-in link. Only the in-page script's JSON
+    request sends one; a plain form POST is answered and ignored."""
+    if request.content_type != "application/json":
+        # The plain-form fallback. Every real sign-in goes through the in-page
+        # script, and in Nov 2026 a bot used this path alone to mail links to
+        # strangers. It is answered exactly as a sent link is, so the bot
+        # learns nothing, and nothing is sent.
+        log.info(
+            "magic-link form post ignored (no script) from %s", _client_ip(request)
+        )
+        return render(
+            request,
+            "accounts/magic_link_sent.html",
+            {"email": request.POST.get("email", "").strip()},
+        )
+    try:
+        data = json.loads(request.body.decode() or "{}")
+    except ValueError:  # UnicodeDecodeError is a ValueError
+        data = {}
+    email = str(data.get("email", "")).strip()
+    next_url = _safe_next(request, str(data.get("next", "")))
+    guest = _clean_guest(data)
 
     def ok(existing=False):
         """``existing`` tells the caller this address already has an account.
@@ -207,16 +254,10 @@ def magic_link_request(request):
         typing it, rather than discovering it after following a link. The link
         is still sent either way; it signs them into the account they have.
         """
-        if as_json:
-            return JsonResponse({"ok": True, "existing": existing})
-        return render(request, "accounts/magic_link_sent.html", {"email": email})
+        return JsonResponse({"ok": True, "existing": existing})
 
     def err(msg, status=400):
-        if as_json:
-            return JsonResponse({"ok": False, "error": msg}, status=status)
-        return render(
-            request, "accounts/magic_link_sent.html", {"error": msg}, status=status
-        )
+        return JsonResponse({"ok": False, "error": msg}, status=status)
 
     try:
         validate_email(email)
