@@ -1,0 +1,412 @@
+{% comment %}The Watch Guides explorer: the fifth door in the Canon tab. Every canon film's guide laid out by year of release — one column per year, one square per film, stacked from the baseline with the most valuable film at the bottom; filled for the films this member has seen. Moving across the chart scrubs a card beneath it; a click pins a film; the card's button opens its guide in the same drill-in a collection opens in. The panel ships empty and fills itself the first time its box is opened (accounts.views.profile_watch_guides).{% endcomment %}
+<style>
+  .lensbox[data-lensbox="guides"]{--lenshue:#9a6512}
+  .lensbox[data-lensbox="guides"]:not(.is-on) .lensbox__ico{color:var(--ink-2)}
+  .wgx{--wgx-hue:#9a6512;--wgx-gap:2px}
+  .wgx__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;margin:0 0 26px}
+  .wgx__sum{margin:0;font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+  .wgx__sum b{color:var(--ink);font-weight:700}
+  .wgx__sum i{font-style:normal;opacity:.4;margin:0 .45rem}
+  .wgx__tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .wgx__seg{display:inline-flex;border:1px solid var(--faint);border-radius:3px;overflow:hidden}
+  .wgx__seg button,.wgx__chip,.wgx__pick{font-family:var(--mono);font-size:.56rem;letter-spacing:.1em;text-transform:uppercase;
+    padding:8px 10px;background:none;border:0;color:var(--ink-2);cursor:pointer;line-height:1;white-space:nowrap}
+  .wgx__seg button + button{border-left:1px solid var(--faint)}
+  .wgx__seg button.is-on{background:var(--ink);color:#fff}
+  .wgx__chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--faint);border-radius:3px}
+  .wgx__chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--chip)}
+  .wgx__chip[data-wgx-lens="m"]{--chip:#b5372b}
+  .wgx__chip[data-wgx-lens="a"]{--chip:#2f3f7a}
+  .wgx__chip[data-wgx-lens="l"]{--chip:#6d3f6e}
+  .wgx__chip.is-on{background:var(--chip);border-color:var(--chip);color:#fff}
+  .wgx__chip.is-on::before{background:#fff}
+  .wgx__q{width:11rem;padding:7px 10px;font-family:var(--sans);font-size:.8rem;color:var(--ink);
+    background:transparent;border:1px solid var(--faint);border-radius:3px}
+  .wgx__q:focus{outline:none;border-color:var(--ink)}
+  .wgx__pick{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--wgx-hue);border-radius:3px;color:var(--wgx-hue)}
+  .wgx__pick svg{width:12px;height:12px}
+  .wgx__pick:hover{background:var(--wgx-hue);color:#fff}
+  .wgx__seg button:focus-visible,.wgx__chip:focus-visible,.wgx__pick:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+  .wgx__chart{position:relative;overflow-x:auto;overflow-y:hidden;padding:6px 0 2px}
+  .wgx__plot{display:grid;grid-template-columns:repeat(var(--cols,100),minmax(0,1fr));column-gap:var(--wgx-gap);
+    align-items:end;cursor:pointer;touch-action:pan-x;outline:none}
+  .wgx__plot:focus-visible{box-shadow:0 0 0 2px var(--canvas),0 0 0 4px var(--ink)}
+  .wgx__col{display:flex;flex-direction:column-reverse;gap:var(--wgx-gap);min-width:0}
+  .wgx__sq{display:block;aspect-ratio:1;background:rgba(26,23,18,.13);transition:opacity .25s ease,background-color .12s}
+  .wgx__sq.is-seen{background:var(--ink)}
+  .wgx__sq.is-out{opacity:.12}
+  /* With a filter on, the films it keeps step forward: an unseen one darkens
+     enough to stand clear of the faded rest. */
+  .wgx.is-filtered .wgx__sq:not(.is-out):not(.is-seen){background:rgba(26,23,18,.4)}
+  /* On first fill the squares rise into place, year by year, left to right. */
+  .wgx__plot.is-in .wgx__sq{animation:wgx-rise .5s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(var(--c) * 5ms)}
+  @keyframes wgx-rise{from{opacity:0;transform:translateY(8px)}}
+  .wgx__sq.is-hov{background:var(--wgx-hue);opacity:1}
+  .wgx__sq.is-sel{position:relative;z-index:1;background:var(--wgx-hue);opacity:1;
+    box-shadow:0 0 0 2px var(--canvas),0 0 0 3.5px var(--wgx-hue)}
+  .wgx__sq.is-flash{animation:wgx-flash .9s ease-out}
+  @keyframes wgx-flash{0%{box-shadow:0 0 0 2px var(--canvas),0 0 0 14px rgba(154,101,18,0)}
+    30%{box-shadow:0 0 0 2px var(--canvas),0 0 0 9px rgba(154,101,18,.45)}}
+  .wgx__axis{position:relative;height:30px;margin-top:8px;border-top:1px solid var(--ink)}
+  .wgx__axis span{position:absolute;top:0;padding-top:7px;font-family:var(--mono);font-size:.55rem;letter-spacing:.08em;color:var(--ink-2)}
+  .wgx__axis span{transition:opacity .15s}
+  .wgx__axis span.is-near{opacity:0}
+  .wgx__axis span::before{content:"";position:absolute;left:0;top:0;height:5px;border-left:1px solid var(--ink)}
+  .wgx__mark{position:absolute;top:0;transform:translateX(-50%);padding:6px 5px 0;font-family:var(--mono);font-size:.6rem;
+    font-weight:700;color:var(--wgx-hue);background:var(--canvas);transition:left .12s ease;white-space:nowrap}
+  .wgx__mark::before{content:"";position:absolute;left:50%;top:-1px;width:1px;height:6px;background:var(--wgx-hue)}
+  .wgx__mark[hidden]{display:none}
+  .wgx__legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 0;font-family:var(--mono);font-size:.55rem;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+  .wgx__legend span{display:inline-flex;align-items:center;gap:7px}
+  .wgx__legend span::before{content:"";width:8px;height:8px;background:var(--k)}
+  .wgx__legend [data-k="seen"]{--k:var(--ink)}
+  .wgx__legend [data-k="unseen"]{--k:rgba(26,23,18,.13)}
+  .wgx__legend [data-wgx-shown]{margin-left:auto}
+  .wgx__legend [data-wgx-shown]::before{display:none}
+
+  .wgx__card{display:grid;grid-template-columns:minmax(0,23rem) minmax(0,1fr);gap:26px;margin-top:28px;padding:18px;
+    border:1px solid var(--hair);border-radius:3px;background:rgba(255,255,255,.4);transition:border-color .15s}
+  .wgx__card.is-peek{border-color:rgba(154,101,18,.45)}
+  .wgx__card[hidden]{display:none}
+  .wgx__still{position:relative;display:block;aspect-ratio:16/9;background:#d9d5cc;overflow:hidden;border:0;padding:0;cursor:pointer}
+  .wgx__still img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .2s}
+  .wgx__still img[hidden]{display:none}
+  .wgx__body{display:flex;flex-direction:column;min-width:0}
+  .wgx__t{margin:0;font-family:var(--serif);font-weight:700;font-size:1.6rem;line-height:1.1;color:var(--ink)}
+  .wgx__m{margin:.5rem 0 0;font-family:var(--mono);font-size:.62rem;letter-spacing:.08em;color:var(--ink-2)}
+  .wgx__lead{margin:.85rem 0 0;font-family:var(--sans);font-size:.95rem;line-height:1.5;color:var(--ink)}
+  .wgx__facts{display:flex;flex-wrap:wrap;gap:6px;margin:.95rem 0 0;padding:0;list-style:none}
+  .wgx__facts li{font-family:var(--mono);font-size:.54rem;letter-spacing:.1em;text-transform:uppercase;
+    padding:5px 7px;border:1px solid var(--faint);border-radius:2px;color:var(--ink-2)}
+  .wgx__facts li.is-seen{background:var(--ink);border-color:var(--ink);color:#fff}
+  .wgx__open{display:inline-flex;align-items:center;gap:9px;align-self:flex-start;margin-top:1.2rem;padding:11px 15px;
+    font-family:var(--mono);font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+    background:var(--ink);color:#fff;border:0;border-radius:3px;cursor:pointer;transition:background .15s}
+  .wgx__open:hover{background:var(--wgx-hue)}
+  .wgx__open:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .wgx__open svg{width:13px;height:13px}
+  .wgx__load{margin:0;font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+  .wgx__load[hidden]{display:none}
+  @media (prefers-reduced-motion:reduce){.wgx__sq,.wgx__mark,.wgx__still img{transition:none}.wgx__sq.is-flash,.wgx__plot.is-in .wgx__sq{animation:none}}
+  @media (max-width:640px){
+    .wgx__head{gap:12px}
+    .wgx__tools{width:100%}
+    .wgx__q{flex:1 1 100%;width:auto;font-size:16px}
+    .wgx__plot,.wgx__axis{min-width:calc(var(--cols,100) * 9px)}
+    .wgx__legend [data-wgx-shown]{margin-left:0}
+    .wgx__card{grid-template-columns:1fr;gap:16px;padding:14px}
+    .wgx__t{font-size:1.35rem}
+  }
+</style>
+<div class="lenspanel lenspanel--guides" id="lenspanel-guides" data-lenspanel="guides"
+     role="tabpanel" aria-labelledby="lenstab-guides" hidden>
+  <div class="wgx" data-wgx data-url="{% url 'profile_watch_guides' handle %}" data-who="{{ display_name }}">
+    <div class="wgx__head">
+      <p class="wgx__sum" data-wgx-sum></p>
+      <div class="wgx__tools">
+        <div class="wgx__seg" role="group" aria-label="Seen or not">
+          <button type="button" class="is-on" data-wgx-seen="all" aria-pressed="true">All</button>
+          <button type="button" data-wgx-seen="no" aria-pressed="false">Not seen</button>
+          <button type="button" data-wgx-seen="yes" aria-pressed="false">Seen</button>
+        </div>
+        <button type="button" class="wgx__chip" data-wgx-lens="m" aria-pressed="false">Movements</button>
+        <button type="button" class="wgx__chip" data-wgx-lens="a" aria-pressed="false">Auteurs</button>
+        <button type="button" class="wgx__chip" data-wgx-lens="l" aria-pressed="false">Lists</button>
+        <input type="search" class="wgx__q" data-wgx-q placeholder="Find a film" aria-label="Find a film" autocomplete="off">
+        <button type="button" class="wgx__pick" data-wgx-pick>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+          Surprise me
+        </button>
+      </div>
+    </div>
+    <p class="wgx__load" data-wgx-load>Loading the guides&hellip;</p>
+    <div class="wgx__chart" data-wgx-chart hidden>
+      <div class="wgx__plot" data-wgx-plot tabindex="0" role="group" aria-label="Watch Guides by year of release. Arrow keys move between films; Enter opens a guide."></div>
+      <div class="wgx__axis" data-wgx-axis aria-hidden="true"><b class="wgx__mark" data-wgx-mark hidden></b></div>
+    </div>
+    <div class="wgx__legend" data-wgx-legend hidden>
+      <span data-k="seen">Seen</span><span data-k="unseen">Not seen</span><span data-wgx-shown></span>
+    </div>
+    <div class="wgx__card" data-wgx-card aria-live="polite" hidden>
+      <button type="button" class="wgx__still" data-wgx-open tabindex="-1" aria-hidden="true"><img data-wgx-img alt="" hidden></button>
+      <div class="wgx__body">
+        <h3 class="wgx__t" data-wgx-t></h3>
+        <p class="wgx__m" data-wgx-m></p>
+        <p class="wgx__lead" data-wgx-lead></p>
+        <ul class="wgx__facts" data-wgx-facts></ul>
+        <button type="button" class="wgx__open" data-wgx-open>
+          Read the Watch Guide
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var root = document.querySelector('[data-wgx]');
+  if (!root) return;
+  var $ = function (s) { return root.querySelector(s); };
+  var plot = $('[data-wgx-plot]'), chart = $('[data-wgx-chart]'), axis = $('[data-wgx-axis]');
+  var mark = $('[data-wgx-mark]'), card = $('[data-wgx-card]'), img = $('[data-wgx-img]');
+  var sum = $('[data-wgx-sum]'), shown = $('[data-wgx-shown]'), legend = $('[data-wgx-legend]');
+  var loadMsg = $('[data-wgx-load]'), q = $('[data-wgx-q]');
+  var who = root.getAttribute('data-who');
+  var LENS = { m: 'Movements', a: 'Auteurs', l: 'Lists' };
+
+  var films = [], seen = [], els = [], match = [];
+  var cols = [], colOf = [], rowOf = [], minY = 0, nY = 0;
+  var sel = -1, hov = -1, state = 'idle';
+  var filt = { seen: 'all', lens: '', q: '' };
+  var imgTimer = null;
+
+  function num(n) { return window.CBNum ? CBNum(n) : String(n); }
+  function fold(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+
+  function load(keep) {
+    if (state === 'loading') return;
+    state = 'loading';
+    fetch(root.getAttribute('data-url'), { headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function (d) {
+        var was = sel >= 0 ? films[sel].id : null;
+        films = d.films || [];
+        seen = films.map(function () { return false; });
+        (d.seen || []).forEach(function (i) { seen[i] = true; });
+        build();
+        state = 'ready';
+        var at = keep && was != null ? films.findIndex(function (f) { return f.id === was; }) : -1;
+        select(at >= 0 ? at : suggest(), { flash: at < 0 });
+      })
+      .catch(function () { state = 'idle'; loadMsg.textContent = 'Could not load the guides.'; });
+  }
+
+  // One column per year from the first film to the last; years with no film
+  // keep their column, so the gaps in the canon read as gaps.
+  function build() {
+    loadMsg.hidden = true;
+    if (!films.length) { loadMsg.hidden = false; loadMsg.textContent = 'No Watch Guides yet.'; return; }
+    minY = films[0].y; nY = films[films.length - 1].y - minY + 1;
+    cols = []; for (var c = 0; c < nY; c++) cols.push([]);
+    films.forEach(function (f, i) {
+      var c = f.y - minY; colOf[i] = c; rowOf[i] = cols[c].length; cols[c].push(i);
+    });
+    plot.style.setProperty('--cols', nY);
+    axis.style.setProperty('--cols', nY);
+    var html = '';
+    cols.forEach(function (list, c) {
+      html += '<div class="wgx__col" style="--c:' + c + '">';
+      list.forEach(function (i) { html += '<i class="wgx__sq' + (seen[i] ? ' is-seen' : '') + '"></i>'; });
+      html += '</div>';
+    });
+    plot.innerHTML = html;
+    if (!plot.classList.contains('is-in')) {
+      plot.classList.add('is-in');
+      setTimeout(function () { plot.classList.remove('is-in'); }, 1300);
+    }
+    els = [];
+    Array.prototype.forEach.call(plot.children, function (col, c) {
+      Array.prototype.forEach.call(col.children, function (sq, r) { els[cols[c][r]] = sq; });
+    });
+    var ticks = '';
+    for (var y = Math.ceil(minY / 10) * 10; y <= minY + nY - 1; y += 10) {
+      ticks += '<span style="left:' + ((y - minY) / nY * 100) + '%">' + y + '</span>';
+    }
+    axis.innerHTML = ticks;
+    axis.appendChild(mark);
+    chart.hidden = false; legend.hidden = false; card.hidden = false;
+    var n = seen.filter(Boolean).length;
+    sum.innerHTML = '<b>' + num(films.length) + '</b> Watch Guides<i>/</i><b>' + num(n) + '</b> seen by ' + escapeHtml(who);
+    filter();
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+
+  function filter() {
+    var words = fold(filt.q).split(/\s+/).filter(Boolean), count = 0;
+    films.forEach(function (f, i) {
+      var ok = (filt.seen === 'all' || (filt.seen === 'yes') === seen[i]) &&
+        (!filt.lens || f.l.indexOf(filt.lens) >= 0) &&
+        words.every(function (w) { return fold(f.t + ' ' + f.d).indexOf(w) >= 0; });
+      match[i] = ok; if (ok) count++;
+      els[i].classList.toggle('is-out', !ok);
+    });
+    shown.textContent = count === films.length ? '' : num(count) + ' of ' + num(films.length) + ' shown';
+    root.classList.toggle('is-filtered', count !== films.length);
+  }
+
+  // The film under the pointer: its year's column from x, its place in the
+  // stack from y — forgiving, so a small square is easy to land on. Films
+  // the filters have set aside are passed over for the nearest one that is not.
+  function pick(e) {
+    if (!els.length) return -1;
+    var rect = plot.getBoundingClientRect();
+    var c = Math.floor((e.clientX - rect.left) / (rect.width / nY));
+    var side = els[0].getBoundingClientRect().width;
+    var gap = parseFloat(getComputedStyle(plot).columnGap) || 2;
+    var row = Math.floor((rect.bottom - e.clientY) / (side + gap));
+    var best = -1, bestD = Infinity;
+    for (var dc = 0; dc <= 3 && best < 0; dc++) {
+      [c - dc, c + dc].forEach(function (cc) {
+        if (cc < 0 || cc >= nY) return;
+        cols[cc].forEach(function (i, r) {
+          if (!match[i]) return;
+          var d = Math.abs(r - row) + dc * 4;
+          if (d < bestD) { bestD = d; best = i; }
+        });
+      });
+    }
+    return best;
+  }
+
+  // A random film the member has not seen, among those the filters show.
+  function suggest() {
+    var pool = [], any = [];
+    films.forEach(function (f, i) { if (match[i]) { any.push(i); if (!seen[i]) pool.push(i); } });
+    pool = pool.length ? pool : any;
+    return pool.length ? pool[Math.floor(Math.random() * pool.length)] : -1;
+  }
+
+  function show(i) {
+    if (i < 0) return;
+    var f = films[i];
+    card.classList.toggle('is-peek', i !== sel);
+    $('[data-wgx-t]').textContent = f.t;
+    $('[data-wgx-m]').textContent = f.y + (f.d ? ' · ' + f.d : '');
+    $('[data-wgx-lead]').textContent = f.c;
+    var facts = '<li' + (seen[i] ? ' class="is-seen">Seen' : '>Not seen') + '</li>';
+    facts += '<li>In ' + num(f.n) + ' collection' + (f.n === 1 ? '' : 's') + '</li>';
+    f.l.split('').forEach(function (k) { facts += '<li>' + LENS[k] + '</li>'; });
+    facts += '<li>Worth ' + escapeHtml(f.v) + ' points</li>';
+    $('[data-wgx-facts]').innerHTML = facts;
+    mark.hidden = false;
+    mark.textContent = f.y;
+    var at = (colOf[i] + 0.5) / nY * 100;
+    mark.style.left = at + '%';
+    // The decade labels step aside where the year marker sits.
+    axis.querySelectorAll('span').forEach(function (s) {
+      s.classList.toggle('is-near', Math.abs(parseFloat(s.style.left) - at) < 4.2);
+    });
+    clearTimeout(imgTimer);
+    imgTimer = setTimeout(function () {
+      if (!f.s) { img.hidden = true; img.removeAttribute('src'); return; }
+      if (img.getAttribute('src') !== f.s) { img.style.opacity = '0'; img.src = f.s; }
+      img.hidden = false;
+    }, i === sel ? 0 : 140);
+  }
+  img.addEventListener('load', function () { img.style.opacity = '1'; });
+  img.addEventListener('error', function () { img.hidden = true; });
+
+  function select(i, opts) {
+    if (i < 0) return;
+    if (sel >= 0 && els[sel]) els[sel].classList.remove('is-sel');
+    sel = i;
+    els[i].classList.add('is-sel');
+    if (opts && opts.flash) {
+      els[i].classList.remove('is-flash'); void els[i].offsetWidth; els[i].classList.add('is-flash');
+    }
+    // On a phone the chart scrolls sideways: bring the pick into view.
+    var r = els[i].getBoundingClientRect(), cr = chart.getBoundingClientRect();
+    if (r.left < cr.left || r.right > cr.right) chart.scrollLeft += r.left - cr.left - cr.width / 2;
+    show(i);
+  }
+
+  function hover(i) {
+    if (i === hov) return;
+    if (hov >= 0 && els[hov]) els[hov].classList.remove('is-hov');
+    hov = i;
+    if (i >= 0 && i !== sel) els[i].classList.add('is-hov');
+    show(i >= 0 ? i : sel);
+  }
+
+  function open(i) {
+    if (i < 0) return;
+    if (window.CBWatchGuide) window.CBWatchGuide(films[i].id);
+  }
+
+  plot.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') hover(pick(e)); });
+  plot.addEventListener('pointerleave', function () { hover(-1); });
+  plot.addEventListener('click', function (e) {
+    var i = pick(e);
+    if (i < 0) return;
+    hover(-1);
+    if (i === sel && e.detail > 1) return open(i);
+    select(i);
+  });
+
+  // The keyboard walks the chart like a grid: left and right to the next year
+  // that has a film showing, up and down within a year.
+  function step(dc, dr) {
+    if (sel < 0) return select(suggest());
+    var c = colOf[sel], r = rowOf[sel];
+    if (dr) {
+      for (var rr = r + dr; rr >= 0 && rr < cols[c].length; rr += dr) {
+        if (match[cols[c][rr]]) return select(cols[c][rr]);
+      }
+      return;
+    }
+    for (var cc = c + dc; cc >= 0 && cc < nY; cc += dc) {
+      var list = cols[cc].filter(function (i) { return match[i]; });
+      if (list.length) {
+        var best = list.reduce(function (a, b) { return Math.abs(rowOf[b] - r) < Math.abs(rowOf[a] - r) ? b : a; });
+        return select(best);
+      }
+    }
+  }
+  plot.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'ArrowLeft') step(-1, 0);
+    else if (k === 'ArrowRight') step(1, 0);
+    else if (k === 'ArrowUp') step(0, 1);
+    else if (k === 'ArrowDown') step(0, -1);
+    else if (k === 'Enter') open(sel);
+    else return;
+    e.preventDefault();
+  });
+
+  root.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-wgx-seen],[data-wgx-lens],[data-wgx-pick],[data-wgx-open]');
+    if (!t || state !== 'ready') return;
+    if (t.hasAttribute('data-wgx-open')) return open(sel);
+    if (t.hasAttribute('data-wgx-pick')) return select(suggest(), { flash: true });
+    if (t.hasAttribute('data-wgx-seen')) {
+      filt.seen = t.getAttribute('data-wgx-seen');
+      root.querySelectorAll('[data-wgx-seen]').forEach(function (b) {
+        b.classList.toggle('is-on', b === t); b.setAttribute('aria-pressed', b === t ? 'true' : 'false');
+      });
+    } else {
+      var k = t.getAttribute('data-wgx-lens');
+      filt.lens = filt.lens === k ? '' : k;
+      root.querySelectorAll('[data-wgx-lens]').forEach(function (b) {
+        var on = b.getAttribute('data-wgx-lens') === filt.lens;
+        b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    filter();
+    // The card keeps to the films still showing.
+    if (sel >= 0 && !match[sel]) select(suggest(), { flash: true });
+  });
+  var qTimer = null;
+  q.addEventListener('input', function () {
+    clearTimeout(qTimer);
+    qTimer = setTimeout(function () {
+      filt.q = q.value.trim(); filter();
+      // A search that narrows to one film or a few lands on the first of them.
+      if (filt.q && sel >= 0 && !match[sel]) { var i = match.indexOf(true); if (i >= 0) select(i); }
+    }, 120);
+  });
+
+  // Fill the panel the first time its box is opened.
+  document.addEventListener('click', function (e) {
+    if (state === 'idle' && e.target.closest && e.target.closest('[data-lensbox="guides"]')) load(false);
+  });
+  // A film logged or unlogged on this page changes what is seen: refresh.
+  ['cb:film-logged', 'cb:film-unlogged'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (state === 'ready') { state = 'idle'; load(true); } });
+  });
+})();
+</script>

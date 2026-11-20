@@ -56,6 +56,7 @@ from accounts.views import (
     profile_card,
     profile_card_instagram,
     profile_timeline,
+    profile_watch_guides,
     tab_note_dismiss,
     taste_answer_set,
     top_ten_save,
@@ -348,6 +349,11 @@ urlpatterns = [
     # single-segment profile catch-all below regardless of order — kept above it
     # for clarity.
     path("<slug:slug>/card.png", profile_card, name="profile_card"),
+    path(
+        "<slug:slug>/watch-guides.json",
+        profile_watch_guides,
+        name="profile_watch_guides",
+    ),
     path(
         "<slug:slug>/activity-log-group/",
         activity_log_group,

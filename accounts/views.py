@@ -42,6 +42,7 @@ from accounts.models import (
     UserFilm,
     validate_profile_slug,
 )
+from catalog.guide_explorer import guide_box
 from catalog.models import Collection, CollectionFilm, Film
 from catalog.tmdb import (
     movie_basics,
@@ -622,6 +623,24 @@ def community(request):
 
 
 @require_GET
+def profile_watch_guides(request, slug):
+    """The Watch Guides explorer's data for one member's page: every guided
+    canon film in release order, and which of them this member has seen.
+
+    Readable by anyone who can read the page itself — a private profile
+    answers its owner and 404s everyone else, as the page does."""
+    from catalog.guide_explorer import explorer_payload
+
+    User = get_user_model()
+    profile = get_object_or_404(User, profile_slug=slug)
+    if profile.profile_private and request.user.pk != profile.pk:
+        raise Http404()
+    seen_ids = set(
+        UserFilm.objects.filter(user=profile).values_list("film_id", flat=True)
+    )
+    return JsonResponse(explorer_payload(seen_ids))
+
+
 def profile_timeline(request, slug):
     """JSON page of the member's own score timeline (the "Load more" endpoint).
 
@@ -2788,6 +2807,7 @@ def member_page(request, slug):
             ],
             "tracks": _home_tracks(profile, maps),
             "canon": _home_canon(seen_ids),
+            "guide_box": guide_box(seen_ids),
             **_home_goals(profile, seen_ids),
             "track_icons": _track_icon_library(),
             "badge_summary": badge_summary,

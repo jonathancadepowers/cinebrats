@@ -1926,6 +1926,17 @@
             <span class="lensbox__meta">{{ L.count }} collection{{ L.count|pluralize }}<i>/</i>{{ L.pct }}% seen</span>
           </button>
           {% endfor %}
+          {% comment %}Watch Guides: every canon film's guide, laid out by year. Not a Lens either, so like Goals its mark sits quiet until the box is chosen.{% endcomment %}
+          {% if guide_box.count %}
+          <button type="button" class="lensbox lensbox--guides" data-lensbox="guides"
+                  role="tab" id="lenstab-guides" aria-controls="lenspanel-guides" aria-selected="false">
+            <span class="lensbox__ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8z"/></svg>
+            </span>
+            <span class="lensbox__name">Watch Guides</span>
+            <span class="lensbox__meta">{{ guide_box.count|commas }} guide{{ guide_box.count|pluralize }}<i>/</i>{{ guide_box.pct }}% seen</span>
+          </button>
+          {% endif %}
           {% comment %}Goals rides in the same row: the three Lenses are ways
           of reading the canon and this is the member's own way through it, so
           it is a fourth door rather than a box of its own above.{% endcomment %}
@@ -1976,6 +1987,7 @@
           {% endif %}
         </div>
         {% endfor %}
+        {% if guide_box.count %}{% include 'partials/_guide_explorer.html' %}{% endif %}
         {% if is_owner and user.goals_enabled %}
         <div class="lenspanel lenspanel--goals" id="lenspanel-goals" data-lenspanel="goals"
              role="tabpanel" aria-labelledby="lenstab-goals" hidden>

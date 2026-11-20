@@ -89,6 +89,9 @@ class LoginRequiredMiddleware:
         # Same rationale, for the "Films Watched" resonance bands' "Show all"
         # expander (see accounts.views._home_watched_groups).
         "activity_watched_group",
+        # The member page's Watch Guides explorer fills itself from this when
+        # its box is opened, so a logged-out visitor needs it too.
+        "profile_watch_guides",
         # Read-only per-film payload for the shared modal. A public member page
         # carries film ids only and hydrates on first click, so a logged-out
         # visitor needs this to open a film at all.
