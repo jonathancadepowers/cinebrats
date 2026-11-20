@@ -190,6 +190,30 @@ class TestAbuse:
         _from(anon_client, "someone@example.com", "81.2.69.160")
         assert len(mailoutbox) == MAX_PER_NETWORK_PER_HOUR + 1
 
+    def test_a_filled_honeypot_looks_sent_and_sends_nothing(
+        self, anon_client, mailoutbox
+    ):
+        r = _request(anon_client, "stranger@example.com", comment="hello")
+        assert r.status_code == 200 and r.json() == {"ok": True, "existing": False}
+        assert len(mailoutbox) == 0
+        assert MagicLinkToken.objects.count() == 0
+
+    def test_an_empty_honeypot_is_a_person(self, anon_client, mailoutbox):
+        _request(anon_client, "person@example.com", comment="")
+        assert len(mailoutbox) == 1
+
+    def test_the_honeypot_is_on_the_form_out_of_sight(self, anon_client):
+        body = anon_client.get("/welcome/").content.decode()
+        field = re.search(r'<input[^>]*name="comment"[^>]*>', body).group(0)
+        assert 'type="hidden"' not in field
+        assert 'tabindex="-1"' in field and "emlsi__hp" in field
+        assert re.search(r"\.emlsi__hp\{[^}]*left:-9999px", body)
+
+    def test_the_site_wide_ceiling_is_fifteen_an_hour(self):
+        from accounts.magiclink import MAX_SITEWIDE_PER_HOUR
+
+        assert MAX_SITEWIDE_PER_HOUR == 15
+
     def test_the_whole_site_has_a_ceiling_and_says_so_once(
         self, anon_client, mailoutbox, counting_cache, monkeypatch
     ):

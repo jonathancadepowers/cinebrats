@@ -6,6 +6,19 @@
 {% block content %}
   <p class="text-secondary mb-3">{{ users|length }} user{{ users|length|pluralize }}</p>
 
+  {% comment %}Sign-in links by UTC day: a day is a date here, so it is printed as stored, never localized.{% endcomment %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body py-2">
+      <div class="small fw-semibold mb-1">Sign-in links, last 14 days (UTC) · issued / used</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0 small text-center">
+          <tr class="text-secondary">{% for d in magic_links %}<th class="fw-normal">{{ d.day|date:"M j" }}</th>{% endfor %}</tr>
+          <tr>{% for d in magic_links %}<td{% if d.issued > d.used|add:3 %} class="text-danger fw-semibold"{% endif %}>{{ d.issued }} / {{ d.used }}</td>{% endfor %}</tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <div class="card border-0 shadow-sm">
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0">

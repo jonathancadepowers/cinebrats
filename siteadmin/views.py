@@ -288,10 +288,16 @@ def users_list(request):
     for u in users:
         u.logins = sorted(logins.get(u.id, []))
         u.is_online = bool(u.last_seen_at and u.last_seen_at >= online_cutoff)
+    from accounts.magiclink import daily_counts
+
     return render(
         request,
         "siteadmin/users_list.html",
-        {"users": users, "online_window": ONLINE_WINDOW_MINUTES},
+        {
+            "users": users,
+            "online_window": ONLINE_WINDOW_MINUTES,
+            "magic_links": daily_counts(),
+        },
     )
 
 

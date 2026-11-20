@@ -15,6 +15,7 @@
     border:1px solid var(--accent,#9e1b1b);background:var(--accent,#9e1b1b);color:#fff;
     font-family:var(--sans,system-ui);font-weight:600;font-size:.9rem}
   .emlsi__send:disabled{opacity:.6;cursor:default}
+  .emlsi__hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
   .emlsi__msg{margin:0;font-size:.85rem;line-height:1.45}
   .emlsi__msg[hidden]{display:none}
   .emlsi__msg.is-ok{color:var(--goal,#1c6e62)}
@@ -70,8 +71,10 @@
     var paired = wrap.hasAttribute('data-emlsi-paired');
     try { paired = paired || localStorage.getItem('cb_pair_welcome') === '1'; } catch (err) {}
     var nextEl = form.querySelector('input[name=next]');
+    var hp = form.querySelector('.emlsi__hp');
     var body = {
       email: email,
+      comment: (hp && hp.value) || '',
       next: (nextEl && nextEl.value) || '/canon/',
       films: read('cb_guest_films', {}),
       goals: read('cb_guest_goals', []),

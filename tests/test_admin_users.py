@@ -39,3 +39,31 @@ class TestAdminUsersColumns:
         assert row.films_logged == 2  # counts don't double from the two joins
         assert row.goals_set == 1
         assert row.onboarding_state == 3
+
+
+@pytest.mark.django_db
+class TestSignInLinksByDay:
+    def test_issued_and_used_per_day_for_two_weeks(self, staff_client):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from accounts.models import MagicLinkToken
+
+        for i in range(3):
+            MagicLinkToken.issue(f"bot{i}@example.com")
+        _t, raw = MagicLinkToken.issue("person@example.com")
+        MagicLinkToken.consume(raw)
+        old, _ = MagicLinkToken.issue("old@example.com")
+        MagicLinkToken.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - timedelta(days=20)
+        )
+
+        r = staff_client.get(reverse("siteadmin:users_list"))
+        days = r.context["magic_links"]
+        assert len(days) == 14
+        today = days[0]
+        assert today["day"] == timezone.now().date()
+        assert (today["issued"], today["used"]) == (4, 1)
+        assert sum(d["issued"] for d in days) == 4  # the 20-day-old link is outside
+        assert "Sign-in links" in r.content.decode()

@@ -10,6 +10,7 @@
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next_url|default:'/' }}">
       <input class="emlsi__input" type="email" name="email" required autocomplete="email" inputmode="email" placeholder="you@example.com" aria-label="Email address">
+      <input class="emlsi__hp" type="text" name="comment" tabindex="-1" autocomplete="off" aria-hidden="true">
       <button class="emlsi__send" type="submit">Email me a link</button>
     </form>
     <p class="emlsi__msg" role="status" hidden></p>

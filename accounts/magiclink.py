@@ -47,7 +47,10 @@ log = logging.getLogger(__name__)
 # the site-wide ceiling bounds what any bot can make us send, whatever it rotates.
 MAX_PER_EMAIL_PER_HOUR = 5
 MAX_PER_NETWORK_PER_HOUR = 10
-MAX_SITEWIDE_PER_HOUR = 40
+MAX_SITEWIDE_PER_HOUR = 15
+# A text field the sign-in form keeps out of sight (partials/_email_signin.html).
+# A person never fills it; a bot filling every field does.
+HONEYPOT_FIELD = "comment"
 # Bound the carried guest payload so a crafted request can't bloat the row; the
 # importer re-validates every id anyway, so anything junk is simply dropped there.
 MAX_GUEST_FILMS = 200
@@ -259,6 +262,10 @@ def magic_link_request(request):
     def err(msg, status=400):
         return JsonResponse({"ok": False, "error": msg}, status=status)
 
+    if str(data.get(HONEYPOT_FIELD) or "").strip():
+        log.info("magic-link honeypot filled from %s", _client_ip(request))
+        return ok()
+
     try:
         validate_email(email)
     except ValidationError:
@@ -279,6 +286,31 @@ def magic_link_request(request):
             "We couldn't send the email just now — please try again.", status=502
         )
     return ok(existing)
+
+
+def daily_counts(days=14):
+    """Sign-in links issued and used per UTC day, newest first, for the admin.
+    Roughly one used per issued is normal; a column of unused links is a bot."""
+    from datetime import timedelta
+
+    from django.db.models import Count
+    from django.db.models.functions import TruncDate
+
+    today = timezone.now().date()
+    start = today - timedelta(days=days - 1)
+    rows = (
+        MagicLinkToken.objects.filter(created_at__date__gte=start)
+        .annotate(day=TruncDate("created_at"))
+        .values("day")
+        .annotate(issued=Count("pk"), used=Count("used_at"))
+    )
+    by_day = {r["day"]: r for r in rows}
+    out = []
+    for i in range(days):
+        day = today - timedelta(days=i)
+        r = by_day.get(day, {})
+        out.append({"day": day, "issued": r.get("issued", 0), "used": r.get("used", 0)})
+    return out
 
 
 @require_http_methods(["GET", "POST"])
