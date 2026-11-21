@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Max, Q
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
@@ -25,7 +25,7 @@ QA_PREFIX = "qa-"
 TOP_N = 10
 TOP_PATHS = 20
 TOP_COUNTRIES = 5
-LATEST_VISITORS = 20
+VISITORS_PAGE = 50
 STEPS = ("taste", "top_ten", "letterboxd", "signup")
 PROVIDERS = ("google", "apple", "email")
 COHORT_WEEKS = 12
@@ -194,13 +194,7 @@ def visitors_report(scope):
         .annotate(n=Count("visitor", distinct=True))
         .order_by("-n", "country")[:TOP_COUNTRIES]
     )
-    latest = list(
-        scope.visitors_first_seen_in_range()
-        .select_related("user")
-        .order_by("-first_seen_at")[:LATEST_VISITORS]
-    )
     return {
-        "latest": latest,
         "days": days,
         "totals": totals,
         "referrers": _by_first_touch(scope, "first_referrer"),
@@ -209,6 +203,63 @@ def visitors_report(scope):
         "paths": paths,
         "countries": countries,
     }
+
+
+def source_of(visitor):
+    """Where a visitor came from, in one word: the campaign when there is one,
+    else the referring site, else "direct"."""
+    return visitor.first_campaign or visitor.first_referrer or "direct"
+
+
+def visitor_table(scope, *, day=None, page=1):
+    """One row per visitor with a page view in range, newest last-seen first,
+    ``VISITORS_PAGE`` to a page. With ``day`` (a UTC date), only visitors with a
+    page view that day; their figures still cover the whole range.
+
+    ``visits`` counts the distinct UTC days with a page view; ``returning``
+    marks a visitor first seen before the range began (before ``day``, when
+    one is chosen), so it reads "had been here before"."""
+    pv = scope.page_views()
+    if day is not None:
+        start = _day_start(day)
+        on_day = pv.filter(at__gte=start, at__lt=start + timedelta(days=1))
+        pv = pv.filter(visitor__in=on_day.values("visitor"))
+    agg = (
+        pv.values("visitor")
+        .annotate(
+            views=Count("pk"),
+            visits=Count(TruncDate("at", tzinfo=UTC), distinct=True),
+            last=Max("at"),
+        )
+        .order_by("-last", "-visitor")
+    )
+    total = agg.count()
+    page = max(1, page)
+    chunk = list(agg[(page - 1) * VISITORS_PAGE : page * VISITORS_PAGE])
+    by_pk = Visitor.objects.select_related("user").in_bulk(
+        [r["visitor"] for r in chunk]
+    )
+    if day is not None:
+        cutoff = _day_start(day)
+    elif scope.since:
+        cutoff = _day_start(scope.since)
+    else:
+        cutoff = None
+    rows = []
+    for r in chunk:
+        v = by_pk[r["visitor"]]
+        rows.append(
+            {
+                "visitor": v,
+                "views": r["views"],
+                "visits": r["visits"],
+                "last": r["last"],
+                "source": source_of(v),
+                "returning": cutoff is not None and v.first_seen_at < cutoff,
+            }
+        )
+    pages = max(1, -(-total // VISITORS_PAGE))
+    return {"rows": rows, "total": total, "page": min(page, pages), "pages": pages}
 
 
 # --------------------------------------------------------------------------- #

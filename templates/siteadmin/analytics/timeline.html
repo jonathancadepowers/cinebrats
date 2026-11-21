@@ -21,12 +21,15 @@
   <table class="table table-sm mb-0 small" data-an-timeline>
     <thead class="table-light"><tr><th>When</th><th></th><th>What</th></tr></thead>
     <tbody>
-      {% for r in rows %}
-      <tr{% if r.before_signup %} class="table-light"{% endif %}>
-        <td class="text-nowrap"><time datetime="{{ r.at|date:'c' }}" data-localtime="datetime-sec">{{ r.at|date:"M j, Y · g:i:s A" }}</time></td>
+      {% for visit in visits %}
+      <tr class="table-light" data-an-visit="{{ visit.day|date:'Y-m-d' }}"><th colspan="3" class="small">{{ visit.day|date:"D M j, Y" }} <span class="an-muted fw-normal">(UTC) · {{ visit.views }} page{{ visit.views|pluralize }}</span></th></tr>
+      {% for r in visit.rows %}
+      <tr{% if r.before_signup %} class="an-before"{% endif %}>
+        <td class="text-nowrap"><time datetime="{{ r.at|date:'c' }}" data-localtime="time">{{ r.at|date:"g:i:s A" }}</time></td>
         <td class="text-nowrap">{% if r.kind == "view" %}<i class="bi bi-file-earmark"></i>{% else %}<i class="bi bi-lightning"></i>{% endif %}{% if r.before_signup %} <span class="badge text-bg-secondary">before sign-up</span>{% endif %}{% if r.row.is_bot %} <span class="badge text-bg-warning">bot</span>{% endif %}</td>
         <td class="an-key">{% if r.kind == "view" %}{{ r.row.path }}{% if r.row.status != 200 %} <span class="an-muted">{{ r.row.status }}</span>{% endif %}{% if r.row.campaign %} <span class="an-muted">· {{ r.row.campaign }}</span>{% endif %}{% else %}<b>{{ r.row.name }}</b>{% if r.row.props %} <span class="an-muted">{% for k, v in r.row.props.items %}{{ k }}={{ v }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}{% if r.row.path %} <span class="an-muted">· {{ r.row.path }}</span>{% endif %}{% endif %}</td>
       </tr>
+      {% endfor %}
       {% empty %}
       <tr><td colspan="3" class="an-muted">Nothing recorded</td></tr>
       {% endfor %}

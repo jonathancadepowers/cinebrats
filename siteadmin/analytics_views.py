@@ -2,6 +2,7 @@
 or one visitor's timeline. Read-only views over the analytics app's tables;
 every query goes through ``analytics.queries.Scope``."""
 
+from datetime import UTC, date
 from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
@@ -46,14 +47,55 @@ def _page(request, template, nav, data, scope):
     return render(request, template, {**_controls(scope), **data, "nav": nav})
 
 
+def _scope_params(scope, **extra):
+    params = {
+        "range": scope.range_key,
+        "bots": "1" if scope.bots else "",
+        "us": "1" if scope.us else "",
+        **extra,
+    }
+    return "?" + urlencode({k: v for k, v in params.items() if v})
+
+
+def _day(request, scope):
+    """The ``day`` filter, when it names a UTC day inside the range."""
+    try:
+        d = date.fromisoformat(request.GET.get("day", ""))
+    except ValueError:
+        return None
+    return d if d in set(scope.days()) else None
+
+
 @staff_required
 def analytics_visitors(request):
     scope = queries.Scope.from_request(request)
+    report = queries.visitors_report(scope)
+    day = _day(request, scope)
+    table = queries.visitor_table(scope, day=day, page=_page_number(request))
+    on = day.isoformat() if day else ""
+    for d in report["days"]:
+        d["url"] = _scope_params(scope, day=d["day"].isoformat())
+        d["on"] = d["day"] == day
+    table["prev_url"] = (
+        _scope_params(scope, day=on, page=table["page"] - 1)
+        if table["page"] > 1
+        else ""
+    )
+    table["next_url"] = (
+        _scope_params(scope, day=on, page=table["page"] + 1)
+        if table["page"] < table["pages"]
+        else ""
+    )
     return _page(
         request,
         "siteadmin/analytics/visitors.html",
         "visitors",
-        queries.visitors_report(scope),
+        {
+            **report,
+            "table": table,
+            "day": day,
+            "clear_day_url": _scope_params(scope),
+        },
         scope,
     )
 
@@ -109,6 +151,14 @@ def _timeline_page(request, *, member, visitors, title):
     scope = queries.Scope.from_request(request)
     page = _page_number(request)
     rows, more = queries.timeline(scope, visitors, page)
+    # One visit per UTC day, so "what did they do" reads as sessions.
+    visits = []
+    for r in rows:
+        d = r["at"].astimezone(UTC).date()
+        if not visits or visits[-1]["day"] != d:
+            visits.append({"day": d, "rows": [], "views": 0})
+        visits[-1]["rows"].append(r)
+        visits[-1]["views"] += r["kind"] == "view"
     return render(
         request,
         "siteadmin/analytics/timeline.html",
@@ -119,6 +169,7 @@ def _timeline_page(request, *, member, visitors, title):
             "visitors": visitors,
             "title": title,
             "rows": rows,
+            "visits": visits,
             "page": page,
             "prev_url": _page_url(scope, page - 1) if page > 1 else "",
             "next_url": _page_url(scope, page + 1) if more else "",

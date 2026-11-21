@@ -115,11 +115,81 @@ class TestVisitorsPage:
         assert 'data-toggle="me"' in body and 'data-toggle="bots"' in body
         assert "range=7&amp;us=1" in body
 
-    def test_latest_visitors_link_to_their_page(self, staff_client, at_now):
+    def test_each_visitor_links_to_their_page(self, staff_client, at_now):
         v = visitor()
         view(v)
         body = get(staff_client, "analytics_visitors").content.decode()
         assert reverse("siteadmin:analytics_visitor", args=[v.vid]) in body
+        # The table comes straight after the totals.
+        assert body.index("data-an-totals>") < body.index("data-an-visitor-table>")
+        assert body.index("data-an-visitor-table>") < body.index("data-an-days>")
+
+
+@pytest.mark.django_db
+class TestTheVisitorTable:
+    def test_visits_are_distinct_days_and_returning_means_before_the_range(
+        self, at_now
+    ):
+        old = visitor(seen=NOW - timedelta(days=40), first_referrer="news.example")
+        for days_ago in (0, 0, 3):
+            view(old, at=NOW - timedelta(days=days_ago))
+        view(old, at=NOW - timedelta(days=40))  # outside the 28 days
+        new = visitor(first_campaign="substack-dm", first_referrer="x.example")
+        view(new)
+        t = queries.visitor_table(queries.Scope())
+        rows = {r["visitor"].pk: r for r in t["rows"]}
+        assert (rows[old.pk]["visits"], rows[old.pk]["views"]) == (2, 3)
+        assert rows[old.pk]["returning"] is True
+        assert rows[old.pk]["source"] == "news.example"
+        assert (rows[new.pk]["visits"], rows[new.pk]["returning"]) == (1, False)
+        assert rows[new.pk]["source"] == "substack-dm"  # a campaign wins
+        assert queries.source_of(visitor()) == "direct"
+
+    def test_newest_last_seen_first_and_paged(self, at_now, monkeypatch):
+        monkeypatch.setattr(queries, "VISITORS_PAGE", 2)
+        vs = [visitor() for _ in range(3)]
+        for i, v in enumerate(vs):
+            view(v, at=NOW - timedelta(hours=i))
+        first = queries.visitor_table(queries.Scope())
+        assert [r["visitor"].pk for r in first["rows"]] == [vs[0].pk, vs[1].pk]
+        assert (first["total"], first["pages"]) == (3, 2)
+        second = queries.visitor_table(queries.Scope(), page=2)
+        assert [r["visitor"].pk for r in second["rows"]] == [vs[2].pk]
+
+    def test_a_day_narrows_the_visitors_not_their_figures(self, staff_client, at_now):
+        yesterday = (NOW - timedelta(days=1)).date()
+        a, b = visitor(seen=NOW - timedelta(days=2)), visitor()
+        view(a, at=NOW - timedelta(days=1))
+        view(a, at=NOW)
+        view(b)
+        t = queries.visitor_table(queries.Scope(), day=yesterday)
+        assert [r["visitor"].pk for r in t["rows"]] == [a.pk]
+        assert t["rows"][0]["visits"] == 2
+        assert t["rows"][0]["returning"] is True  # first seen before that day
+        r = get(staff_client, "analytics_visitors", day=yesterday.isoformat())
+        body = r.content.decode()
+        assert f'data-an-visitor="{a.vid}"' in body
+        assert f'data-an-visitor="{b.vid}"' not in body
+        assert "all days" in body
+        assert f"day={yesterday.isoformat()}" in body
+
+    def test_a_day_outside_the_range_is_ignored(self, staff_client, at_now):
+        v = visitor()
+        view(v)
+        body = get(
+            staff_client, "analytics_visitors", day="1999-01-01"
+        ).content.decode()
+        assert f'data-an-visitor="{v.vid}"' in body
+        assert "all days" not in body
+
+    def test_the_marks_on_the_page(self, staff_client, at_now):
+        v = visitor(seen=NOW - timedelta(days=60))
+        view(v)
+        view(v, at=NOW - timedelta(days=2))
+        body = get(staff_client, "analytics_visitors").content.decode()
+        row = body.split(f'data-an-visitor="{v.vid}"')[1].split("</tr>")[0]
+        assert "data-an-returning" in row
+        assert "<b>2</b>" in row
 
 
 @pytest.mark.django_db
@@ -213,6 +283,21 @@ class TestTimeline:
             reverse("siteadmin:analytics_member", args=[m.pk])
         ).content.decode()
         assert "/before/" in body and "before sign-up" in body
+
+    def test_rows_are_grouped_into_visits_by_day(self, staff_client, at_now):
+        v = visitor()
+        view(v, "/today/")
+        view(v, "/earlier/", at=NOW - timedelta(days=2))
+        view(v, "/earlier-too/", at=NOW - timedelta(days=2, minutes=5))
+        body = staff_client.get(
+            reverse("siteadmin:analytics_visitor", args=[v.vid])
+        ).content.decode()
+        today = NOW.date().isoformat()
+        before = (NOW - timedelta(days=2)).date().isoformat()
+        assert body.index(f'data-an-visit="{today}"') < body.index("/today/")
+        assert body.index("/today/") < body.index(f'data-an-visit="{before}"')
+        assert body.index(f'data-an-visit="{before}"') < body.index("/earlier/")
+        assert "2 pages" in body
 
     def test_pages_of_200(self, at_now, monkeypatch):
         monkeypatch.setattr(queries, "TIMELINE_PAGE", 2)

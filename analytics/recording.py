@@ -16,10 +16,12 @@ what is kept (and what never is) live in one place:
 import hashlib
 import re
 import secrets
+from datetime import timedelta
 from urllib.parse import urlparse
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db.models import Count
 from django.urls import Resolver404, resolve
 from django.utils import timezone
 
@@ -186,6 +188,39 @@ def link(visitor, user):
         visitor.user_id, visitor.linked_at = user.pk, now
 
 
+def _periodic(net, landing, now):
+    """Whether this new visitor completes a periodic pattern; when it does, the
+    earlier visitors of the pattern are flagged too."""
+    if not bots.periodic_visitor(net, landing):
+        return False
+    _flag_periodic(net, landing, now)
+    return True
+
+
+def _flag_periodic(net, landing, now):
+    """The earlier visitors of a periodic pattern (see
+    ``bots.periodic_visitor``) were counted as people until the pattern showed:
+    flag the ones from this network that landed on this page inside the window
+    and read nothing else, with their page views."""
+    since = now - timedelta(seconds=bots.PERIODIC_WINDOW_SECONDS)
+    one_page = (
+        Visitor.objects.filter(
+            network_hash=net,
+            first_landing=landing,
+            first_seen_at__gte=since,
+            is_bot=False,
+            user__isnull=True,
+        )
+        .annotate(n=Count("page_views"))
+        .filter(n__lte=1)
+        .values_list("pk", flat=True)
+    )
+    pks = list(one_page)
+    if pks:
+        Visitor.objects.filter(pk__in=pks).update(is_bot=True)
+        PageView.objects.filter(visitor_id__in=pks).update(is_bot=True)
+
+
 def record_page_view(request, response, vid, is_new, *, force_bot=False):
     """Find or create this browser's Visitor, link it to a signed-in member,
     and write the page view when the page was served (200) or missing (404)."""
@@ -200,6 +235,8 @@ def record_page_view(request, response, vid, is_new, *, force_bot=False):
     where = country(request)
 
     visitor = None if is_new else Visitor.objects.filter(vid=vid).first()
+    if visitor is None and not member and not bot:
+        bot = _periodic(net, safe_path(request.path), now)
     if visitor is None:
         visitor, _ = Visitor.objects.get_or_create(
             vid=vid,

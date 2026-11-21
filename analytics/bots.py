@@ -1,15 +1,19 @@
 """Telling a bot from a person, at the moment a row is written.
 
-Four signs, any one enough: a user agent naming a crawler, script or headless
+Five signs, any one enough: a user agent naming a crawler, script or headless
 browser; a request for an address only a vulnerability scanner asks for; no
-``Accept-Language`` header (every real browser sends one); or a network block
-that has asked for more pages in an hour than a person reads. A client that
+``Accept-Language`` header (every real browser sends one); a network block
+that has asked for more pages in an hour than a person reads; or a network
+that keeps sending a "new visitor" to the same page, one page each, the way an
+uptime monitor checks a site every quarter of an hour (``periodic_visitor``). A client that
 does not ask for HTML at all and is not a browser is recorded as a bot by the
 middleware (see ``scripted``).
 The list is lowercase substrings of the user agent, kept by hand.
 """
 
+import hashlib
 import re
+import time
 
 from django.core.cache import cache
 from django.utils import timezone
@@ -94,6 +98,30 @@ def network_flooding(network_hash):
     except Exception:
         return False
     return n > MAX_VIEWS_PER_NETWORK_PER_HOUR
+
+
+# An uptime monitor or scanner keeps no cookie, so every check arrives as a new
+# visitor who reads one page and leaves. PERIODIC_MIN_VISITORS of those from
+# one network to one page inside PERIODIC_WINDOW_SECONDS is a machine.
+PERIODIC_MIN_VISITORS = 4
+PERIODIC_WINDOW_SECONDS = 3 * 3600
+
+
+def periodic_visitor(network_hash, path):
+    """Count a new visitor landing on ``path`` from this network; True once
+    ``PERIODIC_MIN_VISITORS`` have done so inside the sliding window."""
+    if not network_hash:
+        return False
+    digest = hashlib.sha256(path.encode()).hexdigest()[:16]
+    key = f"an:per:{network_hash[:16]}:{digest}"
+    now = time.time()
+    try:
+        seen = [t for t in cache.get(key, []) if now - t < PERIODIC_WINDOW_SECONDS]
+        seen.append(now)
+        cache.set(key, seen[-50:], PERIODIC_WINDOW_SECONDS)
+    except Exception:
+        return False
+    return len(seen) >= PERIODIC_MIN_VISITORS
 
 
 def scripted(request):

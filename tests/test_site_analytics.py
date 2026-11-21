@@ -4,7 +4,7 @@ and pruning."""
 
 import json
 import re
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -12,7 +12,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core.management import call_command
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
@@ -40,6 +40,9 @@ def _own_cache(settings):
         "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
     }
     settings.ANALYTICS_ENABLED = True
+    from django.core.cache import cache
+
+    cache.clear()  # the counters behind the bot rules must not carry between tests
 
 
 def _vid(client):
@@ -252,6 +255,39 @@ class TestBots:
             PageView.objects.order_by("at", "pk").values_list("is_bot", flat=True)
         )
         assert flags == [False, False, False, True]
+
+    def test_a_monitor_checking_one_page_is_flagged_with_its_earlier_hits(
+        self, time_machine
+    ):
+        time_machine.move_to(datetime(2026, 11, 21, 12, 0, tzinfo=UTC), tick=False)
+        for _ in range(4):
+            Client().get("/", HTTP_CF_CONNECTING_IP="5.6.7.8", **BROWSER)
+            time_machine.shift(timedelta(minutes=20))
+        assert Visitor.objects.count() == 4
+        assert set(Visitor.objects.values_list("is_bot", flat=True)) == {True}
+        assert set(PageView.objects.values_list("is_bot", flat=True)) == {True}
+
+    def test_a_person_who_read_on_is_not_swept_up(self, time_machine):
+        time_machine.move_to(datetime(2026, 11, 21, 12, 0, tzinfo=UTC), tick=False)
+        reader = Client()
+        reader.get("/", HTTP_CF_CONNECTING_IP="5.6.7.8", **BROWSER)
+        reader.get("/canon/", HTTP_CF_CONNECTING_IP="5.6.7.8", **BROWSER)
+        for _ in range(3):
+            time_machine.shift(timedelta(minutes=20))
+            Client().get("/", HTTP_CF_CONNECTING_IP="5.6.7.8", **BROWSER)
+        person = Visitor.objects.get(vid=reader.cookies["cb_vid"].value)
+        assert person.is_bot is False
+        assert Visitor.objects.filter(is_bot=True).count() == 3
+
+    def test_spread_out_or_different_pages_is_not_a_pattern(self, time_machine):
+        time_machine.move_to(datetime(2026, 11, 21, 12, 0, tzinfo=UTC), tick=False)
+        for _ in range(4):
+            Client().get("/", HTTP_CF_CONNECTING_IP="5.6.7.8", **BROWSER)
+            time_machine.shift(timedelta(hours=1, minutes=5))
+        for path in ("/canon/", "/guide/", "/welcome/"):
+            Client().get(path, HTTP_CF_CONNECTING_IP="9.9.9.9", **BROWSER)
+        Client().get("/", HTTP_CF_CONNECTING_IP="9.9.9.9", **BROWSER)
+        assert not Visitor.objects.filter(is_bot=True).exists()
 
     def test_bot_rows_are_still_written(self, client):
         client.get("/canon/", HTTP_ACCEPT="text/html", HTTP_USER_AGENT="curl/8.4.0")
