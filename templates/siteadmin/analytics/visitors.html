@@ -1,0 +1,62 @@
+{% extends "siteadmin/analytics/_base.html" %}
+{% block title %}Visitors · Analytics · CineBrats Admin{% endblock %}
+{% block heading %}Visitors{% endblock %}
+{% block nav_analytics_visitors %}active{% endblock %}
+{% block analytics %}
+{% comment %}Days are UTC calendar days: printed as dates, never localized.{% endcomment %}
+<div class="row g-3 mb-3" data-an-totals>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-2"><div class="small an-muted">Visitors</div><div class="fs-4 fw-semibold">{{ totals.visitors }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-2"><div class="small an-muted">Page views</div><div class="fs-4 fw-semibold">{{ totals.views }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-2"><div class="small an-muted">New visitors</div><div class="fs-4 fw-semibold">{{ totals.new }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-2"><div class="small an-muted">Sign-ups</div><div class="fs-4 fw-semibold">{{ totals.signups }}</div></div></div></div>
+</div>
+
+<div class="small an-muted mb-3" data-an-countries>Countries:{% for c in countries %} {{ c.country }} {{ c.n }}{% if not forloop.last %} ·{% endif %}{% empty %} none{% endfor %}</div>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 small" data-an-days>
+      <thead class="table-light"><tr><th>Day (UTC)</th><th class="an-num">Visitors</th><th class="an-hide-sm" style="width:30%"></th><th class="an-num">Views</th><th class="an-num">New</th><th class="an-num">Sign-ups</th></tr></thead>
+      <tbody>
+        {% for d in days %}
+        <tr><td class="text-nowrap">{{ d.day|date:"D M j" }}</td><td class="an-num">{{ d.visitors }}</td><td class="an-hide-sm"><span class="an-bar" style="width:{{ d.bar }}%"></span></td><td class="an-num">{{ d.views }}</td><td class="an-num">{{ d.new }}</td><td class="an-num">{{ d.signups }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-4">{% include "siteadmin/analytics/_first_touch.html" with heading="First referrer" rows=referrers blank="direct" %}</div>
+  <div class="col-12 col-lg-4">{% include "siteadmin/analytics/_first_touch.html" with heading="First campaign" rows=campaigns blank="none" %}</div>
+  <div class="col-12 col-lg-4">{% include "siteadmin/analytics/_first_touch.html" with heading="Landing page" rows=landings blank="—" %}</div>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body py-2">
+    <div class="small fw-semibold mb-1">Latest visitors</div>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0 small" data-an-latest>
+        <tr class="an-muted"><th class="fw-normal">First seen</th><th class="fw-normal">Device</th><th class="fw-normal">Referrer</th><th class="fw-normal">Campaign</th><th class="fw-normal">Landing</th><th class="fw-normal">Member</th></tr>
+        {% for v in latest %}
+        <tr><td class="text-nowrap"><a href="{% url 'siteadmin:analytics_visitor' v.vid %}"><time datetime="{{ v.first_seen_at|date:'c' }}" data-localtime="datetime">{{ v.first_seen_at|date:"M j · g:i A" }}</time></a></td><td>{{ v.first_device }}</td><td class="an-key">{{ v.first_referrer|default:"direct" }}</td><td class="an-key">{{ v.first_campaign|default:"—" }}</td><td class="an-key">{{ v.first_landing }}</td><td>{% if v.user %}<a href="{% url 'siteadmin:analytics_member' v.user_id %}" class="an-key">{{ v.user.profile_slug }}</a>{% else %}<span class="an-muted">—</span>{% endif %}</td></tr>
+        {% empty %}
+        <tr><td colspan="6" class="an-muted">None</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body py-2">
+    <div class="small fw-semibold mb-1">Top {{ paths|length }} pages</div>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0 small" data-an-paths>
+        <tr class="an-muted"><th class="fw-normal"></th><th class="fw-normal an-num">Views</th><th class="fw-normal an-num">Visitors</th></tr>
+        {% for p in paths %}<tr><td class="an-key">{{ p.path }}</td><td class="an-num">{{ p.views }}</td><td class="an-num">{{ p.visitors }}</td></tr>{% empty %}<tr><td colspan="3" class="an-muted">None</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

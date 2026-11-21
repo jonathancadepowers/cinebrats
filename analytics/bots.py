@@ -1,10 +1,15 @@
 """Telling a bot from a person, at the moment a row is written.
 
-Three signs, any one enough: a user agent naming a crawler, script or headless
-browser; no ``Accept-Language`` header (every real browser sends one); or a
-network block that has asked for more pages in an hour than a person reads.
+Four signs, any one enough: a user agent naming a crawler, script or headless
+browser; a request for an address only a vulnerability scanner asks for; no
+``Accept-Language`` header (every real browser sends one); or a network block
+that has asked for more pages in an hour than a person reads. A client that
+does not ask for HTML at all and is not a browser is recorded as a bot by the
+middleware (see ``scripted``).
 The list is lowercase substrings of the user agent, kept by hand.
 """
+
+import re
 
 from django.core.cache import cache
 from django.utils import timezone
@@ -44,6 +49,18 @@ BOT_UA_MARKERS = (
     "dataprovider",
 )
 
+# Addresses only a vulnerability scanner asks for: a WordPress or PHP admin
+# page, a script file, a dotfile holding secrets. This site serves none of them.
+PROBE_PATH = re.compile(
+    r"\.(php\d?|aspx?|jsp|cgi|env|ini|bak|sql)$"
+    r"|^/(wp-|wordpress|xmlrpc|phpmyadmin|pma/|myadmin|cgi-bin|vendor/|"
+    r"\.env|\.git|\.aws|\.ssh|\.svn|\.ds_store|server-status|actuator)",
+    re.IGNORECASE,
+)
+
+# The visitor cookie (analytics.recording.COOKIE), named here to avoid a cycle.
+COOKIE_NAME = "cb_vid"
+
 # Page views from one network block in one clock hour past which it is a flood.
 MAX_VIEWS_PER_NETWORK_PER_HOUR = 300
 
@@ -53,9 +70,14 @@ def ua_is_bot(user_agent):
     return not ua or any(m in ua for m in BOT_UA_MARKERS)
 
 
+def is_probe(path):
+    return bool(PROBE_PATH.search(path or ""))
+
+
 def looks_like_a_bot(request):
-    """The signs a single request carries: its user agent and its headers."""
-    if ua_is_bot(request.headers.get("User-Agent", "")):
+    """The signs a single request carries: its user agent, its headers and
+    the address it asked for."""
+    if ua_is_bot(request.headers.get("User-Agent", "")) or is_probe(request.path):
         return True
     return not request.headers.get("Accept-Language", "").strip()
 
@@ -72,3 +94,12 @@ def network_flooding(network_hash):
     except Exception:
         return False
     return n > MAX_VIEWS_PER_NETWORK_PER_HOUR
+
+
+def scripted(request):
+    """A client that did not ask for HTML and is not a browser: a browser
+    sends ``Sec-Fetch-Mode`` with every request, a script does not. Such a
+    request is recorded as a bot rather than skipped, so it is counted."""
+    return (
+        not request.headers.get("Sec-Fetch-Mode") and COOKIE_NAME not in request.COOKIES
+    )

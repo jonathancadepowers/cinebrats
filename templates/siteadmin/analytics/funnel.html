@@ -1,0 +1,36 @@
+{% extends "siteadmin/analytics/_base.html" %}
+{% block title %}Funnel · Analytics · CineBrats Admin{% endblock %}
+{% block heading %}Funnel{% endblock %}
+{% block nav_analytics_funnel %}active{% endblock %}
+{% block analytics %}
+<div class="row g-3 mb-3">
+  {% for e in entries %}
+  <div class="col-12 col-lg-6">
+    <div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+      <div class="small fw-semibold mb-1">{{ e.label }}</div>
+      <table class="table table-sm mb-0 small" data-an-entry>
+        {% for s in e.stages %}<tr><td>{{ s.label }}</td><td class="an-num">{{ s.n }}</td><td class="an-num an-muted">{% if s.pct is not None %}{{ s.pct }}%{% endif %}</td></tr>{% endfor %}
+      </table>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 small" data-an-steps>
+      <thead class="table-light"><tr><th>Wizard step</th><th class="an-num">Shown</th><th class="an-num">Completed</th><th class="an-num">Skipped</th><th class="an-num">Drop from previous</th></tr></thead>
+      <tbody>
+        {% for s in steps %}
+        <tr><td>{{ s.step }}</td><td class="an-num">{{ s.shown }}</td><td class="an-num">{{ s.completed }}</td><td class="an-num">{{ s.skipped }}</td><td class="an-num">{% if s.drop is not None %}{{ s.drop }}%{% else %}<span class="an-muted">—</span>{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm"><div class="card-body py-2 small" data-an-providers>
+  Sign-up clicks:{% for p in providers %} {{ p.provider }} {{ p.n }}{% if not forloop.last %} ·{% endif %}{% endfor %}
+  <span class="an-muted">·</span> Signed up: <b>{{ signed_up }}</b>
+</div></div>
+{% endblock %}

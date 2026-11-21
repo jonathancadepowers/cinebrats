@@ -18,7 +18,7 @@ class TestVisitorsPage:
     def test_page_renders_shell_when_configured(self, staff_client):
         with patch("siteadmin.umami.is_configured", return_value=True):
             body = staff_client.get(
-                reverse("siteadmin:analytics_visitors")
+                reverse("siteadmin:analytics_umami")
             ).content.decode()
         assert 'data-range="72h"' in body  # range buttons present
         assert "data-rows" in body  # the async-filled table body
@@ -26,7 +26,7 @@ class TestVisitorsPage:
     def test_page_includes_the_workflow_path(self, staff_client):
         with patch("siteadmin.umami.is_configured", return_value=True):
             body = staff_client.get(
-                reverse("siteadmin:analytics_visitors")
+                reverse("siteadmin:analytics_umami")
             ).content.decode()
         # the 4-stage funnel labels + sections (built client-side from session events)
         assert "Films Logged" in body
@@ -43,7 +43,7 @@ class TestVisitorsPage:
     def test_page_has_the_new_columns(self, staff_client):
         with patch("siteadmin.umami.is_configured", return_value=True):
             body = staff_client.get(
-                reverse("siteadmin:analytics_visitors")
+                reverse("siteadmin:analytics_umami")
             ).content.decode()
         for col in (
             "Visitor",
@@ -61,16 +61,15 @@ class TestVisitorsPage:
     def test_page_shows_not_configured_state(self, staff_client):
         with patch("siteadmin.umami.is_configured", return_value=False):
             body = staff_client.get(
-                reverse("siteadmin:analytics_visitors")
+                reverse("siteadmin:analytics_umami")
             ).content.decode()
         assert "isn't configured" in body
 
     def test_requires_staff(self, member_client, client):
         assert (
-            member_client.get(reverse("siteadmin:analytics_visitors")).status_code
-            == 302
+            member_client.get(reverse("siteadmin:analytics_umami")).status_code == 302
         )
-        assert client.get(reverse("siteadmin:analytics_visitors")).status_code == 302
+        assert client.get(reverse("siteadmin:analytics_umami")).status_code == 302
 
 
 @pytest.mark.django_db

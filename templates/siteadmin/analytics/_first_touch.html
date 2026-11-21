@@ -1,0 +1,13 @@
+<div class="card border-0 shadow-sm h-100">
+  <div class="card-body py-2">
+    <div class="small fw-semibold mb-1">{{ heading }}</div>
+    <table class="table table-sm mb-0 small">
+      <tr class="an-muted"><th class="fw-normal"></th><th class="fw-normal an-num">Visitors</th><th class="fw-normal an-num">Sign-ups</th></tr>
+      {% for r in rows %}
+      <tr><td class="an-key">{% if r.key %}{{ r.key }}{% else %}<span class="an-muted">{{ blank }}</span>{% endif %}</td><td class="an-num">{{ r.visitors }}</td><td class="an-num">{{ r.signups }}</td></tr>
+      {% empty %}
+      <tr><td colspan="3" class="an-muted">None</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>

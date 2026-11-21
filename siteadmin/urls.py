@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import analytics_views, views
 
 app_name = "siteadmin"
 
@@ -11,7 +11,31 @@ urlpatterns = [
     path("cookies/", views.cookies_page, name="cookies"),
     path("cookies/exclude/", views.cookies_exclude, name="cookies_exclude"),
     path("cookies/enable/", views.cookies_enable, name="cookies_enable"),
-    path("analytics/visitors/", views.analytics_visitors, name="analytics_visitors"),
+    path(
+        "analytics/visitors/",
+        analytics_views.analytics_visitors,
+        name="analytics_visitors",
+    ),
+    path(
+        "analytics/funnel/", analytics_views.analytics_funnel, name="analytics_funnel"
+    ),
+    path(
+        "analytics/cohorts/",
+        analytics_views.analytics_cohorts,
+        name="analytics_cohorts",
+    ),
+    path(
+        "analytics/member/<int:pk>/",
+        analytics_views.analytics_member,
+        name="analytics_member",
+    ),
+    path(
+        "analytics/visitor/<str:vid>/",
+        analytics_views.analytics_visitor,
+        name="analytics_visitor",
+    ),
+    # Umami's session list, kept (unlinked) until Umami is removed.
+    path("analytics/umami/", views.analytics_visitors, name="analytics_umami"),
     path(
         "analytics/visitors/data/",
         views.analytics_visitors_data,

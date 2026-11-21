@@ -56,6 +56,7 @@
             <td class="small">{% if u.is_online %}<span class="badge text-bg-success-subtle text-success border border-success-subtle">Online now</span>{% elif u.last_seen_at %}<time datetime="{{ u.last_seen_at|date:'c' }}" data-localtime="datetime">{{ u.last_seen_at|date:"M j, Y · g:i A" }}</time>{% else %}<span class="text-secondary">—</span>{% endif %}</td>
             <td class="small"><time datetime="{{ u.date_joined|date:'c' }}" data-localtime="date">{{ u.date_joined|date:"M j, Y" }}</time></td>
             <td class="text-end">
+              <a class="btn btn-sm btn-outline-secondary me-2" href="{% url 'siteadmin:analytics_member' u.pk %}" data-member-timeline>Timeline</a>
               {% if u.pk == request.user.pk %}
                 <span class="text-secondary small">This is you</span>
               {% else %}

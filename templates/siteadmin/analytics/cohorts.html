@@ -1,0 +1,24 @@
+{% extends "siteadmin/analytics/_base.html" %}
+{% block title %}Cohorts · Analytics · CineBrats Admin{% endblock %}
+{% block heading %}Cohorts{% endblock %}
+{% block nav_analytics_cohorts %}active{% endblock %}
+{% block analytics %}
+{% comment %}Rows are sign-up weeks (UTC, Monday start); cell k counts the members active in week k after joining. Shade = share of the cohort.{% endcomment %}
+{% for grid in grids %}
+<div class="card border-0 shadow-sm mb-3"><div class="card-body py-2">
+  <div class="small fw-semibold mb-1">{{ grid.title }}</div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 small an-grid" data-an-grid="{{ grid.key }}">
+      <thead><tr><th class="text-start">Week of</th><th>Members</th>{% for w in weeks %}<th>{{ w }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for r in grid.rows %}
+        <tr><td class="text-start">{{ r.week|date:"M j, Y" }}</td><td>{{ r.size }}</td>{% for c in r.cells %}{% if c is None %}<td></td>{% else %}<td class="an-cell" style="background:rgba(28,110,98,{{ c.alpha }})">{{ c.n }}<span class="an-muted"> {{ c.pct }}%</span></td>{% endif %}{% endfor %}</tr>
+        {% empty %}
+        <tr><td colspan="15" class="an-muted text-start">No members</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div></div>
+{% endfor %}
+{% endblock %}

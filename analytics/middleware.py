@@ -7,7 +7,7 @@ import logging
 
 from django.conf import settings
 
-from . import recording
+from . import bots, recording
 
 log = logging.getLogger(__name__)
 
@@ -27,11 +27,17 @@ class AnalyticsMiddleware:
     def _handle(self, request, response):
         if request.method != "GET" or recording.tracking_off(request):
             return
-        if "text/html" not in request.headers.get("Accept", ""):
-            return
         if not response.get("Content-Type", "").startswith("text/html"):
             return
         if recording.excluded_path(request.path):
+            return
+        if "text/html" not in request.headers.get("Accept", ""):
+            # A page's own fetches (Accept */*) are not page views. A script
+            # asking for a page is: counted, as a bot, with no cookie.
+            if bots.scripted(request):
+                recording.record_page_view(
+                    request, response, recording.new_vid(), True, force_bot=True
+                )
             return
         vid = recording.cookie_vid(request)
         is_new = vid is None

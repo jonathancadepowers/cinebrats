@@ -94,7 +94,11 @@ class TestTheCookie:
         assert recording.COOKIE not in resp.cookies
 
     def test_never_on_a_non_html_request(self, client):
-        resp = client.get("/canon/", HTTP_ACCEPT="application/json")
+        # A page's own fetch (the browser sends Sec-Fetch-Mode) is not a view;
+        # a script asking for a page is counted as a bot, with no cookie.
+        resp = client.get(
+            "/canon/", HTTP_ACCEPT="application/json", HTTP_SEC_FETCH_MODE="cors"
+        )
         assert recording.COOKIE not in resp.cookies
         assert not PageView.objects.exists()
 

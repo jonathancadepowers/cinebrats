@@ -1,0 +1,39 @@
+{% extends "siteadmin/analytics/_base.html" %}
+{% block title %}{{ title }} · Analytics · CineBrats Admin{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block analytics %}
+{% if member %}<p class="small mb-2"><a href="/{{ member.profile_slug }}/" target="_blank" rel="noopener" class="font-monospace">{{ member.profile_slug }}</a> · joined <time datetime="{{ member.date_joined|date:'c' }}" data-localtime="datetime">{{ member.date_joined|date:"M j, Y · g:i A" }}</time></p>{% endif %}
+
+<div class="card border-0 shadow-sm mb-3"><div class="table-responsive">
+  <table class="table table-sm mb-0 small" data-an-visitors>
+    <thead class="table-light"><tr><th>Device</th><th>First seen</th><th>First referrer</th><th>Campaign</th><th>Landing</th><th>Country</th></tr></thead>
+    <tbody>
+      {% for v in visitors %}
+      <tr><td>{{ v.first_device|default:"—" }}{% if v.is_bot %} <span class="badge text-bg-warning">bot</span>{% endif %}</td><td class="text-nowrap"><time datetime="{{ v.first_seen_at|date:'c' }}" data-localtime="datetime">{{ v.first_seen_at|date:"M j, Y · g:i A" }}</time></td><td class="an-key">{{ v.first_referrer|default:"direct" }}</td><td class="an-key">{{ v.first_campaign|default:"—" }}</td><td class="an-key">{{ v.first_landing|default:"—" }}</td><td>{{ v.first_country|default:"—" }}</td></tr>
+      {% empty %}
+      <tr><td colspan="6" class="an-muted">No visitor linked yet</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+
+<div class="card border-0 shadow-sm"><div class="table-responsive">
+  <table class="table table-sm mb-0 small" data-an-timeline>
+    <thead class="table-light"><tr><th>When</th><th></th><th>What</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr{% if r.before_signup %} class="table-light"{% endif %}>
+        <td class="text-nowrap"><time datetime="{{ r.at|date:'c' }}" data-localtime="datetime-sec">{{ r.at|date:"M j, Y · g:i:s A" }}</time></td>
+        <td class="text-nowrap">{% if r.kind == "view" %}<i class="bi bi-file-earmark"></i>{% else %}<i class="bi bi-lightning"></i>{% endif %}{% if r.before_signup %} <span class="badge text-bg-secondary">before sign-up</span>{% endif %}{% if r.row.is_bot %} <span class="badge text-bg-warning">bot</span>{% endif %}</td>
+        <td class="an-key">{% if r.kind == "view" %}{{ r.row.path }}{% if r.row.status != 200 %} <span class="an-muted">{{ r.row.status }}</span>{% endif %}{% if r.row.campaign %} <span class="an-muted">· {{ r.row.campaign }}</span>{% endif %}{% else %}<b>{{ r.row.name }}</b>{% if r.row.props %} <span class="an-muted">{% for k, v in r.row.props.items %}{{ k }}={{ v }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}{% if r.row.path %} <span class="an-muted">· {{ r.row.path }}</span>{% endif %}{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="3" class="an-muted">Nothing recorded</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% if prev_url or next_url %}
+<div class="d-flex gap-2 mt-2">{% if prev_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ prev_url }}">Newer</a>{% endif %}{% if next_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ next_url }}">Older</a>{% endif %}</div>
+{% endif %}
+{% endblock %}

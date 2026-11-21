@@ -143,14 +143,14 @@ def link(visitor, user):
         visitor.user_id, visitor.linked_at = user.pk, now
 
 
-def record_page_view(request, response, vid, is_new):
+def record_page_view(request, response, vid, is_new, *, force_bot=False):
     """Find or create this browser's Visitor, link it to a signed-in member,
     and write the page view when the page was served (200) or missing (404)."""
     now = timezone.now()
     member = _member(request)
     net = network_hash(request)
     flooding = bots.network_flooding(net)
-    bot = flooding or bots.looks_like_a_bot(request)
+    bot = force_bot or flooding or bots.looks_like_a_bot(request)
     campaign = campaign_from(request.GET)
     referrer = referrer_host(request)
     device = device_class(request)
