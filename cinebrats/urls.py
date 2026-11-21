@@ -81,6 +81,7 @@ from catalog.views import (
     collection_fragment,
     collection_page,
     goal_suggest,
+    goal_suggest_stretch,
     goal_suggest_swap,
     guest_import,
     log_film,
@@ -249,6 +250,7 @@ urlpatterns = [
     path("goals/<int:collection_id>/toggle/", toggle_goal, name="toggle_goal"),
     path("goals/suggest/", goal_suggest, name="goal_suggest"),
     path("goals/suggest/swap/", goal_suggest_swap, name="goal_suggest_swap"),
+    path("goals/suggest/stretch/", goal_suggest_stretch, name="goal_suggest_stretch"),
     path("films/<int:film_id>/log/", log_film, name="log_film"),
     path("films/<int:film_id>/unlog/", unlog_film, name="unlog_film"),
     path(

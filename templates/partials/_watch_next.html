@@ -1,0 +1,46 @@
+{% comment %}Watch next: the most valuable unseen film across the member's goals (accounts.goal_suggestions.watch_next), at the top of the Goals box on every visit. Always in the page so it can appear the moment a first goal is set: window.CBWatchNext.set(film) redraws it from a goal toggle's answer (watch_next), and null hides it.{% endcomment %}
+<style>
+  .wnx{display:flex;gap:1rem;align-items:center;margin:0 0 1.2rem;padding:.8rem;border:1px solid var(--faint);
+    border-radius:10px;background:var(--canvas)}
+  .wnx[hidden]{display:none}
+  .wnx__img{flex:0 0 auto;width:9rem;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:var(--faint)}
+  .wnx__img.is-poster{width:4rem;aspect-ratio:2/3}
+  .wnx__text{min-width:0;flex:1 1 auto}
+  .wnx__kind{font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+  .wnx__t{margin:.15rem 0 .1rem;font-family:var(--sans);font-size:1rem;font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+  .wnx__d{margin:0;font-size:.84rem;color:var(--ink-2)}
+  .wnx__links{display:flex;gap:1rem;flex-wrap:wrap;margin-top:.45rem;font-size:.86rem}
+  .wnx__links a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+  @media (max-width:640px){.wnx__img{width:6rem}}
+</style>
+<div class="wnx" data-watch-next{% if not watch_next %} hidden{% endif %}>
+  {% if watch_next %}
+  {% if watch_next.image %}<img class="wnx__img{% if '/w185' in watch_next.image %} is-poster{% endif %}" src="{{ watch_next.image }}" alt="" loading="lazy">{% endif %}
+  <div class="wnx__text">
+    <span class="wnx__kind">Watch next &middot; {{ watch_next.goal }} &middot; +{{ watch_next.points }} points</span>
+    <h4 class="wnx__t">{{ watch_next.title }} ({{ watch_next.year }})</h4>
+    {% if watch_next.director %}<p class="wnx__d">{{ watch_next.director }}</p>{% endif %}
+    <div class="wnx__links"><a href="{{ watch_next.guide_url }}" data-cb-event="watch-next-guide">Read the guide</a><a href="{{ watch_next.watch_url }}" target="_blank" rel="noopener" data-cb-event="watch-next-watch">Where to watch</a></div>
+  </div>
+  {% endif %}
+</div>
+<script>
+(function () {
+  var box = document.querySelector('[data-watch-next]');
+  if (!box) return;
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  window.CBWatchNext = {
+    set: function (f) {
+      if (f === undefined) return;
+      if (!f) { box.hidden = true; box.innerHTML = ''; return; }
+      var img = f.image ? '<img class="wnx__img' + (f.image.indexOf('/w185') !== -1 ? ' is-poster' : '') + '" src="' + esc(f.image) + '" alt="" loading="lazy">' : '';
+      box.innerHTML = img + '<div class="wnx__text"><span class="wnx__kind">Watch next &middot; ' + esc(f.goal) +
+        ' &middot; +' + esc(f.points) + ' points</span><h4 class="wnx__t">' + esc(f.title) + ' (' + esc(f.year) + ')</h4>' +
+        (f.director ? '<p class="wnx__d">' + esc(f.director) + '</p>' : '') +
+        '<div class="wnx__links"><a href="' + esc(f.guide_url) + '" data-cb-event="watch-next-guide">Read the guide</a>' +
+        '<a href="' + esc(f.watch_url) + '" target="_blank" rel="noopener" data-cb-event="watch-next-watch">Where to watch</a></div></div>';
+      box.hidden = false;
+    }
+  };
+})();
+</script>

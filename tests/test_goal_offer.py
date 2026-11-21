@@ -95,9 +95,7 @@ class TestCloseSuggestions:
 
 @pytest.mark.django_db
 class TestTheStretch:
-    def test_the_model_picks_from_the_barely_begun_and_its_reason_is_shown(
-        self, monkeypatch
-    ):
+    def test_the_stretch_waits_for_the_model_and_keeps_its_markup(self, monkeypatch):
         user = UserFactory()
         close, f1 = coll(3)
         barely, f2 = coll(12, lens_slug="auteurs")  # 11 left: too far to be close
@@ -105,23 +103,27 @@ class TestTheStretch:
         saw(user, f1[:2], 0.8)
         saw(user, f2[:1], 0.8)
         asked = {}
+        reason = "You rated <b>Ghost World</b> highly &#x27;90s"
 
         def model(u, pool=None):
             asked["pool"] = pool
-            return {"id": barely.pk, "reason": "You like slow cinema."}
+            return {"id": barely.pk, "reason": reason}
 
         monkeypatch.setattr("ai.pairing.recommend_goal_for_user", model)
-        cards = gs.offer(user)["cards"]
-        # One close candidate, so the stretch list fills the other two cards.
-        assert [c["kind"] for c in cards] == ["close", "stretch", "stretch"]
-        stretch = cards[1]
-        assert (stretch["id"], stretch["reason"]) == (
-            barely.pk,
-            "You like slow cinema.",
-        )
+        offered = gs.offer(user)
+        # The close card and the film come at once; the stretch card waits.
+        assert offered["cards"][0]["id"] == close.pk and offered["film"]
+        assert offered["cards"][1] == {"kind": "stretch", "pending": True}
+        assert "pool" not in asked
+        card = gs.stretch_pick(user, exclude=[close.pk])
+        assert (card["id"], card["reason"]) == (barely.pk, reason)
         assert close.pk not in asked["pool"] and fresh.pk in asked["pool"]
         user.refresh_from_db()
         assert user.last_ai_use_at is not None  # the model's answer spent a use
+        # Asked once: shown again, the pick is there at once.
+        again = gs.offer(user)["cards"]
+        assert not any(c.get("pending") for c in again)
+        assert barely.pk in [c["id"] for c in again]
 
     def test_without_the_model_the_most_valuable_unstarted_one(self, no_model):
         user = UserFactory(last_ai_use_at=timezone.now())  # allowance spent
@@ -138,13 +140,16 @@ class TestTheStretch:
 
     def test_a_model_failure_falls_back(self, monkeypatch):
         user = UserFactory()
-        coll(4)
+        c, f = coll(12)
+        saw(user, f[:1], 0.7)
 
         def broken(*a, **k):
             raise RuntimeError("provider down")
 
         monkeypatch.setattr("ai.pairing.recommend_goal_for_user", broken)
-        assert gs.offer(user)["cards"]
+        assert gs.offer(user)["cards"][0].get("pending")
+        card = gs.stretch_pick(user)
+        assert card["id"] == c.pk and card["reason"] == ""
         user.refresh_from_db()
         assert user.last_ai_use_at is None  # nothing answered, nothing spent
 
@@ -206,6 +211,36 @@ class TestTheOffer:
 
 
 @pytest.mark.django_db
+class TestWatchNext:
+    def test_the_most_valuable_unseen_film_across_the_goals(self, no_model):
+        user = UserFactory()
+        a, fa = coll(3, year=1950)
+        b, fb = coll(3, year=1980)
+        CollectionFilmFactory(collection=coll(1)[0], film=fb[2])  # in two: worth more
+        Goal.objects.create(user=user, collection=a, slot=1)
+        Goal.objects.create(user=user, collection=b, slot=2)
+        film = gs.watch_next(user)
+        assert (film["id"], film["goal"]) == (fb[2].pk, b.name)
+        saw(user, [fb[2]])
+        assert gs.watch_next(user)["id"] == fa[0].pk  # then the oldest
+
+    def test_none_without_goals(self):
+        assert gs.watch_next(UserFactory()) is None
+
+    def test_the_goals_box_shows_it_and_the_toggle_returns_it(self, client, no_model):
+        user = UserFactory(goals_enabled=True)
+        client.force_login(user)
+        c, films = coll(2)
+        page = client.get(f"/{user.profile_slug}/").content.decode()
+        assert "data-watch-next hidden" in page
+        j = client.post(reverse("toggle_goal", args=[c.pk])).json()
+        assert j["watch_next"]["tmdb_id"] == films[0].tmdb_id
+        page = client.get(f"/{user.profile_slug}/").content.decode()
+        box = page.split("data-watch-next")[1].split("</div>\n</div>")[0]
+        assert films[0].title in box and f"/f/{films[0].tmdb_id}/" in box
+
+
+@pytest.mark.django_db
 class TestTheEndpoints:
     def test_members_only(self, client):
         assert client.get(reverse("goal_suggest")).status_code == 302
@@ -224,6 +259,8 @@ class TestTheEndpoints:
             content_type="application/json",
         )
         assert r.status_code == 200 and "ok" in r.json()
+        stretch = client.get(reverse("goal_suggest_stretch"), {"exclude": "1,x,2"})
+        assert stretch.status_code == 200 and "ok" in stretch.json()
         bad = client.post(
             reverse("goal_suggest_swap"),
             json.dumps({"kind": "anything", "replace": 1}),

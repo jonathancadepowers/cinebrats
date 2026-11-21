@@ -1,4 +1,4 @@
-{% comment %}The goal offer: up to three suggested goals (two close to finishing, one stretch) and the film to watch next, each goal one tap to accept or swap. Rendered by its script from GET /goals/suggest/ (accounts.goal_suggestions). Shown inline wherever a [data-goal-offer-inline] element sits (the Canon tab's Goals box), and as a modal when a page that just changed the member's score asks for it: sessionStorage cb_goal_offer, set by the wizard's last step, the end of a Letterboxd import and the first Letterboxd sync. Include for a signed-in member; with no free goal slot it offers nothing. goal_offer_done='reload' on the member page (Done reloads onto the Goals box), else Done goes there.{% endcomment %}
+{% comment %}The goal offer: up to three suggested goals (two close to finishing, one stretch) and the film to watch next, each goal one tap to accept or swap. Rendered by its script from GET /goals/suggest/ (accounts.goal_suggestions). Shown inline wherever a [data-goal-offer-inline] element sits (the Canon tab's Goals box), and as a modal when a page that just changed the member's score asks for it: sessionStorage cb_goal_offer, set by the wizard's last step, the end of a Letterboxd import and the first Letterboxd sync. Include for a signed-in member; with no free goal slot it offers nothing. goal_offer_done='here' on the member page (Done opens its Goals box in place), else Done goes to the member page's Goals box.{% endcomment %}
 <style>
   .gof{font-family:var(--sans);color:var(--ink)}
   .gof-inline{margin:0 0 1.4rem}
@@ -44,6 +44,13 @@
   .gof__foot[hidden],.gof__say[hidden]{display:none}
   .gof__say{margin:.6rem 0 0;font-size:.85rem;color:var(--ink-2)}
   .gof__load{margin:0;font-size:.88rem;color:var(--ink-2)}
+  .gof__card[data-pending]{justify-content:center;align-items:flex-start;border-style:dashed;min-height:9rem}
+  .gof__card[data-pending] .gof__load{animation:gofpulse 1.4s ease-in-out infinite}
+  @keyframes gofpulse{50%{opacity:.45}}
+  @media (prefers-reduced-motion:reduce){.gof__card[data-pending] .gof__load{animation:none}}
+  /* The welcome checklist sits bottom-left; it stands aside while an offer is
+     on screen so it never covers an Accept button. */
+  html.gof-open .cb-onb-toast{visibility:hidden}
   .gofm{position:fixed;inset:0;z-index:1250;display:flex;align-items:center;justify-content:center;padding:1.5rem}
   .gofm[hidden]{display:none}
   .gofm__back{position:absolute;inset:0;background:rgba(23,20,13,.5)}
@@ -93,13 +100,18 @@
   }
 
   function cardHtml(c, i) {
+    if (c.pending) {
+      return '<div class="gof__card" data-gof-card="' + i + '" data-kind="stretch" data-pending>' +
+        '<span class="gof__kind">Stretch</span><p class="gof__load">Finding one more&hellip;</p></div>';
+    }
     var kind = c.kind === 'stretch' ? 'Stretch' : 'Close to finishing';
     var left = c.left === 1 ? '1 film left' : c.left + ' films left';
     return '<div class="gof__card" data-gof-card="' + i + '" data-id="' + c.id + '" data-kind="' + c.kind + '">' +
       '<span class="gof__kind">' + kind + ' &middot; ' + esc(c.lens) + '</span>' +
       '<h4 class="gof__name"><a href="/c/' + encodeURIComponent(c.slug) + '/" target="_blank" rel="noopener">' + esc(c.name) + '</a></h4>' +
       '<p class="gof__facts"><b>' + esc(left) + '</b> of ' + c.size + ' &middot; <b>+' + esc(c.points) + '</b> points</p>' +
-      (c.reason ? '<p class="gof__reason">' + esc(c.reason) + '</p>' : '') +
+      // The reason is server-built safe HTML (ai.pairing._format_reason): titles in <b>.
+      (c.reason ? '<p class="gof__reason">' + c.reason + '</p>' : '') +
       '<div class="gof__acts"><button type="button" class="gof__btn gof__btn--yes" data-gof-accept>Accept</button>' +
       '<button type="button" class="gof__btn" data-gof-swap>Swap</button></div></div>';
   }
@@ -113,17 +125,53 @@
       '<a href="' + esc(f.watch_url) + '" target="_blank" rel="noopener" data-cb-event="goal-offer-watch">Where to watch</a></div></div>';
   }
 
+  // Where a Watch next line already sits on the page (the Goals box), the
+  // offer leaves the film to it rather than show a second one.
+  function filmElsewhere(root) { return !!document.querySelector('[data-watch-next]:not([hidden])') && !modal.contains(root); }
+
   function render(root, d) {
     if (!d.cards.length) { root.innerHTML = ''; root.hidden = true; return false; }
     root.hidden = false;
+    var showFilm = d.film && !filmElsewhere(root);
     root.innerHTML = '<div class="gof" data-gof>' +
       '<div class="gof__head"><h3 class="gof__title">' + WORDS[d.cards.length] + ' for you</h3>' +
       (d.cards.length > 1 ? '<button type="button" class="gof__all" data-gof-all>Accept all</button>' : '') + '</div>' +
       '<div class="gof__cards" data-n="' + d.cards.length + '">' + d.cards.map(cardHtml).join('') + '</div>' +
-      '<div class="gof__film" data-gof-film' + (d.film ? '' : ' hidden') + '>' + filmHtml(d.film) + '</div>' +
+      '<div class="gof__film" data-gof-film' + (showFilm ? '' : ' hidden') + '>' + (showFilm ? filmHtml(d.film) : '') + '</div>' +
       '<p class="gof__say" data-gof-say hidden></p>' +
       '<div class="gof__foot" data-gof-foot hidden><button type="button" class="gof__all" data-gof-done>Done</button></div></div>';
+    fillPending(root);
     return true;
+  }
+
+  // The stretch card is held open while the goal recommender thinks; the rest
+  // of the offer is already usable.
+  function fillPending(root) {
+    var slot = root.querySelector('[data-pending]');
+    if (!slot) return;
+    var ids = Array.prototype.map.call(root.querySelectorAll('[data-gof-card][data-id]'),
+      function (c) { return c.getAttribute('data-id'); });
+    fetch('{% url "goal_suggest_stretch" %}?exclude=' + encodeURIComponent(ids.join(',')), { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) {
+          var tmp = document.createElement('div');
+          tmp.innerHTML = cardHtml(j.card, Number(slot.getAttribute('data-gof-card')));
+          slot.parentNode.replaceChild(tmp.firstChild, slot);
+          return;
+        }
+        dropCard(root, slot);
+      })
+      .catch(function () { dropCard(root, slot); });
+  }
+  function dropCard(root, card) {
+    var grid = card.parentNode;
+    card.parentNode.removeChild(card);
+    var n = grid.querySelectorAll('.gof__card').length;
+    grid.setAttribute('data-n', n);
+    var title = root.querySelector('.gof__title');
+    if (title && WORDS[n]) title.textContent = WORDS[n] + ' for you';
+    if (!n) { root.hidden = true; }
   }
 
   function say(root, text) { var p = root.querySelector('[data-gof-say]'); p.textContent = text; p.hidden = !text; }
@@ -137,13 +185,15 @@
     }).then(function (r) { return r.json().catch(function () { return {}; }); })
       .then(function (j) {
         if (j && j.ok && j.in_goals) {
+          if (window.CBGoals && window.CBGoals.adopt) window.CBGoals.adopt(card.getAttribute('data-id'), j);
+          if (window.CBWatchNext) window.CBWatchNext.set(j.watch_next);
           card.classList.add('is-on');
           card.querySelector('[data-gof-accept]').textContent = 'Added';
           card.querySelector('[data-gof-swap]').hidden = true;
           track('goal_accepted', { kind: card.getAttribute('data-kind') });
           root.querySelector('[data-gof-foot]').hidden = false;
           var all = root.querySelector('[data-gof-all]');
-          if (all && !root.querySelector('.gof__card:not(.is-on)')) all.hidden = true;
+          if (all && !root.querySelector('.gof__card:not(.is-on):not([data-pending])')) all.hidden = true;
           return true;
         }
         btns.forEach(function (b) { b.disabled = false; });
@@ -177,10 +227,25 @@
     }).catch(function () { card.classList.remove('is-swapping'); });
   }
 
+  // The payoff: the Goals box, open, with the goals just accepted in it.
+  function openGoalsBox() {
+    var tab = document.getElementById('lenstab-goals');
+    var panel = document.getElementById('lenspanel-goals');
+    if (!tab || !panel) return false;
+    if (window.CBHomeTab) window.CBHomeTab('canon');
+    if (location.hash !== '#canon') history.replaceState(null, '', '#canon');
+    tab.click();
+    var inline = panel.querySelector('[data-goal-offer-inline]');
+    if (inline && inline.querySelector('.gof__card.is-on')) inline.hidden = true;
+    requestAnimationFrame(function () { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    return true;
+  }
   function finish() {
+    modal.hidden = true;
+    setOpen();
+    if (DONE === 'here' && openGoalsBox()) return;
     try { sessionStorage.setItem(OPEN_GOALS, '1'); } catch (e) {}
-    if (DONE === 'reload') { location.hash = 'canon'; location.reload(); }
-    else location.href = '{% url "my_profile" %}#canon';
+    location.href = '{% url "my_profile" %}#canon';
   }
 
   function wire(root, where) {
@@ -191,7 +256,7 @@
       if (t.closest('[data-gof-swap]')) return swap(root, card);
       if (t.closest('[data-gof-all]')) {
         track('goal_accept_all', { where: where });
-        var cards = Array.prototype.slice.call(root.querySelectorAll('.gof__card:not(.is-on)'));
+        var cards = Array.prototype.slice.call(root.querySelectorAll('.gof__card:not(.is-on):not([data-pending])'));
         cards.reduce(function (p, c) { return p.then(function () { return accept(root, c); }); }, Promise.resolve());
         return;
       }
@@ -206,13 +271,18 @@
     });
   }
 
+  // The checklist toast stands aside while any offer is on screen.
+  var inView = false;
+  function setOpen() { document.documentElement.classList.toggle('gof-open', !modal.hidden || inView); }
+
   function open(where) {
     var body = modal.querySelector('[data-gof-modal-body]');
-    return show(body, where || 'modal').then(function (ok) { if (ok) modal.hidden = false; });
+    return show(body, where || 'modal').then(function (ok) { if (ok) { modal.hidden = false; setOpen(); } });
   }
   function close() {
+    if (modal.querySelector('.gof__card.is-on')) return finish();
     modal.hidden = true;
-    if (modal.querySelector('.gof__card.is-on')) finish();
+    setOpen();
   }
   modal.addEventListener('click', function (e) { if (e.target.closest('[data-gof-close]')) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) close(); });
@@ -222,8 +292,12 @@
   // Inline: rendered the first time the Goals box comes into view.
   var inline = document.querySelector('[data-goal-offer-inline]');
   if (inline && 'IntersectionObserver' in window) {
+    var shown = false;
     var io = new IntersectionObserver(function (entries) {
-      if (entries.some(function (en) { return en.isIntersecting; })) { io.disconnect(); show(inline, 'goals-box'); }
+      var on = entries.some(function (en) { return en.isIntersecting; });
+      if (on && !shown) { shown = true; show(inline, 'goals-box'); }
+      inView = on && !inline.hidden;
+      setOpen();
     });
     io.observe(inline);
   }
@@ -237,8 +311,9 @@
   var openGoals = null;
   try { openGoals = sessionStorage.getItem(OPEN_GOALS); sessionStorage.removeItem(OPEN_GOALS); } catch (e) {}
   if (openGoals) {
-    var tab = document.getElementById('lenstab-goals');
-    if (tab) setTimeout(function () { if (window.CBHomeTab) window.CBHomeTab('canon'); tab.click(); }, 0);
+    // After the page's own tab set-up, which runs on load.
+    var go = function () { setTimeout(openGoalsBox, 60); };
+    if (document.readyState === 'complete') go(); else window.addEventListener('load', go);
   }
 })();
 </script>

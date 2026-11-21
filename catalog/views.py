@@ -1305,6 +1305,7 @@ def toggle_goal(request, collection_id):
             )
         Goal.objects.create(user=request.user, collection=col, slot=slot)
         in_goals = True
+    from accounts.goal_suggestions import watch_next
     from accounts.tracking import on_goal_removed, on_goal_set
 
     (on_goal_set if in_goals else on_goal_removed)(request.user, col)
@@ -1316,6 +1317,7 @@ def toggle_goal(request, collection_id):
             "goal_count": Goal.objects.filter(user=request.user).count(),
             "max": MAX_GOALS,
             "goal_progress": goal_progress(request.user),
+            "watch_next": watch_next(request.user),
         }
     )
 
@@ -1330,6 +1332,22 @@ def goal_suggest(request):
 
     data = goal_suggestions.offer(request.user)
     return JsonResponse({"ok": True, **data})
+
+
+@login_required
+@require_GET
+def goal_suggest_stretch(request):
+    """Member-only: the stretch card ``goal_suggest`` held open, filled by the
+    goal recommender (or its fallback). ``exclude`` lists the cards showing."""
+    from accounts import goal_suggestions
+
+    exclude = [
+        int(x) for x in request.GET.get("exclude", "").split(",") if x.strip().isdigit()
+    ][:10]
+    card = goal_suggestions.stretch_pick(request.user, exclude)
+    if card is None:
+        return JsonResponse({"ok": False, "error": "none_left"})
+    return JsonResponse({"ok": True, "card": card})
 
 
 @login_required

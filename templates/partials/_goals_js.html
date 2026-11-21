@@ -260,6 +260,7 @@
         if (j.slot){ slots[j.slot - 1] = j.in_goals ? id : null; }
         else if (!j.in_goals){ slots = slots.map(function(x){ return x === id ? null : x; }); }
         render();
+        if (window.CBWatchNext) window.CBWatchNext.set(j.watch_next);
         // live-update the "Progress towards goals" statbox
         var gp = document.querySelector('[data-num="goal_progress"]');
         if (gp && j.goal_progress != null) gp.textContent = j.goal_progress;
@@ -324,6 +325,22 @@
     count: function(){ return goalIds().length; },
     full: function(){ return goalIds().length >= MAX; },
     toggle: post,
+    // A goal set somewhere else on the page (the goal offer) through the same
+    // toggle endpoint: take its answer into the slots and re-render, so the
+    // count, the table and the stars move without a reload.
+    adopt: function(id, j){
+      if (!j || !j.ok) return;
+      id = String(id);
+      var b = cardFor(id);
+      if (b){ b.classList.toggle('is-on', j.in_goals); b.setAttribute('aria-pressed', j.in_goals ? 'true' : 'false'); }
+      if (j.slot){ slots[j.slot - 1] = j.in_goals ? id : null; }
+      render();
+      var gp = document.querySelector('[data-num="goal_progress"]');
+      if (gp && j.goal_progress != null) gp.textContent = j.goal_progress;
+      if (j.in_goals && j.goal_count >= MAX && !window.__cbGoals3){
+        window.__cbGoals3 = true; window.cbTrack && cbTrack('reached_3_goals');
+      }
+    },
     // Collections are addressed by slug elsewhere on the page; goal_recs is
     // keyed by id and carries the slug, so resolve here rather than shipping a
     // second lookup table.

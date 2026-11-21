@@ -34,6 +34,24 @@ def _directors(raw):
     return " & ".join(d.strip() for d in (raw or "").split(",") if d.strip())
 
 
+def _collection_names(idx):
+    """The card's "In N collections" names them in a tooltip. Names are sent
+    once, in name order, and each film carries indexes into that list."""
+    from .models import Collection
+
+    names = dict(
+        Collection.objects.filter(pk__in=idx["coll_films"]).values_list("pk", "name")
+    )
+    colls = sorted(set(names.values()), key=str.casefold)
+    at = {name: i for i, name in enumerate(colls)}
+    in_colls = {}
+    for cid, fids in idx["coll_films"].items():
+        if cid in names:
+            for fid in fids:
+                in_colls.setdefault(fid, []).append(at[names[cid]])
+    return colls, in_colls
+
+
 def _build(idx):
     """Every guided canon film as the explorer's card needs it, and the pk
     of each in the same order (kept server-side, to lay the seen films over)."""
@@ -44,6 +62,8 @@ def _build(idx):
         letter = _LENS_LETTER.get(idx["coll_lens"][cid], "")
         for fid in fids:
             lenses.setdefault(fid, set()).add(letter)
+
+    colls, in_colls = _collection_names(idx)
 
     leads = {}
     for film_id, case in WatchGuide.objects.filter(
@@ -76,15 +96,18 @@ def _build(idx):
                     "v": fmt_points(idx["value"].get(pk, 0)),
                     "s": _still(backdrops),
                     "c": leads[pk],
+                    "k": sorted(set(in_colls.get(pk, []))),
                 },
             )
         )
     films.sort(key=lambda f: f[0])
-    return [f[1] for f in films], [f[2] for f in films]
+    return [f[1] for f in films], [f[2] for f in films], colls
 
 
 def _films():
-    """The cached, viewer-free half: (pks, films). Keyed by the canon's
+    """The cached, viewer-free half: (pks, films, collection names). Keyed by
+    the payload's shape (bump the ``v`` when an entry gains or loses a key: the
+    cache survives a deploy) and by the canon's
     version and by the guides' count and latest edit, so a new or rewritten
     guide shows up at once."""
     from scoring.models import CanonVersion
@@ -92,7 +115,7 @@ def _films():
 
     stamp = WatchGuide.objects.aggregate(n=Count("pk"), at=Max("updated_at"))
     at = stamp["at"].timestamp() if stamp["at"] else 0
-    key = f"guide_explorer:v1:{CanonVersion.get().version}:{stamp['n']}:{at}"
+    key = f"guide_explorer:v2:{CanonVersion.get().version}:{stamp['n']}:{at}"
     hit = cache.get(key)
     if hit is None:
         hit = _build(get_canon_index())
@@ -103,13 +126,17 @@ def _films():
 def explorer_payload(seen_ids):
     """The explorer's JSON: every guided canon film in release order, and the
     positions in that list of the films in ``seen_ids``."""
-    pks, films = _films()
-    return {"films": films, "seen": [i for i, pk in enumerate(pks) if pk in seen_ids]}
+    pks, films, colls = _films()
+    return {
+        "films": films,
+        "colls": colls,
+        "seen": [i for i, pk in enumerate(pks) if pk in seen_ids],
+    }
 
 
 def guide_box(seen_ids):
     """The fifth Canon box's figures: how many guides, and the share of them
     this member has seen."""
-    pks, _ = _films()
+    pks = _films()[0]
     seen = sum(1 for pk in pks if pk in seen_ids)
     return {"count": len(pks), "pct": round(100 * seen / len(pks)) if pks else 0}

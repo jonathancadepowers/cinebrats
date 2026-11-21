@@ -10,7 +10,9 @@ A member never has to build goals from scratch. We propose:
   ``STRETCH_MAX_SEEN`` films seen), picked by the existing goal recommender
   (``ai.pairing.recommend_goal_for_user``) with its reason, or, when the model
   is not available (the member's ``ai_uses_per_day`` allowance, no ratings, a
-  failure), the one worth the most points to finish, unstarted first;
+  failure), the one worth the most points to finish, unstarted first. The
+  model is slow, so ``offer`` holds that card open (``pending``) and
+  ``stretch_pick`` fills it in a second request;
 * and **watch this next** — the most valuable unseen film in the first close
   suggestion (oldest first on a tie).
 
@@ -129,22 +131,28 @@ def _model_stretch(user, pool):
         return None, ""
     user.last_ai_use_at = timezone.now()
     user.save(update_fields=["last_ai_use_at"])
-    return pick["id"], (pick.get("reason") or "")[:400]
+    # Safe HTML already: ai.pairing._format_reason escapes the model's text and
+    # bolds the film titles it marked. Never sliced, so no tag is cut in half.
+    return pick["id"], pick.get("reason") or ""
+
+
+def _model_available(user, ratings):
+    return bool(ratings) and user.ai_next_available_at() is None
 
 
 def _build(user):
+    """The candidate lists, with no model call: the close list, and the
+    stretch list in its fallback order. The model's stretch pick is asked for
+    separately (``stretch_pick``) so the rest of the offer never waits on it."""
     idx = get_canon_index()
     seen, ratings, goal_ids = _member_state(user)
     close = _lens_spread(close_candidates(idx, seen, ratings, goal_ids), idx)
-    shown_close = set(close[:2])
-    fallback = stretch_fallback(idx, seen, goal_ids, skip=shown_close)
-    pick, reason = _model_stretch(user, fallback)
-    stretch = ([pick] if pick else []) + [c for c in fallback if c != pick]
     return {
         "close": close,
-        "stretch": stretch,
-        "reasons": {str(pick): reason} if pick else {},
+        "stretch": stretch_fallback(idx, seen, goal_ids),
+        "reasons": {},
         "used": [],
+        "model_pending": _model_available(user, ratings),
     }
 
 
@@ -244,10 +252,66 @@ def offer(user, *, fresh=False):
     state["used"] = sorted(used)
     _save(user, state)
     cards = [_card(cid, kind, idx, seen, state) for cid, kind in picked]
-    return {
-        "cards": cards,
-        "film": next_film(cards[0]["id"], idx, seen) if cards else None,
-    }
+    if state.get("model_pending"):
+        _hold_stretch_open(cards)
+    first = next((c for c in cards if not c.get("pending")), None)
+    film = next_film(first["id"], idx, seen) if first else None
+    return {"cards": cards, "film": film}
+
+
+def _hold_stretch_open(cards):
+    """Hold the first stretch card open for the model's pick (``stretch_pick``);
+    the fallback it would show meanwhile is not sent, so it never flickers."""
+    for card in cards:
+        if card["kind"] == STRETCH:
+            card.clear()
+            card.update(kind=STRETCH, pending=True)
+            return
+
+
+def stretch_pick(user, exclude=()):
+    """The stretch card the offer held open: the model's pick when it answers
+    (asked once per cached hour), else the fallback's best, never one of
+    ``exclude`` (the cards already showing) or a current goal."""
+    idx = get_canon_index()
+    seen, _ratings, goal_ids = _member_state(user)
+    state = _state(user)
+    skip = set(exclude) | goal_ids
+    if state.get("model_pending"):
+        pool = [c for c in state["stretch"] if c not in skip]
+        pick, reason = _model_stretch(user, pool)
+        if pick:
+            state["stretch"] = [pick] + [c for c in state["stretch"] if c != pick]
+            state["reasons"][str(pick)] = reason
+        state["model_pending"] = False
+    cid = _first_unused(state["stretch"], skip, goal_ids)
+    if cid is None:
+        _save(user, state)
+        return None
+    state["used"] = sorted(set(state["used"]) | {cid})
+    _save(user, state)
+    return _card(cid, STRETCH, idx, seen, state)
+
+
+def watch_next(user, idx=None):
+    """The film to watch next across the member's goals: the most valuable
+    unseen film in any of them, oldest first on a tie, with the goal it is
+    for; ``None`` with no goals or nothing left to see."""
+    idx = idx or get_canon_index()
+    seen, _ratings, goal_ids = _member_state(user)
+    best = None
+    for cid in goal_ids:
+        film = next_film(cid, idx, seen)
+        if film is None:
+            continue
+        key = (-idx["value"].get(film["id"], 0.0), film["year"], film["id"])
+        if best is None or key < best[0]:
+            best = (key, film, cid)
+    if best is None:
+        return None
+    film = dict(best[1])
+    film["goal"] = Collection.objects.values_list("name", flat=True).get(pk=best[2])
+    return film
 
 
 def swap(user, kind, replace_id):

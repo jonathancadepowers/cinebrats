@@ -3,6 +3,8 @@
   .lensbox[data-lensbox="guides"]{--lenshue:#9a6512}
   .lensbox[data-lensbox="guides"]:not(.is-on) .lensbox__ico{color:var(--ink-2)}
   .wgx{--wgx-hue:#9a6512;--wgx-gap:2px}
+  /* Its summary line sits close under the row of boxes, not a full panel gap below. */
+  .lenspanel.lenspanel--guides{padding-top:16px}
   .wgx__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;margin:0 0 26px}
   .wgx__sum{margin:0;font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
   .wgx__sum b{color:var(--ink);font-weight:700}
@@ -71,7 +73,9 @@
   .wgx__card.is-peek{border-color:rgba(154,101,18,.45)}
   .wgx__card[hidden]{display:none}
   .wgx__still{position:relative;display:block;aspect-ratio:16/9;background:#d9d5cc;overflow:hidden;border:0;padding:0;cursor:pointer}
-  .wgx__still img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .2s}
+  .wgx__still img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .2s,filter .25s ease;filter:grayscale(1)}
+  /* Black and white until the card is pointed at or focused, as on /canon/. */
+  .wgx__card:hover .wgx__still img,.wgx__card:focus-within .wgx__still img{filter:none}
   .wgx__still img[hidden]{display:none}
   .wgx__body{display:flex;flex-direction:column;min-width:0}
   .wgx__t{margin:0;font-family:var(--serif);font-weight:700;font-size:1.6rem;line-height:1.1;color:var(--ink)}
@@ -81,6 +85,12 @@
   .wgx__facts li{font-family:var(--mono);font-size:.54rem;letter-spacing:.1em;text-transform:uppercase;
     padding:5px 7px;border:1px solid var(--faint);border-radius:2px;color:var(--ink-2)}
   .wgx__facts li.is-seen{background:var(--ink);border-color:var(--ink);color:#fff}
+  /* "In N collections" names them in the standard itemized tooltip; the chip's
+     own border is the trigger's mark, so no underline, and the list inside
+     reads in ordinary type rather than the chip's caps. */
+  .wgx__facts li.tip-rich__wrap{border-bottom:1px solid var(--faint)}
+  .wgx__facts .tip-rich{text-transform:none;letter-spacing:normal}
+  .wgx__facts .tip-rich li{padding:0;border:0;font-family:var(--sans);font-size:.82rem;text-transform:none;letter-spacing:normal;color:inherit}
   .wgx__open{display:inline-flex;align-items:center;gap:9px;align-self:flex-start;margin-top:1.2rem;padding:11px 15px;
     font-family:var(--mono);font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
     background:var(--ink);color:#fff;border:0;border-radius:3px;cursor:pointer;transition:background .15s}
@@ -154,9 +164,8 @@
   var sum = $('[data-wgx-sum]'), shown = $('[data-wgx-shown]'), legend = $('[data-wgx-legend]');
   var loadMsg = $('[data-wgx-load]'), q = $('[data-wgx-q]');
   var who = root.getAttribute('data-who');
-  var LENS = { m: 'Movements', a: 'Auteurs', l: 'Lists' };
 
-  var films = [], seen = [], els = [], match = [];
+  var films = [], seen = [], els = [], match = [], colls = [];
   var cols = [], colOf = [], rowOf = [], minY = 0, nY = 0;
   var sel = -1, hov = -1, state = 'idle';
   var filt = { seen: 'all', lens: '', q: '' };
@@ -173,6 +182,7 @@
       .then(function (d) {
         var was = sel >= 0 ? films[sel].id : null;
         films = d.films || [];
+        colls = d.colls || [];
         seen = films.map(function () { return false; });
         (d.seen || []).forEach(function (i) { seen[i] = true; });
         build();
@@ -279,8 +289,13 @@
     $('[data-wgx-m]').textContent = f.y + (f.d ? ' · ' + f.d : '');
     $('[data-wgx-lead]').textContent = f.c;
     var facts = '<li' + (seen[i] ? ' class="is-seen">Seen' : '>Not seen') + '</li>';
-    facts += '<li>In ' + num(f.n) + ' collection' + (f.n === 1 ? '' : 's') + '</li>';
-    f.l.split('').forEach(function (k) { facts += '<li>' + LENS[k] + '</li>'; });
+    var said = 'In ' + num(f.n) + ' collection' + (f.n === 1 ? '' : 's');
+    var names = (f.k || []).map(function (k) { return colls[k]; }).filter(Boolean);
+    facts += names.length
+      ? '<li class="tip-rich__wrap" tabindex="0">' + said + '<span class="tip-rich" role="tooltip">' +
+        '<span class="tip-rich__head">Collections</span><ul>' +
+        names.map(function (n) { return '<li>' + escapeHtml(n) + '</li>'; }).join('') + '</ul></span></li>'
+      : '<li>' + said + '</li>';
     facts += '<li>Worth ' + escapeHtml(f.v) + ' points</li>';
     $('[data-wgx-facts]').innerHTML = facts;
     mark.hidden = false;

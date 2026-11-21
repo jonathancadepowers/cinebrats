@@ -2385,6 +2385,9 @@ def _home_goals(profile, seen_ids):
     ctx["ai_next_available"] = profile.ai_next_available_at()
     ctx["ai_uses_per_day"] = max(1, per_day)
     ctx["films_rated_count"] = len(ratings)
+    from accounts.goal_suggestions import watch_next
+
+    ctx["watch_next"] = watch_next(profile, idx) if goal_col_ids else None
     return ctx
 
 

@@ -115,6 +115,25 @@ class TestThePayload:
         new = explorer_payload(set())["films"][2]
         assert set(new["l"]) == {"m", "l"}
 
+    def test_a_film_names_its_collections_for_the_tooltip(self, canon):
+        extra = CollectionFactory(lens=_lens("lists"), name="Aardvark Classics")
+        CollectionFilmFactory(film=canon["new"], collection=extra)
+        payload = explorer_payload(set())
+        new = payload["films"][2]
+        names = [payload["colls"][k] for k in new["k"]]
+        assert "Aardvark Classics" in names and len(names) == 2
+        assert payload["colls"] == sorted(payload["colls"], key=str.casefold)
+
+    def test_the_card_has_no_lens_chips_and_a_collections_tooltip(self, client, member):
+        page = _page(client, member)
+        script = page.split("data-wgx-facts")[1]
+        assert "LENS[" not in script and "f.l.split" not in script
+        assert (
+            "tip-rich__wrap" in script
+            and '<span class="tip-rich__head">Collections</span>'
+            in script.replace("'", '"')
+        )
+
 
 @pytest.mark.django_db
 class TestTheEndpoint:
