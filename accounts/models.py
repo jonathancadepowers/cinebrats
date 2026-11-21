@@ -810,6 +810,10 @@ class PendingLetterboxdImport(models.Model):
     rating_map = models.JSONField(default=dict, blank=True)
     film_count = models.PositiveIntegerField(default=0)
     list_count = models.PositiveIntegerField(default=0)
+    # A Letterboxd username the guest connected on /letterboxd/ (its feed was
+    # read to check it). Claiming the row connects it (accounts.letterboxd_sync).
+    # A row may hold a username and no export at all.
+    sync_username = models.CharField(max_length=60, blank=True, default="")
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     claimed_by = models.ForeignKey(

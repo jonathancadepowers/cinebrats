@@ -249,6 +249,8 @@
   }
 
   function wire(root, where) {
+    if (root.hasAttribute('data-gof-wired')) return;
+    root.setAttribute('data-gof-wired', '');
     root.addEventListener('click', function (e) {
       var t = e.target;
       var card = t.closest && t.closest('[data-gof-card]');
@@ -301,6 +303,17 @@
     });
     io.observe(inline);
   }
+
+  // A goal removed in the Goals box frees a slot: offer again, fresh. All
+  // slots taken: the offer steps out of the way.
+  document.addEventListener('cb:goals-change', function () {
+    if (!inline || !window.CBGoals) return;
+    if (window.CBGoals.full()) { inline.hidden = true; return; }
+    if (inline.hidden || !inline.querySelector('.gof__card:not(.is-on)')) {
+      loading = null;
+      show(inline, 'goals-box');
+    }
+  });
 
   // Asked for by the page before this one (the wizard, an import, a first sync).
   var asked = null;

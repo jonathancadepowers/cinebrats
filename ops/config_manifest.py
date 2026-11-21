@@ -67,6 +67,7 @@ REQUIRED_SETTINGS = (
 # silently skip both seeding and this allowlist.
 OPTIONAL_SETTINGS = (
     "canon_hero_titles",  # Setting.choice(..., "<fallback>")
+    "letterboxd_example_member",  # blank = /letterboxd/ shows no example card
 )
 
 

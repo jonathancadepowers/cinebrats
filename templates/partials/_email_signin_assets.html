@@ -81,6 +81,10 @@
       answers: read('cb_l2_answers', null),
       paired: paired
     };
+    // A Letterboxd history parked on /letterboxd/ rides along, so a sign-up
+    // finished in another browser still brings it over.
+    var lbToken = read('cb_lb_token', null);
+    if (typeof lbToken === 'string' && lbToken) body.lb_token = lbToken;
     function show(text, ok){ if (!msg) return; msg.textContent = text; msg.className = 'emlsi__msg ' + (ok ? 'is-ok' : 'is-err'); msg.hidden = false; }
     send.disabled = true;
     fetch(form.action, {

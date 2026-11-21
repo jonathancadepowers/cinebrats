@@ -80,6 +80,9 @@ class LoginRequiredMiddleware:
         "onboarding_pick_meta",
         "onboarding_letterboxd_stash",
         "onboarding_letterboxd_discard",
+        # /letterboxd/: the Letterboxd landing page and its username check.
+        "letterboxd_landing",
+        "letterboxd_guest_connect",
         "profile",
         # Activity log's lazy-loaded groups — a public profile page ships only
         # the first section's rows up front (see accounts.views._home_log),
@@ -210,6 +213,10 @@ class ReturningMemberMiddleware:
             # member too, not bounce them to the welcome screen.
             "watch_guide_page",
             "watch_guide_random",
+            # Where the Letterboxd outreach links land: it must open for a
+            # logged-out member too, not bounce them to the welcome screen.
+            "letterboxd_landing",
+            "letterboxd_guest_connect",
         }
     )
 

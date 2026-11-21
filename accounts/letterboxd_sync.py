@@ -23,6 +23,7 @@ cursor (``last_entry_at``):
   differs: nothing else moves, nothing is ever unlogged, Tracks are untouched.
 """
 
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -327,11 +328,10 @@ def sync_connection(conn):
     return apply_entries(conn, entries)
 
 
-def connect(user, raw_username):
-    """Connect ``user`` to a Letterboxd username: read the feed once to check
-    it, save the connection and run the first sync inline from that same read.
-    Raises ``ConnectError`` with the sentence to show. Returns
-    ``(connection, SyncResult)``."""
+def check_username(raw_username):
+    """Read a username's feed once to check it is a usable Letterboxd diary.
+    Returns ``(username, entries)``; raises ``ConnectError`` with the sentence
+    to show."""
     username = normalize_username(raw_username)
     if not username:
         raise ConnectError(BAD_USERNAME)
@@ -343,6 +343,19 @@ def connect(user, raw_username):
         raise ConnectError(UNREACHABLE) from exc
     if not entries:
         raise ConnectError(NOT_FOUND)
+    return username, entries
+
+
+_REQUEST = object()  # connect()'s default: the request's time budget
+
+
+def connect(user, raw_username, *, budget=_REQUEST):
+    """Connect ``user`` to a Letterboxd username: read the feed once to check
+    it, save the connection and run the first sync from that same read
+    (inside ``budget`` seconds; ``None`` for no limit, off the request).
+    Raises ``ConnectError`` with the sentence to show. Returns
+    ``(connection, SyncResult)``."""
+    username, entries = check_username(raw_username)
     conn, _ = LetterboxdConnection.objects.update_or_create(
         user=user,
         defaults={
@@ -357,12 +370,53 @@ def connect(user, raw_username):
             "last_run_film_ids": [],
         },
     )
-    result = apply_entries(
-        conn, entries, deadline=time.monotonic() + CONNECT_BUDGET_SECONDS
-    )
+    if budget is _REQUEST:
+        budget = CONNECT_BUDGET_SECONDS
+    deadline = None if budget is None else time.monotonic() + budget
+    result = apply_entries(conn, entries, deadline=deadline)
     return conn, result
 
 
 def disconnect(user):
     """Forget the member's Letterboxd username. Films already synced stay."""
     LetterboxdConnection.objects.filter(user=user).delete()
+
+
+def _connect_thread(user_id, username):
+    from django.contrib.auth import get_user_model
+    from django.db import close_old_connections
+
+    close_old_connections()
+    try:
+        user = get_user_model().objects.get(pk=user_id)
+        connect(user, username, budget=None)
+    except Exception:  # a guest's feed gone by sign-up: nothing to connect
+        import logging
+
+        logging.getLogger(__name__).info(
+            "Letterboxd connect at sign-up failed for user %s", user_id
+        )
+    finally:
+        close_old_connections()
+
+
+def start_connect(user, username):
+    """Connect a username a guest stashed, now that they have an account: on
+    a daemon thread, so the sign-up never waits on Letterboxd. The whole feed
+    is synced (no time budget off the request)."""
+    threading.Thread(
+        target=_connect_thread, args=(user.pk, username), daemon=True
+    ).start()
+
+
+def canon_matches(entries):
+    """How many of a feed's films are in the canon, by TMDB id, for the
+    landing page to say what a username is worth before there is an account."""
+    from scoring.scoring import get_canon_index
+
+    ids = {e.tmdb_id for e in entries if e.tmdb_id}
+    if not ids:
+        return 0
+    canon = get_canon_index()["canon_film_ids"]
+    held = Film.objects.filter(tmdb_id__in=ids).values_list("pk", flat=True)
+    return sum(1 for pk in held if pk in canon)

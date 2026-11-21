@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% comment %}/letterboxd/?welcome=1 — where a sign-up from /letterboxd/ lands. It claims the Letterboxd history the browser parked (localStorage cb_lb_token, through /guest/import/; a sign-up by email link claimed it already, server-side), waits for the import and the first sync (letterboxd_welcome_status), then sends the member to their page's Canon tab with the goal offer open.{% endcomment %}
+{% block title %}Bringing your Letterboxd over · CineBrats{% endblock %}
+
+{% block head %}
+<meta name="robots" content="noindex">
+<style>
+  .lbw{max-width:30rem;margin:0 auto;padding:5rem 0 4rem;text-align:center;font-family:var(--sans);color:var(--ink)}
+  .lbw__ring{width:2.6rem;height:2.6rem;margin:0 auto 1.4rem;border-radius:50%;border:3px solid var(--faint);
+    border-top-color:var(--accent);animation:lbwspin 1s linear infinite}
+  @keyframes lbwspin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.lbw__ring{animation:none}}
+  .lbw__h{margin:0;font-size:1.5rem;font-weight:700;letter-spacing:-.015em}
+  .lbw__p{margin:.7rem 0 0;font-size:1rem;line-height:1.55;color:var(--ink-2)}
+  .lbw__p b{color:var(--ink)}
+  .lbw__skip{display:inline-block;margin-top:1.6rem;font-size:.88rem;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
+  @media (max-width:640px){.lbw{padding:3rem 0 2.5rem}}
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="lbw">
+  <div class="lbw__ring" aria-hidden="true"></div>
+  <h1 class="lbw__h">Bringing your Letterboxd over</h1>
+  <p class="lbw__p" data-lbw-say role="status">Reading your films&hellip;</p>
+  <a class="lbw__skip" href="{% url 'my_profile' %}#canon" data-lbw-skip>Go to my page</a>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var KEY = 'cb_lb_token', POLL_MS = 2000, GIVE_UP_MS = 180000;
+  var sayEl = document.querySelector('[data-lbw-say]');
+  var started = Date.now();
+  function csrf() { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || ''; }
+  function num(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function finish() {
+    try { sessionStorage.setItem('cb_goal_offer', 'letterboxd'); } catch (e) {}
+    location.replace('{% url "my_profile" %}#canon');
+  }
+  document.querySelector('[data-lbw-skip]').addEventListener('click', function (e) { e.preventDefault(); finish(); });
+
+  function poll() {
+    fetch('{% url "letterboxd_welcome_status" %}', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var n = (j.imported || 0) + (j.synced || 0);
+        if (n) sayEl.innerHTML = '<b>' + num(n) + '</b> film' + (n === 1 ? '' : 's') + ' brought over so far&hellip;';
+        if (j.done || Date.now() - started > GIVE_UP_MS) return finish();
+        setTimeout(poll, POLL_MS);
+      })
+      .catch(function () { if (Date.now() - started > GIVE_UP_MS) finish(); else setTimeout(poll, POLL_MS); });
+  }
+
+  // Claim what this browser parked (the same flush the wizard uses), then wait.
+  var token = null;
+  try { token = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (typeof token !== 'string' || !token) { poll(); return; }
+  fetch('/guest/import/', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
+    body: JSON.stringify({ films: {}, goals: [], paired: false, answers: {}, lb_token: token })
+  }).then(function () {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+  }).catch(function () {}).then(poll);
+})();
+</script>
+{% endblock %}

@@ -289,7 +289,9 @@ class TestWhereItShows:
         for i in range(3):
             Goal.objects.create(user=user, collection=coll(1)[0], slot=i + 1)
         page = client.get(f"/{user.profile_slug}/").content.decode()
-        assert "data-goal-offer-inline>" not in page
+        # Hidden while every slot is taken, ready to come back when one frees.
+        assert "data-goal-offer-inline hidden>" in page
+        assert "cb:goals-change" in page
         assert "data-gof-modal" in page  # still there to open the Goals box after
 
     def test_a_visitor_never_gets_it(self, client):

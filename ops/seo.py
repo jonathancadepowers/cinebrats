@@ -25,7 +25,7 @@ SITE_SHARE_IMAGE = "img/og-cinebrats.png"
 def page_seo(request, page):
     """Title, description, canonical address and share image for the three
     site pages that are not about one film or collection: the homepage (the
-    sign-up wizard), /welcome/ and /guide/. Each title fits a search result
+    sign-up wizard), /welcome/, /letterboxd/ and /guide/. Each title fits a search result
     whole (60 characters) and each description too (160)."""
     from scoring.scoring import catalog_stats
 
@@ -45,6 +45,15 @@ def page_seo(request, page):
             "set as goals and watch your Cinephilia Score climb."
         )
         path = reverse("welcome")
+    elif page == "letterboxd":
+        films = catalog_stats()["film_count"]
+        title = "See Your Cinephilia Score From Your Letterboxd · CineBrats"
+        description = (
+            f"Bring your Letterboxd log to CineBrats: see how many of {films:,} "
+            "essential films you've seen, keep the score current as you log, "
+            "and get what to watch next. Free."
+        )
+        path = reverse("letterboxd_landing")
     else:
         title = "The CineBrats Guide: Scoring, the Canon and Privacy"
         description = (
@@ -61,7 +70,13 @@ def page_seo(request, page):
 
 
 # Public pages worth crawling, most important first.
-_STATIC = (("home", "1.0"), ("canon", "0.9"), ("guide", "0.5"), ("welcome", "0.5"))
+_STATIC = (
+    ("home", "1.0"),
+    ("canon", "0.9"),
+    ("letterboxd_landing", "0.8"),
+    ("guide", "0.5"),
+    ("welcome", "0.5"),
+)
 
 # Everything a crawler has no business in. Member profiles are deliberately
 # absent from the sitemap too: they're public by default, but a member's page is

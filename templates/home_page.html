@@ -1952,7 +1952,7 @@
         <div class="lenspanel lenspanel--goals" id="lenspanel-goals" data-lenspanel="goals"
              role="tabpanel" aria-labelledby="lenstab-goals" hidden>
           {% include 'partials/_watch_next.html' %}
-          {% if goals_set < goal_max %}<div class="gof-inline" data-goal-offer-inline><p class="gof__load">Finding goals for you&hellip;</p></div>{% endif %}
+          {% comment %}Always present: hidden while every slot is taken, back as soon as one frees (partials/_goal_offer.html listens for cb:goals-change).{% endcomment %}<div class="gof-inline" data-goal-offer-inline{% if goals_set >= goal_max %} hidden{% endif %}><p class="gof__load">Finding goals for you&hellip;</p></div>
           {% include 'partials/_goals_body.html' %}
         </div>
         {% endif %}

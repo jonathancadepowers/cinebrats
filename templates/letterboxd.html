@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% load socialaccount %}
+{% comment %}/letterboxd/ — the landing page for people who already keep a Letterboxd log (accounts.letterboxd_views). Two ways in, both parked until sign-up under one token the browser keeps (localStorage cb_lb_token): the export, through the wizard's own stash endpoint, and a username, through letterboxd_guest_connect. Signing in returns to /letterboxd/?welcome=1, which brings it over. Copy as written in docs/growth/letterboxd-flow.md; no explaining beyond it.{% endcomment %}
+{% block title %}{{ seo.page_title }}{% endblock %}
+
+{% block head %}
+{% include 'partials/_page_seo.html' %}
+{% comment %}The headline is set in the heaviest Archivo, as on /canon/; the site loads it only to 700.{% endcomment %}
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@900&display=swap" rel="stylesheet">
+<style>
+  .lbx{max-width:62rem;margin:0 auto;padding:3.2rem 0 2rem;font-family:var(--sans);color:var(--ink)}
+  .lbx__hero{text-align:center;max-width:44rem;margin:0 auto 2.6rem}
+  .lbx__h1{margin:0;font-family:'Archivo',var(--sans);font-weight:900;font-size:clamp(2rem,5.2vw,3.4rem);line-height:1.02;letter-spacing:-.025em}
+  .lbx__sub{margin:1rem auto 0;max-width:36rem;font-size:1.08rem;line-height:1.55;color:var(--ink-2)}
+  .lbx__ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem}
+  .lbx__way{display:flex;flex-direction:column;gap:.8rem;padding:1.4rem 1.4rem 1.3rem;border:1px solid var(--faint);
+    border-radius:10px;background:var(--panel,var(--canvas));min-width:0}
+  .lbx__way.is-done{border-color:#1c6e62}
+  .lbx__h2{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:-.01em}
+  .lbx__how{margin:0;padding:0 0 0 1.15rem;font-size:.92rem;line-height:1.55;color:var(--ink-2)}
+  .lbx__how a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+  .lbx__row{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:auto}
+  .lbx__input{flex:1 1 12rem;min-width:0;padding:.65rem .8rem;font:inherit;font-size:.95rem;color:var(--ink);
+    background:#fff;border:1px solid var(--faint);border-radius:8px}
+  .lbx__input:focus{outline:none;border-color:var(--ink-2)}
+  .lbx__btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;cursor:pointer;border:0;border-radius:8px;
+    background:var(--accent);color:#fff;font:inherit;font-weight:600;font-size:.95rem;padding:.65rem 1.2rem}
+  .lbx__btn:hover,.lbx__btn:focus-within{opacity:.92}
+  .lbx__btn[aria-disabled="true"]{opacity:.6;cursor:progress}
+  .lbx__btn--file{width:100%}
+  .lbx__file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .lbx__say{margin:0;font-size:.9rem;line-height:1.5;color:var(--ink-2)}
+  .lbx__say[hidden]{display:none}
+  .lbx__say b{color:var(--ink)}
+  .lbx__say a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+  .lbx__say--err{color:#c0392b}
+  .lbx__example{margin:2.6rem auto 0;max-width:40rem;text-align:center}
+  .lbx__example img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--faint);
+    box-shadow:0 14px 40px rgba(23,20,13,.12)}
+  .lbx__example figcaption{margin-top:.8rem;font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+  .lbx__facts{list-style:none;margin:2.6rem 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.1rem}
+  .lbx__fact{display:flex;gap:.75rem;align-items:flex-start;font-size:.95rem;line-height:1.5;color:var(--ink-2)}
+  .lbx__fact b{color:var(--ink)}
+  .lbx__fact svg{flex:0 0 auto;width:1.35rem;height:1.35rem;margin-top:.1rem;color:var(--ink)}
+  .lbx__join{margin:2.8rem auto 0;max-width:30rem;text-align:center;padding:1.6rem 1.4rem;border:1px solid var(--faint);
+    border-radius:12px;background:var(--panel,var(--canvas));scroll-margin-top:5rem;transition:border-color .3s,box-shadow .3s}
+  .lbx__join.is-ready{border-color:#1c6e62;box-shadow:0 0 0 3px rgba(28,110,98,.14)}
+  .lbx__join .sgn__cta{display:flex;flex-direction:column;gap:.6rem;margin-top:1rem}
+  .lbx__join .sgn__legal{margin:.9rem 0 0;font-size:.8rem;color:var(--ink-2)}
+  .lbx__join .sgn__legal a{color:var(--ink-2)}
+  @media (max-width:640px){
+    .lbx{padding:2rem 0 1.5rem}
+    .lbx__ways,.lbx__facts{grid-template-columns:minmax(0,1fr)}
+    .lbx__input{font-size:16px}
+    .lbx__row .lbx__btn{flex:1 1 100%}
+    .lbx__way{padding:1.15rem 1.05rem}
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="lbx" data-lbx>
+  <header class="lbx__hero">
+    <h1 class="lbx__h1">How much of the film canon have you seen?</h1>
+    <p class="lbx__sub">Bring your Letterboxd over. CineBrats scores it against {{ film_count|floatformat:"0g" }} essential films, keeps the score current as you log, and shows you what to watch next.</p>
+  </header>
+
+  <section class="lbx__ways">
+    <div class="lbx__way" data-lbx-way="upload">
+      <h2 class="lbx__h2">Upload your export</h2>
+      <ol class="lbx__how">
+        <li><a href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener">Export your data from Letterboxd</a>. It arrives as a .zip.</li>
+        <li>Upload the .zip here. Your whole history comes over, lists too.</li>
+      </ol>
+      <div class="lbx__row">
+        <label class="lbx__btn lbx__btn--file" data-lbx-upload-btn>
+          <input class="lbx__file" type="file" accept=".zip" data-lbx-file>
+          <span data-lbx-upload-label>Upload your export</span>
+        </label>
+      </div>
+      <p class="lbx__say" data-lbx-say="upload" role="status" hidden></p>
+    </div>
+
+    <div class="lbx__way" data-lbx-way="connect">
+      <h2 class="lbx__h2">Connect your username</h2>
+      <ol class="lbx__how">
+        <li>Your public Letterboxd diary, read once a day.</li>
+        <li>Every film you log there lands here on its own.</li>
+      </ol>
+      <form class="lbx__row" data-lbx-connect novalidate>
+        <input class="lbx__input" name="username" type="text" placeholder="Letterboxd username"
+               autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Letterboxd username" required>
+        <button class="lbx__btn" type="submit" data-lbx-connect-btn>Connect</button>
+      </form>
+      <p class="lbx__say" data-lbx-say="connect" role="status" hidden></p>
+    </div>
+  </section>
+
+  {% if example %}
+  <figure class="lbx__example">
+    <a href="{{ example.url }}"><img src="{{ example.image }}" alt="A CineBrats member's Cinephilia Score card" width="1200" height="630" loading="lazy"></a>
+    <figcaption>Your score, in sixty seconds</figcaption>
+  </figure>
+  {% endif %}
+
+  <ul class="lbx__facts">
+    <li class="lbx__fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M6 16v-5M11 16V8M16 16v-3M21 16V5"/></svg><span><b>Score.</b> One number for how much of the canon you&rsquo;ve seen, weighted toward the films every list agrees on.</span></li>
+    <li class="lbx__fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg><span><b>Goals.</b> We suggest three collections to finish. You accept with a tap.</span></li>
+    <li class="lbx__fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span><b>Guides.</b> One for every film in the canon: why it matters and what to know first.</span></li>
+  </ul>
+
+  <section class="lbx__join" id="join" data-lbx-join>
+    <h2 class="lbx__h2">See your score</h2>
+    <div class="sgn__cta">
+      <a class="sgn__btn sgn__btn--google" href="{% provider_login_url 'google' next=next_url %}" data-signup="google" data-signup-loc="letterboxd">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        Continue with Google
+      </a>
+      <a class="sgn__btn sgn__btn--apple" href="{% provider_login_url 'apple' next=next_url %}" data-signup="apple" data-signup-loc="letterboxd">
+        <svg viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
+        Continue with Apple
+      </a>
+      {% include 'partials/_email_signin.html' with btn_class="sgn__btn sgn__btn--email" loc="letterboxd" next_url=next_url %}
+    </div>
+    <p class="sgn__legal">By continuing, you agree to our <a href="/guide/">Terms &amp; Privacy</a>.</p>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var KEY = 'cb_lb_token';
+  function track(name, props) { if (window.cbTrack) window.cbTrack(name, props || {}); }
+  function token() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function keep(t) { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch (e) {} }
+  function csrf() { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || ''; }
+  function num(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  var join = document.querySelector('[data-lbx-join]');
+  function say(kind, html, err) {
+    var p = document.querySelector('[data-lbx-say="' + kind + '"]');
+    p.innerHTML = html;
+    p.className = 'lbx__say' + (err ? ' lbx__say--err' : '');
+    p.hidden = false;
+  }
+  function ready(kind) {
+    document.querySelector('[data-lbx-way="' + kind + '"]').classList.add('is-done');
+    join.classList.add('is-ready');
+  }
+  function post(url, body) {
+    return fetch(url, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-CSRFToken': csrf() } })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); });
+  }
+  track('letterboxd_landing_view');
+
+  // Upload: the wizard's own stash, which parses the export and parks it.
+  var file = document.querySelector('[data-lbx-file]');
+  var upBtn = document.querySelector('[data-lbx-upload-btn]');
+  var upLabel = document.querySelector('[data-lbx-upload-label]');
+  file.addEventListener('change', function () {
+    if (!file.files || !file.files[0]) return;
+    var body = new FormData();
+    body.append('file', file.files[0]);
+    if (token()) body.append('token', token());
+    upBtn.setAttribute('aria-disabled', 'true');
+    upLabel.textContent = 'Reading your export…';
+    post('{% url "onboarding_letterboxd_stash" %}', body).then(function (j) {
+      upBtn.removeAttribute('aria-disabled');
+      upLabel.textContent = 'Upload a different export';
+      file.value = '';
+      track('letterboxd_landing_upload', { ok: !!(j && j.ok) });
+      if (!j || !j.ok) { say('upload', esc((j && j.error) || 'That file could not be read.'), true); return; }
+      keep(j.token);
+      say('upload', '<b>' + num(j.films) + ' films</b> found, <b>' + num(j.canon_films) + '</b> of them in the canon: <b>' +
+        esc(j.score) + ' points</b>. <a href="#join">Sign up to bring them over.</a>');
+      ready('upload');
+    }).catch(function () {
+      upBtn.removeAttribute('aria-disabled');
+      upLabel.textContent = 'Upload your export';
+      say('upload', 'That upload did not go through. Try again.', true);
+    });
+  });
+
+  // Connect: the username's diary feed, read once to check it.
+  var form = document.querySelector('[data-lbx-connect]');
+  var go = document.querySelector('[data-lbx-connect-btn]');
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = form.username.value.trim();
+    if (!name) { form.username.focus(); return; }
+    var body = new FormData();
+    body.append('username', name);
+    if (token()) body.append('token', token());
+    go.disabled = true;
+    go.textContent = 'Checking…';
+    post('{% url "letterboxd_guest_connect" %}', body).then(function (j) {
+      go.disabled = false;
+      go.textContent = 'Connect';
+      track('letterboxd_landing_connect', { ok: !!(j && j.ok) });
+      if (!j || !j.ok) { say('connect', esc((j && j.error) || 'That did not work. Try again.'), true); return; }
+      keep(j.token);
+      say('connect', 'Found <b>' + esc(j.username) + '</b>: <b>' + num(j.entries) + '</b> recent diary films, <b>' +
+        num(j.canon_films) + '</b> in the canon. <a href="#join">Sign up to connect it.</a>');
+      ready('connect');
+    }).catch(function () {
+      go.disabled = false;
+      go.textContent = 'Connect';
+      say('connect', 'That did not go through. Try again.', true);
+    });
+  });
+})();
+</script>
+{% endblock %}

@@ -21,6 +21,11 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 from django.views.generic import RedirectView, TemplateView
 
+from accounts.letterboxd_views import (
+    letterboxd_guest_connect,
+    letterboxd_landing,
+    letterboxd_welcome_status,
+)
 from accounts.magiclink import magic_link_request, magic_link_verify
 from accounts.onboarding import (
     onboarding,
@@ -249,6 +254,17 @@ urlpatterns = [
     path("settings/person-imdb/", person_imdb, name="person_imdb"),
     path("goals/<int:collection_id>/toggle/", toggle_goal, name="toggle_goal"),
     path("goals/suggest/", goal_suggest, name="goal_suggest"),
+    path("letterboxd/", letterboxd_landing, name="letterboxd_landing"),
+    path(
+        "letterboxd/connect/",
+        letterboxd_guest_connect,
+        name="letterboxd_guest_connect",
+    ),
+    path(
+        "letterboxd/welcome/status/",
+        letterboxd_welcome_status,
+        name="letterboxd_welcome_status",
+    ),
     path("goals/suggest/swap/", goal_suggest_swap, name="goal_suggest_swap"),
     path("goals/suggest/stretch/", goal_suggest_stretch, name="goal_suggest_stretch"),
     path("films/<int:film_id>/log/", log_film, name="log_film"),
