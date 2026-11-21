@@ -66,6 +66,7 @@ from accounts.views import (
     viz_dubois,
     viz_timeline,
 )
+from analytics.views import analytics_event
 from catalog.views import (
     CanonView,
     DecoDemoView,
@@ -155,6 +156,8 @@ urlpatterns = [
         name="google_site_verification",
     ),
     path("sitemap.xml", sitemap_xml, name="sitemap"),
+    # The site's own analytics: product events posted by the page's script.
+    path("a/e/", analytics_event, name="analytics_event"),
     # Public, no account needed: the number of registered members and nothing else.
     path("stats/members.json", member_count, name="member_count"),
     # Sign in with Apple domain verification (served from an env var).

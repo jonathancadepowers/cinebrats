@@ -12,9 +12,34 @@ iOS ITP, works logged-in or out) — keep this name in sync with NOTRACK_COOKIE.
 {% if umami_website_id and not request.COOKIES.cb_notrack %}
 <script defer src="{{ umami_src }}" data-website-id="{{ umami_website_id }}"></script>
 {% endif %}
+{% comment %}The site's own counter (the analytics app): cbTrack posts every event to /a/e/ as well as to Umami while both run. A device carrying cb_notrack posts nothing.{% endcomment %}
 <script>
-  // Safe no-op if Umami isn't loaded (unconfigured / blocked) — callers stay simple.
-  window.cbTrack = function (name, props) {
-    try { if (window.umami && name) window.umami.track(name, props || {}); } catch (e) {}
-  };
+  (function () {
+    var OWN = {% if request.COOKIES.cb_notrack %}false{% else %}true{% endif %};
+    function post(name, props) {
+      if (!OWN || !name) return;
+      try {
+        var body = JSON.stringify({ n: name, p: props || {}, u: location.pathname });
+        var sent = false;
+        if (navigator.sendBeacon) {
+          sent = navigator.sendBeacon('/a/e/', new Blob([body], { type: 'text/plain' }));
+        }
+        if (!sent && window.fetch) {
+          fetch('/a/e/', { method: 'POST', body: body, keepalive: true, credentials: 'same-origin',
+            headers: { 'Content-Type': 'text/plain' } }).catch(function () {});
+        }
+      } catch (e) {}
+    }
+    // Safe no-op on either side when a counter is absent (Umami unconfigured or blocked).
+    window.cbTrack = function (name, props) {
+      post(name, props);
+      try { if (window.umami && name) window.umami.track(name, props || {}); } catch (e) {}
+    };
+    // Controls marked data-umami-event are counted on click. Umami already counts
+    // these attributes itself, so they go to our counter only.
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest && e.target.closest('[data-umami-event]');
+      if (el) post(el.getAttribute('data-umami-event'));
+    }, true);
+  })();
 </script>

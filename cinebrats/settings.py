@@ -150,6 +150,7 @@ INSTALLED_APPS = [
     "ops",
     "scoring",
     "tracking",
+    "analytics",
     "tracks",
     "webhooks",
 ]
@@ -178,6 +179,9 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # allauth: manages the social-login session state
     "allauth.account.middleware.AccountMiddleware",
+    # The site's own measurement: a random-id cb_vid cookie and a server-side
+    # record of every HTML page served (see the analytics app).
+    "analytics.middleware.AnalyticsMiddleware",
     # Returning logged-out members (carrying the cb_member cookie) are sent to the
     # marketing homepage; also keeps that cookie in sync with their opt-out prefs.
     # Must sit after AuthenticationMiddleware and before the default-deny below so
@@ -257,6 +261,8 @@ TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
 # script; override for a self-hosted instance.
 UMAMI_WEBSITE_ID = os.environ.get("UMAMI_WEBSITE_ID", "")
 UMAMI_SRC = os.environ.get("UMAMI_SRC", "https://cloud.umami.is/script.js")
+# The site's own analytics (the analytics app). On unless the env says "0".
+ANALYTICS_ENABLED = os.environ.get("ANALYTICS_ENABLED", "1") != "0"
 # Umami REST API (powers the /admin -> Analytics page). Key is a per-environment
 # secret (never committed); base defaults to Umami Cloud. Auth via x-umami-api-key.
 UMAMI_API_KEY = os.environ.get("UMAMI_API_KEY", "")

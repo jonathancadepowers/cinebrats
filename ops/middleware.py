@@ -113,6 +113,8 @@ class LoginRequiredMiddleware:
         "collection_page",  # a collection as a public page (/c/<slug>/)
         # The registered-member count: one number, readable from outside.
         "member_count",
+        # The site's own event counter: a page's script posts here, signed in or not.
+        "analytics_event",
         "profile_card",
         "profile_card_instagram",
         "guide",
@@ -200,6 +202,8 @@ class ReturningMemberMiddleware:
             # A count, not a page: opening it in a browser that carries the
             # cookie must show the number, not the welcome screen.
             "member_count",
+            # An event a page reports must reach the counter, not the welcome screen.
+            "analytics_event",
             # Search Console's ownership file is for Google, whoever asks.
             "google_site_verification",
             # A film page reached from a search has to open for a logged-out

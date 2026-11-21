@@ -18,7 +18,6 @@ so anonymous visitors can reach them.
 """
 
 import contextlib
-import ipaddress
 import json
 import logging
 
@@ -38,6 +37,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.models import MagicLinkToken
+from ops.net import client_ip, network
 
 log = logging.getLogger(__name__)
 
@@ -64,27 +64,9 @@ MAX_FAV_FILMS = 10
 LOGIN_BACKEND = "allauth.account.auth_backends.AuthenticationBackend"
 
 
-def _client_ip(request):
-    """The visitor's address. Cloudflare's ``CF-Connecting-IP`` first: the origin
-    only answers Cloudflare, so it cannot be forged, whereas a client can put
-    anything at the front of ``X-Forwarded-For``."""
-    cf = request.META.get("HTTP_CF_CONNECTING_IP", "").strip()
-    if cf:
-        return cf
-    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "") or "?"
-
-
-def _network(ip):
-    """The block an address belongs to: /24 for IPv4, /48 for IPv6."""
-    try:
-        addr = ipaddress.ip_address(ip)
-    except ValueError:
-        return ip
-    prefix = 24 if addr.version == 4 else 48
-    return str(ipaddress.ip_network(f"{addr}/{prefix}", strict=False))
+# The address reader lives in ops.net, shared with the analytics layer.
+_client_ip = client_ip
+_network = network
 
 
 def _spent(key, limit):

@@ -1588,7 +1588,31 @@ leave if they want to.{% endcomment %}
     revealWizard();
   }); });
 
+  // The four steps as the analytics events name them (0 is the threshold).
+  var STEP_NAMES = { 1: 'taste', 2: 'top_ten', 3: 'letterboxd', 4: 'signup' };
+  function stepOf(el){
+    var s = el && el.closest && el.closest('[data-ob-stage]');
+    return s ? STEP_NAMES[+s.getAttribute('data-ob-stage')] : null;
+  }
+  function trackStep(name, step, extra){
+    if (!step || !window.cbTrack) return;
+    var props = { step: step };
+    if (extra) for (var k in extra) props[k] = extra[k];
+    window.cbTrack(name, props);
+  }
+  // Finishing a step: its Continue, whichever step it sits in.
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest && e.target.closest('[data-ob-next],[data-ob-tq-continue]');
+    if (btn && !btn.disabled) trackStep('wizard_step_completed', stepOf(btn));
+  }, true);
+  // A sign-up button on the last step, by provider.
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest && e.target.closest('[data-ob-provider]');
+    if (btn && window.cbTrack) window.cbTrack('wizard_signup_click', { provider: btn.getAttribute('data-ob-provider') });
+  }, true);
+
   function showStage(n){
+    trackStep('wizard_step_shown', STEP_NAMES[n]);
     stages.forEach(function(s){ s.hidden = (s.getAttribute('data-ob-stage') != n); });
     finalStage.hidden = true;
     dots.forEach(function(d){
@@ -1740,6 +1764,7 @@ leave if they want to.{% endcomment %}
     }
     btn.addEventListener('click', function(e){
       if (btn.disabled || stepDone()){ e.preventDefault(); e.stopPropagation(); return; }
+      trackStep('wizard_step_skipped', stepOf(btn));
       showStage(+btn.getAttribute('data-ob-skip'));
     }, true);
     // A finished step has nothing to skip: the control stays in the bar but is

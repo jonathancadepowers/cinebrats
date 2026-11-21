@@ -1414,7 +1414,7 @@ def setting_delete(request, pk):
 # ops.Log so the page can show a "last run" per job.
 
 # Only surface commands defined by these (project) apps.
-_JOB_APPS = {"accounts", "catalog", "scoring", "ops", "ai", "siteadmin"}
+_JOB_APPS = {"accounts", "analytics", "catalog", "scoring", "ops", "ai", "siteadmin"}
 
 
 def _discover_jobs():
