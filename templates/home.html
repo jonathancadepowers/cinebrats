@@ -288,7 +288,7 @@
 
   <script>
   // Sign-up clicks (Google/Apple, hero) -> one funnel event with provider +
-  // placement so hero conversions and returning sign-ins stay separable in Umami.
+  // placement so hero conversions and returning sign-ins stay separable.
   document.addEventListener("click", function (e) {
     var s = e.target.closest && e.target.closest("[data-signup]");
     if (s) window.cbTrack && cbTrack("signup_click", {

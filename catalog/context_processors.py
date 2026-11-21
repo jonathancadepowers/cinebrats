@@ -2,7 +2,6 @@
 
 import random
 
-from django.conf import settings
 from django.templatetags.static import static
 from django.utils import timezone
 
@@ -13,8 +12,7 @@ SIGNUP_WINDOW_SECONDS = 180
 
 
 def analytics(request):
-    """Umami analytics config for the tracker snippet. A blank website id keeps
-    the tracker (and all event calls) inert — so nothing loads until configured."""
+    """Whether to fire the ``signed_up`` event on this page (see base.html)."""
     # Arm the `signed_up` conversion when the logged-in account was created moments
     # ago. Keyed off date_joined (stamped at creation) rather than a signal/session
     # flag, which proved fragile across the OAuth redirect + guest-import reload. A
@@ -32,11 +30,7 @@ def analytics(request):
     session = getattr(request, "session", None)
     if session is not None and session.pop("cb_signed_up", False):
         just_signed_up = True
-    return {
-        "umami_website_id": settings.UMAMI_WEBSITE_ID,
-        "umami_src": settings.UMAMI_SRC,
-        "just_signed_up": just_signed_up,
-    }
+    return {"just_signed_up": just_signed_up}
 
 
 # Public-domain film clips shown as a moving sliver in the top rail. One is

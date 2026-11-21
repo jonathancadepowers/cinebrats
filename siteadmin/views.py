@@ -86,26 +86,15 @@ def dashboard(request):
 
 @staff_required
 def links_list(request):
-    """A curated set of links out to related external tools. The Umami analytics
-    link is built from UMAMI_WEBSITE_ID so it always points at the current site."""
-    links = []
-    if settings.UMAMI_WEBSITE_ID:
-        links.append(
-            {
-                "name": "Umami Analytics",
-                "desc": "Traffic, referrers, funnels, and event dashboards for CineBrats.",
-                "url": f"https://cloud.umami.is/analytics/us/websites/{settings.UMAMI_WEBSITE_ID}",
-                "icon": "bi-graph-up-arrow",
-            }
-        )
-    return render(request, "siteadmin/links.html", {"links": links})
+    """A curated set of links out to related external tools."""
+    return render(request, "siteadmin/links.html", {"links": []})
 
 
 # --------------------------------------------------------------- Cookies -------
 
-# Per-device analytics opt-out cookie. When present on a browser, templates/
-# partials/_analytics.html does NOT emit the Umami tracker (see that file — keep
-# the literal name there in sync with this constant). A first-party, server-set
+# Per-device analytics opt-out cookie. When present on a browser, the analytics
+# app records nothing for it and partials/_analytics.html posts no events (keep
+# the literal name there and in analytics.recording in sync with this constant). A first-party, server-set
 # cookie: durable under iOS ITP (unlike JS localStorage), and honored whether the
 # device is logged in or browsing anonymously. ~10 years so it effectively sticks.
 NOTRACK_COOKIE = "cb_notrack"
@@ -135,9 +124,7 @@ def cookies_exclude(request):
         samesite="Lax",
         path="/",
     )
-    messages.success(
-        request, "This device is now excluded from analytics. Umami won't track it."
-    )
+    messages.success(request, "This device is now excluded from analytics.")
     return resp
 
 
@@ -151,122 +138,8 @@ def cookies_enable(request):
     return resp
 
 
-# -------------------------------------------------------------- Analytics ------
+# -------------------------------------------------------------- Users ----------
 
-
-_VISITORS_SEEN_KEY = "visitors_last_viewed_at"
-
-
-def _parse_iso(ts):
-    from datetime import datetime
-
-    try:
-        return datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
-    except (ValueError, TypeError):
-        return None
-
-
-@staff_required
-def analytics_visitors(request):
-    """The Analytics -> Visitors page — a shell; the session list loads async from
-    analytics_visitors_data (spinner in between)."""
-    from siteadmin import umami
-
-    return render(
-        request,
-        "siteadmin/visitors.html",
-        {"configured": umami.is_configured(), "ranges": list(umami.RANGES)},
-    )
-
-
-@staff_required
-def analytics_visitors_data(request):
-    """JSON: live passthrough of Umami sessions for ?range= (72h|week|month|all),
-    newest-first. Nothing is persisted (except the tiny "last seen" high-water mark
-    below). The page paginates the returned list client-side."""
-    from siteadmin import umami
-
-    if not umami.is_configured():
-        return JsonResponse({"ok": False, "error": "not_configured"}, status=200)
-    range_key = request.GET.get("range", umami.DEFAULT_RANGE)
-    if range_key not in umami.RANGES:
-        range_key = umami.DEFAULT_RANGE
-    try:
-        sessions, truncated = umami.list_sessions(range_key)
-    except umami.UmamiError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=200)
-
-    # Per-session conversion + most-recent-visit duration (one events pass) —
-    # best-effort; a hiccup must not blank the whole list.
-    try:
-        metrics = umami.session_metrics(range_key)
-    except umami.UmamiError:
-        metrics = {}
-
-    # Visitors is about NEW visitors who landed on the homepage: keep only sessions
-    # whose entry page is "/" AND that aren't pure logged-in members (guests + signup
-    # sessions qualify). Only filter when metrics loaded, so an API hiccup shows
-    # everything rather than nothing.
-    if metrics:
-        sessions = [
-            s
-            for s in sessions
-            if (metrics.get(s.get("id")) or {}).get("entry_path") == "/"
-            and not (metrics.get(s.get("id")) or {}).get("member_only")
-        ]
-
-    # "New since your last view": flag sessions whose latest activity is newer than
-    # the high-water mark from the previous load, then advance the mark to the
-    # newest activity actually shown (NOT to now) — so refreshing while waiting for
-    # data can't skip past a session before you've seen it.
-    seen = _parse_iso(Setting.get(_VISITORS_SEEN_KEY, ""))
-    newest = seen
-    for s in sessions:
-        m = metrics.get(s.get("id")) or {}
-        s["converted"] = bool(m.get("converted"))
-        s["last_visit_seconds"] = m.get("last_visit_seconds")
-        la = _parse_iso(s.get("lastAt"))
-        s["is_new"] = bool(seen and la and la > seen)
-        if la and (newest is None or la > newest):
-            newest = la
-    if newest and (seen is None or newest > seen):
-        Setting.objects.update_or_create(
-            key=_VISITORS_SEEN_KEY, defaults={"value": newest.isoformat()}
-        )
-
-    return JsonResponse(
-        {
-            "ok": True,
-            "range": range_key,
-            "truncated": truncated,
-            "count": len(sessions),
-            "sessions": sessions,
-        }
-    )
-
-
-@staff_required
-def analytics_session_activity(request, session_id):
-    """JSON: one session's pages-visited + events, fetched on demand when a row
-    is expanded (keeps the list view from firing a call per session)."""
-    from siteadmin import umami
-
-    if not umami.is_configured():
-        return JsonResponse({"ok": False, "error": "not_configured"}, status=200)
-    range_key = request.GET.get("range", umami.DEFAULT_RANGE)
-    if range_key not in umami.RANGES:
-        range_key = umami.DEFAULT_RANGE
-    try:
-        data = umami.session_activity(str(session_id), range_key)
-    except umami.UmamiError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=200)
-    return JsonResponse({"ok": True, **data})
-
-
-# ---------------------------------------------------------------- Users --------
-
-# A user counts as "online now" if seen within this many minutes (last_seen_at is
-# stamped no more than once/min by ops.LastSeenMiddleware, so this stays accurate).
 ONLINE_WINDOW_MINUTES = 5
 
 

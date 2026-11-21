@@ -211,7 +211,7 @@
       .bar__bc{display:none}
       .scorelabel{display:none}
       .scoreband .pct{display:none}
-      .topnav a[data-umami-event="nav-guide"]{display:none}
+      .topnav a[data-cb-event="nav-guide"]{display:none}
       /* The search ring is new chrome on an already-tight bar — trim it (and
          the gaps, just above) so "Logger" is not touching it. */
       .barsearch{width:26px;height:26px}
@@ -272,11 +272,11 @@
       <nav class="topnav">
         {% block topnav %}
           {% comment %}Same three items everywhere. Home is a member's own page; a signed-out visitor has none, so it points at the front door.{% endcomment %}
-          <a href="{% if user.is_authenticated %}{% url 'my_profile' %}{% else %}/{% endif %}" data-umami-event="nav-home"{% if user.is_authenticated and request.path == '/'|add:user.profile_slug|add:'/' %} class="nav-active"{% endif %}>Home</a>
+          <a href="{% if user.is_authenticated %}{% url 'my_profile' %}{% else %}/{% endif %}" data-cb-event="nav-home"{% if user.is_authenticated and request.path == '/'|add:user.profile_slug|add:'/' %} class="nav-active"{% endif %}>Home</a>
           {% if user.is_authenticated %}
-          <a href="/logger/" data-umami-event="nav-logger"{% if request.path == '/logger/' %} class="nav-active"{% endif %}>Logger</a>
+          <a href="/logger/" data-cb-event="nav-logger"{% if request.path == '/logger/' %} class="nav-active"{% endif %}>Logger</a>
           {% endif %}
-          <a href="/guide/" data-umami-event="nav-guide"{% if request.path == '/guide/' %} class="nav-active"{% endif %}>Guide</a>
+          <a href="/guide/" data-cb-event="nav-guide"{% if request.path == '/guide/' %} class="nav-active"{% endif %}>Guide</a>
         {% endblock %}
       </nav>
     </div>
@@ -285,7 +285,7 @@
     <div class="topbar__right">
       <div class="scoremeta">
         <span class="scorelabel">My Cinephilia<br>Score:</span>
-        <a class="scoreband" href="{% url 'my_profile' %}" data-umami-event="nav-score-profile" aria-label="Go to my home page">
+        <a class="scoreband" href="{% url 'my_profile' %}" data-cb-event="nav-score-profile" aria-label="Go to my home page">
           <span class="val" data-tip="Every film/collection you complete increases your score. Not all are equal." data-tip-nomobile>{{ user_score }}</span><span class="pct" data-tip="Your percentage of the max possible score." data-tip-nomobile>{{ user_pct }}</span>
         </a>
       </div>
@@ -326,7 +326,7 @@
          aria-label="Your score so far — sign in to save it">
         <span class="val" data-guest-score-val data-tip="Every film/collection you complete increases your score. Not all are equal." data-tip-nomobile>0.00</span><span class="pct" data-guest-score-pct data-tip="Your percentage of the max possible score." data-tip-nomobile>0%</span>
       </a>
-      <a class="banner__signin" href="#" data-open-signin data-umami-event="signin-topbar">Sign in</a>
+      <a class="banner__signin" href="#" data-open-signin data-cb-event="signin-topbar">Sign in</a>
     </div>
     {% endif %}
   </header>
@@ -531,44 +531,18 @@
     })();
   </script>{% endif %}
   <script>
-    // Fire the signed_up conversion once the deferred tracker is ready. Armed via a
-    // localStorage flag so it survives the /canon reload the guest-import flush does
-    // for paired sign-ups. Clear the flag (and set a durable per-user "done" guard)
-    // only AFTER the send resolves — the reload can abort an in-flight send, and
-    // clearing early lost the event; if aborted, the flag persists and the reloaded
-    // page (no second reload) completes it. The done guard prevents a re-fire while
-    // the account is still inside the recent-signup window.
+    // Fire the signed_up conversion once. Armed via a localStorage flag (above); the
+    // durable per-user "done" guard prevents a re-fire while the account is still
+    // inside the recent-signup window.
     (function(){
-      var KEY = 'cb_track_signed_up', DONE = 'cb_su_done_{{ user.pk|default:"" }}', n = 0;
+      var KEY = 'cb_track_signed_up', DONE = 'cb_su_done_{{ user.pk|default:"" }}';
       function done(){ try { localStorage.removeItem(KEY); localStorage.setItem(DONE, '1'); } catch (e) {} }
       try { if (localStorage.getItem(KEY) !== '1') return; } catch (e) { return; }
-      (function go(){
-        if (window.umami && window.umami.track){
-          try {
-            var p = window.umami.track('signed_up');
-            if (p && typeof p.then === 'function') p.then(done, function(){});
-            else setTimeout(done, 1500);   // no promise → mark done late so a reload this tick keeps the flag
-          } catch (e) {}
-          return;
-        }
-        if (n++ < 50) setTimeout(go, 100);   // up to ~5s for the deferred tracker
-        else { try { localStorage.removeItem(KEY); } catch (e) {} }  // give up cleanly
-      })();
-    })();
-  </script>
-  <script>
-    // Mark this session as logged-in (once per tab) so /admin -> Visitors can drop
-    // pure-member sessions while keeping guest + signup (converting) sessions.
-    (function(){
-      try { if (sessionStorage.getItem('cb_mv') === '1') return; } catch (e) {}
-      var n = 0;
-      (function go(){
-        if (window.umami && window.umami.track){
-          try { window.umami.track('member_view'); sessionStorage.setItem('cb_mv', '1'); } catch (e) {}
-          return;
-        }
-        if (n++ < 50) setTimeout(go, 100);
-      })();
+      if (!window.cbTrack) return;
+      // sendBeacon queues the request with the browser, so it survives the
+      // reload the guest-import flush does; the flag can be cleared at once.
+      window.cbTrack('signed_up');
+      done();
     })();
   </script>
   <script>

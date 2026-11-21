@@ -256,17 +256,9 @@ if _database_url:
 # TMDB API v3 key (used for film ingestion / metadata cache).
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
 
-# --- Analytics: Umami Cloud (cookieless, first-party). Blank id -> tracker off
-# (so nothing loads locally / until configured). UMAMI_SRC defaults to the cloud
-# script; override for a self-hosted instance.
-UMAMI_WEBSITE_ID = os.environ.get("UMAMI_WEBSITE_ID", "")
-UMAMI_SRC = os.environ.get("UMAMI_SRC", "https://cloud.umami.is/script.js")
 # The site's own analytics (the analytics app). On unless the env says "0".
 ANALYTICS_ENABLED = os.environ.get("ANALYTICS_ENABLED", "1") != "0"
-# Umami REST API (powers the /admin -> Analytics page). Key is a per-environment
-# secret (never committed); base defaults to Umami Cloud. Auth via x-umami-api-key.
-UMAMI_API_KEY = os.environ.get("UMAMI_API_KEY", "")
-UMAMI_API_URL = os.environ.get("UMAMI_API_URL", "https://api.umami.is/v1")
+
 
 # --- Email (transactional) via Resend over SMTP. When RESEND_API_KEY is set we
 # send through Resend; otherwise fall back to the console backend so dev/CI never

@@ -67,8 +67,6 @@ REQUIRED_SETTINGS = (
 # silently skip both seeding and this allowlist.
 OPTIONAL_SETTINGS = (
     "canon_hero_titles",  # Setting.choice(..., "<fallback>")
-    "visitors_last_viewed_at",  # admin "new since last view" marker; code-defaulted to ""
-    "visitor_notify_after",  # new-visitor email high-water mark; code-defaulted to ""
 )
 
 
@@ -152,18 +150,8 @@ def requirements():
         for llm in LLM.objects.all()
     )
 
-    # ── Analytics API key (env / secret) ────────────────────────────────────
     from django.conf import settings as _settings
 
-    reqs.append(
-        Requirement(
-            "API keys",
-            "Umami analytics API key",
-            ENV,
-            (lambda: bool((getattr(_settings, "UMAMI_API_KEY", "") or "").strip())),
-            hint="Per-environment secret — set UMAMI_API_KEY in .env / Heroku config.",
-        )
-    )
     reqs.append(
         Requirement(
             "API keys",

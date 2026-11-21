@@ -30,7 +30,7 @@
       <div class="cmeta cmeta--analysis">
         <span class="cmeta__label">Trailer</span>
         <span class="cmeta__value">
-          <a class="cmeta__link cmeta__link--icon" href="{{ film.trailer_search_url }}" target="_blank" rel="noopener" data-umami-event="watch-guide-trailer" aria-label="Trailer for {{ film.title }} (opens in a new tab)">
+          <a class="cmeta__link cmeta__link--icon" href="{{ film.trailer_search_url }}" target="_blank" rel="noopener" data-cb-event="watch-guide-trailer" aria-label="Trailer for {{ film.title }} (opens in a new tab)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M13.5 4.5H19.5V10.5M19.5 4.5 10.5 13.5M17.5 14v4.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1H10"/>
@@ -44,7 +44,7 @@
         <span class="cmeta__value">
           {% if public_page %}
           {% comment %}A member's tool, shown so a visitor knows it exists: the robot leads to the join box at the foot of the page and carries none of the companion's own data.{% endcomment %}
-          <a class="cmeta__link cmeta__link--icon wgbot" href="#join" data-umami-event="film-page-companion" aria-label="AI Watch Companion, for members: how to join">
+          <a class="cmeta__link cmeta__link--icon wgbot" href="#join" data-cb-event="film-page-companion" aria-label="AI Watch Companion, for members: how to join">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3.200v3.300"/><circle cx="12" cy="2.600" r="1" fill="currentColor" stroke="none"/>
@@ -58,7 +58,7 @@
           <button type="button" class="cmeta__link cmeta__link--icon wgbot" data-wc-open
                   data-film-title="{{ film.title }}" data-head="{{ companion.head }}" data-about="{{ companion.about }}" data-tail="{{ companion.tail }}"
                   data-tools="{{ companion.tools }}" data-tool="{{ companion.tool }}" data-custom-url="{{ companion.custom_url }}" data-open-in="{{ companion.open_in }}" data-note="{{ companion.note }}"
-                  data-note-max="{{ companion.note_max }}" data-save-url="{% url 'ai_companion_save' %}" data-umami-event="watch-guide-companion"
+                  data-note-max="{{ companion.note_max }}" data-save-url="{% url 'ai_companion_save' %}" data-cb-event="watch-guide-companion"
                   aria-label="AI Watch Companion for {{ film.title }}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -97,7 +97,7 @@
           <ul class="wglinks">
             {% for link in sec.links %}
               <li class="wglinks__i">
-                <a class="wglink" href="{{ link.url }}" target="_blank" rel="noopener" data-umami-event="watch-guide-{{ link.key }}" aria-label="{{ film.title }} on {{ link.name }} (opens in a new tab)">
+                <a class="wglink" href="{{ link.url }}" target="_blank" rel="noopener" data-cb-event="watch-guide-{{ link.key }}" aria-label="{{ film.title }} on {{ link.name }} (opens in a new tab)">
                   <svg class="wglink__logo" viewBox="0 0 24 24" aria-hidden="true">
                     {% if link.key == 'youtube' %}<path fill-rule="evenodd" d="M5.5 5.5h13A3.500 3.500 0 0 1 22 9v6a3.500 3.500 0 0 1-3.500 3.500h-13A3.500 3.500 0 0 1 2 15V9a3.500 3.500 0 0 1 3.500-3.500zM10 8.800v6.400l5.600-3.200z"/>
                     {% elif link.key == 'rt' %}<path d="M12 6.300c-1.400-2.500-3.700-2.900-5.300-2.300 1 1.900 2.900 2.900 5.300 2.300zM12 6.300c1.400-2.500 3.700-2.900 5.300-2.300-1 1.900-2.900 2.900-5.300 2.300z"/><circle cx="12" cy="14" r="7.200"/>

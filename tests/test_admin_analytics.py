@@ -62,8 +62,8 @@ class TestAccess:
             assert f'href="{path}"' in body
         assert ">Conversion<" not in body
 
-    def test_the_umami_page_is_still_reachable(self, staff_client):
-        assert staff_client.get(reverse("siteadmin:analytics_umami")).status_code == 200
+    def test_the_umami_page_is_gone(self, staff_client):
+        assert staff_client.get("/admin/analytics/umami/").status_code == 404
 
 
 @pytest.mark.django_db

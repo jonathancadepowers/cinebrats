@@ -25,7 +25,7 @@
     <p class="cb-join__p">{{ text }}</p>
   </div>
   <div class="cb-join__do">
-    <a class="cb-join__b" href="{% url 'home' %}" data-umami-event="{{ event|default:'join-cta' }}">Find out</a>
+    <a class="cb-join__b" href="{% url 'home' %}" data-cb-event="{{ event|default:'join-cta' }}">Find out</a>
     <span class="cb-join__in">Already a member? <a href="#" data-open-signin>Sign in</a></span>
   </div>
 </aside>

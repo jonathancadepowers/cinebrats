@@ -12,9 +12,9 @@ class TestNavAndGuideFab:
         body = member_client.get(reverse("canon")).content.decode()
         # Guide now occupies the navbar slot, linking to the guide page
         assert 'href="/guide/"' in body
-        assert 'data-umami-event="nav-guide"' in body
+        assert 'data-cb-event="nav-guide"' in body
         # Community is no longer in the navbar
-        assert 'data-umami-event="nav-community"' not in body
+        assert 'data-cb-event="nav-community"' not in body
         assert 'href="/community/"' not in body
 
     def test_guide_fab_removed_everywhere(self, member_client):

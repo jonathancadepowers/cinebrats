@@ -34,18 +34,6 @@ urlpatterns = [
         analytics_views.analytics_visitor,
         name="analytics_visitor",
     ),
-    # Umami's session list, kept (unlinked) until Umami is removed.
-    path("analytics/umami/", views.analytics_visitors, name="analytics_umami"),
-    path(
-        "analytics/visitors/data/",
-        views.analytics_visitors_data,
-        name="analytics_visitors_data",
-    ),
-    path(
-        "analytics/visitors/<uuid:session_id>/activity/",
-        views.analytics_session_activity,
-        name="analytics_session_activity",
-    ),
     path("users/", views.users_list, name="users_list"),
     path(
         "users/<int:pk>/toggle-active/",

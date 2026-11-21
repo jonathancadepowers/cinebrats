@@ -3,7 +3,6 @@ sets/clears the first-party `cb_notrack` cookie; when present, the Umami tracker
 is not emitted (templates/partials/_analytics.html)."""
 
 import pytest
-from django.test import override_settings
 from django.urls import reverse
 
 from siteadmin.views import NOTRACK_COOKIE
@@ -55,18 +54,12 @@ class TestCookiesAdmin:
 
 @pytest.mark.django_db
 class TestTrackerSuppression:
-    @override_settings(
-        UMAMI_WEBSITE_ID="wid-abc", UMAMI_SRC="https://umami.example/s.js"
-    )
-    def test_tracker_loads_without_the_optout_cookie(self, member_client):
+    def test_events_post_without_the_optout_cookie(self, member_client):
         body = member_client.get(reverse("canon")).content.decode()
-        assert "https://umami.example/s.js" in body  # tracker present
+        assert "var OWN = true;" in body
 
-    @override_settings(
-        UMAMI_WEBSITE_ID="wid-abc", UMAMI_SRC="https://umami.example/s.js"
-    )
-    def test_optout_cookie_suppresses_the_tracker(self, member_client):
+    def test_optout_cookie_stops_the_events(self, member_client):
         member_client.cookies[NOTRACK_COOKIE] = "1"
         body = member_client.get(reverse("canon")).content.decode()
-        assert "https://umami.example/s.js" not in body  # suppressed on this device
+        assert "var OWN = false;" in body
         assert "window.cbTrack" in body  # ...but the null-safe helper still exists

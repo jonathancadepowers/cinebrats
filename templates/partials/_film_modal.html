@@ -9,26 +9,26 @@
       </button>
       <div class="fmbar">
         <nav class="fmbar__links" aria-label="More about this film">
-          <a class="fmlink" id="fm-trailer" href="#" target="_blank" rel="noopener" data-umami-event="film-trailer">Trailer{% include 'partials/_fm_out.html' %}</a>
-          <a class="fmlink" id="fm-reviews" href="#" target="_blank" rel="noopener" data-umami-event="film-reviews">Reviews{% include 'partials/_fm_out.html' %}</a>
-          <a class="fmlink" id="fm-credits" href="#" target="_blank" rel="noopener" data-umami-event="film-credits">Credits{% include 'partials/_fm_out.html' %}</a>
-          <a class="fmlink" id="fm-analysis" href="#" target="_blank" rel="noopener" data-umami-event="film-analysis">Analysis{% include 'partials/_fm_out.html' %}</a>
+          <a class="fmlink" id="fm-trailer" href="#" target="_blank" rel="noopener" data-cb-event="film-trailer">Trailer{% include 'partials/_fm_out.html' %}</a>
+          <a class="fmlink" id="fm-reviews" href="#" target="_blank" rel="noopener" data-cb-event="film-reviews">Reviews{% include 'partials/_fm_out.html' %}</a>
+          <a class="fmlink" id="fm-credits" href="#" target="_blank" rel="noopener" data-cb-event="film-credits">Credits{% include 'partials/_fm_out.html' %}</a>
+          <a class="fmlink" id="fm-analysis" href="#" target="_blank" rel="noopener" data-cb-event="film-analysis">Analysis{% include 'partials/_fm_out.html' %}</a>
         </nav>
         <div class="fmbar__right">
           {% comment %}Logging is member-only — a logged-out visitor gets a browse-only modal.{% endcomment %}
           {% if user.is_authenticated %}
           {% comment %}A chip beside Seen: both are actions on this film, and moving it out
           of the poster stack takes a button's height off the modal.{% endcomment %}
-          <button type="button" class="act act--track" data-fm-tracks data-umami-event="film-track-open" aria-haspopup="true" aria-expanded="false">
+          <button type="button" class="act act--track" data-fm-tracks data-cb-event="film-track-open" aria-haspopup="true" aria-expanded="false">
             <svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 10v8M22 14h-8"/></svg>Add to Track</button>
           {% comment %}Canon films only — shown by open() when the film belongs to a collection. The address is the member's OWN page, where the guide mounts in the Canon drill-in at #/f/<tmdb_id>.{% endcomment %}
-          <a class="act act--guide" id="fm-guide" href="#" data-home="/{{ user.profile_slug }}/" data-umami-event="film-watch-guide" hidden>
+          <a class="act act--guide" id="fm-guide" href="#" data-home="/{{ user.profile_slug }}/" data-cb-event="film-watch-guide" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z"/></svg>Watch Guide</a>
-          <button class="act act--log" type="button" data-umami-event="film-log-open" data-tip="Log this film as seen">
+          <button class="act act--log" type="button" data-cb-event="film-log-open" data-tip="Log this film as seen">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>Log it</button>
           {% else %}
           {% comment %}A visitor with no account gets the same button for a canon film, addressed to the film's PUBLIC page (/f/<tmdb_id>/); data-public tells the script which address to build.{% endcomment %}
-          <a class="act act--guide" id="fm-guide" href="#" data-public data-umami-event="film-watch-guide" hidden>
+          <a class="act act--guide" id="fm-guide" href="#" data-public data-cb-event="film-watch-guide" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z"/></svg>Watch Guide</a>
           {% endif %}
           <button type="button" class="modal__close" data-close aria-label="Close">&times;</button>
@@ -37,12 +37,12 @@
       <div class="modal__inner">
         <article class="film">
           <div class="film__side">
-            <a class="film__poster" id="fm-poster-link" href="#" target="_blank" rel="noopener" data-umami-event="film-poster-tmdb">
+            <a class="film__poster" id="fm-poster-link" href="#" target="_blank" rel="noopener" data-cb-event="film-poster-tmdb">
               <img id="fm-poster" src="" alt="" loading="lazy">
             </a>
             {% comment %}Where to see it sits with the poster — the question the image
             itself raises — rather than in the bar of reference links.{% endcomment %}
-            <a class="fmbtn fmbtn--solid" id="fm-watch" href="#" target="_blank" rel="noopener" data-umami-event="film-watch">
+            <a class="fmbtn fmbtn--solid" id="fm-watch" href="#" target="_blank" rel="noopener" data-cb-event="film-watch">
               <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>Watch</a>
           </div>
           <div class="film__body">

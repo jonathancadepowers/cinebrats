@@ -338,7 +338,7 @@ class TestEvents:
     def test_the_script_posts_to_the_endpoint(self, client):
         body = client.get("/canon/", **BROWSER).content.decode()
         assert "'/a/e/'" in body
-        assert "data-umami-event" in body
+        assert "data-cb-event" in body
 
 
 # --------------------------------------------------------------------------- #
@@ -496,7 +496,7 @@ class TestTheWizardReportsItsSteps:
 # --------------------------------------------------------------------------- #
 @pytest.mark.django_db
 class TestThePrivacyEntry:
-    def test_it_names_our_own_cookie_and_keeps_umami(self):
+    def test_it_names_our_own_cookie_and_not_umami(self):
         from ops.models import Faq
 
         answer = Faq.objects.get(
@@ -504,7 +504,7 @@ class TestThePrivacyEntry:
         ).answer
         assert "one cookie of our own that holds a random number" in answer
         assert "A third holds the random number we count visits by" in answer
-        assert "[Umami](https://umami.is/)" in answer
+        assert "umami" not in answer.lower()
         assert "*Last updated: November 2026.*" in answer
 
     def test_each_edit_starts_from_the_shipped_text(self):
@@ -518,3 +518,42 @@ class TestThePrivacyEntry:
         ).EDITS
         for before, _after in edits:
             assert before in old
+
+
+@pytest.mark.django_db
+class TestUmamiIsRetired:
+    def test_the_old_alerts_and_settings_are_purged(self):
+        import importlib
+
+        from ops.models import InfraNotification, Setting
+
+        mig = importlib.import_module("ops.migrations.0083_retire_umami")
+        InfraNotification.objects.create(
+            title="t", message="m", source="notify_new_visitors"
+        )
+        InfraNotification.objects.create(title="t", message="m", source="oauth")
+        Setting.objects.create(key="visitor_notify_after", value="x")
+
+        from django.apps import apps
+
+        mig.forward(apps, None)
+        assert list(InfraNotification.objects.values_list("source", flat=True)) == [
+            "oauth"
+        ]
+        assert not Setting.objects.filter(key="visitor_notify_after").exists()
+
+    def test_each_privacy_edit_starts_from_the_0082_text(self):
+        import importlib
+
+        m81 = importlib.import_module(
+            "ops.migrations.0081_faq_refresh_import_privacy_dates"
+        )
+        m82 = importlib.import_module("ops.migrations.0082_faq_privacy_own_analytics")
+        m83 = importlib.import_module("ops.migrations.0083_retire_umami")
+        text = m83._apply(m82._apply(m81.PRIVACY_ANSWER, m82.EDITS), m83.EDITS)
+        assert "umami" not in text.lower()
+
+    def test_the_job_is_gone(self):
+        from django.core.management import get_commands
+
+        assert "notify_new_visitors" not in get_commands()
