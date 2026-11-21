@@ -1329,8 +1329,13 @@ def goal_suggest(request):
     the member has free slots) and the film to watch next. See
     ``accounts.goal_suggestions``."""
     from accounts import goal_suggestions
+    from scoring.scoring import user_standing
 
     data = goal_suggestions.offer(request.user)
+    # For the line the offer opens with after an import or a sync, when the
+    # member's score has just changed: the top bar's own figures.
+    standing = user_standing(request.user)
+    data["standing"] = {"score": standing["score"], "canon_films": standing["seen"]}
     return JsonResponse({"ok": True, **data})
 
 

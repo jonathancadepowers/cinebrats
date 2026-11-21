@@ -5,6 +5,11 @@
   .gof-inline[hidden]{display:none}
   .gof__head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:0 0 .9rem}
   .gof__title{margin:0;font-size:1.05rem;font-weight:700;letter-spacing:-.01em}
+  /* After an import or a sync, the offer opens on the member's new score. */
+  .gof__score{margin:0;font-size:1.02rem;line-height:1.45;color:var(--ink-2)}
+  .gof__score b{color:var(--ink)}
+  .gof__num{font-family:'Archivo',var(--sans);font-weight:700;font-size:1.9rem;letter-spacing:-.02em;color:var(--ink);
+    font-variant-numeric:tabular-nums;line-height:1;vertical-align:-.12em}
   .gof__all{background:var(--ink);color:var(--canvas);border:1px solid var(--ink);border-radius:22px;cursor:pointer;
     font-family:var(--mono);font-size:.68rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;padding:.55rem 1rem}
   .gof__all:hover,.gof__all:focus-visible{background:var(--accent);border-color:var(--accent);outline:none}
@@ -88,6 +93,18 @@
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
   function track(name, props) { if (window.cbTrack) window.cbTrack(name, props || {}); }
   var WORDS = ['', 'One goal', 'Two goals', 'Three goals'];
+  // Where the offer follows a change to the score, it opens on the score.
+  var SCORE_MOMENTS = { letterboxd: 1, 'import': 1, 'first-sync': 1 };
+  function heading(d, where) {
+    var n = d.cards.length;
+    if (SCORE_MOMENTS[where] && d.standing) {
+      var c = d.standing.canon_films;
+      return '<p class="gof__score gof__title">Your Cinephilia Score is <span class="gof__num">' + esc(d.standing.score) +
+        '</span>. <b>' + Number(c || 0).toLocaleString('en-US') + '</b> of your films ' + (c === 1 ? 'is' : 'are') +
+        ' in the canon. ' + WORDS[n] + ' to raise it:</p>';
+    }
+    return '<h3 class="gof__title">' + WORDS[n] + ' for you</h3>';
+  }
 
   function load() {
     if (!loading) {
@@ -129,12 +146,12 @@
   // offer leaves the film to it rather than show a second one.
   function filmElsewhere(root) { return !!document.querySelector('[data-watch-next]:not([hidden])') && !modal.contains(root); }
 
-  function render(root, d) {
+  function render(root, d, where) {
     if (!d.cards.length) { root.innerHTML = ''; root.hidden = true; return false; }
     root.hidden = false;
     var showFilm = d.film && !filmElsewhere(root);
     root.innerHTML = '<div class="gof" data-gof>' +
-      '<div class="gof__head"><h3 class="gof__title">' + WORDS[d.cards.length] + ' for you</h3>' +
+      '<div class="gof__head">' + heading(d, where) +
       (d.cards.length > 1 ? '<button type="button" class="gof__all" data-gof-all>Accept all</button>' : '') + '</div>' +
       '<div class="gof__cards" data-n="' + d.cards.length + '">' + d.cards.map(cardHtml).join('') + '</div>' +
       '<div class="gof__film" data-gof-film' + (showFilm ? '' : ' hidden') + '>' + (showFilm ? filmHtml(d.film) : '') + '</div>' +
@@ -170,7 +187,11 @@
     var n = grid.querySelectorAll('.gof__card').length;
     grid.setAttribute('data-n', n);
     var title = root.querySelector('.gof__title');
-    if (title && WORDS[n]) title.textContent = WORDS[n] + ' for you';
+    if (title && WORDS[n]) {
+      if (title.classList.contains('gof__score')) {
+        title.innerHTML = title.innerHTML.replace(/(One goal|Two goals|Three goals) to raise it/, WORDS[n] + ' to raise it');
+      } else title.textContent = WORDS[n] + ' for you';
+    }
     if (!n) { root.hidden = true; }
   }
 
@@ -268,7 +289,7 @@
 
   function show(root, where) {
     return load().then(function (d) {
-      if (render(root, d)) { wire(root, where); track('goal_offer_shown', { where: where }); return true; }
+      if (render(root, d, where)) { wire(root, where); track('goal_offer_shown', { where: where }); return true; }
       return false;
     });
   }

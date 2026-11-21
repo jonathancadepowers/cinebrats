@@ -293,6 +293,24 @@ def letterboxd_disconnect(request):
     return _lb_answer(request, True, "Disconnected from Letterboxd.")
 
 
+# --- allauth's own pages ------------------------------------------------------
+# Sign-in is Google, Apple or an email link; there are no passwords, emails to
+# manage or account connections to edit, so allauth's stock pages (unstyled,
+# and offering exactly those) are never somewhere to land. Each is sent on:
+# a member to their page, anyone else to /welcome/, where the sign-in buttons
+# are. The one form that still matters, logging out, keeps its POST.
+
+
+def allauth_page(request, say=""):
+    if request.method == "POST" and request.path == reverse("account_logout"):
+        from allauth.account.views import logout
+
+        return logout(request)
+    if say:
+        messages.info(request, say)
+    return redirect("my_profile" if request.user.is_authenticated else "welcome")
+
+
 # --- My Top Ten (profile favorites) ----------------------------------------
 # fav_films is stored positionally: index i == rank i+1, None for an empty slot.
 # TMDB-id-only (no metadata persisted); the display is hydrated live + cached.

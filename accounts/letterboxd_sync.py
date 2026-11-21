@@ -409,14 +409,14 @@ def start_connect(user, username):
     ).start()
 
 
-def canon_matches(entries):
-    """How many of a feed's films are in the canon, by TMDB id, for the
-    landing page to say what a username is worth before there is an account."""
-    from scoring.scoring import get_canon_index
+def projected_standing(entries):
+    """Where a feed's films would stand against the canon (matched by TMDB
+    id), for the landing page to say what a username is worth before there is
+    an account: ``scoring.canon_standing`` — ``seen`` canon films, ``score`` —
+    the same figures an uploaded export is projected with."""
+    from scoring.scoring import canon_standing, get_canon_index
 
+    idx = get_canon_index()
     ids = {e.tmdb_id for e in entries if e.tmdb_id}
-    if not ids:
-        return 0
-    canon = get_canon_index()["canon_film_ids"]
     held = Film.objects.filter(tmdb_id__in=ids).values_list("pk", flat=True)
-    return sum(1 for pk in held if pk in canon)
+    return canon_standing({pk for pk in held if pk in idx["canon_film_ids"]}, idx=idx)

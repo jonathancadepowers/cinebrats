@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% comment %}Replaces allauth's stock "Third-Party Login Failure" page, which a Google or Apple sign-in that fails after returning to us renders in place (allauth.socialaccount.helpers.render_authentication_error). The failure itself is already reported to staff (accounts.adapters.SocialAccountAdapter.on_authentication_error).{% endcomment %}
+{% block title %}Sign-in didn&rsquo;t go through · CineBrats{% endblock %}
+{% block head %}
+<meta name="robots" content="noindex">
+<style>
+  .autherr{max-width:28rem;margin:0 auto;padding:5rem 0 4rem;text-align:center;font-family:var(--sans);color:var(--ink)}
+  .autherr__h{margin:0;font-size:1.5rem;font-weight:700;letter-spacing:-.015em}
+  .autherr__p{margin:.7rem 0 1.5rem;font-size:1rem;line-height:1.55;color:var(--ink-2)}
+  .autherr__go{display:inline-flex;align-items:center;font-family:var(--mono);font-size:.7rem;font-weight:600;
+    letter-spacing:.12em;text-transform:uppercase;text-decoration:none;background:var(--ink);color:var(--canvas);
+    border-radius:999px;padding:.75rem 1.3rem}
+  .autherr__go:hover,.autherr__go:focus-visible{background:var(--accent)}
+  @media (max-width:640px){.autherr{padding:3rem 0 2.5rem}}
+</style>
+{% endblock %}
+{% block content %}
+<main class="autherr">
+  <h1 class="autherr__h">That sign-in didn&rsquo;t go through</h1>
+  <p class="autherr__p">Something went wrong on the way back from the sign-in page. Try again.</p>
+  <a class="autherr__go" href="{% url 'welcome' %}">Back to sign in</a>
+</main>
+{% endblock %}

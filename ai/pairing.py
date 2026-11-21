@@ -395,6 +395,9 @@ def _run(ratings, answers, *, limit=3, collections=None, seen_film_ids=None):
                         "A strong fit for your taste — dive in and explore it."
                     ),
                     "match": _match_value(None, len(picks)),
+                    # Not the model's pick: a pad from the most points to
+                    # finish, so a caller can say so rather than print filler.
+                    "padded": True,
                 }
             )
 

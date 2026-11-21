@@ -138,6 +138,21 @@ class TestTheStretch:
         cards = gs.offer(user)["cards"]
         assert cards[0]["kind"] == "stretch" and cards[0]["reason"] == ""
 
+    def test_a_pick_the_model_did_not_make_prints_no_filler(self, monkeypatch):
+        user = UserFactory()
+        c, f = coll(12)
+        saw(user, f[:1], 0.7)
+        monkeypatch.setattr(
+            "ai.pairing.recommend_goal_for_user",
+            lambda u, pool=None: {
+                "id": c.pk,
+                "reason": "A strong fit.",
+                "padded": True,
+            },
+        )
+        gs.offer(user)
+        assert gs.stretch_pick(user)["reason"] == ""
+
     def test_a_model_failure_falls_back(self, monkeypatch):
         user = UserFactory()
         c, f = coll(12)
@@ -252,6 +267,8 @@ class TestTheEndpoints:
             saw(user, coll(3)[1][:1])
         body = client.get(reverse("goal_suggest")).json()
         assert body["ok"] and len(body["cards"]) == 3
+        # The figures the score line opens with after an import or a sync.
+        assert body["standing"]["canon_films"] == 3 and body["standing"]["score"]
         first = body["cards"][0]
         r = client.post(
             reverse("goal_suggest_swap"),

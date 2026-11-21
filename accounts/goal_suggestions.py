@@ -133,7 +133,9 @@ def _model_stretch(user, pool):
     user.save(update_fields=["last_ai_use_at"])
     # Safe HTML already: ai.pairing._format_reason escapes the model's text and
     # bolds the film titles it marked. Never sliced, so no tag is cut in half.
-    return pick["id"], pick.get("reason") or ""
+    # A pick the model did not make (pairing pads short answers with the most
+    # points to finish) gets no reason: the card's own figures say why.
+    return pick["id"], "" if pick.get("padded") else (pick.get("reason") or "")
 
 
 def _model_available(user, ratings):

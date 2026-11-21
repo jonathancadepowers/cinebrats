@@ -201,7 +201,7 @@
       if (!j || !j.ok) { say('connect', esc((j && j.error) || 'That did not work. Try again.'), true); return; }
       keep(j.token);
       say('connect', 'Found <b>' + esc(j.username) + '</b>: <b>' + num(j.entries) + '</b> recent diary films, <b>' +
-        num(j.canon_films) + '</b> in the canon. <a href="#join">Sign up to connect it.</a>');
+        num(j.canon_films) + '</b> in the canon, worth <b>' + esc(j.score) + ' points</b>. <a href="#join">Sign up to connect it.</a>');
       ready('connect');
     }).catch(function () {
       go.disabled = false;

@@ -41,6 +41,7 @@ from accounts.views import (
     activity_log_group,
     activity_watched_group,
     ai_companion_save,
+    allauth_page,
     beta_notice_dismiss,
     community,
     favorites_clear,
@@ -380,6 +381,40 @@ urlpatterns = [
         magic_link_verify,
         name="magic_link_verify",
     ),
+    # allauth's stock pages, reachable by GET but never a place to land: sent
+    # on (accounts.views.allauth_page). Logging out keeps its POST.
+    *[
+        path(route, allauth_page)
+        for route in (
+            "accounts/login/",
+            "accounts/logout/",
+            "accounts/inactive/",
+            "accounts/signup/",
+            "accounts/reauthenticate/",
+            "accounts/confirm-email/",
+            "accounts/password/change/",
+            "accounts/password/set/",
+            "accounts/password/reset/",
+            "accounts/password/reset/done/",
+            "accounts/password/reset/key/done/",
+            "accounts/3rdparty/",
+            "accounts/social/connections/",
+        )
+    ],
+    *[
+        path(route, allauth_page, {"say": "Sign-in cancelled."})
+        for route in (
+            "accounts/3rdparty/login/cancelled/",
+            "accounts/social/login/cancelled/",
+        )
+    ],
+    *[
+        path(route, allauth_page, {"say": "That sign-in didn't go through. Try again."})
+        for route in (
+            "accounts/3rdparty/login/error/",
+            "accounts/social/login/error/",
+        )
+    ],
     path("accounts/", include("allauth.urls")),
     path("django-admin/", admin.site.urls),
     # Shareable score card (OG:image). Two segments, so it wins over the

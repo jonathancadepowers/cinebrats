@@ -278,3 +278,62 @@ class TestTheWelcomeStatus:
 
     def test_members_only(self, client):
         assert client.get(reverse("letterboxd_welcome_status")).status_code == 302
+
+
+@pytest.mark.django_db
+def test_the_connect_result_carries_the_projected_score(client, feeds):
+    canon = FilmFactory(tmdb_id=1366)
+    CollectionFilmFactory(film=canon)
+    feeds["someone"] = feed(
+        item("Rocky", 1976, 1366, "Fri, 20 Nov 2026 10:00:00 +0000")
+    )
+    j = client.post(reverse("letterboxd_guest_connect"), {"username": "someone"}).json()
+    from scoring.scoring import canon_standing
+
+    assert j["score"] == canon_standing({canon.pk})["score"]
+    page = client.get(URL).content.decode()
+    assert "worth <b>' + esc(j.score) + ' points</b>" in page
+
+
+@pytest.mark.django_db
+class TestAllauthPagesAreNotPlacesToLand:
+    PAGES = (
+        "/accounts/login/",
+        "/accounts/logout/",
+        "/accounts/signup/",
+        "/accounts/password/change/",
+        "/accounts/password/reset/",
+        "/accounts/3rdparty/",
+        "/accounts/social/connections/",
+        "/accounts/inactive/",
+    )
+
+    @pytest.mark.parametrize("path", PAGES)
+    def test_a_visitor_goes_to_sign_in(self, client, path):
+        r = client.get(path)
+        assert r.status_code == 302 and r["Location"] == reverse("welcome")
+
+    @pytest.mark.parametrize("path", PAGES)
+    def test_a_member_goes_to_their_page(self, client, path):
+        client.force_login(UserFactory())
+        r = client.get(path)
+        assert r.status_code == 302 and r["Location"] == reverse("my_profile")
+
+    def test_logging_out_still_works_by_post(self, client):
+        user = UserFactory()
+        client.force_login(user)
+        r = client.post("/accounts/logout/")
+        assert r.status_code == 302
+        assert "_auth_user_id" not in client.session
+
+    def test_a_cancelled_sign_in_says_so(self, client):
+        r = client.get("/accounts/3rdparty/login/cancelled/", follow=True)
+        assert r.redirect_chain[0][0] == reverse("welcome")
+        assert [m.message for m in r.context["messages"]] == ["Sign-in cancelled."]
+
+    def test_a_failed_sign_in_wears_the_site(self):
+        from django.template.loader import render_to_string
+
+        html = render_to_string("socialaccount/authentication_error.html", {})
+        assert "That sign-in didn&rsquo;t go through" in html
+        assert "Third-Party Login Failure" not in html

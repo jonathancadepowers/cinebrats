@@ -22,7 +22,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from .letterboxd_sync import ConnectError, canon_matches, check_username
+from .letterboxd_sync import ConnectError, check_username, projected_standing
 from .models import LetterboxdConnection, LetterboxdImport, PendingLetterboxdImport
 
 CONNECTS_PER_IP_PER_HOUR = 10
@@ -107,13 +107,15 @@ def letterboxd_guest_connect(request):
     from .letterboxd import stash_username
 
     row = stash_username(username, request.POST.get("token"))
+    standing = projected_standing(entries)
     return JsonResponse(
         {
             "ok": True,
             "token": row.token,
             "username": username,
             "entries": len(entries),
-            "canon_films": canon_matches(entries),
+            "canon_films": standing["seen"],
+            "score": standing["score"],
         }
     )
 
