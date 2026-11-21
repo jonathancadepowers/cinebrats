@@ -1,0 +1,399 @@
+{% comment %}The AI Watch Companion: its styles, its modal and its script, in one place so the member page and the public film page carry the same thing. Opened by any [data-wc-open] robot (see partials/_watch_guide_body.html). Nothing here calls a model.{% endcomment %}
+<style>
+  /* AI Watch Companion — its own modal shell, so any page can carry it. */
+  .wcm{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:1.5rem}
+  .wcm[hidden]{display:none}
+  .wcm__back{position:absolute;inset:0;background:rgba(23,20,13,.5)}
+  .wc{position:relative;background:var(--canvas);border-radius:12px;padding:1.4rem;
+    box-shadow:0 20px 50px rgba(0,0,0,.3);width:min(620px,94vw);max-height:92vh;overflow-y:auto}
+  .wc__head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+  .wc__head strong{font-family:var(--sans);font-size:1rem;color:var(--ink);display:inline-flex;align-items:center;gap:.5rem}
+  .wc__head svg{width:1.15rem;height:1.15rem;flex:0 0 auto}
+  .wc__x{background:none;border:0;font-size:1.2rem;cursor:pointer;color:var(--ink-2);padding:0}
+  .wc__x:hover{color:var(--ink)}
+  .wc__intro{font-family:var(--sans);font-size:.92rem;line-height:1.5;color:var(--ink-2);margin:0 0 1rem}
+  .wc__intro b{color:var(--ink);font-weight:600}
+  .wc__label{display:block;margin:0 0 .4rem;font-family:var(--mono);font-size:.62rem;font-weight:600;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+  .wc__label span{font-weight:400;letter-spacing:.06em}
+  .wc__input{display:block;width:100%;box-sizing:border-box;margin:0 0 1.1rem;padding:.65rem .75rem;
+    font-family:var(--sans);font-size:.95rem;line-height:1.45;color:var(--ink);background:#fff;
+    border:1px solid var(--faint);border-radius:8px}
+  .wc__input:focus{outline:none;border-color:var(--ink-2)}
+  textarea.wc__input{resize:vertical;min-height:4.6rem}
+  .wc__input--tight{margin-bottom:.45rem}
+  .wc__hint{margin:0 0 1.1rem;font-size:.82rem;line-height:1.45;color:var(--ink-2)}
+  .wc__hint code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
+  .wc [data-wc-custom-row][hidden],.wc [data-wc-openin-row][hidden]{display:none}
+  textarea.wc__prompt{min-height:17rem;font-size:.9rem;line-height:1.5;margin-bottom:.9rem}
+  .wc__foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+  .wc__change{background:none;border:0;padding:0;cursor:pointer;font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
+  .wc__change:hover{color:var(--ink)}
+  .wc__go{margin-left:auto;display:inline-flex;align-items:center;gap:.45rem;cursor:pointer;
+    font-family:var(--mono);font-size:.7rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--canvas);background:var(--ink);border:1px solid var(--ink);border-radius:22px;
+    padding:.62rem 1.05rem;transition:background .14s,border-color .14s}
+  a.wc__go{text-decoration:none}
+  .wc__say a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+  .wc__go:hover,.wc__go:focus-visible{background:var(--accent);border-color:var(--accent);outline:none}
+  .wc__go[disabled]{opacity:.5;cursor:default}
+  .wc__go svg{width:.9rem;height:.9rem;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round}
+  .wc__say{margin:.9rem 0 0;font-size:.86rem;line-height:1.45;color:var(--ink-2)}
+  .wc__say[hidden],.wc [data-wc-step][hidden]{display:none}
+  .wc__say--err{color:var(--accent)}
+  @media (max-width:640px){
+    .wc__input{font-size:16px}
+    textarea.wc__prompt{min-height:13rem}
+    .wc__go{width:100%;justify-content:center;margin-left:0}
+  }
+</style>
+
+{% comment %}AI Watch Companion, for members and visitors alike. Opened by the robot on a Watch Guide's toolbar, which carries the film's prompt and this viewer's saved choices (a member's from their account; a visitor's from this browser). Two steps: choose your AI tool (first time only), then the prompt and the button that opens it. Nothing here calls a model: the button opens the member's own assistant in a new tab.{% endcomment %}
+<div class="wcm" data-wc-modal hidden>
+  <div class="wcm__back" data-wc-close></div>
+  <div class="wc" role="dialog" aria-modal="true" aria-labelledby="wc-title">
+    <div class="wc__head">
+      <strong id="wc-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.200v3.300"/><circle cx="12" cy="2.600" r="1" fill="currentColor" stroke="none"/><rect x="4.500" y="6.500" width="15" height="12" rx="3"/><path d="M2.500 11v4M21.500 11v4"/><circle cx="9.200" cy="11.600" r="1.150" fill="currentColor" stroke="none"/><circle cx="14.800" cy="11.600" r="1.150" fill="currentColor" stroke="none"/><path d="M9.500 15h5"/></svg>AI Watch Companion</strong>
+      <button type="button" class="wc__x" data-wc-close aria-label="Close">&times;</button>
+    </div>
+
+    <div data-wc-step="setup" hidden>
+      <p class="wc__intro">Ask an AI about a film while you watch it, and get answers that don&rsquo;t spoil it. First, choose the AI tool you use. You can change it any time{% if user.is_authenticated %} in Settings{% endif %}.</p>
+      <label class="wc__label" for="wc-tool">My AI tool</label>
+      <select class="wc__input" id="wc-tool" data-wc-tool></select>
+      <div data-wc-custom-row hidden>
+        <label class="wc__label" for="wc-url">My tool&rsquo;s web address</label>
+        <input class="wc__input wc__input--tight" id="wc-url" data-wc-url type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://chat.example.com/?q={prompt}">
+        <p class="wc__hint">Put <code>{prompt}</code> where the prompt belongs in the address. Leave it out and the prompt is copied for you to paste.</p>
+      </div>
+      <div data-wc-openin-row hidden>
+        <label class="wc__label" for="wc-openin">Open it in</label>
+        <select class="wc__input" id="wc-openin" data-wc-openin>
+          <option value="web">Its website</option>
+          <option value="app">Its desktop app</option>
+        </select>
+      </div>
+      <label class="wc__label" for="wc-note">Always tell it this about me <span>(optional)</span></label>
+      <textarea class="wc__input" id="wc-note" data-wc-note rows="3" placeholder="For example: where you live, your age, the languages you speak, how much film history you know."></textarea>
+      <div class="wc__foot">
+        <button type="button" class="wc__go" data-wc-save>Save and continue</button>
+      </div>
+      <p class="wc__say wc__say--err" data-wc-err hidden></p>
+    </div>
+
+    <div data-wc-step="ready" hidden>
+      <p class="wc__intro">This is a quick way to open <b data-wc-toolname></b> with a prompt about <b data-wc-film></b> already written. Ask it about anything you don&rsquo;t understand while you watch; it&rsquo;s told not to spoil what&rsquo;s ahead. Edit the prompt if you like.</p>
+      <label class="wc__label" for="wc-prompt">The prompt</label>
+      <textarea class="wc__input wc__prompt" id="wc-prompt" data-wc-prompt spellcheck="false"></textarea>
+      <div class="wc__foot">
+        {% if user.is_authenticated %}<a class="wc__change" href="{% url 'account_settings' %}#ai-companion">Change My Preferred AI Tool</a>
+        {% else %}<button type="button" class="wc__change" data-wc-change>Change My Preferred AI Tool</button>{% endif %}
+        <a class="wc__go" href="#" target="_blank" rel="noopener" data-wc-launch data-cb-event="watch-guide-companion-launch"><span data-wc-launch-label></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+      </div>
+      <p class="wc__say" data-wc-after hidden></p>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ---- AI Watch Companion ------------------------------------------------
+  // The robot on a guide's toolbar carries everything: the prompt in three
+  // parts, the tools on offer, and this viewer's saved tool and note. The
+  // modal is two steps — choose a tool (first time), then the prompt and the
+  // button that opens it in the member's own assistant.
+  (function () {
+    var modal = document.querySelector('[data-wc-modal]');
+    if (!modal) return;
+    var q = function (sel) { return modal.querySelector(sel); };
+    var steps = { setup: q('[data-wc-step="setup"]'), ready: q('[data-wc-step="ready"]') };
+    var toolSel = q('[data-wc-tool]'), noteBox = q('[data-wc-note]'), errBox = q('[data-wc-err]');
+    var promptBox = q('[data-wc-prompt]'), launch = q('[data-wc-launch]'), after = q('[data-wc-after]');
+    var saveBtn = q('[data-wc-save]');
+    var src = null, tools = [];   // the robot button that opened us; the tools it listed
+    // A visitor with no account keeps their choice in this browser: the
+    // robot carries no save address for them, and nothing is sent anywhere.
+    var KEY = 'cb_wc';
+    function stored() {
+      try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; }
+    }
+    function keep(v) {
+      try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {}
+    }
+    function learn(b, v) {
+      b.setAttribute('data-tool', v.tool || '');
+      b.setAttribute('data-custom-url', v.custom_url || '');
+      b.setAttribute('data-open-in', v.open_in || '');
+      b.setAttribute('data-note', v.note || '');
+    }
+
+    var urlBox = q('[data-wc-url]'), customRow = q('[data-wc-custom-row]');
+    var PLACE = '{prompt}';
+    // The member's own tool, from the address they gave: named by its host,
+    // taking the prompt where the address says {prompt} (or by clipboard when
+    // it does not). Only a plain http(s) address is ever opened.
+    function customTool(raw) {
+      var url = (raw || '').trim();
+      if (!url || /\s/.test(url)) return null;
+      var parsed;
+      try { parsed = new URL(url.split(PLACE).join('prompt')); } catch (e) { return null; }
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+      var takes = url.indexOf(PLACE) !== -1;
+      return { key: 'custom', name: parsed.hostname, home: url.split(PLACE).join(''),
+               prefill: takes ? url.split(PLACE).join('{q}') : null, app: null };
+    }
+    function tool(key) {
+      if (key === 'custom') return customTool(src.getAttribute('data-custom-url'));
+      for (var i = 0; i < tools.length; i++) if (tools[i].key === key) return tools[i];
+      return null;
+    }
+    var openSel = q('[data-wc-openin]'), openRow = q('[data-wc-openin-row]');
+    // "Open it in" is asked only of a tool whose desktop app has a link that
+    // carries the prompt; for the rest there is nothing to choose.
+    function listed(key) {
+      for (var i = 0; i < tools.length; i++) if (tools[i].key === key) return tools[i];
+      return null;
+    }
+    function syncCustomRow() {
+      customRow.hidden = toolSel.value !== 'custom';
+      var picked = listed(toolSel.value);
+      openRow.hidden = !(picked && picked.app);
+    }
+    toolSel.addEventListener('change', syncCustomRow);
+
+    // A phone hands an ordinary web link to an installed app by itself (and
+    // to the browser when there is none), so the app link is only ever tried
+    // on a computer. An iPad reports itself as a Mac with a touch screen.
+    var HANDHELD = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+                   (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+    function wantsApp(t) {
+      return !!(t && t.app) && src.getAttribute('data-open-in') === 'app' && !HANDHELD;
+    }
+    // Where this prompt goes: the website link, and the app link when the
+    // tool has one. A link can only carry so much; past that the tool is
+    // opened bare and the clipboard carries the prompt.
+    var LINK_MAX = 6000;
+    function links(t, text) {
+      var enc = encodeURIComponent(text);
+      var web = t.prefill ? t.prefill.split('{q}').join(enc) : t.home;
+      var linked = !!t.prefill && web.length <= LINK_MAX;
+      if (!linked) web = t.home;
+      var app = t.app ? t.app.split('{q}').join(enc) : '';
+      var appLinked = !!app && app.length <= LINK_MAX;
+      if (app && !appLinked) app = t.app.split('?')[0];
+      return { web: web, linked: linked, app: app, appLinked: appLinked };
+    }
+    function compose(note) {
+      return src.getAttribute('data-head') + (note ? src.getAttribute('data-about') + note : '') +
+             src.getAttribute('data-tail');
+    }
+    function show(step) {
+      steps.setup.hidden = step !== 'setup';
+      steps.ready.hidden = step !== 'ready';
+    }
+    function ready() {
+      var t = tool(src.getAttribute('data-tool'));
+      if (!t) return setup();
+      q('[data-wc-toolname]').textContent = t.name;
+      q('[data-wc-film]').textContent = src.getAttribute('data-film-title');
+      promptBox.value = compose(src.getAttribute('data-note'));
+      // A tool that takes no prompt in its link gets the prompt by clipboard.
+      q('[data-wc-launch-label]').textContent = wantsApp(t) ? 'Open in the ' + t.name + ' app'
+        : (t.prefill ? 'Open in ' + t.name : 'Copy prompt & open ' + t.name);
+      endTry();
+      after.hidden = true;
+      show('ready');
+      promptBox.scrollTop = 0;
+      syncHref();
+    }
+    // The launch control is a real link, kept pointing at the prompt as it
+    // stands: a link the member taps is the one thing a phone will hand to
+    // an installed app, and the one thing no pop-up blocker stops.
+    function syncHref() {
+      var t = src && tool(src.getAttribute('data-tool'));
+      if (t) launch.href = links(t, promptBox.value).web;
+    }
+    promptBox.addEventListener('input', syncHref);
+    function setup() {
+      toolSel.innerHTML = '<option value="">Choose…</option>' + tools.map(function (t) {
+        return '<option value="' + t.key + '">' + t.name.replace(/[<>&"]/g, '') + '</option>';
+      }).join('') + '<option value="custom">My own tool (custom address)</option>';
+      toolSel.value = src.getAttribute('data-tool') || '';
+      urlBox.value = src.getAttribute('data-custom-url') || '';
+      openSel.value = src.getAttribute('data-open-in') === 'app' ? 'app' : 'web';
+      syncCustomRow();
+      noteBox.value = src.getAttribute('data-note') || '';
+      errBox.hidden = true;
+      endTry();
+      show('setup');
+    }
+    function open(btn) {
+      src = btn;
+      if (!btn.getAttribute('data-save-url') && !btn.getAttribute('data-tool')) {
+        var mine = stored();
+        if (mine.tool) learn(btn, mine);
+      }
+      try { tools = JSON.parse(btn.getAttribute('data-tools') || '[]'); } catch (e) { tools = []; }
+      noteBox.maxLength = parseInt(btn.getAttribute('data-note-max'), 10) || 600;
+      modal.hidden = false;
+      // A saved choice that no longer resolves (a custom address gone bad)
+      // falls back to choosing again.
+      if (tool(btn.getAttribute('data-tool'))) ready(); else setup();
+    }
+    function close() { endTry(); modal.hidden = true; }
+
+    function copy(text) {
+      // Best effort, and never the thing a click waits on.
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(); });
+        }
+      } catch (e) {}
+      return Promise.resolve(legacyCopy());
+    }
+    function legacyCopy() {
+      try { promptBox.focus(); promptBox.select(); return document.execCommand('copy'); }
+      catch (e) { return false; }
+    }
+
+    saveBtn.addEventListener('click', function () {
+      if (!toolSel.value) {
+        errBox.textContent = 'Choose the AI tool you use.';
+        errBox.hidden = false;
+        return;
+      }
+      if (toolSel.value === 'custom' && !customTool(urlBox.value)) {
+        errBox.textContent = 'Enter a web address that starts with https:// (or http://).';
+        errBox.hidden = false;
+        return;
+      }
+      if (!src.getAttribute('data-save-url')) {
+        var v = { tool: toolSel.value, custom_url: toolSel.value === 'custom' ? urlBox.value.trim() : '',
+                  open_in: openRow.hidden ? '' : (openSel.value === 'app' ? 'app' : ''),
+                  note: noteBox.value.trim().slice(0, noteBox.maxLength > 0 ? noteBox.maxLength : 600) };
+        keep(v);
+        document.querySelectorAll('[data-wc-open]').forEach(function (b) { learn(b, v); });
+        learn(src, v);
+        return ready();
+      }
+      var body = new FormData();
+      body.append('tool', toolSel.value);
+      body.append('custom_url', urlBox.value);
+      body.append('note', noteBox.value);
+      body.append('open_in', openRow.hidden ? 'web' : openSel.value);
+      saveBtn.disabled = true;
+      fetch(src.getAttribute('data-save-url'), {
+        method: 'POST', body: body, credentials: 'same-origin',
+        headers: { 'X-CSRFToken': (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '' }
+      }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          saveBtn.disabled = false;
+          if (!res.ok || !res.d.ok) throw new Error((res.d && res.d.error) || '');
+          // Every robot on the page (the guide may be re-rendered) learns the choice.
+          document.querySelectorAll('[data-wc-open]').forEach(function (b) { learn(b, res.d); });
+          learn(src, res.d);
+          ready();
+        })
+        .catch(function (e) {
+          saveBtn.disabled = false;
+          errBox.textContent = e.message || 'That could not be saved. Try again.';
+          errBox.hidden = false;
+        });
+    });
+
+    // What the line under the button says: plain words, then at most one link.
+    function say(text, linkText, href) {
+      after.textContent = text;
+      if (linkText) {
+        var a = document.createElement('a');
+        a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = linkText;
+        after.appendChild(document.createTextNode(' '));
+        after.appendChild(a);
+      }
+      after.hidden = false;
+    }
+
+    // ---- the desktop app, with the website as its fall-back ----------------
+    // A page cannot ask whether an app is installed. It can only try the
+    // app's link and watch: when something answers (the browser's "open this
+    // app?" prompt, or the app itself coming forward) this window loses
+    // focus; when nothing is installed, nothing happens at all. So: try, wait
+    // a moment, and if the window never lost focus, open the website.
+    var APP_WAIT = 2000;
+    var appTry = null;
+    function endTry() { if (appTry) { appTry(); appTry = null; } }
+    function tryApp(t, l, copied) {
+      endTry();
+      var frame = document.createElement('iframe'), timer = null, settled = false;
+      var pasted = function () { return copied() ? ' The prompt is copied too, so if its box comes up empty, just paste.' : ''; };
+      function unlisten() {
+        clearTimeout(timer);
+        window.removeEventListener('blur', answered);
+        document.removeEventListener('visibilitychange', hidden);
+      }
+      function answered() {
+        if (settled) return;
+        settled = true; unlisten();
+        say(l.appLinked ? 'The ' + t.name + ' app should be opening with the prompt in its box.' + pasted()
+                        : 'The ' + t.name + ' app should be opening. Paste the prompt into its box.',
+            'Use its website instead', l.web);
+      }
+      function hidden() { if (document.hidden) answered(); }
+      function unanswered() {
+        if (settled) return;
+        settled = true; unlisten();
+        // Opened without "noopener" only so a blocked pop-up can be told from
+        // an opened one; the new tab is cut off from this page straight away.
+        var w = null;
+        try { w = window.open(l.web, '_blank'); if (w) w.opener = null; } catch (e) {}
+        if (w) say('The ' + t.name + ' app did not answer, so its website is open in a new tab instead.' + pasted());
+        else say('The ' + t.name + ' app did not answer.', 'Open its website instead', l.web);
+      }
+      // The frame stays until the next try or the modal closes: taking it
+      // away while the browser is still asking would withdraw the question.
+      appTry = function () { settled = true; unlisten(); if (frame.parentNode) frame.parentNode.removeChild(frame); };
+      window.addEventListener('blur', answered);
+      document.addEventListener('visibilitychange', hidden);
+      say('Opening the ' + t.name + ' app…');
+      // In a hidden frame, so a browser with nothing to open it shows no
+      // error page in place of this one.
+      frame.setAttribute('aria-hidden', 'true');
+      frame.tabIndex = -1;
+      frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(frame);
+      try { frame.src = l.app; } catch (e) { return unanswered(); }
+      timer = setTimeout(unanswered, APP_WAIT);
+    }
+
+    launch.addEventListener('click', function (e) {
+      var t = tool(src.getAttribute('data-tool'));
+      if (!t) { e.preventDefault(); return setup(); }
+      var text = promptBox.value, l = links(t, text), name = t.name;
+      launch.href = l.web;
+      var viaApp = wantsApp(t), copied = null;
+      // The app is tried inside the click, while the browser still counts it
+      // as the member's own act; the website needs nothing — it is the link.
+      if (viaApp) { e.preventDefault(); tryApp(t, l, function () { return copied === true; }); }
+      copy(text).then(function (ok) {
+        copied = ok;
+        if (viaApp) return;
+        say(l.linked
+          ? (ok ? name + ' is open in a new tab. The prompt is copied too, so if its box comes up empty, just paste.'
+                : name + ' is open in a new tab with the prompt in its box.')
+          : (ok ? 'The prompt is copied and ' + name + ' is open in a new tab. Paste it into the box there.'
+                : name + ' is open in a new tab. Copy the prompt above and paste it into the box there.'));
+      });
+    });
+
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('[data-wc-open]');
+      if (btn) { e.preventDefault(); return open(btn); }
+      if (!modal.hidden && e.target.closest && e.target.closest('[data-wc-change]')) return setup();
+      if (!modal.hidden && e.target.closest && e.target.closest('[data-wc-close]')) close();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !modal.hidden) { e.stopPropagation(); close(); }
+    }, true);
+  })();
+</script>

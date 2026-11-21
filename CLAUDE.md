@@ -424,9 +424,13 @@ piece of work.
   `/c/<slug>/` and the rebuilt `/canon/` hub are the parts still to come.
   - **One body, two frames.** The page includes the SAME
     `partials/_watch_guide_body.html` the drill-in fetches, with
-    `public_page=True`. That flag changes exactly three things: a deck line
-    under the title, and the **AI Watch Companion shown locked** —
-    the robot links to `#join` and carries none of the companion's data. The
+    `public_page=True`. That flag changes exactly two things: a deck line
+    under the title, and the AI Watch Companion's analytics event
+    (`film-page-companion`). **The companion works for a visitor with no
+    account** (it used to be shown locked, linking to `#join`, which read as
+    broken): the robot carries the prompt but no `data-save-url`, so the
+    visitor's tool, note and open-in choice are kept in this browser
+    (`localStorage` `cb_wc`) and nothing is sent to us. The
     fragment never sets the flag, so the member's copy cannot pick these up
     (`tests/test_film_page.py::TestWhatStaysForMembers`).
   - **A signed-in member is redirected to the film in their OWN drill-in**
@@ -685,8 +689,13 @@ piece of work.
   - **The robot button carries the film's name as `data-film-title`, never
     `data-film`.** `data-film` is the shared film modal's trigger, and using it
     opened that modal underneath the companion.
-  - The modal's markup and script are in `home_page.html` (members only); the
-    button, with everything the modal needs as `data-*`, is in the fragment.
+  - **The modal is ONE partial, `partials/_watch_companion.html`** (its own
+    `.wcm` shell, styles, markup and script), included by `home_page.html` and
+    the public film page; the button, with everything the modal needs as
+    `data-*`, is in `_watch_guide_body.html`. A button with no `data-save-url`
+    (a visitor) saves to `localStorage` instead of `ai_companion_save`, and
+    "Change My Preferred AI Tool" reopens the setup step rather than linking
+    to /settings.
   - Tested in `tests/test_ai_companion.py`.
 - **`write_many(workers=1)` runs inline on the caller's thread and connection**;
   more than one uses a thread pool whose workers each open and close their own

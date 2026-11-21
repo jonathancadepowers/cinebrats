@@ -290,14 +290,16 @@ class TestTheSettingsCard:
 
 
 class TestTheModalOnTheMemberPage:
-    def test_a_member_gets_the_modal_and_a_visitor_does_not(self, client):
+    def test_a_member_changes_their_tool_in_settings_a_visitor_in_place(self, client):
         member = UserFactory()
         anon = client.get(f"/{member.profile_slug}/").content.decode()
-        assert "data-wc-modal" not in anon.split("</style>")[-1].split("<script")[0]
+        assert 'href="/settings/#ai-companion"' not in anon
+        assert "data-wc-change" in anon
         client.force_login(member)
         page = client.get(f"/{member.profile_slug}/").content.decode()
-        assert '<div class="tkmodal" data-wc-modal hidden>' in page
+        assert '<div class="wcm" data-wc-modal hidden>' in page
         assert 'href="/settings/#ai-companion"' in page
+        assert "data-wc-change>" not in page
         # Both steps, and the launch control.
         assert 'data-wc-step="setup"' in page and 'data-wc-step="ready"' in page
         assert "data-wc-launch" in page

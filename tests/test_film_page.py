@@ -106,15 +106,26 @@ class TestAStrangerCanReadIt:
 
 
 class TestWhatStaysForMembers:
-    def test_the_companion_is_shown_locked_and_carries_none_of_its_workings(self):
+    def test_a_visitor_gets_the_companion_and_it_saves_nothing_to_us(self):
         _r, html = _get(_film())
-        assert "AI Watch Companion" in html
-        # Not the member control: no prompt, no tool list, no save address.
-        assert "data-wc-open" not in html
-        assert "data-tools=" not in html
-        assert reverse("ai_companion_save") not in html
-        # It points at the join box on this page.
-        assert 'href="#join"' in html
+        tag = re.search(r"<button[^>]*data-wc-open[^>]*>", html, re.S).group(0)
+        assert 'data-film-title="The Leopard"' in tag
+        assert "data-tools=" in tag and "data-head=" in tag
+        # No account, so no save address: the choice stays in the browser.
+        assert "data-save-url" not in tag
+        assert 'data-cb-event="film-page-companion"' in tag
+        # The modal and its script come with the page.
+        assert "data-wc-modal" in html and "data-wc-change" in html
+        assert 'href="#join"' not in html.split('class="cb-join"')[0]
+
+    def test_a_member_viewing_it_as_a_stranger_saves_to_their_account(self):
+        film = _film()
+        client = Client()
+        client.force_login(UserFactory(ai_companion_tool="claude"))
+        html = client.get(_url(film) + "?public=1").content.decode()
+        tag = re.search(r"<button[^>]*data-wc-open[^>]*>", html, re.S).group(0)
+        assert f'data-save-url="{reverse("ai_companion_save")}"' in tag
+        assert 'data-tool="claude"' in tag
 
     def test_the_join_box_names_the_film_and_leads_to_the_wizard(self):
         _r, html = _get(_film())

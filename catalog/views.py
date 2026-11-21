@@ -983,7 +983,11 @@ def watch_guide_page(request, tmdb_id):
     return render(
         request,
         "watch_guide_page.html",
-        {**_watch_guide_body_context(film, idx), **_watch_guide_seo(film, request)},
+        {
+            **_watch_guide_body_context(film, idx),
+            **_watch_guide_seo(film, request),
+            "companion": _watch_guide_companion(film, user),
+        },
     )
 
 
