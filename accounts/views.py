@@ -241,23 +241,22 @@ def _wants_json(request):
 
 
 def _lb_answer(request, ok, message, status=200, **extra):
-    """JSON for the card's script, a redirect for a plain form post. A success
-    is also flashed either way: the script reloads the page to show the card's
-    new state, and the toast says what happened."""
-    if ok:
-        messages.success(request, message)
+    """JSON for the card's script (which reloads onto the card and toasts the
+    message itself), a flash and a redirect for a plain form post."""
     if _wants_json(request):
         return JsonResponse({"ok": ok, "message": message, **extra}, status=status)
-    if not ok:
-        messages.error(request, message)
+    (messages.success if ok else messages.error)(request, message)
     return redirect(_LB_CARD)
 
 
 def _synced_sentence(result):
     n = len(result.logged)
-    if n == 0:
+    if n == 0 and result.complete:
         return "Connected. Everything in your Letterboxd diary was already here."
-    return f"Connected. Logged {n:,} film{'' if n == 1 else 's'} from your Letterboxd."
+    said = f"Connected. Logged {n:,} film{'' if n == 1 else 's'} from your Letterboxd"
+    return said + (
+        ", and the rest will follow within the hour." if not result.complete else "."
+    )
 
 
 @login_required

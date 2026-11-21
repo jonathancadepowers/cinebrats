@@ -492,7 +492,7 @@ class TestTheSettingsCard:
         assert r.status_code == 200 and body["ok"] and body["logged"] == 1
         assert "Logged 1 film from your Letterboxd" in body["message"]
         page = member_client.get(reverse("account_settings")).content.decode()
-        assert "Syncing" in page and "letterboxd.com/someone/" in page
+        assert "Connected &middot;" in page and "letterboxd.com/someone/" in page
         assert "data-lbsync-off>" in page and "data-lbsync-form>" not in page
         r = self.post(member_client, "letterboxd_disconnect")
         assert json.loads(r.content)["ok"]
@@ -532,6 +532,27 @@ class TestTheSettingsCard:
     def test_the_events_are_counted(self, member_client):
         page = member_client.get(reverse("account_settings")).content.decode()
         assert "letterboxd_connected" in page and "letterboxd_disconnected" in page
+
+
+class TestWhatTheToastSays:
+    def test_a_feed_cut_short_says_the_rest_follows(self):
+        from accounts.views import _synced_sentence
+
+        done = sync.SyncResult(logged=[1, 2])
+        assert (
+            _synced_sentence(done) == "Connected. Logged 2 films from your Letterboxd."
+        )
+        short = sync.SyncResult(logged=[1], complete=False)
+        assert _synced_sentence(short).endswith(
+            "Logged 1 film from your Letterboxd, and the rest will follow within the hour."
+        )
+        assert "already here" in _synced_sentence(sync.SyncResult())
+
+
+@pytest.mark.django_db
+def test_the_privacy_entry_says_what_the_sync_reads():
+    faq = Faq.objects.get(slug="what-data-does-cinebrats-collect-and-how-is-it-han")
+    assert "we read your public diary feed about once a day" in faq.answer
 
 
 @pytest.mark.django_db

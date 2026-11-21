@@ -625,12 +625,16 @@
     }
     function layout(){
       var list = toasts().sort(function(a, b){ return rank(a) - rank(b); });
-      var bottom = EDGE + footLift();
+      var bottom = EDGE + footLift(), room = 0;
       list.forEach(function(t){
         if (!t.classList.contains('is-on')) return;   // skip hidden toasts — no reserved gap
         t.style.bottom = bottom + 'px';
         bottom += t.offsetHeight + GAP;
+        if (rank(t) < 3) room = bottom;   // the toasts that stay up, not passing messages
       });
+      // How much of the corner the toasts that stay up cover, so a page can
+      // leave that much room under its last content (var(--toast-room)).
+      document.documentElement.style.setProperty('--toast-room', room + 'px');
     }
     function watch(t){ new MutationObserver(layout).observe(t, { attributes: true, attributeFilter: ['class'] }); }
     function init(){

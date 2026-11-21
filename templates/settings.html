@@ -11,6 +11,9 @@
      perceived as grouping. 1.1rem is what .subbox__body already pads with, so
      the boxes keep their outline and only the inner gaps close up. */
   .set{--set-gap:1.1rem}
+  /* Room under the last cards for the toasts that stay up in the corner (the
+     welcome checklist), so no card has to sit beneath one. */
+  .set{padding-bottom:var(--toast-room,0px)}
 
   /* avatar picker — one compact row of selectable genre-film icons */
   .avatar-grid{display:flex;gap:.3rem}
@@ -1180,10 +1183,10 @@
           {% if lb_connection %}
           <div class="lbsync__row">
             <p class="lbsync__state">
-              Syncing <a href="https://letterboxd.com/{{ lb_connection.username }}/" target="_blank" rel="noopener"><b>{{ lb_connection.username }}</b></a>{% if lb_connection.status == 'broken' %}
+              Connected &middot; <a href="https://letterboxd.com/{{ lb_connection.username }}/" target="_blank" rel="noopener"><b>{{ lb_connection.username }}</b></a>{% if lb_connection.status == 'broken' %}
               &middot; <span class="lbsync__bad">We can&rsquo;t read this account&rsquo;s diary any more. Is it still public?</span>{% elif lb_connection.status == 'paused' %}
               &middot; paused{% elif lb_connection.last_synced_at %}
-              &middot; last synced <time datetime="{{ lb_connection.last_synced_at|date:'c' }}" data-localtime="date">{{ lb_connection.last_synced_at|date:"M j, Y" }}</time>{% endif %}
+              &middot; last synced <time datetime="{{ lb_connection.last_synced_at|date:'c' }}" data-localtime="date">{{ lb_connection.last_synced_at|date:"M j" }}</time>{% endif %}
               &middot; {{ lb_connection.films_synced|commas }} film{{ lb_connection.films_synced|pluralize }} logged
             </p>
             <form method="post" action="{% url 'letterboxd_disconnect' %}" class="m-0" data-lbsync-off>
@@ -2316,6 +2319,15 @@
   // Letterboxd sync: Connect reads the feed and syncs before it answers, so
   // the button says so while it waits; either answer reloads onto the card.
   (function(){
+    // What happened is said after the reload, by the page that shows it: the
+    // answer is kept in this tab for that one load.
+    var SAY = 'cb_lb_say';
+    function say(msg){ try { sessionStorage.setItem(SAY, msg); } catch (e) {} }
+    (function(){
+      var msg = null;
+      try { msg = sessionStorage.getItem(SAY); sessionStorage.removeItem(SAY); } catch (e) {}
+      if (msg && window.CBToast) setTimeout(function(){ window.CBToast(msg, 'ok'); }, 300);
+    })();
     function reloadOnCard(){
       if (location.hash !== '#data-import') history.replaceState(null, '', '#data-import');
       location.reload();
@@ -2340,6 +2352,7 @@
         post(form).then(function(res){
           if (res.ok) {
             if (window.cbTrack) window.cbTrack('letterboxd_connected', {logged: res.logged || 0});
+            say(res.message);
             reloadOnCard();
             return;
           }
@@ -2359,8 +2372,9 @@
     if (off) {
       off.addEventListener('submit', function(e){
         e.preventDefault();
-        post(off).then(function(){
+        post(off).then(function(res){
           if (window.cbTrack) window.cbTrack('letterboxd_disconnected');
+          if (res && res.message) say(res.message);
           reloadOnCard();
         });
       });
