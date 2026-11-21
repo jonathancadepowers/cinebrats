@@ -1,0 +1,244 @@
+{% comment %}The goal offer: up to three suggested goals (two close to finishing, one stretch) and the film to watch next, each goal one tap to accept or swap. Rendered by its script from GET /goals/suggest/ (accounts.goal_suggestions). Shown inline wherever a [data-goal-offer-inline] element sits (the Canon tab's Goals box), and as a modal when a page that just changed the member's score asks for it: sessionStorage cb_goal_offer, set by the wizard's last step, the end of a Letterboxd import and the first Letterboxd sync. Include for a signed-in member; with no free goal slot it offers nothing. goal_offer_done='reload' on the member page (Done reloads onto the Goals box), else Done goes there.{% endcomment %}
+<style>
+  .gof{font-family:var(--sans);color:var(--ink)}
+  .gof-inline{margin:0 0 1.4rem}
+  .gof-inline[hidden]{display:none}
+  .gof__head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:0 0 .9rem}
+  .gof__title{margin:0;font-size:1.05rem;font-weight:700;letter-spacing:-.01em}
+  .gof__all{background:var(--ink);color:var(--canvas);border:1px solid var(--ink);border-radius:22px;cursor:pointer;
+    font-family:var(--mono);font-size:.68rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;padding:.55rem 1rem}
+  .gof__all:hover,.gof__all:focus-visible{background:var(--accent);border-color:var(--accent);outline:none}
+  .gof__all[hidden]{display:none}
+  .gof__cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+  .gof__cards[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gof__cards[data-n="1"]{grid-template-columns:minmax(0,1fr)}
+  .gof__card{display:flex;flex-direction:column;gap:.45rem;min-width:0;padding:1rem 1rem .9rem;
+    background:var(--canvas);border:1px solid var(--faint);border-radius:10px;transition:border-color .2s,opacity .2s}
+  .gof__card.is-on{border-color:#1c6e62}
+  .gof__card.is-swapping{opacity:.45}
+  .gof__kind{font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+  .gof__name{margin:0;font-size:1rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+  .gof__name a{color:inherit;text-decoration:none}
+  .gof__name a:hover{text-decoration:underline;text-underline-offset:3px}
+  .gof__facts{margin:0;font-size:.84rem;color:var(--ink-2)}
+  .gof__facts b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .gof__reason{margin:0;font-size:.86rem;line-height:1.45;color:var(--ink-2)}
+  .gof__acts{display:flex;gap:.5rem;margin-top:auto;padding-top:.35rem}
+  .gof__btn{flex:1 1 auto;cursor:pointer;border-radius:7px;padding:.45rem .7rem;font-family:var(--sans);font-size:.85rem;
+    border:1px solid var(--faint);background:transparent;color:var(--ink)}
+  .gof__btn:hover,.gof__btn:focus-visible{border-color:var(--ink-2);outline:none}
+  .gof__btn--yes{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .gof__btn--yes:hover,.gof__btn--yes:focus-visible{opacity:.92;border-color:var(--accent)}
+  .gof__btn:disabled{opacity:.55;cursor:default}
+  .gof__card.is-on .gof__btn--yes{background:#1c6e62;border-color:#1c6e62}
+  .gof__film{display:flex;gap:1rem;align-items:center;margin-top:1rem;padding:.8rem;border:1px solid var(--faint);border-radius:10px}
+  .gof__film[hidden]{display:none}
+  .gof__still{flex:0 0 auto;width:8.5rem;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:var(--faint)}
+  .gof__still.is-poster{width:4rem;aspect-ratio:2/3}
+  .gof__filmtext{min-width:0;flex:1 1 auto}
+  .gof__filmt{margin:.15rem 0 .1rem;font-size:.98rem;font-weight:700;overflow-wrap:anywhere}
+  .gof__filmd{margin:0;font-size:.84rem;color:var(--ink-2)}
+  .gof__links{display:flex;gap:1rem;flex-wrap:wrap;margin-top:.45rem;font-size:.86rem}
+  .gof__links a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+  .gof__foot{display:flex;justify-content:flex-end;margin-top:.9rem}
+  .gof__foot[hidden],.gof__say[hidden]{display:none}
+  .gof__say{margin:.6rem 0 0;font-size:.85rem;color:var(--ink-2)}
+  .gof__load{margin:0;font-size:.88rem;color:var(--ink-2)}
+  .gofm{position:fixed;inset:0;z-index:1250;display:flex;align-items:center;justify-content:center;padding:1.5rem}
+  .gofm[hidden]{display:none}
+  .gofm__back{position:absolute;inset:0;background:rgba(23,20,13,.5)}
+  .gofm__panel{position:relative;background:var(--panel,var(--canvas));border-radius:12px;padding:1.4rem 1.4rem 1.2rem;
+    width:min(860px,94vw);max-height:92vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+  .gofm__x{position:absolute;top:.6rem;right:.7rem;background:none;border:0;font-size:1.3rem;line-height:1;cursor:pointer;color:var(--ink-2)}
+  .gofm__x:hover{color:var(--ink)}
+  .gofm .gof__head{padding-right:1.6rem}
+  @media (max-width:640px){
+    .gof__cards,.gof__cards[data-n="2"]{grid-template-columns:minmax(0,1fr)}
+    .gof__all{width:100%}
+    .gof__still{width:6rem}
+    .gofm{padding:.75rem}
+    .gofm__panel{padding:1.1rem 1rem 1rem}
+  }
+</style>
+
+<div class="gofm" data-gof-modal data-done="{{ goal_offer_done|default:'profile' }}" hidden>
+  <div class="gofm__back" data-gof-close></div>
+  <div class="gofm__panel" role="dialog" aria-modal="true" aria-label="Goals for you">
+    <button type="button" class="gofm__x" data-gof-close aria-label="Close">&times;</button>
+    <div data-gof-modal-body></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var KEY = 'cb_goal_offer', OPEN_GOALS = 'cb_open_goals';
+  var modal = document.querySelector('[data-gof-modal]');
+  if (!modal) return;
+  var DONE = modal.getAttribute('data-done');
+  var data = null, loading = null;
+
+  function csrf() { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || ''; }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function track(name, props) { if (window.cbTrack) window.cbTrack(name, props || {}); }
+  var WORDS = ['', 'One goal', 'Two goals', 'Three goals'];
+
+  function load() {
+    if (!loading) {
+      loading = fetch('{% url "goal_suggest" %}', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { data = (j && j.ok) ? j : { cards: [], film: null }; return data; })
+        .catch(function () { loading = null; return { cards: [], film: null }; });
+    }
+    return loading;
+  }
+
+  function cardHtml(c, i) {
+    var kind = c.kind === 'stretch' ? 'Stretch' : 'Close to finishing';
+    var left = c.left === 1 ? '1 film left' : c.left + ' films left';
+    return '<div class="gof__card" data-gof-card="' + i + '" data-id="' + c.id + '" data-kind="' + c.kind + '">' +
+      '<span class="gof__kind">' + kind + ' &middot; ' + esc(c.lens) + '</span>' +
+      '<h4 class="gof__name"><a href="/c/' + encodeURIComponent(c.slug) + '/" target="_blank" rel="noopener">' + esc(c.name) + '</a></h4>' +
+      '<p class="gof__facts"><b>' + esc(left) + '</b> of ' + c.size + ' &middot; <b>+' + esc(c.points) + '</b> points</p>' +
+      (c.reason ? '<p class="gof__reason">' + esc(c.reason) + '</p>' : '') +
+      '<div class="gof__acts"><button type="button" class="gof__btn gof__btn--yes" data-gof-accept>Accept</button>' +
+      '<button type="button" class="gof__btn" data-gof-swap>Swap</button></div></div>';
+  }
+  function filmHtml(f) {
+    if (!f) return '';
+    var img = f.image ? '<img class="gof__still' + (f.image.indexOf('/w185') !== -1 ? ' is-poster' : '') + '" src="' + esc(f.image) + '" alt="" loading="lazy">' : '';
+    return img + '<div class="gof__filmtext"><span class="gof__kind">Watch this next &middot; +' + esc(f.points) + ' points</span>' +
+      '<h4 class="gof__filmt">' + esc(f.title) + ' (' + f.year + ')</h4>' +
+      (f.director ? '<p class="gof__filmd">' + esc(f.director) + '</p>' : '') +
+      '<div class="gof__links"><a href="' + esc(f.guide_url) + '" data-cb-event="goal-offer-guide">Read the guide</a>' +
+      '<a href="' + esc(f.watch_url) + '" target="_blank" rel="noopener" data-cb-event="goal-offer-watch">Where to watch</a></div></div>';
+  }
+
+  function render(root, d) {
+    if (!d.cards.length) { root.innerHTML = ''; root.hidden = true; return false; }
+    root.hidden = false;
+    root.innerHTML = '<div class="gof" data-gof>' +
+      '<div class="gof__head"><h3 class="gof__title">' + WORDS[d.cards.length] + ' for you</h3>' +
+      (d.cards.length > 1 ? '<button type="button" class="gof__all" data-gof-all>Accept all</button>' : '') + '</div>' +
+      '<div class="gof__cards" data-n="' + d.cards.length + '">' + d.cards.map(cardHtml).join('') + '</div>' +
+      '<div class="gof__film" data-gof-film' + (d.film ? '' : ' hidden') + '>' + filmHtml(d.film) + '</div>' +
+      '<p class="gof__say" data-gof-say hidden></p>' +
+      '<div class="gof__foot" data-gof-foot hidden><button type="button" class="gof__all" data-gof-done>Done</button></div></div>';
+    return true;
+  }
+
+  function say(root, text) { var p = root.querySelector('[data-gof-say]'); p.textContent = text; p.hidden = !text; }
+
+  function accept(root, card) {
+    if (card.classList.contains('is-on')) return Promise.resolve(true);
+    var btns = card.querySelectorAll('button');
+    btns.forEach(function (b) { b.disabled = true; });
+    return fetch('/goals/' + card.getAttribute('data-id') + '/toggle/', {
+      method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrf() }
+    }).then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (j) {
+        if (j && j.ok && j.in_goals) {
+          card.classList.add('is-on');
+          card.querySelector('[data-gof-accept]').textContent = 'Added';
+          card.querySelector('[data-gof-swap]').hidden = true;
+          track('goal_accepted', { kind: card.getAttribute('data-kind') });
+          root.querySelector('[data-gof-foot]').hidden = false;
+          var all = root.querySelector('[data-gof-all]');
+          if (all && !root.querySelector('.gof__card:not(.is-on)')) all.hidden = true;
+          return true;
+        }
+        btns.forEach(function (b) { b.disabled = false; });
+        say(root, j && j.error === 'limit' ? 'You already have three goals.' : 'That goal could not be set. Try again.');
+        return false;
+      })
+      .catch(function () { btns.forEach(function (b) { b.disabled = false; }); return false; });
+  }
+
+  function swap(root, card) {
+    var kind = card.getAttribute('data-kind');
+    card.classList.add('is-swapping');
+    fetch('{% url "goal_suggest_swap" %}', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'X-CSRFToken': csrf(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: kind, replace: Number(card.getAttribute('data-id')) })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      card.classList.remove('is-swapping');
+      if (!j || !j.ok) { say(root, 'No other suggestion of that kind right now.'); return; }
+      say(root, '');
+      var i = Number(card.getAttribute('data-gof-card'));
+      var tmp = document.createElement('div');
+      tmp.innerHTML = cardHtml(j.card, i);
+      card.parentNode.replaceChild(tmp.firstChild, card);
+      if (i === 0) {
+        var f = root.querySelector('[data-gof-film]');
+        f.innerHTML = filmHtml(j.film);
+        f.hidden = !j.film;
+      }
+      track('goal_swapped', { kind: kind });
+    }).catch(function () { card.classList.remove('is-swapping'); });
+  }
+
+  function finish() {
+    try { sessionStorage.setItem(OPEN_GOALS, '1'); } catch (e) {}
+    if (DONE === 'reload') { location.hash = 'canon'; location.reload(); }
+    else location.href = '{% url "my_profile" %}#canon';
+  }
+
+  function wire(root, where) {
+    root.addEventListener('click', function (e) {
+      var t = e.target;
+      var card = t.closest && t.closest('[data-gof-card]');
+      if (t.closest('[data-gof-accept]')) return accept(root, card);
+      if (t.closest('[data-gof-swap]')) return swap(root, card);
+      if (t.closest('[data-gof-all]')) {
+        track('goal_accept_all', { where: where });
+        var cards = Array.prototype.slice.call(root.querySelectorAll('.gof__card:not(.is-on)'));
+        cards.reduce(function (p, c) { return p.then(function () { return accept(root, c); }); }, Promise.resolve());
+        return;
+      }
+      if (t.closest('[data-gof-done]')) finish();
+    });
+  }
+
+  function show(root, where) {
+    return load().then(function (d) {
+      if (render(root, d)) { wire(root, where); track('goal_offer_shown', { where: where }); return true; }
+      return false;
+    });
+  }
+
+  function open(where) {
+    var body = modal.querySelector('[data-gof-modal-body]');
+    return show(body, where || 'modal').then(function (ok) { if (ok) modal.hidden = false; });
+  }
+  function close() {
+    modal.hidden = true;
+    if (modal.querySelector('.gof__card.is-on')) finish();
+  }
+  modal.addEventListener('click', function (e) { if (e.target.closest('[data-gof-close]')) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) close(); });
+
+  window.CBGoalOffer = { open: open };
+
+  // Inline: rendered the first time the Goals box comes into view.
+  var inline = document.querySelector('[data-goal-offer-inline]');
+  if (inline && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      if (entries.some(function (en) { return en.isIntersecting; })) { io.disconnect(); show(inline, 'goals-box'); }
+    });
+    io.observe(inline);
+  }
+
+  // Asked for by the page before this one (the wizard, an import, a first sync).
+  var asked = null;
+  try { asked = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch (e) {}
+  if (asked) open(asked);
+
+  // Back from accepting: open the Goals box the accepted goals now sit in.
+  var openGoals = null;
+  try { openGoals = sessionStorage.getItem(OPEN_GOALS); sessionStorage.removeItem(OPEN_GOALS); } catch (e) {}
+  if (openGoals) {
+    var tab = document.getElementById('lenstab-goals');
+    if (tab) setTimeout(function () { if (window.CBHomeTab) window.CBHomeTab('canon'); tab.click(); }, 0);
+  }
+})();
+</script>

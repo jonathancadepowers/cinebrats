@@ -509,11 +509,12 @@ def _prune_mostly_seen(collections, idx, seen_ids, *, cap=None, keep_if_empty=Tr
     return kept
 
 
-def recommend_goal_for_user(user):
+def recommend_goal_for_user(user, pool=None):
     """Recommend ONE new Collection goal for a signed-in member, from their own
     logged ratings + saved taste answers. Filters the candidate pool to Collections
     they haven't mostly seen and don't already have as a goal, so the LLM can only
-    ever suggest a genuinely fresh goal. Returns a pick dict or raises
+    ever suggest a genuinely fresh goal. ``pool`` (a set of Collection ids)
+    narrows the candidates further. Returns a pick dict or raises
     ``PairingError``."""
     from accounts.models import Goal, UserFilm
     from catalog.models import Collection
@@ -544,6 +545,7 @@ def recommend_goal_for_user(user):
         if c.slug not in _EXCLUDED_REC_SLUGS  # never the best-of-all-time Lists
         and c.id not in goal_ids
         and idx["coll_films"].get(c.id)  # a goal needs at least one film
+        and (pool is None or c.id in pool)
     ]
     # Already mostly consumed → not a fresh goal. Unlike pairing's fallback,
     # this must NOT fall back to a stale pool — an empty result here means

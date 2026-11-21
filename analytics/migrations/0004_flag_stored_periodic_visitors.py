@@ -46,8 +46,7 @@ def forward(apps, schema_editor):
         if len(members) < MIN_VISITORS:
             continue
         members.sort()
-        for i in _clustered([seen for seen, _ in members]):
-            flag.append(members[i][1])
+        flag.extend(members[i][1] for i in _clustered([seen for seen, _ in members]))
     if flag:
         Visitor.objects.filter(pk__in=flag).update(is_bot=True)
         PageView.objects.filter(visitor_id__in=flag).update(is_bot=True)

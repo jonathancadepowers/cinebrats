@@ -2689,6 +2689,8 @@ leave if they want to.{% endcomment %}
       // The account has everything; a parked Letterboxd export is importing on
       // the server in the background. The wizard's job is done — go home.
       state.flushed = true; state.lbPending = null; saveState();
+      // The member's page opens on the goal offer (partials/_goal_offer.html).
+      try { sessionStorage.setItem('cb_goal_offer', 'wizard'); } catch (e) {}
       window.location.href = '/';
     }).catch(function(){
       state.flushed = true; saveState();

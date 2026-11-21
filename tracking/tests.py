@@ -70,6 +70,7 @@ def test_groups_partition_events_by_source(db):
     labels = [g["label"] for g in groups()]
     assert labels == [
         "Your Letterboxd",  # accounts is ready before the community apps
+        "Your Goals",
         "Your Campaigns",
         "Campaigns You've Voted On",
         "Your Editorial Votes",

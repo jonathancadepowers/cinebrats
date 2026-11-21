@@ -1305,6 +1305,9 @@ def toggle_goal(request, collection_id):
             )
         Goal.objects.create(user=request.user, collection=col, slot=slot)
         in_goals = True
+    from accounts.tracking import on_goal_removed, on_goal_set
+
+    (on_goal_set if in_goals else on_goal_removed)(request.user, col)
     return JsonResponse(
         {
             "ok": True,
@@ -1315,6 +1318,38 @@ def toggle_goal(request, collection_id):
             "goal_progress": goal_progress(request.user),
         }
     )
+
+
+@login_required
+@require_GET
+def goal_suggest(request):
+    """Member-only: the goal offer — up to three suggested goals (as many as
+    the member has free slots) and the film to watch next. See
+    ``accounts.goal_suggestions``."""
+    from accounts import goal_suggestions
+
+    data = goal_suggestions.offer(request.user)
+    return JsonResponse({"ok": True, **data})
+
+
+@login_required
+@require_POST
+def goal_suggest_swap(request):
+    """Member-only: the next suggestion of the same kind in place of one."""
+    from accounts import goal_suggestions
+
+    try:
+        body = json.loads(request.body or b"{}")
+        kind = str(body.get("kind", ""))
+        replace = int(body.get("replace"))
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
+    if kind not in goal_suggestions.KINDS:
+        return JsonResponse({"ok": False, "error": "bad_request"}, status=400)
+    found = goal_suggestions.swap(request.user, kind, replace)
+    if found is None:
+        return JsonResponse({"ok": False, "error": "none_left"})
+    return JsonResponse({"ok": True, **found})
 
 
 # A watch date that didn't parse — distinguished from "not supplied" (today) and

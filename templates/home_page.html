@@ -1951,6 +1951,7 @@
         {% if is_owner and user.goals_enabled %}
         <div class="lenspanel lenspanel--goals" id="lenspanel-goals" data-lenspanel="goals"
              role="tabpanel" aria-labelledby="lenstab-goals" hidden>
+          {% if goals_set < goal_max %}<div class="gof-inline" data-goal-offer-inline><p class="gof__load">Finding goals for you&hellip;</p></div>{% endif %}
           {% include 'partials/_goals_body.html' %}
         </div>
         {% endif %}
@@ -1975,6 +1976,7 @@
 </button>
 
 {% include 'partials/_watch_companion.html' %}
+{% if is_owner and user.goals_enabled %}{% include 'partials/_goal_offer.html' with goal_offer_done='reload' %}{% endif %}
 
 {# toast host (the film modal itself is part of the site chrome) #}
 <div class="toast" data-toast aria-live="polite"></div>

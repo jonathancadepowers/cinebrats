@@ -80,6 +80,8 @@ from catalog.views import (
     collection_films,
     collection_fragment,
     collection_page,
+    goal_suggest,
+    goal_suggest_swap,
     guest_import,
     log_film,
     logger_add_film,
@@ -245,6 +247,8 @@ urlpatterns = [
     ),
     path("settings/person-imdb/", person_imdb, name="person_imdb"),
     path("goals/<int:collection_id>/toggle/", toggle_goal, name="toggle_goal"),
+    path("goals/suggest/", goal_suggest, name="goal_suggest"),
+    path("goals/suggest/swap/", goal_suggest_swap, name="goal_suggest_swap"),
     path("films/<int:film_id>/log/", log_film, name="log_film"),
     path("films/<int:film_id>/unlog/", unlog_film, name="unlog_film"),
     path(

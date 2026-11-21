@@ -2309,6 +2309,7 @@
       clearTimeout(pollTimer);
       modal.hidden = true;
       if (importCompleted) {
+        try { sessionStorage.setItem('cb_goal_offer', 'import'); } catch (e) {}
         location.href = PROFILE_FILM_LOG_URL;
         return;
       }
@@ -2353,6 +2354,8 @@
           if (res.ok) {
             if (window.cbTrack) window.cbTrack('letterboxd_connected', {logged: res.logged || 0});
             say(res.message);
+            // The first sync changed the score: offer goals on the page that loads.
+            if (res.logged) { try { sessionStorage.setItem('cb_goal_offer', 'first-sync'); } catch (e) {} }
             reloadOnCard();
             return;
           }
@@ -2382,4 +2385,5 @@
   })();
 </script>
 {% include 'partials/_score_timeline_js.html' %}
+{% if user.goals_enabled %}{% include 'partials/_goal_offer.html' %}{% endif %}
 {% endblock %}
