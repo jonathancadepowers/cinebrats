@@ -2,7 +2,9 @@
 Letterboxd sync logs films and raises the score, a toast on the next visit
 and, at most once a day, an email."""
 
+import re
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from django.core import mail
@@ -23,6 +25,20 @@ from tests.test_letterboxd_sync import feed, item
 NOW = datetime(2026, 12, 9, 15, 0, tzinfo=UTC)
 
 
+@pytest.fixture(autouse=True)
+def shipped_weights(db):
+    """The shipped weights (base_z = 0: only the canon scores). The test DB
+    still carries the legacy base_z = 1.0 row, under which a film in no
+    collection is worth 1.00 (see tests/test_logger_single.py)."""
+    from django.core.cache import cache
+
+    from scoring.models import ScoringWeightsVersion
+
+    cache.clear()
+    ScoringWeightsVersion.objects.all().delete()
+    ScoringWeightsVersion.current()
+
+
 def canon_coll(n, name="Alpha"):
     c = CollectionFactory(
         lens=LensFactory(slug="movements", name="Movements"), name=name
@@ -36,12 +52,26 @@ def canon_coll(n, name="Alpha"):
     return c, films
 
 
+def gains(films=None, bonuses=None):
+    return mail_sync.Gains(
+        films={k: Decimal(str(v)) for k, v in (films or {}).items()},
+        bonuses={k: Decimal(str(v)) for k, v in (bonuses or {}).items()},
+    )
+
+
+def figures(html):
+    """The "up X" the score line prints, and the +points of every line listed."""
+    up = re.search(r", up ([0-9,]+\.[0-9]{2})\.", html).group(1)
+    lines = re.findall(r"white-space:nowrap;\">\+([0-9,]+\.[0-9]{2})</td>", html)
+    return Decimal(up.replace(",", "")), [Decimal(x.replace(",", "")) for x in lines]
+
+
 @pytest.mark.django_db
 class TestNotify:
     def test_nothing_without_films_or_a_rise(self):
         user = UserFactory()
-        mail_sync.notify(user, [], 1.0, 5.0, NOW)
-        mail_sync.notify(user, [1], 5.0, 5.0, NOW)
+        mail_sync.notify(user, [], gains({1: 4}), 5.0, NOW)
+        mail_sync.notify(user, [1], gains({1: 0}), 5.0, NOW)
         assert not SyncNotice.objects.exists() and mail.outbox == []
 
     def test_a_rise_brings_a_toast_and_an_email(self, settings):
@@ -50,11 +80,11 @@ class TestNotify:
         c, films = canon_coll(3)
         Goal.objects.create(user=user, collection=c, slot=1)
         UserFilm.objects.create(user=user, film=films[0])
-        mail_sync.notify(user, [films[0].pk], 1.0, 5.125, NOW)
+        mail_sync.notify(user, [films[0].pk], gains({films[0].pk: 4.12}), 5.12, NOW)
         n = SyncNotice.objects.get(user=user)
-        assert (n.films, round(n.points, 3)) == (1, 4.125)
+        assert (n.films, n.points) == (1, 4.12)
         msg = mail.outbox[0]
-        assert msg.subject == "Your score went up: +4.12"  # fmt_points, as everywhere
+        assert msg.subject == "Your score went up: +4.12"
         html = msg.alternatives[0][0]
         assert (
             films[0].title in html and "Alpha</a>:" in html and "2 films to go" in html
@@ -66,28 +96,48 @@ class TestNotify:
         user.refresh_from_db()
         assert user.sync_email_sent_at == NOW
 
+    def test_only_films_that_scored_are_listed_and_the_lines_add_up(self):
+        user = UserFactory()
+        c, films = canon_coll(2)
+        loose = FilmFactory(title="Anaconda")
+        g = gains({films[0].pk: "2.21", loose.pk: "0.00"}, {c.pk: "1.10"})
+        built = mail_sync.build(user, [films[0].pk, loose.pk], g, 9.0)
+        html = built["html"]
+        assert "Anaconda" not in html
+        assert "and 1 more film logged" in html
+        assert "Finished <b>Alpha</b>" in html
+        up, lines = figures(html)
+        assert up == sum(lines) == Decimal("3.31")
+        assert built["subject"] == "Your score went up: +3.31"
+
     def test_a_finished_goal_points_to_its_badge(self):
         user = UserFactory()
         c, films = canon_coll(1)
         Goal.objects.create(user=user, collection=c, slot=1)
         UserFilm.objects.create(user=user, film=films[0])
-        built = mail_sync.build(user, [films[0].pk], 3.0, 2.0)
+        built = mail_sync.build(user, [films[0].pk], gains({films[0].pk: 2}), 3.0)
         assert "finished." in built["html"] and "#badges" in built["html"]
 
     def test_one_email_a_day_while_the_toast_adds_up(self):
         user = UserFactory()
-        mail_sync.notify(user, [1], 1.0, 2.0, NOW)
-        mail_sync.notify(user, [2, 3], 2.0, 4.0, NOW + timedelta(hours=5))
+        mail_sync.notify(user, [1], gains({1: 1}), 2.0, NOW)
+        mail_sync.notify(
+            user, [2, 3], gains({2: 1, 3: 1}), 4.0, NOW + timedelta(hours=5)
+        )
         assert len(mail.outbox) == 1
         n = SyncNotice.objects.get(user=user)
         assert (n.films, n.points) == (3, 3.0)
-        mail_sync.notify(user, [4], 4.0, 5.0, NOW + timedelta(hours=25))
+        mail_sync.notify(user, [4], gains({4: 1}), 5.0, NOW + timedelta(hours=25))
         assert len(mail.outbox) == 2
 
     def test_the_opt_out_stops_the_email_not_the_toast(self):
         user = UserFactory(email_opt_out=True)
-        mail_sync.notify(user, [1], 1.0, 2.0, NOW)
+        mail_sync.notify(user, [1], gains({1: 1}), 2.0, NOW)
         assert mail.outbox == [] and SyncNotice.objects.filter(user=user).exists()
+
+    def test_lines_are_rounded_before_they_are_summed(self):
+        g = gains({1: "1.004", 2: "1.004", 3: "1.004"})
+        assert g.total == Decimal("3.00")  # what three lines of 1.00 add up to
 
 
 @pytest.mark.django_db
@@ -116,6 +166,27 @@ class TestFromTheSync:
         assert len(mail.outbox) == 1
         assert mail.outbox[0].subject.startswith("Your score went up: +")
         assert SyncNotice.objects.get(user=user).films == 1
+
+    def test_the_email_adds_up_to_the_ledger(self, feeds):
+        c, films = canon_coll(2)
+        loose = FilmFactory(title="Not In The Canon")
+        user = UserFactory()
+        Goal.objects.create(user=user, collection=c, slot=1)
+        feeds["someone"] = feed(
+            item("A", 1960, films[0].tmdb_id, "Thu, 19 Nov 2026 10:00:00 +0000")
+        )
+        sync.connect(user, "someone")
+        feeds["someone"] = feed(
+            item("B", 1961, films[1].tmdb_id, "Sat, 21 Nov 2026 10:00:00 +0000"),
+            item("C", 1999, loose.tmdb_id, "Sat, 21 Nov 2026 11:00:00 +0000"),
+        )
+        sync.sync_connection(LetterboxdConnection.objects.get(user=user))
+        html = mail.outbox[0].alternatives[0][0]
+        up, lines = figures(html)
+        assert up == sum(lines) > 0
+        assert "Finished <b>Alpha</b>" in html  # the completion bonus is a line too
+        assert "Not In The Canon" not in html and "and 1 more film logged" in html
+        assert SyncNotice.objects.get(user=user).points == float(up)
 
     def test_a_rerate_is_not_news(self, feeds):
         _c, films = canon_coll(1)

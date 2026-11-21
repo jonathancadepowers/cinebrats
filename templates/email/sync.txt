@@ -4,7 +4,9 @@
 
 FROM YOUR LETTERBOXD
 {% for f in films %}- {{ f.title }} ({{ f.year }}): +{{ f.points }}
-{% endfor %}{% if goals %}
+{% endfor %}{% for b in bonuses %}- Finished {{ b.name }}: +{{ b.points }}
+{% endfor %}{% if others %}and {{ others }} more film{{ others|pluralize }} logged
+{% endif %}{% if goals %}
 YOUR GOALS ({{ page_url }})
 {% for g in goals %}- {{ g.name }}: {% if g.left %}{{ g.left }} film{{ g.left|pluralize }} to go{% else %}finished. See your badge: {{ g.badge_url }}{% endif %}
 {% endfor %}{% endif %}{% if next %}

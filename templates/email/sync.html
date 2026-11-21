@@ -9,6 +9,15 @@
       <td align="right" style="padding:0 0 8px;font-size:14px;color:#1c6e62;white-space:nowrap;">+{{ f.points }}</td>
     </tr>
     {% endfor %}
+    {% for b in bonuses %}
+    <tr>
+      <td style="padding:0 0 8px;font-size:15px;line-height:1.4;">Finished <b>{{ b.name }}</b></td>
+      <td align="right" style="padding:0 0 8px;font-size:14px;color:#1c6e62;white-space:nowrap;">+{{ b.points }}</td>
+    </tr>
+    {% endfor %}
+    {% if others %}
+    <tr><td colspan="2" style="padding:2px 0 0;font-size:13px;color:#8a857b;">and {{ others }} more film{{ others|pluralize }} logged</td></tr>
+    {% endif %}
   </table>
 
   {% if goals %}
