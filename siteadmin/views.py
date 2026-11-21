@@ -1713,8 +1713,9 @@ def poll_delete(request, pk):
 @staff_required
 def infra_notifications(request):
     """The operational-alerts feed (e.g. failed AI jobs). Newest first, filterable
-    by review status; each row is toggled reviewed/unreviewed manually."""
-    status = request.GET.get("status", "all")
+    by review status, opening on the unreviewed ones; each row is toggled
+    reviewed/unreviewed manually."""
+    status = request.GET.get("status", InfraNotification.Status.NEW)
     qs = InfraNotification.objects.select_related("reviewed_by")
     if status in (InfraNotification.Status.NEW, InfraNotification.Status.REVIEWED):
         qs = qs.filter(status=status)
@@ -1747,7 +1748,7 @@ def infra_notification_toggle(request, pk):
         obj.reviewed_by = request.user
         messages.success(request, "Marked as reviewed.")
     obj.save(update_fields=["status", "reviewed_at", "reviewed_by"])
-    status = request.POST.get("status", "all")
+    status = request.POST.get("status", InfraNotification.Status.NEW)
     return redirect(f"{reverse('siteadmin:infra_notifications')}?status={status}")
 
 
