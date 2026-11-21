@@ -580,3 +580,53 @@ class TestUmamiIsRetired:
         from django.core.management import get_commands
 
         assert "notify_new_visitors" not in get_commands()
+
+
+@pytest.mark.django_db
+class TestStoredPeriodicRowsAreFlagged:
+    """analytics/0004 applies the periodic-checker rule to rows stored before it."""
+
+    def run(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        import_module(
+            "analytics.migrations.0004_flag_stored_periodic_visitors"
+        ).forward(apps, None)
+
+    def make(self, net, landing, at, views=1):
+        v = Visitor.objects.create(
+            vid=f"{abs(hash((net, landing, at))):032x}"[:32],
+            first_seen_at=at,
+            last_seen_at=at,
+            first_landing=landing,
+            network_hash=net,
+        )
+        for i in range(views):
+            PageView.objects.create(
+                visitor=v, at=at + timedelta(minutes=i), path=landing, status=200
+            )
+        return v
+
+    def test_a_monitor_every_twenty_minutes_is_flagged(self):
+        t0 = datetime(2026, 11, 21, 3, 0, tzinfo=UTC)
+        hits = [
+            self.make("dutch", "/", t0 + timedelta(minutes=20 * i)) for i in range(8)
+        ]
+        reader = self.make("dutch", "/", t0 + timedelta(minutes=5), views=2)
+        lone = self.make("swede", "/", t0)
+        self.run()
+        assert all(Visitor.objects.get(pk=v.pk).is_bot for v in hits)
+        assert not Visitor.objects.get(pk=reader.pk).is_bot
+        assert not Visitor.objects.get(pk=lone.pk).is_bot
+        assert not PageView.objects.filter(visitor__in=hits, is_bot=False).exists()
+
+    def test_three_hits_or_a_slow_drip_is_not(self):
+        t0 = datetime(2026, 11, 21, 3, 0, tzinfo=UTC)
+        for i in range(3):
+            self.make("a", "/", t0 + timedelta(minutes=10 * i))
+        for i in range(4):
+            self.make("b", "/", t0 + timedelta(hours=1, minutes=5) * i)
+        self.run()
+        assert not Visitor.objects.filter(is_bot=True).exists()
