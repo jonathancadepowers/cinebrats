@@ -19,6 +19,7 @@ import secrets
 from urllib.parse import urlparse
 
 from django.conf import settings
+from django.core.cache import cache
 from django.urls import Resolver404, resolve
 from django.utils import timezone
 
@@ -29,7 +30,8 @@ from .models import PageView, Visitor
 
 COOKIE = "cb_vid"
 MAX_AGE = 365 * 24 * 3600
-NOTRACK_COOKIE = "cb_notrack"  # the per-device opt-out set from /admin -> Cookies
+EXCLUDED_CACHE_KEY = "an:excluded-networks"
+EXCLUDED_CACHE_SECONDS = 300
 
 VID_RE = re.compile(r"^[0-9a-f]{32}$")
 
@@ -50,10 +52,47 @@ _HANDHELD = re.compile(r"Mobi|Android|iPhone|iPad|iPod", re.IGNORECASE)
 _OWN_HOSTS = ("cinebrats.com",)
 
 
+def excluded_networks():
+    """The hashes of our own networks, from the cache (one read per request);
+    rebuilt from the table when missing, and dropped whenever one changes."""
+    from .models import ExcludedNetwork
+
+    hashes = cache.get(EXCLUDED_CACHE_KEY)
+    if hashes is None:
+        hashes = frozenset(
+            ExcludedNetwork.objects.values_list("network_hash", flat=True)
+        )
+        cache.set(EXCLUDED_CACHE_KEY, hashes, EXCLUDED_CACHE_SECONDS)
+    return hashes
+
+
+def forget_excluded_networks():
+    cache.delete(EXCLUDED_CACHE_KEY)
+
+
+def _decide(request):
+    if not getattr(settings, "ANALYTICS_ENABLED", True):
+        return True
+    user = getattr(request, "user", None)
+    if user is not None and user.is_authenticated and user.is_staff:
+        return True
+    if network_hash(request) in excluded_networks():
+        return True
+    vid = cookie_vid(request)
+    return bool(vid) and Visitor.objects.filter(vid=vid, user__is_staff=True).exists()
+
+
 def tracking_off(request):
-    return NOTRACK_COOKIE in request.COOKIES or not getattr(
-        settings, "ANALYTICS_ENABLED", True
-    )
+    """The one answer to "do we record this request": not when analytics is
+    switched off, not for staff, not from one of our own networks, and not from
+    a browser that has ever been signed in as staff (so a logged-out visit from
+    it is ours too). Nothing is written and no cookie is set. Worked out once
+    per request."""
+    off = getattr(request, "_analytics_off", None)
+    if off is None:
+        off = _decide(request)
+        request._analytics_off = off
+    return off
 
 
 def excluded_path(path):
@@ -122,8 +161,12 @@ def country(request):
 
 
 def network_hash(request):
-    block = network(client_ip(request))
-    return hashlib.sha256((block + settings.SECRET_KEY).encode()).hexdigest()
+    cached = getattr(request, "_analytics_net", None)
+    if cached is None:
+        block = network(client_ip(request))
+        cached = hashlib.sha256((block + settings.SECRET_KEY).encode()).hexdigest()
+        request._analytics_net = cached
+    return cached
 
 
 def _member(request):

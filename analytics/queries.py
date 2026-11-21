@@ -33,7 +33,8 @@ COHORT_WEEKS = 12
 
 def exclude_staff(qs, visitor_field=""):
     """Drop rows from visitors linked to a staff account: that is us, on a
-    device that was never marked with cb_notrack."""
+    network that was never excluded, before staff traffic was dropped at write
+    time."""
     return qs.exclude(**{f"{visitor_field}user__is_staff": True})
 
 

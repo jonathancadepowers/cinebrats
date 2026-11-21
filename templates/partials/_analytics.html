@@ -3,15 +3,14 @@ The site's own analytics (the analytics app). window.cbTrack(name, props) posts 
 product event to /a/e/; every control marked data-cb-event is counted on click.
 Page views are recorded on the server, not here.
 
-Per-device opt-out: a device carrying the `cb_notrack` cookie posts nothing (and
-the server records nothing for it). Staff set/clear it from /admin -> Cookies
-(siteadmin.views.cookies_*); keep this name in sync with NOTRACK_COOKIE.
+Whether a request is recorded at all is the server's call
+(analytics.recording.tracking_off): staff, our own networks and a browser once
+signed in as staff are dropped there.
 {% endcomment %}
 <script>
   (function () {
-    var OWN = {% if request.COOKIES.cb_notrack %}false{% else %}true{% endif %};
     function post(name, props) {
-      if (!OWN || !name) return;
+      if (!name) return;
       try {
         var body = JSON.stringify({ n: name, p: props || {}, u: location.pathname });
         var sent = false;

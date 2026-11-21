@@ -8,9 +8,13 @@ urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("config-health/", views.config_health, name="config_health"),
     path("links/", views.links_list, name="links_list"),
-    path("cookies/", views.cookies_page, name="cookies"),
-    path("cookies/exclude/", views.cookies_exclude, name="cookies_exclude"),
-    path("cookies/enable/", views.cookies_enable, name="cookies_enable"),
+    path("cookies/", views.networks_page, name="networks"),
+    path("cookies/exclude/", views.networks_add, name="networks_add"),
+    path(
+        "cookies/networks/<int:pk>/remove/",
+        views.networks_remove,
+        name="networks_remove",
+    ),
     path(
         "analytics/visitors/",
         analytics_views.analytics_visitors,

@@ -3,71 +3,68 @@
 {% block heading %}Users{% endblock %}
 {% block nav_users %}active{% endblock %}
 
+{% block head %}
+<style>
+  .us-sort{border:0;background:none;padding:0;font:inherit;color:inherit;font-weight:inherit;cursor:pointer;white-space:nowrap}
+  .us-sort::after{content:"";display:inline-block;width:.9em;margin-left:.2em;color:var(--bs-secondary-color)}
+  th[aria-sort="ascending"] .us-sort::after{content:"\25B2"}
+  th[aria-sort="descending"] .us-sort::after{content:"\25BC"}
+  th[aria-sort="ascending"] .us-sort::after,th[aria-sort="descending"] .us-sort::after{font-size:.7em;vertical-align:.1em}
+</style>
+{% endblock %}
+
 {% block content %}
   <p class="text-secondary mb-3">{{ users|length }} user{{ users|length|pluralize }}</p>
-
-  {% comment %}Sign-in links by UTC day: a day is a date here, so it is printed as stored, never localized.{% endcomment %}
-  <div class="card border-0 shadow-sm mb-4">
-    <div class="card-body py-2">
-      <div class="small fw-semibold mb-1">Sign-in links, last 14 days (UTC) · issued / used</div>
-      <div class="table-responsive">
-        <table class="table table-sm mb-0 small text-center">
-          <tr class="text-secondary">{% for d in magic_links %}<th class="fw-normal">{{ d.day|date:"M j" }}</th>{% endfor %}</tr>
-          <tr>{% for d in magic_links %}<td{% if d.issued > d.used|add:3 %} class="text-danger fw-semibold"{% endif %}>{{ d.issued }} / {{ d.used }}</td>{% endfor %}</tr>
-        </table>
-      </div>
-    </div>
-  </div>
 
   <div class="card border-0 shadow-sm">
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0">
         <thead class="table-light">
-          <tr>
-            <th>Email</th>
-            <th>Slug</th>
-            <th>Logins</th>
-            <th>Status</th>
-            <th class="text-end">Films Logged</th>
-            <th class="text-end">Goals Set</th>
-            <th class="text-end">Onboarding State</th>
-            <th>Last login</th>
-            <th>Last seen</th>
-            <th>Joined</th>
+          <tr data-users-head>
+            <th data-sort="text" aria-sort="none"><button type="button" class="us-sort">Email</button></th>
+            <th data-sort="text" aria-sort="none"><button type="button" class="us-sort">Slug</button></th>
+            <th data-sort="text" aria-sort="none"><button type="button" class="us-sort">Logins</button></th>
+            <th data-sort="text" aria-sort="none"><button type="button" class="us-sort">Status</button></th>
+            <th class="text-end" data-sort="num" aria-sort="none"><button type="button" class="us-sort">Films Logged</button></th>
+            <th class="text-end" data-sort="num" aria-sort="none"><button type="button" class="us-sort">Goals Set</button></th>
+            <th class="text-end" data-sort="num" aria-sort="none"><button type="button" class="us-sort">Onboarding State</button></th>
+            <th data-sort="num" aria-sort="none"><button type="button" class="us-sort">Last login</button></th>
+            <th data-sort="num" aria-sort="descending"><button type="button" class="us-sort">Last seen</button></th>
+            <th data-sort="num" aria-sort="none"><button type="button" class="us-sort">Joined</button></th>
             <th class="text-end">Actions</th>
           </tr>
         </thead>
         <tbody>
           {% for u in users %}
           <tr{% if not u.is_active %} class="table-secondary text-muted"{% endif %}>
-            <td class="fw-semibold">{% if u.is_online %}<span class="d-inline-block rounded-circle bg-success align-middle me-1" style="width:.5rem;height:.5rem" aria-label="Online now"></span>{% endif %}{{ u.email }}</td>
-            <td class="small"><a href="/{{ u.profile_slug }}/" target="_blank" rel="noopener" class="font-monospace text-decoration-none">{{ u.profile_slug }}</a></td>
-            <td>
+            <td class="fw-semibold" data-v="{{ u.email|lower }}">{% if u.is_online %}<span class="d-inline-block rounded-circle bg-success align-middle me-1" style="width:.5rem;height:.5rem" aria-label="Online now"></span>{% endif %}{{ u.email }}</td>
+            <td class="small" data-v="{{ u.profile_slug }}"><a href="/{{ u.profile_slug }}/" target="_blank" rel="noopener" class="font-monospace text-decoration-none">{{ u.profile_slug }}</a></td>
+            <td data-v="{{ u.logins|join:',' }}">
               {% for p in u.logins %}<span class="badge text-bg-light border text-dark me-1"><i class="bi bi-{{ p }}"></i> {{ p|capfirst }}</span>{% empty %}<span class="text-secondary small">—</span>{% endfor %}
             </td>
-            <td>
+            <td data-v="{% if u.is_active %}active{% else %}inactive{% endif %}">
               {% if u.is_active %}<span class="badge text-bg-success-subtle text-success border border-success-subtle">Active</span>
               {% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}
             </td>
-            <td class="text-end">{{ u.films_logged }}</td>
-            <td class="text-end">{{ u.goals_set }}</td>
-            <td class="text-end">{{ u.onboarding_state }}</td>
-            <td class="small">{% if u.last_login %}<time datetime="{{ u.last_login|date:'c' }}" data-localtime="datetime">{{ u.last_login|date:"M j, Y · g:i A" }}</time>{% else %}never{% endif %}</td>
-            <td class="small">{% if u.is_online %}<span class="badge text-bg-success-subtle text-success border border-success-subtle">Online now</span>{% elif u.last_seen_at %}<time datetime="{{ u.last_seen_at|date:'c' }}" data-localtime="datetime">{{ u.last_seen_at|date:"M j, Y · g:i A" }}</time>{% else %}<span class="text-secondary">—</span>{% endif %}</td>
-            <td class="small"><time datetime="{{ u.date_joined|date:'c' }}" data-localtime="date">{{ u.date_joined|date:"M j, Y" }}</time></td>
+            <td class="text-end" data-v="{{ u.films_logged }}">{{ u.films_logged }}</td>
+            <td class="text-end" data-v="{{ u.goals_set }}">{{ u.goals_set }}</td>
+            <td class="text-end" data-v="{{ u.onboarding_state }}">{{ u.onboarding_state }}</td>
+            <td class="small" data-v="{% if u.last_login %}{{ u.last_login|date:'U' }}{% endif %}">{% if u.last_login %}<time datetime="{{ u.last_login|date:'c' }}" data-localtime="datetime">{{ u.last_login|date:"M j, Y · g:i A" }}</time>{% else %}never{% endif %}</td>
+            <td class="small" data-v="{% if u.last_seen_at %}{{ u.last_seen_at|date:'U' }}{% endif %}">{% if u.is_online %}<span class="badge text-bg-success-subtle text-success border border-success-subtle">Online now</span>{% elif u.last_seen_at %}<time datetime="{{ u.last_seen_at|date:'c' }}" data-localtime="datetime">{{ u.last_seen_at|date:"M j, Y · g:i A" }}</time>{% else %}<span class="text-secondary">—</span>{% endif %}</td>
+            <td class="small" data-v="{{ u.date_joined|date:'U' }}"><time datetime="{{ u.date_joined|date:'c' }}" data-localtime="date">{{ u.date_joined|date:"M j, Y" }}</time></td>
             <td class="text-end">
-              <a class="btn btn-sm btn-outline-secondary me-2" href="{% url 'siteadmin:analytics_member' u.pk %}" data-member-timeline>Timeline</a>
-              {% if u.pk == request.user.pk %}
-                <span class="text-secondary small">This is you</span>
-              {% else %}
-              <div class="d-inline-flex gap-2">
+              <div class="d-inline-flex flex-nowrap align-items-center gap-2" data-user-actions>
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'siteadmin:analytics_member' u.pk %}" data-member-timeline>Timeline</a>
+                {% if u.pk == request.user.pk %}
+                <span class="text-secondary small text-nowrap">This is you</span>
+                {% else %}
                 <form method="post" action="{% url 'siteadmin:user_toggle_active' u.pk %}" class="m-0">
                   {% csrf_token %}
                   <button type="submit" class="btn btn-sm btn-outline-secondary">{% if u.is_active %}Deactivate{% else %}Activate{% endif %}</button>
                 </form>
                 <button type="button" class="btn btn-sm btn-outline-danger" data-del-user data-email="{{ u.email }}" data-url="{% url 'siteadmin:user_delete' u.pk %}">Delete</button>
+                {% endif %}
               </div>
-              {% endif %}
             </td>
           </tr>
           {% empty %}
@@ -103,6 +100,36 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+  // Sort the table by any column, in the browser. A cell's data-v is its sort
+  // value (dates as epoch seconds); a blank value always sorts last.
+  (function(){
+    var head = document.querySelector('[data-users-head]');
+    if (!head) return;
+    var body = head.closest('table').querySelector('tbody');
+    var ths = Array.prototype.slice.call(head.children);
+    ths.forEach(function(th, col){
+      var kind = th.getAttribute('data-sort');
+      if (!kind) return;
+      th.querySelector('.us-sort').addEventListener('click', function(){
+        var dir = th.getAttribute('aria-sort') === 'descending' ? 'ascending' : 'descending';
+        if (th.getAttribute('aria-sort') === 'none' && kind === 'text') dir = 'ascending';
+        ths.forEach(function(t){ if (t.hasAttribute('data-sort')) t.setAttribute('aria-sort', 'none'); });
+        th.setAttribute('aria-sort', dir);
+        var sign = dir === 'ascending' ? 1 : -1;
+        var rows = Array.prototype.slice.call(body.querySelectorAll('tr')).filter(function(r){ return r.children.length > 1; });
+        rows.sort(function(a, b){
+          var x = a.children[col].getAttribute('data-v') || '';
+          var y = b.children[col].getAttribute('data-v') || '';
+          if (x === '' || y === '') return (x === '') - (y === '');
+          if (kind === 'num') return sign * (parseFloat(x) - parseFloat(y));
+          return sign * x.localeCompare(y);
+        });
+        rows.forEach(function(r){ body.appendChild(r); });
+      });
+    });
+  })();
+</script>
 <script>
   (function(){
     var modalEl = document.getElementById('delUserModal');

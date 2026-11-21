@@ -42,28 +42,32 @@ class TestAdminUsersColumns:
 
 
 @pytest.mark.django_db
-class TestSignInLinksByDay:
-    def test_issued_and_used_per_day_for_two_weeks(self, staff_client):
+class TestTheTable:
+    def test_it_opens_on_last_seen_newest_first(self, staff_client, staff):
         from datetime import timedelta
 
         from django.utils import timezone
 
-        from accounts.models import MagicLinkToken
+        from tests.factories import UserFactory
 
-        for i in range(3):
-            MagicLinkToken.issue(f"bot{i}@example.com")
-        _t, raw = MagicLinkToken.issue("person@example.com")
-        MagicLinkToken.consume(raw)
-        old, _ = MagicLinkToken.issue("old@example.com")
-        MagicLinkToken.objects.filter(pk=old.pk).update(
-            created_at=timezone.now() - timedelta(days=20)
+        now = timezone.now()
+        old = UserFactory(email="old@x.test", last_seen_at=now - timedelta(days=3))
+        new = UserFactory(email="new@x.test", last_seen_at=now - timedelta(hours=1))
+        never = UserFactory(email="never@x.test", last_seen_at=None)
+        type(staff).objects.filter(pk=staff.pk).update(last_seen_at=None)
+        body = staff_client.get(reverse("siteadmin:users_list")).content.decode()
+        order = [body.index(u.email) for u in (new, old, never)]
+        assert order == sorted(order)
+        assert (
+            'data-sort="num" aria-sort="descending"><button type="button" class="us-sort">Last seen'
+            in body
         )
 
-        r = staff_client.get(reverse("siteadmin:users_list"))
-        days = r.context["magic_links"]
-        assert len(days) == 14
-        today = days[0]
-        assert today["day"] == timezone.now().date()
-        assert (today["issued"], today["used"]) == (4, 1)
-        assert sum(d["issued"] for d in days) == 4  # the 20-day-old link is outside
-        assert "Sign-in links" in r.content.decode()
+    def test_every_data_column_sorts_and_actions_share_one_row(self, staff_client):
+        body = staff_client.get(reverse("siteadmin:users_list")).content.decode()
+        assert body.count('class="us-sort"') == 10
+        assert "data-user-actions" in body and "flex-nowrap" in body
+
+    def test_the_sign_in_links_row_is_gone(self, staff_client):
+        body = staff_client.get(reverse("siteadmin:users_list")).content.decode()
+        assert "Sign-in links, last 14 days" not in body

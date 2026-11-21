@@ -9,13 +9,12 @@ from itertools import groupby
 
 from allauth.socialaccount.models import SocialAccount
 from django import forms
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.management import call_command, get_commands, load_command_class
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Prefetch, ProtectedError, Q, Sum
+from django.db.models import Count, F, Prefetch, ProtectedError, Q, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -90,52 +89,61 @@ def links_list(request):
     return render(request, "siteadmin/links.html", {"links": []})
 
 
-# --------------------------------------------------------------- Cookies -------
+# --------------------------------------------------------- Our networks -------
 
-# Per-device analytics opt-out cookie. When present on a browser, the analytics
-# app records nothing for it and partials/_analytics.html posts no events (keep
-# the literal name there and in analytics.recording in sync with this constant). A first-party, server-set
-# cookie: durable under iOS ITP (unlike JS localStorage), and honored whether the
-# device is logged in or browsing anonymously. ~10 years so it effectively sticks.
-NOTRACK_COOKIE = "cb_notrack"
-NOTRACK_MAX_AGE = 10 * 365 * 24 * 60 * 60
+_NETWORKS = "siteadmin:networks"
 
 
 @staff_required
-def cookies_page(request):
-    """Per-device tracking control. Analytics exclusion lives in a browser cookie,
-    so this reflects (and toggles) only the CURRENT device — visit this page on
-    each device you want to exclude and click the button there."""
-    excluded = bool(request.COOKIES.get(NOTRACK_COOKIE))
-    return render(request, "siteadmin/cookies.html", {"excluded": excluded})
+def networks_page(request):
+    """Our own networks, excluded from analytics: the one this request comes
+    from can be added under a label; any can be removed."""
+    from analytics.models import ExcludedNetwork
+    from analytics.recording import network_hash
 
-
-@staff_required
-@require_POST
-def cookies_exclude(request):
-    """Stop this device from appearing in analytics (set the opt-out cookie)."""
-    resp = redirect("siteadmin:cookies")
-    resp.set_cookie(
-        NOTRACK_COOKIE,
-        "1",
-        max_age=NOTRACK_MAX_AGE,
-        secure=not settings.DEBUG,  # https-only in prod; dev is http
-        httponly=True,  # server reads it; JS never needs it
-        samesite="Lax",
-        path="/",
+    here = network_hash(request)
+    networks = list(ExcludedNetwork.objects.select_related("added_by"))
+    this_network = next((n for n in networks if n.network_hash == here), None)
+    return render(
+        request,
+        "siteadmin/networks.html",
+        {"networks": networks, "this_network": this_network},
     )
-    messages.success(request, "This device is now excluded from analytics.")
-    return resp
 
 
 @staff_required
 @require_POST
-def cookies_enable(request):
-    """Re-enable analytics on this device (clear the opt-out cookie)."""
-    resp = redirect("siteadmin:cookies")
-    resp.delete_cookie(NOTRACK_COOKIE, path="/")
-    messages.success(request, "Analytics tracking re-enabled on this device.")
-    return resp
+def networks_add(request):
+    """Exclude the network this request comes from. Only the keyed hash of its
+    /24 or /48 is kept, never the address."""
+    from analytics.models import ExcludedNetwork
+    from analytics.recording import network_hash
+
+    label = (request.POST.get("label") or "").strip()[:60]
+    if not label:
+        messages.error(request, "Give the network a label first.")
+        return redirect(_NETWORKS)
+    _, created = ExcludedNetwork.objects.get_or_create(
+        network_hash=network_hash(request),
+        defaults={"label": label, "added_by": request.user, "added_at": timezone.now()},
+    )
+    if created:
+        messages.success(request, f"Excluded this network as “{label}”.")
+    else:
+        messages.info(request, "This network was already excluded.")
+    return redirect(_NETWORKS)
+
+
+@staff_required
+@require_POST
+def networks_remove(request, pk):
+    from analytics.models import ExcludedNetwork
+
+    obj = get_object_or_404(ExcludedNetwork, pk=pk)
+    label = obj.label
+    obj.delete()
+    messages.success(request, f"“{label}” is recorded again.")
+    return redirect(_NETWORKS)
 
 
 # -------------------------------------------------------------- Users ----------
@@ -145,8 +153,11 @@ ONLINE_WINDOW_MINUTES = 5
 
 @staff_required
 def users_list(request):
+    # Newest activity first; a member never seen goes last.
     users = list(
-        User.objects.order_by("email").annotate(
+        User.objects.order_by(
+            F("last_seen_at").desc(nulls_last=True), "email"
+        ).annotate(
             films_logged=Count("films_seen", distinct=True),
             goals_set=Count("goals", distinct=True),
         )
@@ -161,15 +172,12 @@ def users_list(request):
     for u in users:
         u.logins = sorted(logins.get(u.id, []))
         u.is_online = bool(u.last_seen_at and u.last_seen_at >= online_cutoff)
-    from accounts.magiclink import daily_counts
-
     return render(
         request,
         "siteadmin/users_list.html",
         {
             "users": users,
             "online_window": ONLINE_WINDOW_MINUTES,
-            "magic_links": daily_counts(),
         },
     )
 

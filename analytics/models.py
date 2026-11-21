@@ -105,3 +105,39 @@ class Event(models.Model):
 
     def __str__(self):
         return f"{self.name} @ {self.at:%Y-%m-%d %H:%M}"
+
+
+class ExcludedNetwork(models.Model):
+    """A network whose traffic is never recorded: our own home or office. Kept
+    as the same keyed hash of the /24 or /48 a Visitor carries, never the
+    address. Added from /admin -> Our networks."""
+
+    network_hash = models.CharField(max_length=64, unique=True)
+    label = models.CharField(max_length=60)
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    added_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["label", "pk"]
+
+    def __str__(self):
+        return self.label
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        from .recording import forget_excluded_networks
+
+        forget_excluded_networks()
+
+    def delete(self, *args, **kwargs):
+        result = super().delete(*args, **kwargs)
+        from .recording import forget_excluded_networks
+
+        forget_excluded_networks()
+        return result

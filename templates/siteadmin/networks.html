@@ -1,0 +1,45 @@
+{% extends "siteadmin/base.html" %}
+{% block title %}Our networks · CineBrats Admin{% endblock %}
+{% block heading %}Our networks{% endblock %}
+{% block nav_networks %}active{% endblock %}
+
+{% block content %}
+  <p class="text-secondary mb-3" style="max-width:640px">Nothing from these networks is recorded in analytics: every device on them, signed in or not.</p>
+
+  <div class="card border-0 shadow-sm mb-3" style="max-width:640px" data-network-add>
+    <div class="card-body">
+      <div class="small mb-2">
+        {% if this_network %}<span class="badge text-bg-secondary">Excluded</span> This network is <b>{{ this_network.label }}</b>.
+        {% else %}<span class="badge text-bg-success">Recorded</span> This network is not excluded.{% endif %}
+      </div>
+      {% if not this_network %}
+      <form method="post" action="{% url 'siteadmin:networks_add' %}" class="d-flex flex-wrap gap-2">
+        {% csrf_token %}
+        <input type="text" name="label" class="form-control" style="flex:1 1 12rem;min-width:0;font-size:16px" placeholder="Label, e.g. home" maxlength="60" required aria-label="Label">
+        <button type="submit" class="btn btn-primary text-nowrap"><i class="bi bi-slash-circle"></i> Exclude this network</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm" style="max-width:640px">
+    <table class="table align-middle mb-0" data-network-list>
+      <tbody>
+        {% for n in networks %}
+        <tr>
+          <td class="fw-semibold">{{ n.label }}{% if this_network and n.pk == this_network.pk %} <span class="badge text-bg-light border text-dark">this one</span>{% endif %}</td>
+          <td class="small text-secondary text-nowrap">{% if n.added_by %}{{ n.added_by.profile_slug }} · {% endif %}<time datetime="{{ n.added_at|date:'c' }}" data-localtime="date">{{ n.added_at|date:"M j, Y" }}</time></td>
+          <td class="text-end">
+            <form method="post" action="{% url 'siteadmin:networks_remove' n.pk %}" class="m-0">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td class="text-secondary">No networks excluded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

@@ -86,7 +86,7 @@
         <a href="{% url 'siteadmin:settings_list' %}" class="{% block nav_settings %}{% endblock %}"><i class="bi bi-sliders"></i> Settings</a>
         <a href="{% url 'siteadmin:config_health' %}" class="{% block nav_config_health %}{% endblock %}"><i class="bi bi-clipboard-check"></i> Config Health{% if config_missing %} <span class="badge text-bg-danger rounded-pill">{{ config_missing }}</span>{% endif %}</a>
         <a href="{% url 'siteadmin:links_list' %}" class="{% block nav_links %}{% endblock %}"><i class="bi bi-box-arrow-up-right"></i> Links</a>
-        <a href="{% url 'siteadmin:cookies' %}" class="{% block nav_cookies %}{% endblock %}"><i class="bi bi-cookie"></i> Cookies</a>
+        <a href="{% url 'siteadmin:networks' %}" class="{% block nav_networks %}{% endblock %}"><i class="bi bi-router"></i> Our networks</a>
         <div class="nav-section">Analytics</div>
         <a href="{% url 'siteadmin:analytics_visitors' %}" class="{% block nav_analytics_visitors %}{% endblock %}"><i class="bi bi-people-fill"></i> Visitors</a>
         <a href="{% url 'siteadmin:analytics_funnel' %}" class="{% block nav_analytics_funnel %}{% endblock %}"><i class="bi bi-funnel"></i> Funnel</a>
@@ -96,9 +96,12 @@
         <a href="{% url 'siteadmin:collections_list' %}" class="{% block nav_collections %}{% endblock %}"><i class="bi bi-collection"></i> Collections</a>
         <a href="{% url 'siteadmin:films_list' %}" class="{% block nav_films %}{% endblock %}"><i class="bi bi-film"></i> Films</a>
         <a href="{% url 'siteadmin:nominations_list' %}" class="{% block nav_nominations %}{% endblock %}"><i class="bi bi-award"></i> Nominations</a>
+        {% comment %}Hidden with the rest of the community features (SHOW_COMMUNITY_FEATURES); the pages themselves still work.{% endcomment %}
+        {% if show_community_features %}
         <div class="nav-section">Community</div>
         <a href="{% url 'siteadmin:campaigns_list' %}" class="{% block nav_campaigns %}{% endblock %}"><i class="bi bi-flag"></i> Campaigns{% if campaigns_needs_action %} <span class="badge text-bg-danger rounded-pill">{{ campaigns_needs_action }}</span>{% endif %}</a>
         <a href="{% url 'siteadmin:campaign_reasons_list' %}" class="{% block nav_campaign_reasons %}{% endblock %}"><i class="bi bi-tags"></i> Campaign Reasons</a>
+        {% endif %}
         <div class="nav-section">AI</div>
         <a href="{% url 'siteadmin:llms_list' %}" class="{% block nav_llms %}{% endblock %}"><i class="bi bi-robot"></i> LLMs</a>
         <a href="{% url 'siteadmin:prompts_list' %}" class="{% block nav_prompts %}{% endblock %}"><i class="bi bi-card-text"></i> Prompts</a>

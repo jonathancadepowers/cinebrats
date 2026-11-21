@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Event, PageView, Visitor
+from .models import Event, ExcludedNetwork, PageView, Visitor
 
 
 class _ReadOnly(admin.ModelAdmin):
@@ -52,3 +52,9 @@ class EventAdmin(_ReadOnly):
     list_filter = ("is_bot", "name")
     search_fields = ("visitor__vid", "name")
     raw_id_fields = ("visitor", "user")
+
+
+@admin.register(ExcludedNetwork)
+class ExcludedNetworkAdmin(admin.ModelAdmin):
+    list_display = ("label", "added_by", "added_at")
+    readonly_fields = ("network_hash", "added_by", "added_at")

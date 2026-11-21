@@ -102,13 +102,6 @@ class TestTheCookie:
         assert recording.COOKIE not in resp.cookies
         assert not PageView.objects.exists()
 
-    def test_an_opted_out_device_gets_nothing(self, client):
-        client.cookies[recording.NOTRACK_COOKIE] = "1"
-        resp = client.get("/canon/", **BROWSER)
-        assert recording.COOKIE not in resp.cookies
-        assert not Visitor.objects.exists()
-        assert not PageView.objects.exists()
-
     def test_nothing_is_recorded_when_switched_off(self, client, settings):
         settings.ANALYTICS_ENABLED = False
         client.get("/canon/", **BROWSER)
@@ -327,12 +320,6 @@ class TestEvents:
     def test_another_site_cannot_post(self, client):
         self._visit(client)
         _event(client, {"n": "x"}, HTTP_ORIGIN="https://evil.example")
-        assert not Event.objects.exists()
-
-    def test_an_opted_out_device_posts_nothing(self, client):
-        self._visit(client)
-        client.cookies[recording.NOTRACK_COOKIE] = "1"
-        _event(client, {"n": "x"})
         assert not Event.objects.exists()
 
     def test_the_script_posts_to_the_endpoint(self, client):
