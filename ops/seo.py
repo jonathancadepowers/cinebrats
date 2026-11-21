@@ -14,8 +14,51 @@ logged-out request to it only redirects.
 """
 
 from django.http import Http404, HttpResponse, HttpResponseNotAllowed
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.html import escape
+
+# The share image for pages with no picture of their own (1200x630).
+SITE_SHARE_IMAGE = "img/og-cinebrats.png"
+
+
+def page_seo(request, page):
+    """Title, description, canonical address and share image for the three
+    site pages that are not about one film or collection: the homepage (the
+    sign-up wizard), /welcome/ and /guide/. Each title fits a search result
+    whole (60 characters) and each description too (160)."""
+    from scoring.scoring import catalog_stats
+
+    if page == "home":
+        films = catalog_stats()["film_count"]
+        title = "CineBrats: How Much of the Film Canon Have You Seen?"
+        description = (
+            f"Get your Cinephilia Score: how many of the {films:,} films in our "
+            "canon of the greats you've seen. Rate a few, or import your "
+            "Letterboxd log. Free."
+        )
+        path = reverse("home")
+    elif page == "welcome":
+        title = "Welcome Back to CineBrats"
+        description = (
+            "Sign back in to keep logging films, chase the collections you've "
+            "set as goals and watch your Cinephilia Score climb."
+        )
+        path = reverse("welcome")
+    else:
+        title = "The CineBrats Guide: Scoring, the Canon and Privacy"
+        description = (
+            "How the Cinephilia Score is counted, what makes the canon, how to "
+            "import from Letterboxd, and our privacy policy and terms of use."
+        )
+        path = reverse("guide")
+    return {
+        "page_title": title,
+        "meta_description": description,
+        "canonical_url": request.build_absolute_uri(path),
+        "og_image": request.build_absolute_uri(static(SITE_SHARE_IMAGE)),
+    }
+
 
 # Public pages worth crawling, most important first.
 _STATIC = (("home", "1.0"), ("canon", "0.9"), ("guide", "0.5"), ("welcome", "0.5"))

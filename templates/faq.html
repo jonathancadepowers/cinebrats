@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load cb_markdown %}
-{% block title %}FAQ · CineBrats{% endblock %}
+{% block title %}{{ seo.page_title }}{% endblock %}
 
 {% block head %}
+{% include "partials/_page_seo.html" %}
 <style>
   /* ---- FAQ page — CineBrats visual vocabulary, inside base.html's .wrap ---- */
   .faq-head{margin-bottom:1.5rem}

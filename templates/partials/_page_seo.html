@@ -1,0 +1,15 @@
+{% comment %}Description, canonical, Open Graph and Twitter tags for a page whose context comes from ops.seo.page_seo (seo).{% endcomment %}
+<meta name="description" content="{{ seo.meta_description }}">
+<link rel="canonical" href="{{ seo.canonical_url }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CineBrats">
+<meta property="og:title" content="{{ seo.page_title }}">
+<meta property="og:description" content="{{ seo.meta_description }}">
+<meta property="og:url" content="{{ seo.canonical_url }}">
+<meta property="og:image" content="{{ seo.og_image }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ seo.page_title }}">
+<meta name="twitter:description" content="{{ seo.meta_description }}">
+<meta name="twitter:image" content="{{ seo.og_image }}">

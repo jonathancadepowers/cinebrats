@@ -5,6 +5,7 @@ from django.views.generic import ListView
 from scoring.scoring import catalog_stats, example_values
 
 from .models import Faq
+from .seo import page_seo
 
 
 def apple_domain_association(request):
@@ -65,4 +66,5 @@ class FaqListView(ListView):
             from catalog.views import pitch_modal_context
 
             ctx.update(pitch_modal_context())
+        ctx["seo"] = page_seo(self.request, "guide")
         return ctx

@@ -50,6 +50,7 @@ from accounts.views import (
 from catalog.models import Collection, Film
 from catalog.taste import COLLECTION_TYPES, FOREIGN_CHOICES, decade_labels
 from catalog.tmdb import movie_basics, search_movie, search_person
+from ops.seo import page_seo
 from scoring.scoring import catalog_stats, fmt_points, get_canon_index
 
 # Minimum query length before either search endpoint hits TMDB — matches the
@@ -386,6 +387,7 @@ def onboarding(request):
             # "Welcome! Things to do" toast (partials/_onboarding.html) would
             # otherwise pop up over it the moment a fresh signup lands here.
             "hide_welcome_toast": True,
+            "seo": page_seo(request, "home"),
             # The homepage's hero mosaic + canon "shelf" (see templates/onboarding.html)
             # — only ever shown when this view is serving "/", but harmless to always
             # compute (cheap, cached). Fresh random samples each load, so both look

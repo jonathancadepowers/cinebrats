@@ -3,7 +3,7 @@
 {% load cb_text %}
 {% load cb_avatars %}
 
-{% block title %}Get Started · CineBrats{% endblock %}
+{% block title %}{{ seo.page_title }}{% endblock %}
 
 {% comment %}A focused, distraction-free chrome for the single most important
 page on the site — no Logger/Guide links pulling a brand-new visitor away
@@ -12,6 +12,7 @@ leave if they want to.{% endcomment %}
 {% block topnav %}{% endblock %}
 
 {% block head %}
+{% include "partials/_page_seo.html" %}
 <style>
   /* base.html's .wrap reserves top/bottom clearance for the fixed topbar and
      breathing room above the footer on normal pages — here the dark mosaic

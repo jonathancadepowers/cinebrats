@@ -227,6 +227,9 @@ class HomeView(TemplateView):
         # bounced them here carries that destination as ?next= — sign back in
         # from this page and land there instead of the generic profile default.
         ctx["next_url"] = _safe_welcome_next(self.request, "/canon/")
+        from ops.seo import page_seo
+
+        ctx["seo"] = page_seo(self.request, "welcome")
         return ctx
 
 
