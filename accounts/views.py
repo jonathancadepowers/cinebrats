@@ -1129,6 +1129,15 @@ def account_settings(request):
                 if user.member_cookie_disabled
                 else "We'll remember this device.",
             )
+        elif which == "goal_emails":
+            # Instant toggle: the goals email every two weeks. The email's own
+            # one-click unsubscribe turns the same switch off.
+            user.email_opt_out = request.POST.get("goal_emails") != "on"
+            user.save(update_fields=["email_opt_out"])
+            messages.success(
+                request,
+                "Goals emails off." if user.email_opt_out else "Goals emails on.",
+            )
         elif which == "webhooks_enabled":
             # Master switch for outbound film-log webhooks (instant toggle). OFF by
             # default; nothing fires until it's on AND a URL is configured.

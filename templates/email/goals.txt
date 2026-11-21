@@ -1,0 +1,22 @@
+{% autoescape off %}Hi {{ username }},
+
+{{ score_line }}
+{% if kind == "finished" %}
+You finished everything. Every film in every goal you set: seen.
+Set new goals: {{ page_url }}
+{% endif %}
+YOUR GOALS
+{% for g in goals %}- {{ g.name }}: {{ g.seen }} of {{ g.size }} seen
+{% endfor %}{% if films %}
+{% if films|length == 3 %}THREE FILMS{% else %}FILMS{% endif %} FOR THE NEXT TWO WEEKS
+{% for f in films %}
+{{ f.title }} ({{ f.year }}){% if f.director %}, {{ f.director }}{% endif %}
+{% if f.line %}{{ f.line }}
+{% endif %}Read the guide: {{ f.guide_url }}
+Where to watch: {{ f.watch_url }}
+{% endfor %}{% endif %}
+--
+You get this every two weeks because you set goals on CineBrats.
+Unsubscribe: {{ unsubscribe_url }}
+Settings: {{ settings_url }}
+{% endautoescape %}

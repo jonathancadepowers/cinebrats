@@ -246,6 +246,14 @@ class User(AbstractUser):
     # /settings before any ping fires. Gates the whole feature at the send choke
     # point, independent of whether any Webhook rows exist.
     webhooks_enabled = models.BooleanField(default=False)
+    # The goals email (accounts.mail_goals): the member's own switch (the
+    # one-click unsubscribe sets it), when the last one went, the score it
+    # printed (so the next can say how far it moved), and when the "you
+    # finished everything" one went (sent once until a new goal is set).
+    email_opt_out = models.BooleanField(default=False)
+    goal_email_sent_at = models.DateTimeField(null=True, blank=True)
+    goal_email_score = models.FloatField(null=True, blank=True)
+    goal_email_finished_at = models.DateTimeField(null=True, blank=True)
     # Refreshed (throttled) on each authenticated request by ops.LastSeenMiddleware
     # so /admin can show who's currently active. Distinct from ``last_login`` (which
     # only stamps at sign-in) — this tracks ongoing presence.

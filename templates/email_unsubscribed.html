@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% comment %}Where the goals email's Unsubscribe link lands (accounts.mail_views). The click itself unsubscribed; the page says so and offers the way back.{% endcomment %}
+{% block title %}{% if on %}Subscribed{% else %}Unsubscribed{% endif %} · CineBrats{% endblock %}
+{% block head %}
+<meta name="robots" content="noindex">
+<style>
+  .unsub{max-width:28rem;margin:0 auto;padding:5rem 0 4rem;text-align:center;font-family:var(--sans);color:var(--ink)}
+  .unsub__h{margin:0;font-size:1.5rem;font-weight:700;letter-spacing:-.015em}
+  .unsub__p{margin:.7rem 0 1.5rem;font-size:1rem;line-height:1.55;color:var(--ink-2)}
+  .unsub__btn{cursor:pointer;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:999px;
+    font-family:var(--mono);font-size:.7rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;padding:.7rem 1.2rem}
+  .unsub__btn:hover,.unsub__btn:focus-visible{background:var(--ink);color:var(--canvas)}
+  @media (max-width:640px){.unsub{padding:3rem 0 2.5rem}}
+</style>
+{% endblock %}
+{% block content %}
+<main class="unsub">
+  {% if on %}
+  <h1 class="unsub__h">You&rsquo;re back on the list</h1>
+  <p class="unsub__p">The goals email comes every two weeks.</p>
+  {% else %}
+  <h1 class="unsub__h">You&rsquo;re unsubscribed</h1>
+  <p class="unsub__p">No more goals emails.</p>
+  <form method="post" action="{% url 'email_resubscribe' token %}">
+    {% csrf_token %}
+    <button type="submit" class="unsub__btn">Resubscribe</button>
+  </form>
+  {% endif %}
+</main>
+{% endblock %}

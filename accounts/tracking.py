@@ -39,7 +39,7 @@ register_group(
 register_group(
     "Your Goals",
     icon="flag",
-    sources=(TrackerEvent.Source.GOAL_SET,),
+    sources=(TrackerEvent.Source.GOAL_SET, TrackerEvent.Source.GOAL_EMAIL),
     empty="No goals yet.",
     empty_url="/profile/#canon",
     empty_label="Set a goal",

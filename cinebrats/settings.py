@@ -265,6 +265,9 @@ ANALYTICS_ENABLED = os.environ.get("ANALYTICS_ENABLED", "1") != "0"
 # send real mail (and nothing external is required to run). The key is a
 # per-environment secret (.env / Heroku config), never committed.
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+# The site's own address, for links in mail sent off a request (the goals
+# email is sent by a job, which has no request to build an address from).
+SITE_URL = os.environ.get("SITE_URL", "https://cinebrats.com").rstrip("/")
 DEFAULT_FROM_EMAIL = os.environ.get(
     "DEFAULT_FROM_EMAIL", "CineBrats <hi@cinebrats.com>"
 )

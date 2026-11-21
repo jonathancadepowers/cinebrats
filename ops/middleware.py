@@ -83,6 +83,9 @@ class LoginRequiredMiddleware:
         # /letterboxd/: the Letterboxd landing page and its username check.
         "letterboxd_landing",
         "letterboxd_guest_connect",
+        # The goals email's one-click unsubscribe works with no login.
+        "email_unsubscribe",
+        "email_resubscribe",
         "profile",
         # Activity log's lazy-loaded groups — a public profile page ships only
         # the first section's rows up front (see accounts.views._home_log),
@@ -217,6 +220,8 @@ class ReturningMemberMiddleware:
             # logged-out member too, not bounce them to the welcome screen.
             "letterboxd_landing",
             "letterboxd_guest_connect",
+            "email_unsubscribe",
+            "email_resubscribe",
         }
     )
 

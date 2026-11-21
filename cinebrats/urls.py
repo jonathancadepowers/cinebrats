@@ -27,6 +27,7 @@ from accounts.letterboxd_views import (
     letterboxd_welcome_status,
 )
 from accounts.magiclink import magic_link_request, magic_link_verify
+from accounts.mail_views import email_resubscribe, email_unsubscribe
 from accounts.onboarding import (
     onboarding,
     onboarding_letterboxd_discard,
@@ -256,6 +257,8 @@ urlpatterns = [
     path("goals/<int:collection_id>/toggle/", toggle_goal, name="toggle_goal"),
     path("goals/suggest/", goal_suggest, name="goal_suggest"),
     path("letterboxd/", letterboxd_landing, name="letterboxd_landing"),
+    path("email/unsubscribe/<str:token>/", email_unsubscribe, name="email_unsubscribe"),
+    path("email/resubscribe/<str:token>/", email_resubscribe, name="email_resubscribe"),
     path(
         "letterboxd/connect/",
         letterboxd_guest_connect,
