@@ -1290,17 +1290,17 @@
                 </form>
               </td>
             </tr>
-            {# goals email every two weeks (instant toggle — auto-saves) #}
+            {# the goals and score emails (instant toggle — auto-saves) #}
             <tr>
               <td class="set-table__label">
-                <div class="set-table__name">Goals email every two weeks</div>
+                <div class="set-table__name">Emails from CineBrats</div>
               </td>
               <td class="set-table__control">
                 <form method="post" action="{% url 'account_settings' %}" id="goal-emails-form">
                   {% csrf_token %}
                   <input type="hidden" name="form" value="goal_emails">
                   <label class="set-toggle">
-                    <input type="checkbox" name="goal_emails" aria-label="Goals email every two weeks" {% if not user.email_opt_out %}checked{% endif %}
+                    <input type="checkbox" name="goal_emails" aria-label="Emails from CineBrats" {% if not user.email_opt_out %}checked{% endif %}
                            onchange="document.getElementById('goal-emails-form').submit()">
                     <span class="set-toggle__track"></span>
                   </label>

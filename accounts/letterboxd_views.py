@@ -121,6 +121,18 @@ def letterboxd_guest_connect(request):
 
 
 @login_required
+@require_POST
+def letterboxd_notice_ack(request, pk):
+    """Member-only: dismiss the "Synced N films from Letterboxd" toast."""
+    from .models import SyncNotice
+
+    SyncNotice.objects.filter(pk=pk, user=request.user).update(
+        acknowledged_at=timezone.now()
+    )
+    return JsonResponse({"ok": True})
+
+
+@login_required
 @require_GET
 def letterboxd_welcome_status(request):
     """Member-only: where the Letterboxd history just claimed at sign-up has

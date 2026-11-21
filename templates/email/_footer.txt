@@ -1,0 +1,5 @@
+--
+{{ why }}
+You're receiving this at {{ email }}.
+Unsubscribe: {{ unsubscribe_url }}
+Settings: {{ settings_url }}

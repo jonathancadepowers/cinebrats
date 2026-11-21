@@ -8,6 +8,7 @@ from .models import (
     MagicLinkToken,
     Moment,
     PendingLetterboxdImport,
+    SyncNotice,
     TasteAnswer,
     TasteQuestion,
     User,
@@ -119,6 +120,12 @@ class LetterboxdConnectionAdmin(admin.ModelAdmin):
     )
     list_filter = ("status",)
     search_fields = ("username", "user__email")
+    raw_id_fields = ("user",)
+
+
+@admin.register(SyncNotice)
+class SyncNoticeAdmin(admin.ModelAdmin):
+    list_display = ("user", "films", "points", "created_at", "acknowledged_at")
     raw_id_fields = ("user",)
 
 

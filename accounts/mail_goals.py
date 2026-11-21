@@ -113,19 +113,31 @@ def _guide_line(film):
     return str(wiki_plain(points[0][0])) if points else ""
 
 
-def _film_row(film, goal_name, idx):
+def _own_collection(goal_name, director):
+    """Whether the goal is the director's own collection ("Paul Thomas
+    Anderson"), so "for <goal>" after the director's name would stutter."""
+    name = (goal_name or "").casefold()
+    return bool(director) and all(
+        d.strip().casefold() in name for d in director.split("&") if d.strip()
+    )
+
+
+def film_row(film, goal_name, idx, ref=REF):
+    """One film as the emails show it: still, title, year, director, the
+    goal it is for, its points, its Watch Guide's first claim and two links."""
     from scoring.scoring import fmt_points
 
     stills = film.backdrop_row
+    director = _directors(film.director)
     return {
         "title": film.title,
         "year": film.release_date.year,
-        "director": _directors(film.director),
+        "director": director,
         "line": _guide_line(film),
-        "goal": goal_name,
+        "goal": "" if _own_collection(goal_name, director) else goal_name,
         "points": fmt_points(idx["value"].get(film.id, 0.0)),
         "image": stills[0] if stills else "",
-        "guide_url": site_link(f"/f/{film.tmdb_id}/"),
+        "guide_url": site_link(f"/f/{film.tmdb_id}/", ref),
         "watch_url": film.watch_url,
     }
 
@@ -183,21 +195,52 @@ def pick_films(goals, idx):
         while len(out) < FILMS:
             if not take(goal, films):
                 break
-    return [_film_row(f, name, idx) for f, name in out]
+    return [film_row(f, name, idx) for f, name in out]
 
 
-def _score_line(user, score):
+def _score_line(user, score, canon_films, logged):
+    """The score line, in three parts so the number can be a link: the first
+    email gives the score its context, later ones how far it moved."""
     from scoring.scoring import fmt_points
 
-    said = f"Your Cinephilia Score is {fmt_points(score)}"
+    parts = {"before": "Your Cinephilia Score is ", "num": fmt_points(score)}
     if user.goal_email_score is None:
-        return said + "."
+        parts["after"] = (
+            f", with {canon_films:,} of your {logged:,} "
+            f"film{'' if logged == 1 else 's'} in the canon."
+        )
+        return parts
     delta = score - user.goal_email_score
     if delta >= 0.005:
-        return f"{said}, up {fmt_points(delta)} since the last email."
-    if delta <= -0.005:
-        return f"{said}, down {fmt_points(-delta)} since the last email."
-    return f"{said}, where it was two weeks ago."
+        parts["after"] = f", up {fmt_points(delta)} since the last email."
+    elif delta <= -0.005:
+        parts["after"] = f", down {fmt_points(-delta)} since the last email."
+    else:
+        parts["after"] = ", where it was two weeks ago."
+    return parts
+
+
+def preheader(titles, tail):
+    """The line a mail client shows under the subject: the films, then
+    ``tail`` ("picked from your goals.")."""
+    if not titles:
+        return ""
+    joined = (
+        titles[0] if len(titles) == 1 else ", ".join(titles[:-1]) + " and " + titles[-1]
+    )
+    return f"{joined}, {tail}"
+
+
+def footer(user, ref, why):
+    """What every one of these emails ends with."""
+    return {
+        "email": user.email,
+        "why": why,
+        "unsubscribe_url": site_link(
+            reverse("email_unsubscribe", args=[unsubscribe_token(user)]), ref
+        ),
+        "settings_url": site_link("/settings/#nit-picky", ref),
+    }
 
 
 def _subject(goals):
@@ -221,6 +264,7 @@ def build(user):
     if not goals:
         return None
     score, _pct = user_score(user)
+    canon_films = sum(1 for f in seen if f in idx["canon_film_ids"])
     if all(g["left"] == 0 for g in goals):
         newest = max(
             Goal.objects.filter(user=user).values_list("created_at", flat=True)
@@ -230,18 +274,26 @@ def build(user):
         kind, subject, films = "finished", "You finished everything", []
     else:
         kind, subject, films = "films", _subject(goals), pick_films(goals, idx)
+    page_url = site_link(f"/{user.profile_slug}/#canon")
     ctx = {
         "kind": kind,
         "username": user.profile_slug,
-        "score_line": _score_line(user, score),
+        "score": _score_line(user, score, canon_films, len(seen)),
         "goals": goals,
         "films": films,
-        "page_url": site_link(f"/{user.profile_slug}/#canon"),
-        "settings_url": site_link("/settings/#nit-picky"),
-        "unsubscribe_url": site_link(
-            reverse("email_unsubscribe", args=[unsubscribe_token(user)])
-        ),
+        "page_url": page_url,
+        "goals_url": page_url,
         "home_url": site_link("/"),
+        "preheader": (
+            preheader([f["title"] for f in films], "picked from your goals.")
+            if films
+            else "Every film in every goal you set: seen."
+        ),
+        **footer(
+            user,
+            REF,
+            "You get this every two weeks because you set goals on CineBrats.",
+        ),
     }
     return {
         "kind": kind,
@@ -285,21 +337,28 @@ def _count_words(n):
     return {1: "one film", 2: "two films", 3: "three films"}.get(n, f"{n} films")
 
 
+def deliver(user, subject, text, html, unsubscribe_url):
+    """Send one of CineBrats' emails to ``user``, with the mail client's own
+    one-click unsubscribe (RFC 8058). Raises on a send failure."""
+    msg = EmailMultiAlternatives(
+        subject=subject,
+        body=text,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=[user.email],
+        headers={
+            "List-Unsubscribe": f"<{unsubscribe_url}>",
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        },
+    )
+    msg.attach_alternative(html, "text/html")
+    msg.send(fail_silently=False)
+
+
 def send(user, built, now=None):
     """Send what ``build`` made and record it. Raises on a send failure, so
     the caller can count it and leave the member to be tried next run."""
     now = now or timezone.now()
-    msg = EmailMultiAlternatives(
-        subject=built["subject"],
-        body=built["text"],
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        to=[user.email],
-        headers={
-            # One-click unsubscribe in the mail client itself (RFC 8058).
-            "List-Unsubscribe": f"<{built['unsubscribe_url']}>",
-            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-        },
+    deliver(
+        user, built["subject"], built["text"], built["html"], built["unsubscribe_url"]
     )
-    msg.attach_alternative(built["html"], "text/html")
-    msg.send(fail_silently=False)
     _record(user, built, now)

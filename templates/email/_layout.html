@@ -1,0 +1,29 @@
+{% comment %}The frame every CineBrats email shares (the goals email, the score-moved email). Email-safe: one 560px column, tables for layout, every style inline, no web fonts, no images but the films' own stills. Blocks: body. Needs preheader, home_url, username, score (before/num/after), page_url, and the footer's email, why, unsubscribe_url, settings_url.{% endcomment %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>CineBrats</title>
+</head>
+<body style="margin:0;padding:0;background:#efebe3;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#efebe3;opacity:0;">{{ preheader }}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#efebe3;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background:#f8f6f1;border:1px solid #ddd7cc;border-radius:10px;">
+<tr><td style="padding:28px 28px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#1a1712;">
+  <p style="margin:0 0 20px;font-family:Menlo,Consolas,monospace;font-size:12px;letter-spacing:2px;text-transform:uppercase;"><a href="{{ home_url }}" style="color:#1a1712;text-decoration:none;">CINE<span style="color:#9e1b1b;">&middot;</span>BRATS</a></p>
+  <p style="margin:0 0 6px;font-size:16px;line-height:1.5;">Hi {{ username }},</p>
+  <p style="margin:0 0 24px;font-size:16px;line-height:1.5;">{{ score.before }}<a href="{{ page_url }}" style="color:#1a1712;font-weight:700;">{{ score.num }}</a>{{ score.after }}</p>
+  {% block body %}{% endblock %}
+</td></tr>
+<tr><td style="padding:18px 28px 26px;border-top:1px solid #ddd7cc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#6b665c;">
+  {{ why }}<br>
+  You&rsquo;re receiving this at {{ email }}.<br>
+  <a href="{{ unsubscribe_url }}" style="color:#6b665c;">Unsubscribe</a> &middot; <a href="{{ settings_url }}" style="color:#6b665c;">Settings</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{% extends "email/_layout.html" %}
+{% comment %}The score-moved email (accounts.mail_sync): what a Letterboxd sync brought over and what it did. Links come pre-built with ?ref=email-sync.{% endcomment %}
+{% block body %}
+  <p style="margin:0 0 10px;font-family:Menlo,Consolas,monospace;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#6b665c;">From your Letterboxd</p>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px;">
+    {% for f in films %}
+    <tr>
+      <td style="padding:0 0 8px;font-size:15px;line-height:1.4;"><a href="{{ f.url }}" style="color:#1a1712;text-decoration:none;font-weight:700;">{{ f.title }}</a> <span style="color:#6b665c;">({{ f.year }})</span></td>
+      <td align="right" style="padding:0 0 8px;font-size:14px;color:#1c6e62;white-space:nowrap;">+{{ f.points }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {% if goals %}
+  <p style="margin:0 0 10px;font-family:Menlo,Consolas,monospace;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;"><a href="{{ page_url }}" style="color:#6b665c;text-decoration:none;">Your goals &rarr;</a></p>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px;">
+    {% for g in goals %}
+    <tr><td style="padding:0 0 8px;font-size:15px;line-height:1.4;">
+      <a href="{{ g.url }}" style="color:#1a1712;font-weight:700;text-decoration:none;">{{ g.name }}</a>:
+      {% if g.left %}{{ g.left }} film{{ g.left|pluralize }} to go{% else %}finished. <a href="{{ g.badge_url }}" style="color:#9e1b1b;font-weight:600;">See your badge</a>{% endif %}
+    </td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  {% if next %}
+  <p style="margin:0 0 14px;font-family:Menlo,Consolas,monospace;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#6b665c;">Watch next</p>
+  {% with f=next %}{% include "email/_film.html" %}{% endwith %}
+  {% endif %}
+{% endblock %}

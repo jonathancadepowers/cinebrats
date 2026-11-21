@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% comment %}Where the goals email's Unsubscribe link lands (accounts.mail_views). The click itself unsubscribed; the page says so and offers the way back.{% endcomment %}
-{% block title %}{% if on %}Subscribed{% else %}Unsubscribed{% endif %} · CineBrats{% endblock %}
+{% comment %}Where an email's Unsubscribe link lands (accounts.mail_views): opening it asks, the one button unsubscribes (csrf-exempt POST, the same address a mail client's one-click uses), and the page after offers the way back.{% endcomment %}
+{% block title %}{% if ask %}Unsubscribe{% elif on %}Subscribed{% else %}Unsubscribed{% endif %} · CineBrats{% endblock %}
 {% block head %}
 <meta name="robots" content="noindex">
 <style>
@@ -15,12 +15,18 @@
 {% endblock %}
 {% block content %}
 <main class="unsub">
-  {% if on %}
+  {% if ask %}
+  <h1 class="unsub__h">Unsubscribe from CineBrats emails?</h1>
+  <p class="unsub__p">The goals email every two weeks, and the note when your Letterboxd raises your score.</p>
+  <form method="post" action="{% url 'email_unsubscribe' token %}">
+    <button type="submit" class="unsub__btn">Unsubscribe</button>
+  </form>
+  {% elif on %}
   <h1 class="unsub__h">You&rsquo;re back on the list</h1>
-  <p class="unsub__p">The goals email comes every two weeks.</p>
+  <p class="unsub__p">Your CineBrats emails are back on.</p>
   {% else %}
   <h1 class="unsub__h">You&rsquo;re unsubscribed</h1>
-  <p class="unsub__p">No more goals emails.</p>
+  <p class="unsub__p">No more emails from CineBrats.</p>
   <form method="post" action="{% url 'email_resubscribe' token %}">
     {% csrf_token %}
     <button type="submit" class="unsub__btn">Resubscribe</button>

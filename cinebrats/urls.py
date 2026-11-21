@@ -24,6 +24,7 @@ from django.views.generic import RedirectView, TemplateView
 from accounts.letterboxd_views import (
     letterboxd_guest_connect,
     letterboxd_landing,
+    letterboxd_notice_ack,
     letterboxd_welcome_status,
 )
 from accounts.magiclink import magic_link_request, magic_link_verify
@@ -263,6 +264,11 @@ urlpatterns = [
         "letterboxd/connect/",
         letterboxd_guest_connect,
         name="letterboxd_guest_connect",
+    ),
+    path(
+        "letterboxd/notices/<int:pk>/ack/",
+        letterboxd_notice_ack,
+        name="letterboxd_notice_ack",
     ),
     path(
         "letterboxd/welcome/status/",

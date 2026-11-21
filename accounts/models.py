@@ -254,6 +254,8 @@ class User(AbstractUser):
     goal_email_sent_at = models.DateTimeField(null=True, blank=True)
     goal_email_score = models.FloatField(null=True, blank=True)
     goal_email_finished_at = models.DateTimeField(null=True, blank=True)
+    # The score-moved email (accounts.mail_sync): at most one a day.
+    sync_email_sent_at = models.DateTimeField(null=True, blank=True)
     # Refreshed (throttled) on each authenticated request by ops.LastSeenMiddleware
     # so /admin can show who's currently active. Distinct from ``last_login`` (which
     # only stamps at sign-in) — this tracks ongoing presence.
@@ -900,3 +902,27 @@ class LetterboxdConnection(models.Model):
     @property
     def feed_url(self):
         return f"https://letterboxd.com/{self.username}/rss/"
+
+
+class SyncNotice(models.Model):
+    """The toast a member sees on their next visit after a Letterboxd sync
+    logged films and raised their score: "Synced 3 films from Letterboxd.
+    +4.12." Sticky until dismissed (``acknowledged_at``). Runs that land
+    before it is dismissed add to the same notice rather than stacking."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sync_notices",
+    )
+    films = models.PositiveIntegerField(default=0)
+    points = models.FloatField(default=0.0)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    acknowledged_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "acknowledged_at"])]
+
+    def __str__(self):
+        return f"{self.user}: {self.films} film(s), +{self.points:.2f}"

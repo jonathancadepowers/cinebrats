@@ -1130,13 +1130,13 @@ def account_settings(request):
                 else "We'll remember this device.",
             )
         elif which == "goal_emails":
-            # Instant toggle: the goals email every two weeks. The email's own
-            # one-click unsubscribe turns the same switch off.
+            # Instant toggle: CineBrats' emails (the goals email, the score-moved
+            # email). An email's own unsubscribe turns the same switch off.
             user.email_opt_out = request.POST.get("goal_emails") != "on"
             user.save(update_fields=["email_opt_out"])
             messages.success(
                 request,
-                "Goals emails off." if user.email_opt_out else "Goals emails on.",
+                "Emails off." if user.email_opt_out else "Emails on.",
             )
         elif which == "webhooks_enabled":
             # Master switch for outbound film-log webhooks (instant toggle). OFF by

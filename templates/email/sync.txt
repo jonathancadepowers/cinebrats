@@ -1,0 +1,17 @@
+{% autoescape off %}Hi {{ username }},
+
+{{ score.before }}{{ score.num }}{{ score.after }}
+
+FROM YOUR LETTERBOXD
+{% for f in films %}- {{ f.title }} ({{ f.year }}): +{{ f.points }}
+{% endfor %}{% if goals %}
+YOUR GOALS ({{ page_url }})
+{% for g in goals %}- {{ g.name }}: {% if g.left %}{{ g.left }} film{{ g.left|pluralize }} to go{% else %}finished. See your badge: {{ g.badge_url }}{% endif %}
+{% endfor %}{% endif %}{% if next %}
+WATCH NEXT
+{{ next.title }} ({{ next.year }}){% if next.director %}, {{ next.director }}{% endif %}
+{% if next.line %}{{ next.line }}
+{% endif %}Read the guide: {{ next.guide_url }}
+Where to watch: {{ next.watch_url }}
+{% endif %}
+{% include "email/_footer.txt" %}{% endautoescape %}

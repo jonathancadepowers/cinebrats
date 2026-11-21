@@ -138,20 +138,52 @@ class TestWhatItSays:
         )
         assert "Hi " + user.profile_slug in built["text"]
 
-    def test_the_score_line_says_how_far_it_moved(self):
+    def test_the_score_line_gives_context_then_says_how_far_it_moved(self):
         user = UserFactory()
-        goal(user, coll(2)[0], 1)
-        assert mail_goals._score_line(user, 12.5) == "Your Cinephilia Score is 12.50."
+
+        def said(score):
+            p = mail_goals._score_line(user, score, 13, 51)
+            return p["before"] + p["num"] + p["after"]
+
+        assert said(10.63) == (
+            "Your Cinephilia Score is 10.63, with 13 of your 51 films in the canon."
+        )
         user.goal_email_score = 10.0
-        assert mail_goals._score_line(user, 12.5).endswith(
-            "up 2.50 since the last email."
+        assert said(12.5).endswith("up 2.50 since the last email.")
+        assert said(9.0).endswith("down 1.00 since the last email.")
+        assert said(10.0).endswith("where it was two weeks ago.")
+
+    def test_the_preheader_footer_and_links_back(self, settings):
+        settings.SITE_URL = "https://cinebrats.com"
+        user = UserFactory()
+        a, fa = coll(3, "Alpha")
+        goal(user, a, 1)
+        built = mail_goals.build(user)
+        html = built["html"]
+        titles = [f.title for f in fa]
+        assert (
+            f"{titles[0]}, {titles[1]} and {titles[2]}, picked from your goals." in html
         )
-        assert mail_goals._score_line(user, 9.0).endswith(
-            "down 1.00 since the last email."
+        assert f"You&rsquo;re receiving this at {user.email}." in html
+        page = f"https://cinebrats.com/{user.profile_slug}/?ref=email-goals#canon"
+        assert (
+            f'href="{page}" style="color:#1a1712;font-weight:700;"' in html
+        )  # the score
+        assert (
+            f'<a href="{page}" style="color:#6b665c;text-decoration:none;">Your goals'
+            in html
         )
-        assert mail_goals._score_line(user, 10.0).endswith(
-            "where it was two weeks ago."
+
+    def test_no_stutter_when_the_goal_is_the_directors_own(self):
+        assert mail_goals._own_collection(
+            "Paul Thomas Anderson", "Paul Thomas Anderson"
         )
+        assert mail_goals._own_collection("The Coens", "") is False
+        assert (
+            mail_goals._own_collection("Joel and Ethan Coen", "Joel Coen & Ethan Coen")
+            is False
+        )
+        assert mail_goals._own_collection("Alpha", "Someone Else") is False
 
     def test_finished_everything_once_then_not_until_a_new_goal(self, at_send_hour):
         user = UserFactory()
@@ -192,10 +224,14 @@ class TestSending:
 
 @pytest.mark.django_db
 class TestUnsubscribing:
-    def test_one_click_with_no_login(self, client):
+    def test_opening_the_link_asks_and_one_button_unsubscribes(self, client):
         user = UserFactory()
         url = reverse("email_unsubscribe", args=[mail_goals.unsubscribe_token(user)])
-        r = client.get(url)
+        page = client.get(url).content.decode()
+        user.refresh_from_db()
+        assert user.email_opt_out is False  # a scanner opening the link changes nothing
+        assert f'action="{url}"' in page and ">Unsubscribe</button>" in page
+        r = client.post(url)
         assert r.status_code == 200 and "unsubscribed" in r.content.decode()
         user.refresh_from_db()
         assert user.email_opt_out is True
@@ -226,7 +262,7 @@ class TestUnsubscribing:
         user.refresh_from_db()
         assert user.email_opt_out is True
         page = client.get(reverse("account_settings")).content.decode()
-        assert "Goals email every two weeks" in page
+        assert "Emails from CineBrats" in page
 
 
 @pytest.mark.django_db

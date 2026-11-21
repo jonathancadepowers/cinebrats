@@ -325,7 +325,30 @@ def sync_connection(conn):
             update_fields=["last_synced_at", "last_error", "not_found_runs", "status"]
         )
         return None
-    return apply_entries(conn, entries)
+    from scoring.scoring import user_score
+
+    before = user_score(conn.user)[0]
+    result = apply_entries(conn, entries)
+    if result.logged:
+        _tell(conn.user, result.logged, before)
+    return result
+
+
+def _tell(user, film_ids, before):
+    """The toast and the score-moved email (accounts.mail_sync), best-effort:
+    a notification hiccup must never fail the sync that already happened."""
+    import logging
+
+    from scoring.scoring import user_score
+
+    from .mail_sync import notify
+
+    try:
+        notify(user, film_ids, before, user_score(user)[0])
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "score-moved notification failed for user %s", user.pk
+        )
 
 
 def check_username(raw_username):

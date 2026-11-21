@@ -1,0 +1,27 @@
+{% comment %}"Synced N films from Letterboxd. +X." (accounts.mail_sync): a sticky toast on the member's next visit after a scheduled sync raised their score, in the site's standard must-dismiss toast (.toast--sticky, stacked by base.html), until they press ✕.{% endcomment %}
+{% load cb_notices cb_text %}
+{% sync_notices as notices %}
+{% for n in notices %}
+<div class="toast toast--sticky toast--ok" data-sync-notice="{{ n.pk }}">
+  <span class="toast__dot"></span>
+  <span class="toast__msg">Synced {{ n.films|commas }} film{{ n.films|pluralize }} from Letterboxd. +{{ n.points }}.</span>
+  <button class="toast__x" type="button" aria-label="Dismiss">&#10005;</button>
+</div>
+{% endfor %}
+{% if notices %}
+<script>
+  (function () {
+    function csrf() { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || ''; }
+    document.querySelectorAll('[data-sync-notice]').forEach(function (el) {
+      requestAnimationFrame(function () { el.classList.add('is-on'); });
+      el.querySelector('.toast__x').addEventListener('click', function () {
+        fetch('/letterboxd/notices/' + el.getAttribute('data-sync-notice') + '/ack/', {
+          method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrf() }
+        });
+        el.classList.remove('is-on');
+        setTimeout(function () { el.remove(); }, 260);
+      });
+    });
+  })();
+</script>
+{% endif %}
