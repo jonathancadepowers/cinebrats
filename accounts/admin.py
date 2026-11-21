@@ -3,6 +3,7 @@ from django.contrib.auth.admin import UserAdmin
 
 from .models import (
     Goal,
+    LetterboxdConnection,
     LetterboxdImport,
     MagicLinkToken,
     Moment,
@@ -104,6 +105,21 @@ class PendingLetterboxdImportAdmin(admin.ModelAdmin):
     search_fields = ("claimed_by__email", "token")
     autocomplete_fields = ("claimed_by",)
     readonly_fields = ("token", "created_at", "claimed_at", "import_row")
+
+
+@admin.register(LetterboxdConnection)
+class LetterboxdConnectionAdmin(admin.ModelAdmin):
+    list_display = (
+        "user",
+        "username",
+        "status",
+        "last_synced_at",
+        "films_synced",
+        "not_found_runs",
+    )
+    list_filter = ("status",)
+    search_fields = ("username", "user__email")
+    raw_id_fields = ("user",)
 
 
 @admin.register(Goal)

@@ -35,6 +35,7 @@ from accounts.models import (
     PROFILE_SLUG_MIN,
     TWITTER_HANDLE_RE,
     Goal,
+    LetterboxdConnection,
     LetterboxdImport,
     Moment,
     TasteAnswer,
@@ -225,6 +226,72 @@ def letterboxd_import_status(request, pk):
             "started_at": row.started_at.isoformat() if row.started_at else None,
         }
     )
+
+
+# --- Letterboxd sync ----------------------------------------------------------
+# See accounts.letterboxd_sync. Connect reads the feed once and syncs inline;
+# the hourly sync_letterboxd job keeps it current after that.
+
+_LB_CONNECTS_PER_HOUR = 10
+_LB_CARD = "/settings/#data-import"
+
+
+def _wants_json(request):
+    return request.headers.get("x-requested-with") == "XMLHttpRequest"
+
+
+def _lb_answer(request, ok, message, status=200, **extra):
+    """JSON for the card's script, a redirect for a plain form post. A success
+    is also flashed either way: the script reloads the page to show the card's
+    new state, and the toast says what happened."""
+    if ok:
+        messages.success(request, message)
+    if _wants_json(request):
+        return JsonResponse({"ok": ok, "message": message, **extra}, status=status)
+    if not ok:
+        messages.error(request, message)
+    return redirect(_LB_CARD)
+
+
+def _synced_sentence(result):
+    n = len(result.logged)
+    if n == 0:
+        return "Connected. Everything in your Letterboxd diary was already here."
+    return f"Connected. Logged {n:,} film{'' if n == 1 else 's'} from your Letterboxd."
+
+
+@login_required
+@require_POST
+def letterboxd_connect(request):
+    from accounts.letterboxd_sync import ConnectError, connect
+
+    key = f"lb-connect:{request.user.pk}"
+    tries = cache.get(key, 0)
+    if tries >= _LB_CONNECTS_PER_HOUR:
+        return _lb_answer(
+            request, False, "Too many tries. Give it an hour.", status=429
+        )
+    cache.set(key, tries + 1, 3600)
+    try:
+        conn, result = connect(request.user, request.POST.get("username"))
+    except ConnectError as exc:
+        return _lb_answer(request, False, str(exc), status=400)
+    return _lb_answer(
+        request,
+        True,
+        _synced_sentence(result),
+        username=conn.username,
+        logged=len(result.logged),
+    )
+
+
+@login_required
+@require_POST
+def letterboxd_disconnect(request):
+    from accounts.letterboxd_sync import disconnect
+
+    disconnect(request.user)
+    return _lb_answer(request, True, "Disconnected from Letterboxd.")
 
 
 # --- My Top Ten (profile favorites) ----------------------------------------
@@ -1144,6 +1211,8 @@ def account_settings(request):
             "ai_next_available": user.ai_next_available_at(),
             # Outbound webhooks (Integrations card).
             "webhooks": list(user.webhooks.all()),
+            # Letterboxd sync (Letterboxd card); None when not connected.
+            "lb_connection": LetterboxdConnection.objects.filter(user=user).first(),
             "companion_tools": companion.TOOLS,
             "companion_custom": companion.CUSTOM,
             "companion_app_tools": companion.APP_TOOL_KEYS,

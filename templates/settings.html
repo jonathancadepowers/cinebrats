@@ -411,6 +411,26 @@
   .lbstep__file.is-locked, .lbstep__cfg.is-locked, .lbstep__go.is-locked{
     opacity:.5;cursor:not-allowed;pointer-events:none}
   .lbimport__err{margin:.6rem 0 0;font-size:.85rem;color:#c0392b}
+  /* Letterboxd sync: a username and Connect, or the connection and Disconnect,
+     on one row above the export import. */
+  .lbsync{margin:0 0 1.4rem;padding:0 0 1.3rem;border-bottom:1px solid var(--faint)}
+  .lbsub{margin:0 0 .7rem;font-family:var(--sans);font-size:1rem;font-weight:700;color:var(--ink)}
+  .lbsync__row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin:0}
+  .lbsync__row .set-input{flex:1 1 16rem;min-width:0}
+  .lbsync__state{flex:1 1 16rem;min-width:0;margin:0;font-size:.92rem;line-height:1.5;color:var(--ink-2);
+    overflow-wrap:anywhere}
+  .lbsync__state b{color:var(--ink)}
+  .lbsync__state a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+  .lbsync__bad{color:#c0392b}
+  .lbsync__go{flex:none;background:var(--accent);color:#fff;border:0;border-radius:8px;
+    padding:.5rem 1.2rem;font-family:var(--sans);font-size:.9rem;font-weight:600;cursor:pointer}
+  .lbsync__go:hover{opacity:.92}
+  .lbsync__go:disabled{opacity:.6;cursor:progress}
+  .lbsync__err{margin:.55rem 0 0;font-size:.85rem;color:#c0392b}
+  @media (max-width:640px){
+    .lbsync__row .set-input{flex:1 1 100%;font-size:16px}
+    .lbsync__go{flex:1 1 100%}
+  }
   .lbimp{position:fixed;inset:0;z-index:1300;display:flex;align-items:center;justify-content:center;padding:1rem}
   .lbimp[hidden]{display:none}
   .lbimp__back{position:absolute;inset:0;background:rgba(23,20,13,.55)}
@@ -1151,10 +1171,37 @@
           <polyline points="7 10 12 15 17 10"/>
           <line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
-        Letterboxd Data Import
+        Letterboxd
       </h2>
-      <p class="setcard__desc">Bring your ratings, watch history, and lists over from Letterboxd.</p>
+      <p class="setcard__desc">Keep your Letterboxd diary in sync, or bring your ratings, watch history, and lists over from an export.</p>
       <div class="setcard__body">
+        <div class="lbsync" data-lbsync>
+          <h3 class="lbsub">Keep in sync</h3>
+          {% if lb_connection %}
+          <div class="lbsync__row">
+            <p class="lbsync__state">
+              Syncing <a href="https://letterboxd.com/{{ lb_connection.username }}/" target="_blank" rel="noopener"><b>{{ lb_connection.username }}</b></a>{% if lb_connection.status == 'broken' %}
+              &middot; <span class="lbsync__bad">We can&rsquo;t read this account&rsquo;s diary any more. Is it still public?</span>{% elif lb_connection.status == 'paused' %}
+              &middot; paused{% elif lb_connection.last_synced_at %}
+              &middot; last synced <time datetime="{{ lb_connection.last_synced_at|date:'c' }}" data-localtime="date">{{ lb_connection.last_synced_at|date:"M j, Y" }}</time>{% endif %}
+              &middot; {{ lb_connection.films_synced|commas }} film{{ lb_connection.films_synced|pluralize }} logged
+            </p>
+            <form method="post" action="{% url 'letterboxd_disconnect' %}" class="m-0" data-lbsync-off>
+              {% csrf_token %}
+              <button type="submit" class="wh-btn">Disconnect</button>
+            </form>
+          </div>
+          {% else %}
+          <form class="lbsync__row" method="post" action="{% url 'letterboxd_connect' %}" data-lbsync-form>
+            {% csrf_token %}
+            <input class="set-input" name="username" type="text" placeholder="Letterboxd username"
+                   autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Letterboxd username" required>
+            <button type="submit" class="lbsync__go" data-lbsync-go>Connect</button>
+          </form>
+          <p class="lbsync__err" data-lbsync-err hidden></p>
+          {% endif %}
+        </div>
+        <h3 class="lbsub">Import an export</h3>
         <form id="lbimport-form" class="lbimport__steps">
           <div class="lbstep">
             <span class="lbstep__head">
@@ -2264,6 +2311,60 @@
       }
       location.reload();
     });
+  })();
+
+  // Letterboxd sync: Connect reads the feed and syncs before it answers, so
+  // the button says so while it waits; either answer reloads onto the card.
+  (function(){
+    function reloadOnCard(){
+      if (location.hash !== '#data-import') history.replaceState(null, '', '#data-import');
+      location.reload();
+    }
+    function post(form){
+      return fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: {'X-Requested-With': 'XMLHttpRequest'},
+        credentials: 'same-origin'
+      }).then(function(r){ return r.json().catch(function(){ return {ok: false}; }); });
+    }
+    var form = document.querySelector('[data-lbsync-form]');
+    if (form) {
+      var go = form.querySelector('[data-lbsync-go]');
+      var err = document.querySelector('[data-lbsync-err]');
+      form.addEventListener('submit', function(e){
+        e.preventDefault();
+        err.hidden = true;
+        go.disabled = true;
+        go.textContent = 'Connecting…';
+        post(form).then(function(res){
+          if (res.ok) {
+            if (window.cbTrack) window.cbTrack('letterboxd_connected', {logged: res.logged || 0});
+            reloadOnCard();
+            return;
+          }
+          err.textContent = res.message || 'That didn’t work. Try again in a minute.';
+          err.hidden = false;
+          go.disabled = false;
+          go.textContent = 'Connect';
+        }).catch(function(){
+          err.textContent = 'That didn’t work. Check your connection and try again.';
+          err.hidden = false;
+          go.disabled = false;
+          go.textContent = 'Connect';
+        });
+      });
+    }
+    var off = document.querySelector('[data-lbsync-off]');
+    if (off) {
+      off.addEventListener('submit', function(e){
+        e.preventDefault();
+        post(off).then(function(){
+          if (window.cbTrack) window.cbTrack('letterboxd_disconnected');
+          reloadOnCard();
+        });
+      });
+    }
   })();
 </script>
 {% include 'partials/_score_timeline_js.html' %}

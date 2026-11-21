@@ -1,5 +1,6 @@
 import hashlib
 import random
+import re
 import secrets
 from datetime import timedelta
 from decimal import Decimal
@@ -767,6 +768,10 @@ class LetterboxdImport(models.Model):
 
     error = models.TextField(blank=True, default="")
 
+    # The star-to-0–1 mapping this run used (``normalize_rating_map``). Kept so
+    # the Letterboxd sync can convert ratings the way the member chose to.
+    rating_map = models.JSONField(default=dict, blank=True)
+
     # Every film worth a follow-up look — left out (already logged), or
     # imported with no rating — recorded here (each row tagged with a
     # "reason"). The CSV report is built from this on demand, never stored as
@@ -833,3 +838,53 @@ class PendingLetterboxdImport(models.Model):
     @staticmethod
     def new_token():
         return secrets.token_urlsafe(32)
+
+
+LETTERBOXD_SYNC_USERNAME_RE = re.compile(r"^[a-z0-9_]{1,60}$")
+
+
+class LetterboxdConnection(models.Model):
+    """A member's Letterboxd username, read once a day through its public diary
+    RSS feed (``accounts.letterboxd_sync``) so films logged on Letterboxd are
+    logged here on their own. One per member; disconnecting deletes the row.
+
+    ``last_entry_at`` is the publication time of the newest feed entry applied:
+    the cursor, so a run only applies what is new. It is the entry's pubDate
+    rather than its watched date, since a diary entry can be backdated.
+    ``not_found_runs`` counts feed 404s in a row; at ``BROKEN_AFTER`` the row
+    turns ``broken`` and is never polled again until the member reconnects."""
+
+    BROKEN_AFTER = 3
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        BROKEN = "broken", "Broken"
+        PAUSED = "paused", "Paused"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="letterboxd_connection",
+    )
+    username = models.CharField(max_length=60)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.ACTIVE
+    )
+    connected_at = models.DateTimeField(default=timezone.now)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    last_entry_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=200, blank=True, default="")
+    not_found_runs = models.PositiveSmallIntegerField(default=0)
+    films_synced = models.PositiveIntegerField(default=0)
+    # The films the most recent run logged here for the first time (Film ids).
+    last_run_film_ids = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["status", "last_synced_at"])]
+
+    def __str__(self):
+        return f"{self.username} ({self.status})"
+
+    @property
+    def feed_url(self):
+        return f"https://letterboxd.com/{self.username}/rss/"

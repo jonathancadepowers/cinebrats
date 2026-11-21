@@ -6,4 +6,7 @@ class AccountsConfig(AppConfig):
     name = "accounts"
 
     def ready(self):
-        from . import signals  # noqa: F401  (registers the user_signed_up receiver)
+        from . import (
+            signals,  # noqa: F401  (registers the user_signed_up receiver)
+            tracking,  # noqa: F401  (registers the "Your Letterboxd" group)
+        )

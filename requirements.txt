@@ -34,6 +34,8 @@ Pillow==13.0.0
 django-storages==1.14.6
 boto3==1.43.56
 dj-database-url==3.0.1
+# Parses the Letterboxd diary feed (accounts.letterboxd_sync) without entity expansion.
+defusedxml==0.7.1
 anthropic==0.117.0
 openai==2.46.0
 google-genai==1.47.0

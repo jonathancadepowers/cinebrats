@@ -658,10 +658,11 @@ def start_import(user, zip_bytes=None, rating_map=None, parsed=None, options=Non
     ``normalize_import_options`` — omitted, both fall back to the defaults, which
     is the whole export with nothing here overwritten. Takes either the raw
     ``zip_bytes`` or a stashed ``parsed`` payload — see ``run_import``."""
-    row = LetterboxdImport.objects.create(user=user)
+    rating_map = rating_map or DEFAULT_RATING_MAP
+    row = LetterboxdImport.objects.create(user=user, rating_map=rating_map)
     threading.Thread(
         target=_run_import,
-        args=(row.pk, zip_bytes, rating_map or DEFAULT_RATING_MAP, parsed, options),
+        args=(row.pk, zip_bytes, rating_map, parsed, options),
         daemon=True,
     ).start()
     return row

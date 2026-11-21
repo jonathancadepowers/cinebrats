@@ -34,6 +34,7 @@ class TrackerEvent(models.Model):
         CAMPAIGN_VOTE_RESULT = "campaign_vote_result", "Voted-campaign result"
         EDITORIAL_VOTE = "editorial_vote", "Editorial vote"
         TRACK_CREATED = "track_created", "Track started"
+        LETTERBOXD_SYNCED = "letterboxd_synced", "Synced from Letterboxd"
         # Phase 2 will add: user_followed, collection_followed, collection_update…
 
     user = models.ForeignKey(
@@ -74,6 +75,7 @@ class TrackerEvent(models.Model):
         "campaign_voted": "vote",
         "campaign_vote_result": "vote",
         "editorial_vote": "check",
+        "letterboxd_synced": "check",
     }
 
     @property
