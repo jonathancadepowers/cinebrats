@@ -175,3 +175,44 @@ class TestThePurge:
             "d" * 32,
         }
         assert PageView.objects.count() == 1
+
+
+@pytest.mark.django_db
+class TestDeletingAnAccount:
+    def test_it_deletes_the_members_visitors_and_their_rows(self):
+        member, other = UserFactory(), UserFactory()
+        now = timezone.now()
+        mine = Visitor.objects.create(
+            vid="e" * 32, first_seen_at=now, last_seen_at=now, user=member
+        )
+        theirs = Visitor.objects.create(
+            vid="f" * 32, first_seen_at=now, last_seen_at=now, user=other
+        )
+        PageView.objects.create(visitor=mine, at=now, path="/", status=200, user=member)
+        Event.objects.create(visitor=mine, at=now, name="film_rated", user=member)
+        PageView.objects.create(visitor=theirs, at=now, path="/", status=200)
+        member.delete()
+        assert list(Visitor.objects.values_list("pk", flat=True)) == [theirs.pk]
+        assert PageView.objects.count() == 1 and not Event.objects.exists()
+
+
+@pytest.mark.django_db
+class TestThePrivacyWording:
+    def test_signed_in_usage_is_said_to_be_tied_to_the_account(self):
+        from ops.models import Faq
+
+        answer = Faq.objects.get(
+            slug="what-data-does-cinebrats-collect-and-how-is-it-han"
+        ).answer
+        assert "tied to your account" in answer
+        assert "Anonymous analytics" not in answer
+        assert "in aggregate" not in answer
+        assert "your name and email address" not in answer
+        assert "13 months" in answer
+
+    def test_deletion_says_usage_is_deleted_too(self):
+        from ops.models import Faq
+
+        answer = Faq.objects.get(slug="how-do-i-delete-my-account-and-my-data").answer
+        assert "the pages you visited and the features you used" in answer
+        assert "aggregate analytics" not in answer
