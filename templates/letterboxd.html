@@ -1,50 +1,105 @@
 {% extends "base.html" %}
 {% load socialaccount %}
-{% comment %}/letterboxd/ — the landing page for people who already keep a Letterboxd log (accounts.letterboxd_views). One way in: the export, through the wizard's own stash endpoint, parked until sign-up under a token the browser keeps (localStorage cb_lb_token). No username is asked for here (the diary feed holds only the last fifty or so entries, so its figure undersold everyone); the welcome page asks for one after the import. Signing in returns to /letterboxd/?welcome=1, which brings it over. Copy as written in docs/growth/letterboxd-flow.md; no explaining beyond it.{% endcomment %}
+{% comment %}/letterboxd/ — the landing page for people who already keep a Letterboxd log (accounts.letterboxd_views). One way in: the export, through the wizard's own stash endpoint, parked until sign-up under a token the browser keeps (localStorage cb_lb_token). No username is asked for here (the diary feed holds only the last fifty or so entries, so its figure undersold everyone); the welcome page asks for one after the import. Signing in returns to /letterboxd/?welcome=1, which brings it over. Design and copy as written in docs/growth/letterboxd-landing-redesign.md: a dark hero the upload card breaks out of, and the card turning into the score once the export is read. No explaining beyond that brief.{% endcomment %}
 {% block title %}{{ seo.page_title }}{% endblock %}
 
 {% block head %}
 {% include 'partials/_page_seo.html' %}
-{% comment %}The headline is set in the heaviest Archivo, as on /canon/; the site loads it only to 700.{% endcomment %}
+{% comment %}The headline, the score and the closing line are set in the heaviest Archivo, as on /canon/; the site loads it only to 700.{% endcomment %}
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@900&display=swap" rel="stylesheet">
 <style>
-  .lbx{max-width:62rem;margin:0 auto;padding:3.2rem 0 2rem;font-family:var(--sans);color:var(--ink)}
-  .lbx__hero{text-align:center;max-width:44rem;margin:0 auto 2.6rem}
-  .lbx__h1{margin:0;font-family:'Archivo',var(--sans);font-weight:900;font-size:clamp(2rem,5.2vw,3.4rem);line-height:1.02;letter-spacing:-.025em}
-  .lbx__sub{margin:1rem auto 0;max-width:36rem;font-size:1.08rem;line-height:1.55;color:var(--ink-2)}
-  .lbx__way{display:flex;flex-direction:column;gap:.9rem;max-width:34rem;margin:0 auto;padding:1.6rem 1.6rem 1.5rem;
-    border:1px solid var(--faint);border-radius:10px;background:var(--panel,var(--canvas));min-width:0}
-  .lbx__way.is-done{border-color:#1c6e62}
-  .lbx__h2{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:-.01em}
-  .lbx__how{margin:0;padding:0 0 0 1.15rem;font-size:.95rem;line-height:1.6;color:var(--ink-2)}
+  .lbx{max-width:62rem;margin:0 auto;padding:0 0 2rem;font-family:var(--sans);color:var(--ink)}
+  .lbx [hidden]{display:none}
+  .lbx__sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+  /* ---- the hero: the top bar's black runs down the page. The box keeps the
+     page's width; its ground is painted out to both edges of the window. ---- */
+  .lbx__hero{margin:-7rem 0 0;padding:calc(7rem + clamp(1.6rem,4vw,3rem)) 0 clamp(8rem,13vw,10.5rem);text-align:center;
+    color:var(--canvas);border-image:conic-gradient(#000 0 0) fill 0 / 0 / 0 100vmax}
+  .lbx__hero .pagetag{margin:0}
+  .lbx__h1{margin:1.3rem 0 0;font-family:'Archivo',var(--sans);font-weight:900;font-size:clamp(2rem,6vw,4.4rem);
+    line-height:1;letter-spacing:-.035em}
+  .lbx__h1 span{display:block}
+  .lbx__h1 span + span{color:color-mix(in srgb,var(--canvas) 62%,#000)}
+  .lbx__sub{margin:1.4rem auto 0;max-width:50rem;font-size:clamp(1rem,1.5vw,1.12rem);line-height:1.6;
+    color:color-mix(in srgb,var(--canvas) 74%,#000)}
+
+  /* ---- the one door: a paper card pulled up over the hero's bottom edge ---- */
+  .lbx__card{position:relative;display:flex;flex-direction:column;max-width:34rem;
+    margin:calc(-1 * clamp(6rem,10vw,7.5rem)) auto 0;padding:clamp(1.4rem,3.4vw,2.1rem);
+    background:var(--panel);border:1px solid var(--faint);border-radius:0;min-width:0;
+    box-shadow:0 24px 60px rgba(0,0,0,.22)}
+  .lbx__card.is-done{border-color:var(--ink)}
+  .lbx__h2{margin:0;font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
+  .lbx__how{margin:1rem 0 0;padding:0;list-style:none;counter-reset:lbx;display:grid;gap:.8rem}
+  .lbx__how li{counter-increment:lbx;position:relative;padding:0 0 0 2.3rem;font-size:.97rem;line-height:1.5;color:var(--ink-2)}
+  .lbx__how li::before{content:counter(lbx);position:absolute;left:0;top:.05rem;width:1.5rem;height:1.5rem;
+    display:flex;align-items:center;justify-content:center;background:var(--ink);color:var(--canvas);
+    font-family:var(--mono);font-size:.72rem;font-weight:600}
+  .lbx__how b{color:var(--ink)}
   .lbx__how a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-  .lbx__btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;cursor:pointer;border:0;border-radius:8px;
-    background:var(--accent);color:#fff;font:inherit;font-weight:600;font-size:1rem;padding:.8rem 1.2rem;width:100%}
-  .lbx__btn:hover,.lbx__btn:focus-within{opacity:.92}
-  .lbx__btn[aria-disabled="true"]{opacity:.6;cursor:progress}
+  .lbx__btn{display:flex;align-items:center;justify-content:center;width:100%;margin:1.3rem 0 0;cursor:pointer;
+    border:0;border-radius:0;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:1.02rem;padding:.95rem 1.2rem}
+  .lbx__btn:hover,.lbx__btn:focus-visible{background:var(--ink);outline:none}
+  .lbx__btn:disabled{opacity:.65;cursor:progress}
   .lbx__file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-  .lbx__say{margin:0;font-size:.9rem;line-height:1.5;color:var(--ink-2)}
-  .lbx__say[hidden]{display:none}
-  .lbx__say b{color:var(--ink)}
-  .lbx__say a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-  .lbx__say--err{color:#c0392b}
-  .lbx__example{margin:2.6rem auto 0;max-width:40rem;text-align:center}
-  .lbx__example img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--faint);
-    box-shadow:0 14px 40px rgba(23,20,13,.12)}
-  .lbx__facts{list-style:none;margin:2.6rem 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.1rem}
-  .lbx__fact{display:flex;gap:.75rem;align-items:flex-start;font-size:.95rem;line-height:1.5;color:var(--ink-2)}
-  .lbx__fact b{color:var(--ink)}
-  .lbx__fact svg{flex:0 0 auto;width:1.35rem;height:1.35rem;margin-top:.1rem;color:var(--ink)}
-  .lbx__join{margin:2.8rem auto 0;max-width:30rem;text-align:center;padding:1.6rem 1.4rem;border:1px solid var(--faint);
-    border-radius:12px;background:var(--panel,var(--canvas));scroll-margin-top:5rem;transition:border-color .3s,box-shadow .3s}
-  .lbx__join.is-ready{border-color:#1c6e62;box-shadow:0 0 0 3px rgba(28,110,98,.14)}
-  .lbx__join .sgn__cta{display:flex;flex-direction:column;gap:.6rem;margin-top:1rem}
+  .lbx__trust{margin:.85rem 0 0;font-size:.82rem;line-height:1.5;color:var(--ink-2);text-align:center}
+
+  /* ---- the reveal: what the card becomes once the export is read ---- */
+  .lbx__reveal{text-align:center}
+  .lbx__n{display:block;font-family:'Archivo',var(--sans);font-weight:900;font-size:clamp(3.2rem,15vw,6rem);line-height:.95;
+    letter-spacing:-.045em;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .lbx__stand{margin:.8rem 0 0;font-size:.95rem;line-height:1.5;color:var(--ink-2)}
+  .lbx__stand b{color:var(--ink)}
+  .lbx__bar{display:block;margin:1.1rem 0 0;height:6px;border-radius:999px;background:var(--faint);overflow:hidden}
+  .lbx__fill{display:block;width:0;height:100%;border-radius:999px;background:var(--ink);transition:width 1.2s cubic-bezier(.2,.8,.3,1)}
+  .lbx__go{margin:1.3rem 0 0;font-size:1.02rem;line-height:1.5;color:var(--ink-2)}
+  .lbx__go b{color:var(--ink)}
+  .lbx__go a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+  .lbx__again{margin:1rem 0 0;padding:0;border:0;background:none;cursor:pointer;font:inherit;font-size:.85rem;
+    color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
+  .lbx__again:hover,.lbx__again:focus-visible{color:var(--ink);outline:none}
+  .lbx__again:disabled{cursor:progress;text-decoration:none}
+  .lbx__err{margin:.9rem 0 0;font-size:.9rem;line-height:1.5;color:#c0392b;text-align:center}
+
+  /* ---- the example card ---- */
+  .lbx__example{margin:clamp(3rem,7vw,4.6rem) auto 0;max-width:42rem;text-align:center}
+  .lbx__example img{display:block;width:100%;height:auto;border:1px solid var(--faint);
+    box-shadow:0 18px 46px rgba(23,20,13,.14)}
+
+  /* ---- three facts, three columns ---- */
+  .lbx__facts{list-style:none;margin:clamp(3rem,7vw,4.6rem) 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    border-top:1px solid var(--faint);border-bottom:1px solid var(--faint)}
+  .lbx__fact{padding:clamp(1.3rem,3vw,2rem) clamp(1rem,2.4vw,1.8rem);border-left:1px solid var(--faint);
+    font-size:.97rem;line-height:1.55;color:var(--ink-2);min-width:0}
+  .lbx__fact:first-child{border-left:0;padding-left:0}
+  .lbx__fact:last-child{padding-right:0}
+  .lbx__fact svg{display:block;width:1.5rem;height:1.5rem;margin:0 0 .8rem;color:var(--ink)}
+  .lbx__fact b{display:block;margin:0 0 .3rem;font-size:1.12rem;font-weight:800;letter-spacing:-.015em;color:var(--ink)}
+
+  /* ---- the contrast, said once ---- */
+  .lbx__line{margin:clamp(3rem,7vw,4.6rem) 0 0;text-align:center;font-family:'Archivo',var(--sans);font-weight:900;
+    font-size:clamp(1.45rem,4.1vw,2.9rem);line-height:1.08;letter-spacing:-.04em}
+  .lbx__line span{display:block}
+  .lbx__line span:first-child{color:var(--ink-2)}
+
+  /* ---- join ---- */
+  .lbx__join{margin:clamp(3rem,7vw,4.6rem) auto 0;max-width:30rem;text-align:center;padding:clamp(1.5rem,3.4vw,2.1rem);
+    border:1px solid var(--faint);border-radius:0;background:var(--panel);scroll-margin-top:5rem;transition:border-color .3s,box-shadow .3s}
+  .lbx__join.is-ready{border-color:var(--ink);box-shadow:0 0 0 3px rgba(26,23,18,.1)}
+  .lbx__joinsub{margin:.55rem 0 0;font-size:.95rem;line-height:1.5;color:var(--ink-2)}
+  .lbx__join .sgn__cta{display:flex;flex-direction:column;gap:.6rem;margin-top:1.2rem}
   .lbx__join .sgn__legal{margin:.9rem 0 0;font-size:.8rem;color:var(--ink-2)}
   .lbx__join .sgn__legal a{color:var(--ink-2)}
+
+  @media (prefers-reduced-motion:reduce){.lbx__fill{transition:none}}
   @media (max-width:640px){
-    .lbx{padding:2rem 0 1.5rem}
+    .lbx__hero{margin-top:-4.75rem;padding-top:calc(4.75rem + 1.5rem);padding-bottom:7.5rem}
+    .lbx__h1{font-size:clamp(1.75rem,9.4vw,2.6rem);line-height:1.02}
+    .lbx__card{margin-top:-5.5rem;padding:1.25rem 1.1rem}
     .lbx__facts{grid-template-columns:minmax(0,1fr)}
-    .lbx__way{padding:1.2rem 1.05rem}
+    .lbx__fact,.lbx__fact:first-child,.lbx__fact:last-child{border-left:0;border-top:1px solid var(--faint);padding:1.3rem 0}
+    .lbx__fact:first-child{border-top:0}
   }
 </style>
 {% endblock %}
@@ -52,21 +107,33 @@
 {% block content %}
 <main class="lbx" data-lbx>
   <header class="lbx__hero">
-    <h1 class="lbx__h1">How much of the film canon have you seen?</h1>
-    <p class="lbx__sub">Bring your Letterboxd over. CineBrats scores it against {{ film_count|floatformat:"0g" }} essential films, keeps the score current as you log, and shows you what to watch next.</p>
+    <span class="pagetag">For Letterboxd members</span>
+    <h1 class="lbx__h1"><span>You&rsquo;ve logged everything.</span> <span>How much of it matters?</span></h1>
+    <p class="lbx__sub">Drop your Letterboxd export in. Sixty seconds later you have a Cinephilia Score: how much of the {{ film_count|floatformat:"0g" }}-film canon you&rsquo;ve actually seen, what it&rsquo;s worth, and the three collections to finish next.</p>
   </header>
 
-  <section class="lbx__way" data-lbx-way>
-    <h2 class="lbx__h2">Upload your Letterboxd export</h2>
-    <ol class="lbx__how">
-      <li><a href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener">Export your data from Letterboxd</a>. It arrives as a .zip.</li>
-      <li>Upload the .zip here. Your whole history comes over, lists too.</li>
-    </ol>
-    <label class="lbx__btn" data-lbx-upload-btn>
-      <input class="lbx__file" type="file" accept=".zip" data-lbx-file>
-      <span data-lbx-upload-label>Upload your export</span>
-    </label>
-    <p class="lbx__say" data-lbx-say role="status" hidden></p>
+  <section class="lbx__card" data-lbx-card>
+    <input class="lbx__file" type="file" accept=".zip" data-lbx-file tabindex="-1" aria-hidden="true">
+
+    <div data-lbx-ask>
+      <h2 class="lbx__h2">Get your score</h2>
+      <ol class="lbx__how">
+        <li><b><a href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener">Export your data from Letterboxd</a>.</b> One click on their site; it arrives as a .zip.</li>
+        <li><b>Drop the .zip here.</b> Your whole history comes over, lists included.</li>
+      </ol>
+      <button class="lbx__btn" type="button" data-lbx-pick data-lbx-upload-btn>Upload your export</button>
+      <p class="lbx__trust">Read once, parked until you sign up. We never touch your Letterboxd account.</p>
+    </div>
+
+    <div class="lbx__reveal" data-lbx-reveal hidden>
+      <b class="lbx__n" data-lbx-n aria-hidden="true">0.00</b>
+      <p class="lbx__stand" role="status" data-lbx-stand></p>
+      <span class="lbx__bar" aria-hidden="true"><span class="lbx__fill" data-lbx-fill></span></span>
+      <p class="lbx__go" data-lbx-go></p>
+      <button class="lbx__again" type="button" data-lbx-pick data-lbx-again>Upload a different export</button>
+    </div>
+
+    <p class="lbx__err" data-lbx-err role="alert" hidden></p>
   </section>
 
   {% if example %}
@@ -76,13 +143,16 @@
   {% endif %}
 
   <ul class="lbx__facts">
-    <li class="lbx__fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M6 16v-5M11 16V8M16 16v-3M21 16V5"/></svg><span><b>Score.</b> One number for how much of the canon you&rsquo;ve seen, weighted toward the films every list agrees on.</span></li>
-    <li class="lbx__fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg><span><b>Goals.</b> We suggest three collections to finish. You accept with a tap.</span></li>
-    <li class="lbx__fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span><b>Guides.</b> One for every film in the canon: why it matters and what to know first.</span></li>
+    <li class="lbx__fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M6 16v-5M11 16V8M16 16v-3M21 16V5"/></svg><b>Score.</b> One number for how much of the canon you&rsquo;ve seen, weighted toward the films every list agrees on. Seven Samurai moves it more than a hidden gem.</li>
+    <li class="lbx__fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9z"/></svg><b>Goals.</b> Three collections you&rsquo;re close to finishing, and the film to watch next. Accept with a tap; the score follows you as you log.</li>
+    <li class="lbx__fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><b>Guides.</b> One for every film in the canon: why it earns your evening and what to know first. No spoilers.</li>
   </ul>
 
+  <p class="lbx__line"><span>Letterboxd remembers what you&rsquo;ve seen.</span> <span>CineBrats tells you what it&rsquo;s worth.</span></p>
+
   <section class="lbx__join" id="join" data-lbx-join>
-    <h2 class="lbx__h2">See your score</h2>
+    <h2 class="lbx__h2" data-lbx-join-h>Your score is one sign-in away.</h2>
+    <p class="lbx__joinsub" data-lbx-join-sub>Free. No password; sign in with Google, Apple or an email link.</p>
     <div class="sgn__cta">
       <a class="sgn__btn sgn__btn--google" href="{% provider_login_url 'google' next=next_url %}" data-signup="google" data-signup-loc="letterboxd">
         <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
@@ -102,7 +172,8 @@
 {% block scripts %}
 <script>
 (function () {
-  var KEY = 'cb_lb_token';
+  var KEY = 'cb_lb_token', COUNT_MS = 1200;
+  var STILL = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
   function track(name, props) { if (window.cbTrack) window.cbTrack(name, props || {}); }
   // The token as kept (JSON), or as bare text if something else saved it.
   function token() {
@@ -114,52 +185,86 @@
   function keep(t) { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch (e) {} }
   function csrf() { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || ''; }
   function num(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function points(n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
-  var join = document.querySelector('[data-lbx-join]');
-  function say(html, err) {
-    var p = document.querySelector('[data-lbx-say]');
-    p.innerHTML = html;
-    p.className = 'lbx__say' + (err ? ' lbx__say--err' : '');
-    p.hidden = false;
-  }
-  function ready() {
-    document.querySelector('[data-lbx-way]').classList.add('is-done');
-    join.classList.add('is-ready');
-  }
+  function q(sel) { return document.querySelector(sel); }
   function post(url, body) {
     return fetch(url, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-CSRFToken': csrf() } })
       .then(function (r) { return r.json().catch(function () { return { ok: false }; }); });
   }
   track('letterboxd_landing_view');
 
+  var file = q('[data-lbx-file]'), card = q('[data-lbx-card]'), join = q('[data-lbx-join]');
+  var askEl = q('[data-lbx-ask]'), revealEl = q('[data-lbx-reveal]'), errEl = q('[data-lbx-err]');
+  var upBtn = q('[data-lbx-upload-btn]'), againBtn = q('[data-lbx-again]');
+  var picks = document.querySelectorAll('[data-lbx-pick]');
+  Array.prototype.forEach.call(picks, function (b) { b.addEventListener('click', function () { file.click(); }); });
+
+  function busy(on) {
+    upBtn.disabled = againBtn.disabled = on;
+    upBtn.textContent = on ? 'Reading your export…' : 'Upload your export';
+    againBtn.textContent = on ? 'Reading your export…' : 'Upload a different export';
+  }
+  function fail(text) { errEl.textContent = text; errEl.hidden = false; }
+
+  // The score counts up to the figure the server formatted, and ends on
+  // exactly that text; with motion reduced it is simply shown.
+  function countTo(el, text) {
+    var to = parseFloat(String(text).replace(/,/g, '')) || 0;
+    if (STILL || !to) { el.textContent = text; return; }
+    var t0 = performance.now();
+    (function tick(now) {
+      var k = Math.min(1, ((now || performance.now()) - t0) / COUNT_MS);
+      el.textContent = k < 1 ? points(to * (1 - Math.pow(1 - k, 3))) : text;
+      if (k < 1) requestAnimationFrame(tick);
+    })();
+    // frames can be withheld in a background tab: land on the figure anyway
+    setTimeout(function () { el.textContent = text; }, COUNT_MS + 80);
+  }
+
+  // The reveal: the card stops asking and shows what the export is worth.
+  function reveal(j) {
+    var s = j.standing || {}, seen = j.canon_films || 0, pct = s.pct || 0;
+    askEl.hidden = true;
+    revealEl.hidden = false;
+    q('[data-lbx-stand]').innerHTML = '<span class="lbx__sr">' + esc(j.score) + '. </span>Your Cinephilia Score · <b>' +
+      num(seen) + '</b> of <b>' + num(s.canon_total) + '</b> canon films seen · <b>' + num(pct) + '%</b> of the max';
+    q('[data-lbx-go]').innerHTML = '<b>' + num(j.films) + ' film' + (j.films === 1 ? '' : 's') +
+      '</b> read. Your score is parked. <a href="#join">Sign up to claim it →</a>';
+    var fill = q('[data-lbx-fill]');
+    fill.style.width = '0';
+    countTo(q('[data-lbx-n]'), j.score);
+    // one frame at nought, so the bar is seen to fill
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { fill.style.width = Math.min(100, Math.max(pct, seen ? 1 : 0)) + '%'; });
+    });
+    card.classList.add('is-done');
+    join.classList.add('is-ready');
+    q('[data-lbx-join-h]').textContent = seen ? 'Your ' + j.score + ' points are parked.' : 'Your films are parked.';
+    q('[data-lbx-join-sub]').textContent = 'Sign up to claim them. Your films, dates and lists come with you.';
+  }
+
   // Upload: the wizard's own stash, which parses the export and parks it.
-  var file = document.querySelector('[data-lbx-file]');
-  var upBtn = document.querySelector('[data-lbx-upload-btn]');
-  var upLabel = document.querySelector('[data-lbx-upload-label]');
   file.addEventListener('change', function () {
     if (!file.files || !file.files[0]) return;
     var body = new FormData();
     body.append('file', file.files[0]);
     if (token()) body.append('token', token());
-    upBtn.setAttribute('aria-disabled', 'true');
-    upLabel.textContent = 'Reading your export…';
+    errEl.hidden = true;
+    busy(true);
     post('{% url "onboarding_letterboxd_stash" %}', body).then(function (j) {
-      upBtn.removeAttribute('aria-disabled');
-      upLabel.textContent = 'Upload a different export';
+      busy(false);
       file.value = '';
       track('letterboxd_landing_upload', { ok: !!(j && j.ok) });
-      if (!j || !j.ok) { say(esc((j && j.error) || 'That file could not be read.'), true); return; }
+      if (!j || !j.ok) { fail((j && j.error) || 'That file could not be read.'); return; }
       keep(j.token);
-      say('<b>' + num(j.films) + ' films</b> found, <b>' + num(j.canon_films) + '</b> of them in the canon: <b>' +
-        esc(j.score) + ' points</b>. <a href="#join">Sign up to bring them over.</a>');
-      ready();
+      reveal(j);
     }).catch(function () {
-      upBtn.removeAttribute('aria-disabled');
-      upLabel.textContent = 'Upload your export';
-      say('That upload did not go through. Try again.', true);
+      busy(false);
+      file.value = '';
+      fail('That upload did not go through. Try again.');
     });
   });
-
 })();
 </script>
 {% endblock %}

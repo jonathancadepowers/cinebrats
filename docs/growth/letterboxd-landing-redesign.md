@@ -72,12 +72,11 @@ steps and button give way to the result, in the same card:
 
 A failed read keeps the card and shows the error line where the result would be.
 
-### 3. "This is what you get" — the example card
+### 3. The example card
 
-Full-width figure as today, but framed: a one-line heading above it, **A real
-member's card, from a real diary**, and a caption below naming nothing personal:
-"Every member gets one. Download it, post it, send it to the friend who thinks
-they've seen more than you." The card stays the link to that member's page.
+Full-width figure as today, with NO heading and NO caption: Jonathan had the
+"Your score, in sixty seconds" caption removed in v384 and wants the card to
+stand alone. It stays the link to that member's page.
 
 ### 4. The three facts, as three columns
 

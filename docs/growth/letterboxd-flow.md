@@ -132,8 +132,9 @@ exempt from the returning-member redirect, its own SEO (title "See Your
 Cinephilia Score From Your Letterboxd · CineBrats", description, canonical,
 share image), in the sitemap.
 
-**Structure, top to bottom, in the Editorial voice, no explaining beyond what
-is written here:**
+**The page's design and copy were redone on 22 Nov 2026 and now follow
+`docs/growth/letterboxd-landing-redesign.md`; the components and what they do
+are as listed here. Structure, top to bottom:**
 1. Headline: "How much of the film canon have you seen?" Sub: "Bring your
    Letterboxd over. CineBrats scores it against 1,109 essential films, keeps
    the score current as you log, and shows you what to watch next."

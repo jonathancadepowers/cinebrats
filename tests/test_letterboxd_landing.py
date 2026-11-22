@@ -66,9 +66,11 @@ def feeds(monkeypatch):
 class TestThePage:
     def test_a_visitor_gets_the_page_with_its_words_and_its_search_data(self, client):
         page = client.get(URL).content.decode()
-        assert "How much of the film canon have you seen?" in page
-        assert "Bring your Letterboxd over. CineBrats scores it against" in page
-        assert "Upload your Letterboxd export" in page
+        assert "<span>You&rsquo;ve logged everything.</span>" in page
+        assert "<span>How much of it matters?</span>" in page
+        assert "For Letterboxd members" in page
+        assert "Sixty seconds later you have a Cinephilia Score" in page
+        assert "Get your score" in page and ">Upload your export</button>" in page
         assert (
             "<title>See Your Cinephilia Score From Your Letterboxd · CineBrats</title>"
             in page
@@ -133,6 +135,8 @@ class TestThePage:
         assert "'Skip'" in page
         assert "letterboxd_welcome_connect" in page
         assert "letterboxd_welcome_connect_skip" in page
+        # the one question is the only thing on the page
+        assert ".cb-onb-toast{visibility:hidden}" in page
 
     def test_it_is_in_the_sitemap(self, client):
         assert b"/letterboxd/</loc>" in client.get("/sitemap.xml").content
@@ -140,6 +144,61 @@ class TestThePage:
     def test_the_email_link_carries_the_parked_token(self, client):
         page = client.get(URL).content.decode()
         assert "read('cb_lb_token', null)" in page
+
+
+@pytest.mark.django_db
+class TestTheRedesign:
+    """docs/growth/letterboxd-landing-redesign.md: the copy, and the upload
+    card turning into the score from what the stash already answers."""
+
+    def test_the_copy_is_the_briefs(self, client):
+        page = client.get(URL).content.decode()
+        for words in (
+            "<b>Drop the .zip here.</b> Your whole history comes over, lists included.",
+            "One click on their site; it arrives as a .zip.",
+            "Read once, parked until you sign up. We never touch your Letterboxd account.",
+            "Seven Samurai moves it more than a hidden gem.",
+            "Accept with a tap; the score follows you as you log.",
+            "why it earns your evening and what to know first. No spoilers.",
+            "<span>Letterboxd remembers what you&rsquo;ve seen.</span>",
+            "<span>CineBrats tells you what it&rsquo;s worth.</span>",
+            "Your score is one sign-in away.",
+            "Free. No password; sign in with Google, Apple or an email link.",
+        ):
+            assert words in page, words
+
+    def test_the_canon_size_is_the_canons(self, client):
+        from accounts.templatetags.cb_text import commas
+        from scoring.scoring import catalog_stats
+
+        page = client.get(URL).content.decode()
+        assert f"the {commas(catalog_stats()['film_count'])}-film canon" in page
+
+    def test_the_card_becomes_the_score(self, client):
+        page = client.get(URL).content.decode()
+        assert "data-lbx-reveal hidden" in page  # nothing shown until a read
+        for piece in (
+            "countTo(q('[data-lbx-n]'), j.score)",  # ends on the server's text
+            "canon films seen",
+            "%</b> of the max",
+            "Your score is parked.",
+            "Sign up to claim it →",
+            "Upload a different export",
+            "points are parked.",
+            "Sign up to claim them. Your films, dates and lists come with you.",
+            "prefers-reduced-motion:reduce",
+        ):
+            assert piece in page, piece
+
+    def test_the_stash_answers_everything_the_reveal_reads(self, client):
+        import io
+
+        upload = io.BytesIO(_export())
+        upload.name = "export.zip"
+        j = client.post(reverse("onboarding_letterboxd_stash"), {"file": upload}).json()
+        assert j["ok"] is True
+        assert {"score", "films", "canon_films", "token"} <= set(j)
+        assert {"pct", "canon_total"} <= set(j["standing"])
 
 
 @pytest.mark.django_db
@@ -154,7 +213,10 @@ class TestTheExampleCard:
         )
         page = client.get(URL).content.decode()
         assert f'src="/{m.profile_slug}/card.png"' in page
-        assert "sixty seconds" not in page and "<figcaption" not in page
+        # the card stands alone: no heading over it, no caption under it
+        figure = page[page.index('<figure class="lbx__example">') :]
+        figure = figure[: figure.index("</figure>")]
+        assert "<figcaption" not in figure and "<h2" not in figure
 
     def test_never_a_private_one(self, client):
         m = UserFactory(profile_private=True)
