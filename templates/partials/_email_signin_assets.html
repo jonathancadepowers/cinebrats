@@ -84,6 +84,10 @@
     // A Letterboxd history parked on /letterboxd/ rides along, so a sign-up
     // finished in another browser still brings it over.
     var lbToken = read('cb_lb_token', null);
+    if (typeof lbToken !== 'string') {
+      try { lbToken = localStorage.getItem('cb_lb_token'); } catch (e) { lbToken = null; }
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(lbToken || '')) lbToken = null;
+    }
     if (typeof lbToken === 'string' && lbToken) body.lb_token = lbToken;
     function show(text, ok){ if (!msg) return; msg.textContent = text; msg.className = 'emlsi__msg ' + (ok ? 'is-ok' : 'is-err'); msg.hidden = false; }
     send.disabled = true;

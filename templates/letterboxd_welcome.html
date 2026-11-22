@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% comment %}/letterboxd/?welcome=1 — where a sign-up from /letterboxd/ lands. It claims the Letterboxd export the browser parked (localStorage cb_lb_token, through /guest/import/; a sign-up by email link claimed it already, server-side) and waits for the import (letterboxd_welcome_status). Then, unless the member is already connected, one quiet step offers to keep it in sync: a username posted to the /settings connect (letterboxd_connect, first sync inline), or Skip. Either way the member goes to their page's Canon tab with the goal offer open.{% endcomment %}
+{% comment %}/letterboxd/?welcome=1 — where a sign-up from /letterboxd/ lands. It claims the Letterboxd export the browser parked FIRST (localStorage cb_lb_token, kept as JSON but read as bare text too, through /guest/import/; a sign-up by email link claimed it already, server-side, and the repeat is a no-op), and only then waits for the import (letterboxd_welcome_status). A claim that does not take (lb_claimed false, or the request failing) is said on the page with Try again, the token kept. Then, unless the member is already connected, one quiet step offers to keep it in sync: a username posted to the /settings connect (letterboxd_connect, first sync inline), or Skip. Either way the member goes to their page's Canon tab with the goal offer open.{% endcomment %}
 {% block title %}Bringing your Letterboxd over · CineBrats{% endblock %}
 
 {% block head %}
@@ -23,6 +23,8 @@
     font:inherit;font-weight:600;font-size:.98rem;padding:.7rem 1.3rem}
   .lbw__btn:hover,.lbw__btn:focus-visible{opacity:.92}
   .lbw__btn:disabled{opacity:.6;cursor:progress}
+  .lbw__btn--solo{margin-top:1.4rem}
+  .lbw__p a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
   .lbw__say{margin:.8rem 0 0;font-size:.9rem;line-height:1.5;color:var(--ink-2)}
   .lbw__say--err{color:#c0392b}
   .lbw__skip{display:inline-block;margin-top:1.6rem;font-size:.88rem;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
@@ -54,6 +56,12 @@
     <p class="lbw__say" data-lbw-result role="status" hidden></p>
   </div>
 
+  <div data-lbw-fail hidden>
+    <h1 class="lbw__h">Your export didn&rsquo;t come over</h1>
+    <p class="lbw__p">Try again, or <a href="/settings/#data-import">upload it from your settings</a>.</p>
+    <button class="lbw__btn lbw__btn--solo" type="button" data-lbw-retry>Try again</button>
+  </div>
+
   <a class="lbw__skip" href="{% url 'my_profile' %}#canon" data-lbw-skip>Go to my page</a>
 </main>
 {% endblock %}
@@ -68,6 +76,8 @@
   function track(name, props) { if (window.cbTrack) window.cbTrack(name, props || {}); }
   function csrf() { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || ''; }
   function num(n) { return Number(n || 0).toLocaleString('en-US'); }
+  // The top bar was rendered before the films arrived: roll it to the real score.
+  function roll(j) { if (j && j.score != null && window.CBScore) window.CBScore.roll(j.score, j.pct); }
   function finish() {
     try { sessionStorage.setItem('cb_goal_offer', 'letterboxd'); } catch (e) {}
     location.replace('{% url "my_profile" %}#canon');
@@ -121,6 +131,9 @@
         }
         go.textContent = 'Connected';
         show(j.message || 'Connected.');
+        // The first sync may have logged films: show what the score is now.
+        fetch('{% url "letterboxd_welcome_status" %}', { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); }).then(roll).catch(function () {});
         setTimeout(finish, AFTER_CONNECT_MS);
       })
       .catch(function () {
@@ -137,24 +150,53 @@
         var n = (j.imported || 0) + (j.synced || 0);
         if (n) sayEl.innerHTML = '<b>' + num(n) + '</b> film' + (n === 1 ? '' : 's') + ' brought over so far&hellip;';
         // Already connected (a username parked before sign-up): nothing to ask.
-        if (j.done) return j.username ? finish() : ask(j.imported || 0);
+        if (j.done) { roll(j); return j.username ? finish() : ask(j.imported || 0); }
         if (Date.now() - started > GIVE_UP_MS) return finish();
         setTimeout(poll, POLL_MS);
       })
       .catch(function () { if (Date.now() - started > GIVE_UP_MS) finish(); else setTimeout(poll, POLL_MS); });
   }
 
-  // Claim what this browser parked (the same flush the wizard uses), then wait.
-  var token = null;
-  try { token = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
-  if (typeof token !== 'string' || !token) { poll(); return; }
-  fetch('/guest/import/', {
-    method: 'POST', credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
-    body: JSON.stringify({ films: {}, goals: [], paired: false, answers: {}, lb_token: token })
-  }).then(function () {
-    try { localStorage.removeItem(KEY); } catch (e) {}
-  }).catch(function () {}).then(poll);
+  // The token as the landing page keeps it (JSON), or as bare text.
+  function parked() {
+    var raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { return null; }
+    try { var v = JSON.parse(raw || 'null'); if (typeof v === 'string' && v) return v; } catch (e) {}
+    return /^[A-Za-z0-9_-]{8,64}$/.test(raw || '') ? raw : null;
+  }
+
+  // Claim what this browser parked (the same flush the wizard uses) BEFORE
+  // anything else, and only then wait for it. A claim that does not take is
+  // said on the page, with the token kept so it can be tried again; the page
+  // never moves on as if there had been nothing to bring over.
+  var waitEl = document.querySelector('[data-lbw-wait]');
+  var failEl = document.querySelector('[data-lbw-fail]');
+  function failed() {
+    track('letterboxd_welcome_claim', { ok: false });
+    waitEl.hidden = true;
+    failEl.hidden = false;
+    skip.textContent = 'Go to my page';
+  }
+  function claim() {
+    var token = parked();
+    if (!token) { poll(); return; }
+    failEl.hidden = true;
+    waitEl.hidden = false;
+    fetch('/guest/import/', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
+      body: JSON.stringify({ films: {}, goals: [], paired: false, answers: {}, lb_token: token })
+    }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.ok || !j.lb_claimed) return failed();
+        track('letterboxd_welcome_claim', { ok: true });
+        try { localStorage.removeItem(KEY); } catch (e) {}
+        poll();
+      })
+      .catch(failed);
+  }
+  document.querySelector('[data-lbw-retry]').addEventListener('click', claim);
+  claim();
 })();
 </script>
 {% endblock %}

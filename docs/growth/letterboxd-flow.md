@@ -157,7 +157,9 @@ is written here:**
    (we suggest three, you accept), Guides (one for every film in the canon).
 5. The sign-in buttons (Google / Apple / email), reusing `_email_signin.html`,
    and the Terms & Privacy line. After sign-in, at `/letterboxd/?welcome=1`:
-   the stash is applied and the import runs; then, unless the member is
+   the stash is claimed first (a claim that does not take is said on the page,
+   with Try again; `letterboxd_welcome_claim {ok}`) and the import runs, the
+   top bar rolling to the real score when it finishes; then, unless the member is
    already connected, one quiet step — "Keep it in sync? Enter your Letterboxd
    username and every film you log there lands here on its own." — with a
    field, Connect and Skip. Connect posts to the /settings connect

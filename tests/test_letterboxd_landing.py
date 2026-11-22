@@ -165,6 +165,70 @@ class TestTheExampleCard:
 
 
 @pytest.mark.django_db
+class TestTheWelcomePageClaimsFirst:
+    """A parked export must be claimed before the page waits on anything: a
+    run of v383 went straight to the sync step with the export never claimed,
+    because the token had been saved as bare text and read as nothing."""
+
+    def flush(self, client, token):
+        return client.post(
+            "/guest/import/",
+            data={"films": {}, "goals": [], "answers": {}, "lb_token": token},
+            content_type="application/json",
+        ).json()
+
+    def test_a_claim_that_took_says_so_and_starts_the_import(self, client, monkeypatch):
+        monkeypatch.setattr(
+            "accounts.letterboxd.start_import",
+            lambda user, **kw: LetterboxdImport.objects.create(user=user),
+        )
+        user = UserFactory()
+        client.force_login(user)
+        row = stash_pending(_export())
+        j = self.flush(client, row.token)
+        assert j["lb_claimed"] is True and j["lb_import_id"] is not None
+        row.refresh_from_db()
+        assert row.claimed_by == user
+
+    def test_an_unknown_token_is_not_claimed(self, client):
+        client.force_login(UserFactory())
+        assert self.flush(client, "no-such-token")["lb_claimed"] is False
+
+    def test_someone_elses_export_is_not_claimed(self, client):
+        row = stash_pending(_export())
+        row.claimed_by, row.claimed_at = UserFactory(), timezone.now()
+        row.save()
+        client.force_login(UserFactory())
+        assert self.flush(client, row.token)["lb_claimed"] is False
+
+    def test_the_page_reads_a_bare_token_and_says_a_failed_claim(self, client):
+        client.force_login(UserFactory())
+        page = client.get(URL + "?welcome=1").content.decode()
+        assert "/^[A-Za-z0-9_-]{8,64}$/.test(raw || '')" in page  # bare text
+        assert "!j.lb_claimed) return failed()" in page
+        assert "Your export didn&rsquo;t come over" in page and "Try again" in page
+        assert "letterboxd_welcome_claim" in page
+        # the claim comes first: nothing polls until it has answered
+        assert page.index("function claim()") < page.rindex("claim();")
+        assert "}).catch(function () {}).then(poll)" not in page
+
+    def test_the_landing_and_the_email_form_read_a_bare_token_too(self, client):
+        page = client.get(URL).content.decode()
+        assert page.count("/^[A-Za-z0-9_-]{8,64}$/.test(") == 2
+
+    def test_the_status_carries_the_score_once_done(self, client):
+        user = UserFactory()
+        client.force_login(user)
+        url = reverse("letterboxd_welcome_status")
+        j = client.get(url).json()
+        assert j["done"] is True and j["score"] == "0.00" and j["pct"].endswith("%")
+        LetterboxdImport.objects.create(
+            user=user, status=LetterboxdImport.Status.RUNNING
+        )
+        assert "score" not in client.get(url).json()
+
+
+@pytest.mark.django_db
 class TestKeepingItInSync:
     """The welcome step posts to the /settings connect: with the history
     already imported, the sync only adds what is new."""

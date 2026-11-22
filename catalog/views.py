@@ -1775,15 +1775,20 @@ def guest_import(request):
 
     # If a stashed Letterboxd export was just claimed, hand back the run it
     # became so the wizard can open its progress modal and poll it.
-    lb_import_id = None
+    # ``lb_claimed`` says whether the token named a stash that is now this
+    # member's, so a page can tell a claim that failed from one with nothing
+    # to import.
+    lb_import_id, lb_claimed = None, False
     if lb_token:
         from accounts.models import PendingLetterboxdImport
 
-        lb_import_id = (
-            PendingLetterboxdImport.objects.filter(token=lb_token, claimed_by=user)
-            .values_list("import_row_id", flat=True)
-            .first()
+        claimed = list(
+            PendingLetterboxdImport.objects.filter(
+                token=lb_token, claimed_by=user
+            ).values_list("import_row_id", flat=True)[:1]
         )
+        lb_claimed = bool(claimed)
+        lb_import_id = claimed[0] if claimed else None
 
     # The page was server-rendered BEFORE this flush ran, so its top-bar score
     # still shows the pre-import (zero) value. Return the fresh score/% so the
@@ -1797,6 +1802,7 @@ def guest_import(request):
             "films": imported_films,
             "goals": imported_goals,
             "lb_import_id": lb_import_id,
+            "lb_claimed": lb_claimed,
             "returning": not new_account,
             "score": fmt_points(score),
             "pct": f"{pct}%",

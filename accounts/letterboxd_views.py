@@ -121,13 +121,20 @@ def letterboxd_welcome_status(request):
         conn_done = bool(conn.last_synced_at) or conn.status != conn.Status.ACTIVE
     else:
         conn_done = timezone.now() - claimed.claimed_at > CONNECT_WAIT
-    return JsonResponse(
-        {
-            "ok": True,
-            "done": import_done and conn_done,
-            "imported": run.imported if run else 0,
-            "total": run.total if run else 0,
-            "synced": conn.films_synced if conn else 0,
-            "username": conn.username if conn else "",
-        }
-    )
+    done = import_done and conn_done
+    answer = {
+        "ok": True,
+        "done": done,
+        "imported": run.imported if run else 0,
+        "total": run.total if run else 0,
+        "synced": conn.films_synced if conn else 0,
+        "username": conn.username if conn else "",
+    }
+    if done:
+        # The page was rendered before the films arrived, so its top bar still
+        # reads the score from then: hand it the real one to roll up to.
+        from scoring.scoring import fmt_points, user_score
+
+        score, pct = user_score(user)
+        answer.update(score=fmt_points(score), pct=f"{pct}%")
+    return JsonResponse(answer)

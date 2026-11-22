@@ -104,7 +104,13 @@
 (function () {
   var KEY = 'cb_lb_token';
   function track(name, props) { if (window.cbTrack) window.cbTrack(name, props || {}); }
-  function token() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  // The token as kept (JSON), or as bare text if something else saved it.
+  function token() {
+    var raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { return null; }
+    try { var v = JSON.parse(raw || 'null'); if (typeof v === 'string' && v) return v; } catch (e) {}
+    return /^[A-Za-z0-9_-]{8,64}$/.test(raw || '') ? raw : null;
+  }
   function keep(t) { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch (e) {} }
   function csrf() { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || ''; }
   function num(n) { return Number(n || 0).toLocaleString('en-US'); }
