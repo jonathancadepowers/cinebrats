@@ -154,7 +154,7 @@ class TestTheExampleCard:
         )
         page = client.get(URL).content.decode()
         assert f'src="/{m.profile_slug}/card.png"' in page
-        assert "Your score, in sixty seconds" in page
+        assert "sixty seconds" not in page and "<figcaption" not in page
 
     def test_never_a_private_one(self, client):
         m = UserFactory(profile_private=True)

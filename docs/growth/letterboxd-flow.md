@@ -151,7 +151,8 @@ is written here:**
    `claim_pending`'s connect stay for rows parked before the change (they live
    14 days).
 3. A real member's share card as the example (Jonathan's, by consent, or the
-   growth-team's), with "Your score, in sixty seconds" beneath.
+   growth-team's), with no caption (the "Your score, in sixty seconds" line
+   beneath it was removed on 21 Nov 2026).
 4. Three one-line facts with icons: Score (what it is, one sentence), Goals
    (we suggest three, you accept), Guides (one for every film in the canon).
 5. The sign-in buttons (Google / Apple / email), reusing `_email_signin.html`,
