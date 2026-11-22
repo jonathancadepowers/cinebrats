@@ -66,10 +66,12 @@ def feeds(monkeypatch):
 class TestThePage:
     def test_a_visitor_gets_the_page_with_its_words_and_its_search_data(self, client):
         page = client.get(URL).content.decode()
-        assert "<span>You&rsquo;ve logged everything.</span>" in page
-        assert "<span>How much of it matters?</span>" in page
+        assert "<span>Find out how deep into film you&rsquo;ve gone.</span>" in page
+        assert "<span>Then go deeper.</span>" in page
         assert "For Letterboxd members" in page
-        assert "Sixty seconds later you have a Cinephilia Score" in page
+        assert "Sixty seconds later you have a Cinephilia Score, how much of" in page
+        assert "a plan for going deeper: three collections to finish next." in page
+        assert "logged everything" not in page
         assert "Get your score" in page and ">Upload your export</button>" in page
         assert (
             "<title>See Your Cinephilia Score From Your Letterboxd · CineBrats</title>"

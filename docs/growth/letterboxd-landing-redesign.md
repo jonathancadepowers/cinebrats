@@ -34,13 +34,14 @@ page opens with the same weight as the brand mark. Centred type, Archivo 900 for
 the headline (the page already loads it).
 
 - Eyebrow chip, the `/canon/` chip style: **FOR LETTERBOXD MEMBERS**
-- Headline (two lines on desktop):
-  **You've logged everything.**
-  **How much of it matters?**
-- Sub (one sentence, max two lines on desktop): "Drop your Letterboxd export in.
-  Sixty seconds later you have a Cinephilia Score: how much of the
-  {{ film_count }}-film canon you've actually seen, what it's worth, and the
-  three collections to finish next."
+- Headline (two lines on desktop, the second in grey; Jonathan's words, final,
+  replacing "You've logged everything. / How much of it matters?"):
+  **Find out how deep into film you've gone.**
+  **Then go deeper.**
+- Sub (one paragraph): "Drop your Letterboxd export in. Sixty seconds later you
+  have a Cinephilia Score, how much of the {{ film_count }}-film canon is
+  already yours, and a plan for going deeper: three collections to finish
+  next."
 
 ### 2. The upload card, overlapping the hero's bottom edge
 

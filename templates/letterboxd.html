@@ -17,9 +17,11 @@
   .lbx__hero{margin:-7rem 0 0;padding:calc(7rem + clamp(1.6rem,4vw,3rem)) 0 clamp(8rem,13vw,10.5rem);text-align:center;
     color:var(--canvas);border-image:conic-gradient(#000 0 0) fill 0 / 0 / 0 100vmax}
   .lbx__hero .pagetag{margin:0}
-  .lbx__h1{margin:1.3rem 0 0;font-family:'Archivo',var(--sans);font-weight:900;font-size:clamp(2rem,6vw,4.4rem);
-    line-height:1;letter-spacing:-.035em}
-  .lbx__h1 span{display:block}
+  /* Sized so the first line ("Find out how deep into film you've gone.")
+     holds ONE line down to tablet width: two lines by design. */
+  .lbx__h1{margin:1.3rem 0 0;font-family:'Archivo',var(--sans);font-weight:900;font-size:clamp(1.8rem,4.6vw,3.15rem);
+    line-height:1.04;letter-spacing:-.035em}
+  .lbx__h1 span{display:block;text-wrap:balance}
   .lbx__h1 span + span{color:color-mix(in srgb,var(--canvas) 62%,#000)}
   .lbx__sub{margin:1.4rem auto 0;max-width:50rem;font-size:clamp(1rem,1.5vw,1.12rem);line-height:1.6;
     color:color-mix(in srgb,var(--canvas) 74%,#000)}
@@ -95,7 +97,7 @@
   @media (prefers-reduced-motion:reduce){.lbx__fill{transition:none}}
   @media (max-width:640px){
     .lbx__hero{margin-top:-4.75rem;padding-top:calc(4.75rem + 1.5rem);padding-bottom:7.5rem}
-    .lbx__h1{font-size:clamp(1.75rem,9.4vw,2.6rem);line-height:1.02}
+    .lbx__h1{font-size:clamp(1.6rem,8.2vw,2.4rem);line-height:1.04}
     .lbx__card{margin-top:-5.5rem;padding:1.25rem 1.1rem}
     .lbx__facts{grid-template-columns:minmax(0,1fr)}
     .lbx__fact,.lbx__fact:first-child,.lbx__fact:last-child{border-left:0;border-top:1px solid var(--faint);padding:1.3rem 0}
@@ -108,8 +110,8 @@
 <main class="lbx" data-lbx>
   <header class="lbx__hero">
     <span class="pagetag">For Letterboxd members</span>
-    <h1 class="lbx__h1"><span>You&rsquo;ve logged everything.</span> <span>How much of it matters?</span></h1>
-    <p class="lbx__sub">Drop your Letterboxd export in. Sixty seconds later you have a Cinephilia Score: how much of the {{ film_count|floatformat:"0g" }}-film canon you&rsquo;ve actually seen, what it&rsquo;s worth, and the three collections to finish next.</p>
+    <h1 class="lbx__h1"><span>Find out how deep into film you&rsquo;ve gone.</span> <span>Then go deeper.</span></h1>
+    <p class="lbx__sub">Drop your Letterboxd export in. Sixty seconds later you have a Cinephilia Score, how much of the {{ film_count|floatformat:"0g" }}-film canon is already yours, and a plan for going deeper: three collections to finish next.</p>
   </header>
 
   <section class="lbx__card" data-lbx-card>
