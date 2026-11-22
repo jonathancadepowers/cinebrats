@@ -719,42 +719,6 @@ def projected_score(payload):
     return standing
 
 
-def stash_username(username, token=None):
-    """Park a Letterboxd username a guest connected, until they have an
-    account. Added to the guest's existing stash when ``token`` names an
-    unclaimed one (so an export and a username travel as one token), else a
-    new row with no export. Returns the row."""
-    row = None
-    if isinstance(token, str) and 0 < len(token) <= 64:
-        row = PendingLetterboxdImport.objects.filter(
-            token=token, claimed_by__isnull=True
-        ).first()
-    if row is None:
-        row = PendingLetterboxdImport.objects.create(
-            token=PendingLetterboxdImport.new_token(),
-            payload=serialize_parsed([], []),
-        )
-    row.sync_username = username
-    row.save(update_fields=["sync_username"])
-    return row
-
-
-def carry_username(row, old_token):
-    """A new export stash takes over a username the guest connected first
-    (under ``old_token``), and the username-only row it came from goes."""
-    if not (isinstance(old_token, str) and 0 < len(old_token) <= 64):
-        return
-    old = PendingLetterboxdImport.objects.filter(
-        token=old_token, claimed_by__isnull=True
-    ).first()
-    if old is None or not old.sync_username or old.pk == row.pk:
-        return
-    row.sync_username = old.sync_username
-    row.save(update_fields=["sync_username"])
-    if not (old.film_count or old.list_count):
-        old.delete()
-
-
 def discard_pending(token):
     """Throw away a parked export. Used when a guest resets the Letterboxd step
     to upload a different file: the parsed payload is deleted outright, so the
@@ -792,8 +756,8 @@ def claim_pending(user, token, *, start=True):
         row.claimed_by = user
         row.claimed_at = timezone.now()
         run = None
-        # A row from /letterboxd/ may carry a username and no export at all:
-        # then there is nothing to import, only a diary feed to connect.
+        # A row parked by /letterboxd/'s old Connect box may carry a username
+        # and no export at all: then there is only a diary feed to connect.
         has_export = bool(row.film_count or row.list_count)
         if start and has_export:
             run = start_import(user, rating_map=row.rating_map, parsed=row.payload)

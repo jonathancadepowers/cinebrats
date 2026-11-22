@@ -80,9 +80,8 @@ class LoginRequiredMiddleware:
         "onboarding_pick_meta",
         "onboarding_letterboxd_stash",
         "onboarding_letterboxd_discard",
-        # /letterboxd/: the Letterboxd landing page and its username check.
+        # /letterboxd/: the Letterboxd landing page.
         "letterboxd_landing",
-        "letterboxd_guest_connect",
         # The goals email's one-click unsubscribe works with no login.
         "email_unsubscribe",
         "email_resubscribe",
@@ -219,7 +218,6 @@ class ReturningMemberMiddleware:
             # Where the Letterboxd outreach links land: it must open for a
             # logged-out member too, not bounce them to the welcome screen.
             "letterboxd_landing",
-            "letterboxd_guest_connect",
             "email_unsubscribe",
             "email_resubscribe",
         }

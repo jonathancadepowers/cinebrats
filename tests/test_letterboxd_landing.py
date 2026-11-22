@@ -1,29 +1,25 @@
 """/letterboxd/ (accounts.letterboxd_views): the landing page for Letterboxd
-users, its two ways in parked under one token until sign-up, and the welcome
-page that brings the history over and opens the goal offer."""
+users, its one way in (the export, parked until sign-up), and the welcome page
+that brings the history over, offers to keep it in sync, and opens the goal
+offer."""
 
-import io
 from datetime import timedelta
 
 import pytest
 from django.core.cache import cache
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
 from accounts import letterboxd_sync as sync
-from accounts.letterboxd import (
-    carry_username,
-    claim_pending,
-    stash_pending,
-    stash_username,
-)
+from accounts.letterboxd import claim_pending, serialize_parsed, stash_pending
 from accounts.models import (
     LetterboxdConnection,
     LetterboxdImport,
     PendingLetterboxdImport,
+    UserFilm,
 )
 from ops.models import Setting
-from tests.factories import CollectionFilmFactory, FilmFactory, UserFactory
+from tests.factories import FilmFactory, UserFactory
 from tests.test_letterboxd_pending import _export
 from tests.test_letterboxd_sync import feed, item
 
@@ -36,6 +32,19 @@ def _cache(settings):
         "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
     }
     cache.clear()
+
+
+def parked_username(name, row=None):
+    """A username parked by the landing page's old Connect box, before it was
+    removed: such rows can still be claimed for up to 14 days."""
+    if row is None:
+        row = PendingLetterboxdImport.objects.create(
+            token=PendingLetterboxdImport.new_token(),
+            payload=serialize_parsed([], []),
+        )
+    row.sync_username = name
+    row.save(update_fields=["sync_username"])
+    return row
 
 
 @pytest.fixture
@@ -59,18 +68,27 @@ class TestThePage:
         page = client.get(URL).content.decode()
         assert "How much of the film canon have you seen?" in page
         assert "Bring your Letterboxd over. CineBrats scores it against" in page
-        assert "Upload your export" in page and "Connect your username" in page
+        assert "Upload your Letterboxd export" in page
         assert (
             "<title>See Your Cinephilia Score From Your Letterboxd · CineBrats</title>"
             in page
         )
         assert 'rel="canonical" href="http://testserver/letterboxd/"' in page
-        for name in (
-            "letterboxd_landing_view",
-            "letterboxd_landing_upload",
-            "letterboxd_landing_connect",
-        ):
+        for name in ("letterboxd_landing_view", "letterboxd_landing_upload"):
             assert name in page
+
+    def test_the_export_is_the_only_way_in(self, client):
+        page = client.get(URL).content.decode()
+        for gone in (
+            "Connect your username",
+            "Letterboxd username",
+            "letterboxd_landing_connect",
+            "/letterboxd/connect/",
+            "recent diary films",
+        ):
+            assert gone not in page
+        with pytest.raises(NoReverseMatch):
+            reverse("letterboxd_guest_connect")
 
     def test_every_sign_in_comes_back_to_finish(self, client):
         page = client.get(URL).content.decode()
@@ -103,6 +121,19 @@ class TestThePage:
         assert "sessionStorage.setItem('cb_goal_offer', 'letterboxd')" in page
         assert "lb_token: token" in page
 
+    def test_the_welcome_page_offers_to_keep_it_in_sync(self, client):
+        client.force_login(UserFactory())
+        page = client.get(URL + "?welcome=1").content.decode()
+        assert "Keep it in sync?" in page
+        assert (
+            "Enter your Letterboxd username and every film you log there lands "
+            "here on its own." in page
+        )
+        assert reverse("letterboxd_connect") in page
+        assert "'Skip'" in page
+        assert "letterboxd_welcome_connect" in page
+        assert "letterboxd_welcome_connect_skip" in page
+
     def test_it_is_in_the_sitemap(self, client):
         assert b"/letterboxd/</loc>" in client.get("/sitemap.xml").content
 
@@ -134,72 +165,46 @@ class TestTheExampleCard:
 
 
 @pytest.mark.django_db
-class TestConnectingAUsername:
-    def post(self, client, **data):
-        return client.post(reverse("letterboxd_guest_connect"), data)
+class TestKeepingItInSync:
+    """The welcome step posts to the /settings connect: with the history
+    already imported, the sync only adds what is new."""
 
-    def test_a_good_one_is_parked_and_counted_against_the_canon(self, client, feeds):
-        canon = FilmFactory(tmdb_id=1366)
-        CollectionFilmFactory(film=canon)
-        feeds["someone"] = feed(
-            item("Rocky", 1976, 1366, "Fri, 20 Nov 2026 10:00:00 +0000"),
-            item("Other", 2001, 99, "Thu, 19 Nov 2026 10:00:00 +0000"),
-        )
-        j = self.post(client, username="SomeOne").json()
-        assert (j["ok"], j["username"], j["entries"], j["canon_films"]) == (
-            True,
-            "someone",
-            2,
-            1,
-        )
-        row = PendingLetterboxdImport.objects.get(token=j["token"])
-        assert row.sync_username == "someone" and row.film_count == 0
-
-    def test_an_unknown_one_is_said(self, client, feeds):
-        r = self.post(client, username="nobody")
-        assert r.status_code == 400 and r.json()["error"] == sync.NOT_FOUND
-        assert not PendingLetterboxdImport.objects.exists()
-
-    def test_it_joins_an_export_already_parked(self, client, feeds):
-        feeds["someone"] = feed(item("A", 2000, 1, "Thu, 19 Nov 2026 10:00:00 +0000"))
-        row = stash_pending(_export())
-        j = self.post(client, username="someone", token=row.token).json()
-        assert j["token"] == row.token
-        row.refresh_from_db()
-        assert row.sync_username == "someone" and row.film_count == 2
-
-    def test_tries_are_capped_per_network(self, client, feeds, monkeypatch):
-        from accounts import letterboxd_views
-
-        monkeypatch.setattr(letterboxd_views, "CONNECTS_PER_IP_PER_HOUR", 2)
-        for _ in range(2):
-            self.post(client, username="nobody")
-        assert self.post(client, username="nobody").status_code == 429
-
-
-@pytest.mark.django_db
-class TestOneTokenForBoth:
-    def test_an_export_after_a_username_takes_it_over(self, client):
-        first = stash_username("someone")
-        upload = io.BytesIO(_export())
-        upload.name = "export.zip"
-        j = client.post(
-            reverse("onboarding_letterboxd_stash"),
-            {"file": upload, "token": first.token},
+    def connect(self, client, name):
+        return client.post(
+            reverse("letterboxd_connect"),
+            {"username": name},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         ).json()
-        row = PendingLetterboxdImport.objects.get(token=j["token"])
-        assert row.sync_username == "someone" and row.film_count == 2
-        assert not PendingLetterboxdImport.objects.filter(pk=first.pk).exists()
 
-    def test_carrying_ignores_a_claimed_or_unknown_token(self):
-        row = stash_pending(_export())
-        carry_username(row, "nope")
-        claimed = stash_username("x")
-        claimed.claimed_by = UserFactory()
-        claimed.save()
-        carry_username(row, claimed.token)
-        row.refresh_from_db()
-        assert row.sync_username == ""
+    def test_after_an_import_it_only_adds(self, client, feeds):
+        old, new = FilmFactory(tmdb_id=1), FilmFactory(tmdb_id=2)
+        user = UserFactory()
+        UserFilm.objects.create(user=user, film=old)  # brought over by the export
+        feeds["someone"] = feed(
+            item("Old", 2000, 1, "Thu, 19 Nov 2026 10:00:00 +0000", rating=""),
+            item("New", 2001, 2, "Fri, 20 Nov 2026 10:00:00 +0000", rating=""),
+        )
+        client.force_login(user)
+        j = self.connect(client, "someone")
+        assert j["ok"] is True and j["logged"] == 1
+        assert set(
+            UserFilm.objects.filter(user=user).values_list("film_id", flat=True)
+        ) == {old.pk, new.pk}
+
+    def test_an_unknown_username_is_said(self, client, feeds):
+        client.force_login(UserFactory())
+        j = self.connect(client, "nobody")
+        assert j["ok"] is False and j["message"] == sync.NOT_FOUND
+
+    def test_the_status_says_whether_there_is_anything_to_ask(self, client):
+        user = UserFactory()
+        client.force_login(user)
+        url = reverse("letterboxd_welcome_status")
+        assert client.get(url).json()["username"] == ""  # ask
+        LetterboxdConnection.objects.create(
+            user=user, username="someone", last_synced_at=timezone.now()
+        )
+        assert client.get(url).json()["username"] == "someone"  # don't
 
 
 @pytest.mark.django_db
@@ -220,13 +225,12 @@ class TestClaimingAtSignUp:
         return calls
 
     def test_a_username_alone_connects_and_imports_nothing(self, spies):
-        row = stash_username("someone")
+        row = parked_username("someone")
         assert claim_pending(UserFactory(), row.token) is None
         assert spies == {"import": [], "connect": ["someone"]}
 
     def test_an_export_and_a_username_do_both(self, spies):
-        row = stash_pending(_export())
-        stash_username("someone", row.token)
+        row = parked_username("someone", stash_pending(_export()))
         assert claim_pending(UserFactory(), row.token) is not None
         assert len(spies["import"]) == 1 and spies["connect"] == ["someone"]
 
@@ -259,7 +263,7 @@ class TestTheWelcomeStatus:
 
     def test_a_claimed_username_is_waited_for_until_it_syncs(self, client):
         user = UserFactory()
-        row = stash_username("someone")
+        row = parked_username("someone")
         row.claimed_by, row.claimed_at = user, timezone.now()
         row.save()
         assert self.get(client, user)["done"] is False
@@ -271,28 +275,13 @@ class TestTheWelcomeStatus:
 
     def test_a_feed_that_never_came_is_given_up_on(self, client):
         user = UserFactory()
-        row = stash_username("someone")
+        row = parked_username("someone")
         row.claimed_by, row.claimed_at = user, timezone.now() - timedelta(minutes=5)
         row.save()
         assert self.get(client, user)["done"] is True
 
     def test_members_only(self, client):
         assert client.get(reverse("letterboxd_welcome_status")).status_code == 302
-
-
-@pytest.mark.django_db
-def test_the_connect_result_carries_the_projected_score(client, feeds):
-    canon = FilmFactory(tmdb_id=1366)
-    CollectionFilmFactory(film=canon)
-    feeds["someone"] = feed(
-        item("Rocky", 1976, 1366, "Fri, 20 Nov 2026 10:00:00 +0000")
-    )
-    j = client.post(reverse("letterboxd_guest_connect"), {"username": "someone"}).json()
-    from scoring.scoring import canon_standing
-
-    assert j["score"] == canon_standing({canon.pk})["score"]
-    page = client.get(URL).content.decode()
-    assert "worth <b>' + esc(j.score) + ' points</b>" in page
 
 
 @pytest.mark.django_db

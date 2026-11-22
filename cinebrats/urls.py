@@ -22,7 +22,6 @@ from django.urls import include, path, re_path
 from django.views.generic import RedirectView, TemplateView
 
 from accounts.letterboxd_views import (
-    letterboxd_guest_connect,
     letterboxd_landing,
     letterboxd_notice_ack,
     letterboxd_welcome_status,
@@ -260,11 +259,6 @@ urlpatterns = [
     path("letterboxd/", letterboxd_landing, name="letterboxd_landing"),
     path("email/unsubscribe/<str:token>/", email_unsubscribe, name="email_unsubscribe"),
     path("email/resubscribe/<str:token>/", email_resubscribe, name="email_resubscribe"),
-    path(
-        "letterboxd/connect/",
-        letterboxd_guest_connect,
-        name="letterboxd_guest_connect",
-    ),
     path(
         "letterboxd/notices/<int:pk>/ack/",
         letterboxd_notice_ack,

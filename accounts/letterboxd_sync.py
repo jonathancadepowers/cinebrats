@@ -429,16 +429,3 @@ def start_connect(user, username):
     threading.Thread(
         target=_connect_thread, args=(user.pk, username), daemon=True
     ).start()
-
-
-def projected_standing(entries):
-    """Where a feed's films would stand against the canon (matched by TMDB
-    id), for the landing page to say what a username is worth before there is
-    an account: ``scoring.canon_standing`` — ``seen`` canon films, ``score`` —
-    the same figures an uploaded export is projected with."""
-    from scoring.scoring import canon_standing, get_canon_index
-
-    idx = get_canon_index()
-    ids = {e.tmdb_id for e in entries if e.tmdb_id}
-    held = Film.objects.filter(tmdb_id__in=ids).values_list("pk", flat=True)
-    return canon_standing({pk for pk in held if pk in idx["canon_film_ids"]}, idx=idx)

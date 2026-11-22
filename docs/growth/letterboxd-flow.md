@@ -44,8 +44,9 @@ Letterboxd surface we touch, and the whole feature depends on staying polite.
 **Connect:** on /settings → Letterboxd card (next to the import), a username
 field + Connect. On submit, fetch the feed once synchronously to validate (a
 404 or a feed with no items → "We can't find that Letterboxd account"), save,
-and run the first sync inline. Also offered inside the wizard's Letterboxd step
-and the `/letterboxd/` landing page (piece 3). Disconnect = delete the row.
+and run the first sync inline. Also offered, through the same endpoint, on the
+`/letterboxd/?welcome=1` page right after a sign-up from the landing page
+(piece 3). Disconnect = delete the row.
 
 **Sync rules (each run, per member):**
 - Entries newer than `last_entry_at` only. First sync applies everything in
@@ -136,24 +137,38 @@ is written here:**
 1. Headline: "How much of the film canon have you seen?" Sub: "Bring your
    Letterboxd over. CineBrats scores it against 1,109 essential films, keeps
    the score current as you log, and shows you what to watch next."
-2. The two ways in, side by side, one button each: **Upload your export**
-   (the existing pending-import stash, reused as the wizard does, with the
-   two-line how-to-export note the wizard already has) and **Connect your
-   username** (field + button; validates the feed; stores it in the pending
-   stash alongside, applied at sign-up exactly as the export is).
+2. One way in: **Upload your Letterboxd export** (the existing pending-import
+   stash, reused as the wizard does, with the two-line how-to-export note the
+   wizard already has), with the projected score shown once it is read.
+   *Changed 21 Nov 2026:* the page used to offer **Connect your username**
+   beside it. Removed, because the diary feed carries only the last ~50
+   entries, so its "N in the canon, worth X points" undersold everyone (a
+   cinephile with 2,000 films saw a tiny number), and a low number on the
+   landing page is worse than none. Its endpoint (`letterboxd_guest_connect`),
+   the 10/hour cap, `stash_username`/`carry_username` and the
+   `letterboxd_landing_connect` event are gone. Nothing fills
+   `PendingLetterboxdImport.sync_username` any more; the column and
+   `claim_pending`'s connect stay for rows parked before the change (they live
+   14 days).
 3. A real member's share card as the example (Jonathan's, by consent, or the
    growth-team's), with "Your score, in sixty seconds" beneath.
 4. Three one-line facts with icons: Score (what it is, one sentence), Goals
    (we suggest three, you accept), Guides (one for every film in the canon).
 5. The sign-in buttons (Google / Apple / email), reusing `_email_signin.html`,
-   and the Terms & Privacy line. After sign-in: the stash is applied, the
-   import runs, the goal offer (piece 2) shows, and the member lands on their
-   page's Canon tab.
+   and the Terms & Privacy line. After sign-in, at `/letterboxd/?welcome=1`:
+   the stash is applied and the import runs; then, unless the member is
+   already connected, one quiet step — "Keep it in sync? Enter your Letterboxd
+   username and every film you log there lands here on its own." — with a
+   field, Connect and Skip. Connect posts to the /settings connect
+   (`letterboxd_connect`, first sync inline from the feed); with the whole
+   history already imported it only adds. Then the goal offer (piece 2) shows
+   and the member lands on their page's Canon tab.
 
-Mobile first: the two ways in stack, 16 px inputs, the card scales. Every
-inbound `?ref=` is already recorded by the analytics app; the page itself
-fires `letterboxd_landing_view` and the two buttons `letterboxd_landing_upload`
-/ `letterboxd_landing_connect`.
+Mobile first: 16 px inputs, the card scales, the welcome step's field and
+button stack. Every inbound `?ref=` is already recorded by the analytics app;
+the page itself fires `letterboxd_landing_view` and `letterboxd_landing_upload
+{ok}`; the welcome step fires `letterboxd_welcome_connect {ok}` and
+`letterboxd_welcome_connect_skip`.
 
 ---
 
@@ -212,9 +227,10 @@ the score rose, one email, at most once a day, after the run.
 ---
 
 ## QA the growth session will run on prod after each release
-1. Fresh browser, `/letterboxd/?ref=qa-flow`, connect by username (Jonathan's
-   account, with his consent) → sign in with a new email → import lands, goal
-   offer shows, accept all → member page shows score, three goals, the film.
+1. Fresh browser, `/letterboxd/?ref=qa-flow`, upload an export → sign in with
+   a new email → import lands, "Keep it in sync?" shows: connect by username
+   (Jonathan's account, with his consent) → goal offer shows, accept all →
+   member page shows score, three goals, the film.
 2. Log a film on Letterboxd, run `sync_letterboxd --user`, confirm the film
    is logged here with its date and rating, the score moved, the Tracker row
    exists, the notification email arrived (Resend), the toast shows.

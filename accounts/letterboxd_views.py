@@ -1,34 +1,32 @@
 """/letterboxd/ — the page every Letterboxd outreach link points at (piece 3 of
 docs/growth/letterboxd-flow.md).
 
-Built for one visitor: someone who already keeps a Letterboxd log. Two ways
-in, both parked until there is an account, exactly as the sign-up wizard parks
-an export (``accounts.PendingLetterboxdImport``): upload the export (the
-wizard's own ``onboarding_letterboxd_stash``), or connect a username (its
-diary feed read once to check it, ``letterboxd_guest_connect``). The browser
-keeps one opaque token for both. After sign-in the member comes back to
-``/letterboxd/?welcome=1``, which claims the token, waits for the import and
-the first sync (``letterboxd_welcome_status``), then opens the goal offer on
-their page's Canon tab.
+Built for one visitor: someone who already keeps a Letterboxd log. One way
+in: upload the export (the wizard's own ``onboarding_letterboxd_stash``),
+parked until there is an account exactly as the sign-up wizard parks one
+(``accounts.PendingLetterboxdImport``), under an opaque token the browser
+keeps. A username is not asked for here: the diary feed carries only the last
+fifty or so entries, so the figure it gave undersold everyone. After sign-in
+the member comes back to ``/letterboxd/?welcome=1``, which claims the token,
+waits for the import (``letterboxd_welcome_status``), offers to keep it in
+sync with their username (the /settings connect, ``letterboxd_connect``),
+then opens the goal offer on their page's Canon tab.
 """
 
-import contextlib
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
-from django.core.cache import cache
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from .letterboxd_sync import ConnectError, check_username, projected_standing
 from .models import LetterboxdConnection, LetterboxdImport, PendingLetterboxdImport
 
-CONNECTS_PER_IP_PER_HOUR = 10
 WELCOME_WINDOW = timedelta(hours=2)
-# A username claimed at sign-up whose feed never came through (gone since it
-# was checked) stops being waited for after this long.
+# A username parked at sign-up (by the landing page's old Connect box, before
+# it was removed) whose feed never came through stops being waited for after
+# this long.
 CONNECT_WAIT = timedelta(seconds=90)
 EXAMPLE_SETTING = "letterboxd_example_member"
 
@@ -78,45 +76,6 @@ def letterboxd_landing(request):
             "example": _example_card(),
             "next_url": "/letterboxd/?welcome=1",
         },
-    )
-
-
-@require_POST
-def letterboxd_guest_connect(request):
-    """Public: check a Letterboxd username (one read of its diary feed) and
-    park it for sign-up, beside an export already parked under ``token``. A
-    per-network hourly cap is the backstop, as on the export stash."""
-    from ops.net import client_ip
-
-    key = f"lb_connect_ip_{client_ip(request)}"
-    if (cache.get(key) or 0) >= CONNECTS_PER_IP_PER_HOUR:
-        return JsonResponse(
-            {
-                "ok": False,
-                "error": "Too many tries from this connection. Try again later.",
-            },
-            status=429,
-        )
-    with contextlib.suppress(Exception):
-        cache.set(key, (cache.get(key) or 0) + 1, 60 * 60)
-    try:
-        username, entries = check_username(request.POST.get("username"))
-    except ConnectError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
-
-    from .letterboxd import stash_username
-
-    row = stash_username(username, request.POST.get("token"))
-    standing = projected_standing(entries)
-    return JsonResponse(
-        {
-            "ok": True,
-            "token": row.token,
-            "username": username,
-            "entries": len(entries),
-            "canon_films": standing["seen"],
-            "score": standing["score"],
-        }
     )
 
 

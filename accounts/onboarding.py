@@ -580,12 +580,6 @@ def onboarding_letterboxd_stash(request):
         )
     except LetterboxdImportError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
-    # A username connected first on /letterboxd/ travels with the export, so
-    # one token claims both at sign-up.
-    from accounts.letterboxd import carry_username
-
-    carry_username(row, request.POST.get("token"))
-
     # a cache hiccup must not fail a good upload
     with contextlib.suppress(Exception):
         cache.set(ip_key, (cache.get(ip_key) or 0) + 1, 60 * 60)

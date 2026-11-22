@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load socialaccount %}
-{% comment %}/letterboxd/ — the landing page for people who already keep a Letterboxd log (accounts.letterboxd_views). Two ways in, both parked until sign-up under one token the browser keeps (localStorage cb_lb_token): the export, through the wizard's own stash endpoint, and a username, through letterboxd_guest_connect. Signing in returns to /letterboxd/?welcome=1, which brings it over. Copy as written in docs/growth/letterboxd-flow.md; no explaining beyond it.{% endcomment %}
+{% comment %}/letterboxd/ — the landing page for people who already keep a Letterboxd log (accounts.letterboxd_views). One way in: the export, through the wizard's own stash endpoint, parked until sign-up under a token the browser keeps (localStorage cb_lb_token). No username is asked for here (the diary feed holds only the last fifty or so entries, so its figure undersold everyone); the welcome page asks for one after the import. Signing in returns to /letterboxd/?welcome=1, which brings it over. Copy as written in docs/growth/letterboxd-flow.md; no explaining beyond it.{% endcomment %}
 {% block title %}{{ seo.page_title }}{% endblock %}
 
 {% block head %}
@@ -12,22 +12,16 @@
   .lbx__hero{text-align:center;max-width:44rem;margin:0 auto 2.6rem}
   .lbx__h1{margin:0;font-family:'Archivo',var(--sans);font-weight:900;font-size:clamp(2rem,5.2vw,3.4rem);line-height:1.02;letter-spacing:-.025em}
   .lbx__sub{margin:1rem auto 0;max-width:36rem;font-size:1.08rem;line-height:1.55;color:var(--ink-2)}
-  .lbx__ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem}
-  .lbx__way{display:flex;flex-direction:column;gap:.8rem;padding:1.4rem 1.4rem 1.3rem;border:1px solid var(--faint);
-    border-radius:10px;background:var(--panel,var(--canvas));min-width:0}
+  .lbx__way{display:flex;flex-direction:column;gap:.9rem;max-width:34rem;margin:0 auto;padding:1.6rem 1.6rem 1.5rem;
+    border:1px solid var(--faint);border-radius:10px;background:var(--panel,var(--canvas));min-width:0}
   .lbx__way.is-done{border-color:#1c6e62}
   .lbx__h2{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:-.01em}
-  .lbx__how{margin:0;padding:0 0 0 1.15rem;font-size:.92rem;line-height:1.55;color:var(--ink-2)}
+  .lbx__how{margin:0;padding:0 0 0 1.15rem;font-size:.95rem;line-height:1.6;color:var(--ink-2)}
   .lbx__how a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-  .lbx__row{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:auto}
-  .lbx__input{flex:1 1 12rem;min-width:0;padding:.65rem .8rem;font:inherit;font-size:.95rem;color:var(--ink);
-    background:#fff;border:1px solid var(--faint);border-radius:8px}
-  .lbx__input:focus{outline:none;border-color:var(--ink-2)}
   .lbx__btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;cursor:pointer;border:0;border-radius:8px;
-    background:var(--accent);color:#fff;font:inherit;font-weight:600;font-size:.95rem;padding:.65rem 1.2rem}
+    background:var(--accent);color:#fff;font:inherit;font-weight:600;font-size:1rem;padding:.8rem 1.2rem;width:100%}
   .lbx__btn:hover,.lbx__btn:focus-within{opacity:.92}
   .lbx__btn[aria-disabled="true"]{opacity:.6;cursor:progress}
-  .lbx__btn--file{width:100%}
   .lbx__file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
   .lbx__say{margin:0;font-size:.9rem;line-height:1.5;color:var(--ink-2)}
   .lbx__say[hidden]{display:none}
@@ -50,10 +44,8 @@
   .lbx__join .sgn__legal a{color:var(--ink-2)}
   @media (max-width:640px){
     .lbx{padding:2rem 0 1.5rem}
-    .lbx__ways,.lbx__facts{grid-template-columns:minmax(0,1fr)}
-    .lbx__input{font-size:16px}
-    .lbx__row .lbx__btn{flex:1 1 100%}
-    .lbx__way{padding:1.15rem 1.05rem}
+    .lbx__facts{grid-template-columns:minmax(0,1fr)}
+    .lbx__way{padding:1.2rem 1.05rem}
   }
 </style>
 {% endblock %}
@@ -65,35 +57,17 @@
     <p class="lbx__sub">Bring your Letterboxd over. CineBrats scores it against {{ film_count|floatformat:"0g" }} essential films, keeps the score current as you log, and shows you what to watch next.</p>
   </header>
 
-  <section class="lbx__ways">
-    <div class="lbx__way" data-lbx-way="upload">
-      <h2 class="lbx__h2">Upload your export</h2>
-      <ol class="lbx__how">
-        <li><a href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener">Export your data from Letterboxd</a>. It arrives as a .zip.</li>
-        <li>Upload the .zip here. Your whole history comes over, lists too.</li>
-      </ol>
-      <div class="lbx__row">
-        <label class="lbx__btn lbx__btn--file" data-lbx-upload-btn>
-          <input class="lbx__file" type="file" accept=".zip" data-lbx-file>
-          <span data-lbx-upload-label>Upload your export</span>
-        </label>
-      </div>
-      <p class="lbx__say" data-lbx-say="upload" role="status" hidden></p>
-    </div>
-
-    <div class="lbx__way" data-lbx-way="connect">
-      <h2 class="lbx__h2">Connect your username</h2>
-      <ol class="lbx__how">
-        <li>Your public Letterboxd diary, read once a day.</li>
-        <li>Every film you log there lands here on its own.</li>
-      </ol>
-      <form class="lbx__row" data-lbx-connect novalidate>
-        <input class="lbx__input" name="username" type="text" placeholder="Letterboxd username"
-               autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Letterboxd username" required>
-        <button class="lbx__btn" type="submit" data-lbx-connect-btn>Connect</button>
-      </form>
-      <p class="lbx__say" data-lbx-say="connect" role="status" hidden></p>
-    </div>
+  <section class="lbx__way" data-lbx-way>
+    <h2 class="lbx__h2">Upload your Letterboxd export</h2>
+    <ol class="lbx__how">
+      <li><a href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener">Export your data from Letterboxd</a>. It arrives as a .zip.</li>
+      <li>Upload the .zip here. Your whole history comes over, lists too.</li>
+    </ol>
+    <label class="lbx__btn" data-lbx-upload-btn>
+      <input class="lbx__file" type="file" accept=".zip" data-lbx-file>
+      <span data-lbx-upload-label>Upload your export</span>
+    </label>
+    <p class="lbx__say" data-lbx-say role="status" hidden></p>
   </section>
 
   {% if example %}
@@ -138,14 +112,14 @@
   function num(n) { return Number(n || 0).toLocaleString('en-US'); }
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
   var join = document.querySelector('[data-lbx-join]');
-  function say(kind, html, err) {
-    var p = document.querySelector('[data-lbx-say="' + kind + '"]');
+  function say(html, err) {
+    var p = document.querySelector('[data-lbx-say]');
     p.innerHTML = html;
     p.className = 'lbx__say' + (err ? ' lbx__say--err' : '');
     p.hidden = false;
   }
-  function ready(kind) {
-    document.querySelector('[data-lbx-way="' + kind + '"]').classList.add('is-done');
+  function ready() {
+    document.querySelector('[data-lbx-way]').classList.add('is-done');
     join.classList.add('is-ready');
   }
   function post(url, body) {
@@ -170,45 +144,18 @@
       upLabel.textContent = 'Upload a different export';
       file.value = '';
       track('letterboxd_landing_upload', { ok: !!(j && j.ok) });
-      if (!j || !j.ok) { say('upload', esc((j && j.error) || 'That file could not be read.'), true); return; }
+      if (!j || !j.ok) { say(esc((j && j.error) || 'That file could not be read.'), true); return; }
       keep(j.token);
-      say('upload', '<b>' + num(j.films) + ' films</b> found, <b>' + num(j.canon_films) + '</b> of them in the canon: <b>' +
+      say('<b>' + num(j.films) + ' films</b> found, <b>' + num(j.canon_films) + '</b> of them in the canon: <b>' +
         esc(j.score) + ' points</b>. <a href="#join">Sign up to bring them over.</a>');
-      ready('upload');
+      ready();
     }).catch(function () {
       upBtn.removeAttribute('aria-disabled');
       upLabel.textContent = 'Upload your export';
-      say('upload', 'That upload did not go through. Try again.', true);
+      say('That upload did not go through. Try again.', true);
     });
   });
 
-  // Connect: the username's diary feed, read once to check it.
-  var form = document.querySelector('[data-lbx-connect]');
-  var go = document.querySelector('[data-lbx-connect-btn]');
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var name = form.username.value.trim();
-    if (!name) { form.username.focus(); return; }
-    var body = new FormData();
-    body.append('username', name);
-    if (token()) body.append('token', token());
-    go.disabled = true;
-    go.textContent = 'Checking…';
-    post('{% url "letterboxd_guest_connect" %}', body).then(function (j) {
-      go.disabled = false;
-      go.textContent = 'Connect';
-      track('letterboxd_landing_connect', { ok: !!(j && j.ok) });
-      if (!j || !j.ok) { say('connect', esc((j && j.error) || 'That did not work. Try again.'), true); return; }
-      keep(j.token);
-      say('connect', 'Found <b>' + esc(j.username) + '</b>: <b>' + num(j.entries) + '</b> recent diary films, <b>' +
-        num(j.canon_films) + '</b> in the canon, worth <b>' + esc(j.score) + ' points</b>. <a href="#join">Sign up to connect it.</a>');
-      ready('connect');
-    }).catch(function () {
-      go.disabled = false;
-      go.textContent = 'Connect';
-      say('connect', 'That did not go through. Try again.', true);
-    });
-  });
 })();
 </script>
 {% endblock %}

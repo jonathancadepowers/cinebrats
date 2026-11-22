@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% comment %}/letterboxd/?welcome=1 — where a sign-up from /letterboxd/ lands. It claims the Letterboxd history the browser parked (localStorage cb_lb_token, through /guest/import/; a sign-up by email link claimed it already, server-side), waits for the import and the first sync (letterboxd_welcome_status), then sends the member to their page's Canon tab with the goal offer open.{% endcomment %}
+{% comment %}/letterboxd/?welcome=1 — where a sign-up from /letterboxd/ lands. It claims the Letterboxd export the browser parked (localStorage cb_lb_token, through /guest/import/; a sign-up by email link claimed it already, server-side) and waits for the import (letterboxd_welcome_status). Then, unless the member is already connected, one quiet step offers to keep it in sync: a username posted to the /settings connect (letterboxd_connect, first sync inline), or Skip. Either way the member goes to their page's Canon tab with the goal offer open.{% endcomment %}
 {% block title %}Bringing your Letterboxd over · CineBrats{% endblock %}
 
 {% block head %}
 <meta name="robots" content="noindex">
 <style>
   .lbw{max-width:30rem;margin:0 auto;padding:5rem 0 4rem;text-align:center;font-family:var(--sans);color:var(--ink)}
+  .lbw [hidden]{display:none}
   .lbw__ring{width:2.6rem;height:2.6rem;margin:0 auto 1.4rem;border-radius:50%;border:3px solid var(--faint);
     border-top-color:var(--accent);animation:lbwspin 1s linear infinite}
   @keyframes lbwspin{to{transform:rotate(360deg)}}
@@ -13,16 +14,46 @@
   .lbw__h{margin:0;font-size:1.5rem;font-weight:700;letter-spacing:-.015em}
   .lbw__p{margin:.7rem 0 0;font-size:1rem;line-height:1.55;color:var(--ink-2)}
   .lbw__p b{color:var(--ink)}
+  .lbw__done{margin:0 0 .9rem;font-family:var(--mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:#1c6e62}
+  .lbw__form{display:flex;gap:.6rem;margin:1.4rem 0 0}
+  .lbw__input{flex:1 1 auto;min-width:0;padding:.7rem .85rem;font:inherit;font-size:.98rem;color:var(--ink);
+    background:#fff;border:1px solid var(--faint);border-radius:8px}
+  .lbw__input:focus{outline:none;border-color:var(--ink-2)}
+  .lbw__btn{flex:0 0 auto;cursor:pointer;border:0;border-radius:8px;background:var(--accent);color:#fff;
+    font:inherit;font-weight:600;font-size:.98rem;padding:.7rem 1.3rem}
+  .lbw__btn:hover,.lbw__btn:focus-visible{opacity:.92}
+  .lbw__btn:disabled{opacity:.6;cursor:progress}
+  .lbw__say{margin:.8rem 0 0;font-size:.9rem;line-height:1.5;color:var(--ink-2)}
+  .lbw__say--err{color:#c0392b}
   .lbw__skip{display:inline-block;margin-top:1.6rem;font-size:.88rem;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
-  @media (max-width:640px){.lbw{padding:3rem 0 2.5rem}}
+  @media (max-width:640px){
+    .lbw{padding:3rem 0 2.5rem}
+    .lbw__form{flex-direction:column}
+    .lbw__input{font-size:16px}
+  }
 </style>
 {% endblock %}
 
 {% block content %}
 <main class="lbw">
-  <div class="lbw__ring" aria-hidden="true"></div>
-  <h1 class="lbw__h">Bringing your Letterboxd over</h1>
-  <p class="lbw__p" data-lbw-say role="status">Reading your films&hellip;</p>
+  <div data-lbw-wait>
+    <div class="lbw__ring" aria-hidden="true"></div>
+    <h1 class="lbw__h">Bringing your Letterboxd over</h1>
+    <p class="lbw__p" data-lbw-say role="status">Reading your films&hellip;</p>
+  </div>
+
+  <div data-lbw-sync hidden>
+    <p class="lbw__done" data-lbw-done hidden></p>
+    <h1 class="lbw__h">Keep it in sync?</h1>
+    <p class="lbw__p">Enter your Letterboxd username and every film you log there lands here on its own.</p>
+    <form class="lbw__form" data-lbw-form novalidate>
+      <input class="lbw__input" name="username" type="text" placeholder="Letterboxd username"
+             autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Letterboxd username" required>
+      <button class="lbw__btn" type="submit" data-lbw-go>Connect</button>
+    </form>
+    <p class="lbw__say" data-lbw-result role="status" hidden></p>
+  </div>
+
   <a class="lbw__skip" href="{% url 'my_profile' %}#canon" data-lbw-skip>Go to my page</a>
 </main>
 {% endblock %}
@@ -30,16 +61,74 @@
 {% block scripts %}
 <script>
 (function () {
-  var KEY = 'cb_lb_token', POLL_MS = 2000, GIVE_UP_MS = 180000;
+  var KEY = 'cb_lb_token', POLL_MS = 2000, GIVE_UP_MS = 180000, AFTER_CONNECT_MS = 1600;
   var sayEl = document.querySelector('[data-lbw-say]');
-  var started = Date.now();
+  var skip = document.querySelector('[data-lbw-skip]');
+  var started = Date.now(), asking = false;
+  function track(name, props) { if (window.cbTrack) window.cbTrack(name, props || {}); }
   function csrf() { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || ''; }
   function num(n) { return Number(n || 0).toLocaleString('en-US'); }
   function finish() {
     try { sessionStorage.setItem('cb_goal_offer', 'letterboxd'); } catch (e) {}
     location.replace('{% url "my_profile" %}#canon');
   }
-  document.querySelector('[data-lbw-skip]').addEventListener('click', function (e) { e.preventDefault(); finish(); });
+  skip.addEventListener('click', function (e) {
+    e.preventDefault();
+    if (asking) track('letterboxd_welcome_connect_skip');
+    finish();
+  });
+
+  // The quiet step: the history is in, so a username only adds what comes next.
+  var form = document.querySelector('[data-lbw-form]');
+  var go = document.querySelector('[data-lbw-go]');
+  var result = document.querySelector('[data-lbw-result]');
+  function show(text, err) {
+    result.textContent = text;
+    result.className = 'lbw__say' + (err ? ' lbw__say--err' : '');
+    result.hidden = false;
+  }
+  function ask(imported) {
+    asking = true;
+    document.querySelector('[data-lbw-wait]').hidden = true;
+    if (imported) {
+      var done = document.querySelector('[data-lbw-done]');
+      done.textContent = num(imported) + ' film' + (imported === 1 ? '' : 's') + ' brought over';
+      done.hidden = false;
+    }
+    document.querySelector('[data-lbw-sync]').hidden = false;
+    skip.textContent = 'Skip';
+    form.username.focus();
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = form.username.value.trim();
+    if (!name) { form.username.focus(); return; }
+    var body = new FormData();
+    body.append('username', name);
+    go.disabled = true;
+    go.textContent = 'Connecting…';
+    fetch('{% url "letterboxd_connect" %}', {
+      method: 'POST', body: body, credentials: 'same-origin',
+      headers: { 'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (j) {
+        track('letterboxd_welcome_connect', { ok: !!(j && j.ok) });
+        if (!j || !j.ok) {
+          go.disabled = false;
+          go.textContent = 'Connect';
+          show((j && j.message) || 'That did not work. Try again.', true);
+          return;
+        }
+        go.textContent = 'Connected';
+        show(j.message || 'Connected.');
+        setTimeout(finish, AFTER_CONNECT_MS);
+      })
+      .catch(function () {
+        go.disabled = false;
+        go.textContent = 'Connect';
+        show('That did not go through. Try again.', true);
+      });
+  });
 
   function poll() {
     fetch('{% url "letterboxd_welcome_status" %}', { credentials: 'same-origin' })
@@ -47,7 +136,9 @@
       .then(function (j) {
         var n = (j.imported || 0) + (j.synced || 0);
         if (n) sayEl.innerHTML = '<b>' + num(n) + '</b> film' + (n === 1 ? '' : 's') + ' brought over so far&hellip;';
-        if (j.done || Date.now() - started > GIVE_UP_MS) return finish();
+        // Already connected (a username parked before sign-up): nothing to ask.
+        if (j.done) return j.username ? finish() : ask(j.imported || 0);
+        if (Date.now() - started > GIVE_UP_MS) return finish();
         setTimeout(poll, POLL_MS);
       })
       .catch(function () { if (Date.now() - started > GIVE_UP_MS) finish(); else setTimeout(poll, POLL_MS); });
