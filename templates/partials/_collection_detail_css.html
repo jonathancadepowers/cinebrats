@@ -97,9 +97,10 @@
   .cfilm__poster--empty{display:flex;align-items:center;justify-content:center;
     font-family:var(--mono);font-size:.55rem;color:var(--ink-2)}
   /* title + director · year */
-  /* The public page's line under the collection's name. */
+  /* The public page's line under the collection's name. It runs the width
+     of the page, like the title above it and the panel below. */
   .coll__deck{margin:.55rem 0 0;font-family:var(--serif);font-style:italic;
-    font-size:clamp(1rem,1.6vw,1.15rem);line-height:1.4;color:var(--ink-2);max-width:46rem}
+    font-size:clamp(1rem,1.6vw,1.15rem);line-height:1.4;color:var(--ink-2);text-wrap:pretty}
   .cfilm__main{min-width:0}
   /* Underlined by TEXT DECORATION, not border-bottom: the button's box fills
      the line once a title wraps, so a bottom border ran the full column width
